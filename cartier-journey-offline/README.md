@@ -41,3 +41,20 @@ site/         the non-game parts of the archived Cartier page (HTML, CSS, JS, fo
 ```
 
 Not included: Almarai (Arabic web font from Google Fonts, used only by the Cartier page chrome) and the tracking/analytics scripts.
+
+## Rebranding (Clyartaylor)
+
+| What | Where | How |
+|---|---|---|
+| Top header logo | `game/app.818fe28c.js`, SVG symbol `#cartier` | Replaced with the traced Clyartaylor script logo (`branding/clyartaylor-logo.svg`), drawn white. Size set in `game/app.3e078bab.css` (`.icon-cartier`) |
+| Discoveries images (6) | `game/b/0T2D-MmKqUQF`, `42RfTrpp_pzM`, `aKECxI6qYu4z`, `JgmT2vmIysk5`, `9JLqo09ytONN`, `RcR5K2nCPb39` (`.png/.webp/.avif`) | Each seal is centered over a blurred version of the original image, so each chapter keeps its colour mood |
+
+Current Discoveries order: I: Montana state seal, Blackfeet Nation · II: Fort Peck Tribes, Little Shell Chippewa · III: Confederated Salish & Kootenai, Chippewa Cree.
+
+`branding/seals/` holds all 9 cut-out seals (also Crow, Fort Belknap, Northern Cheyenne). To change the order or swap one in:
+
+```bash
+python3 branding/build_ach.py game branding 600 montana_state,blackfeet,fort_peck,little_shell,cskt_flathead,chippewa_cree
+```
+
+The untouched Cartier originals are in `branding/originals/`.
