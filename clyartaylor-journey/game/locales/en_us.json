@@ -93,5 +93,7 @@
   "ARIA-disable-sound": "Mute",
   "COPY-LINK-text": "I collected {{SCORE}} gems on The Fabulous Artist Journey through Clyartaylor’s World. Now it's your turn to play at {{URL}}",
   "SITE-title": "The Fabulous Artist Journey through Clyartaylor’s World",
-  "SITE-description": "Pilot your airship through the wonderful worlds of Clyartaylor, collect as many gems as possible and share this fabulous journey with your loved ones."
+  "SITE-description": "Pilot your airship through the wonderful worlds of Clyartaylor, collect as many gems as possible and share this fabulous journey with your loved ones.",
+  "MENU-music": "Music",
+  "MENU-music-url": "#"
 }

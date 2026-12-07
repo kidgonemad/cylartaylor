@@ -93,5 +93,7 @@
   "ARIA-disable-sound": "قطع الصوت",
   "COPY-LINK-text": "لقد جمعت {{SCORE}} حجرًا كريمًا خلال المشاركة في لعبة The Fabulous Artist Journey through Clyartaylor’s World*. جاء دورك للمشاركة في اللعبة على الرابط {{URL}} *رحلة دار العجائب",
   "SITE-title": "The Fabulous Artist Journey through Clyartaylor’s World",
-  "SITE-description": "وجّه السفينة الهوائية نحو عالم عجائب Clyartaylor واجمع أكبر عدد ممكن من الأحجار الكريمة وشارك أحباءك هذه الرحلة الرائعة."
+  "SITE-description": "وجّه السفينة الهوائية نحو عالم عجائب Clyartaylor واجمع أكبر عدد ممكن من الأحجار الكريمة وشارك أحباءك هذه الرحلة الرائعة.",
+  "MENU-music": "موسيقى",
+  "MENU-music-url": "#"
 }

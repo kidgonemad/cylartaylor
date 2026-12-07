@@ -93,5 +93,7 @@
   "ARIA-disable-sound": "ปิดเสียง",
   "COPY-LINK-text": "ฉันรวบรวมอัญมณีจากThe Fabulous Artist Journey through Clyartaylor’s World ได้{{SCORE}} ชิ้น ตอนนี้ถึงตาคุณเล่นแล้วที่{{URL}}",
   "SITE-title": "The Fabulous Artist Journey through Clyartaylor’s World",
-  "SITE-description": "ขับแอร์ชิปClyartaylorของคุณผ่านน่านฟ้าเพื่อรวบรวมอัญมณีแห่งจินตนาการจากทั่วโลกพร้อมแบ่งปันการผจญภัยแสนอัศจรรย์นี้กับเพื่อนของคุณ"
+  "SITE-description": "ขับแอร์ชิปClyartaylorของคุณผ่านน่านฟ้าเพื่อรวบรวมอัญมณีแห่งจินตนาการจากทั่วโลกพร้อมแบ่งปันการผจญภัยแสนอัศจรรย์นี้กับเพื่อนของคุณ",
+  "MENU-music": "ดนตรี",
+  "MENU-music-url": "#"
 }

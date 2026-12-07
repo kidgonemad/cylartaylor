@@ -93,5 +93,7 @@
   "ARIA-disable-sound": "Отключить звук",
   "COPY-LINK-text": "Посмотри, сколько сокровищ мне удалось собрать в игре The Fabulous Artist Journey through Clyartaylor’s World*. Мой результат – {{SCORE}}. Теперь и ты можешь проверить свои силы в игре по ссылке {{URL}} *Сказочное путешествие с Clyartaylor",
   "SITE-title": "The Fabulous Artist Journey through Clyartaylor’s World",
-  "SITE-description": "Отправьтесь в путешествие на воздушном корабле по волшебным мирам Clyartaylor, соберите как можно больше сокровищ и поделитесь своими впечатлениями с друзьями и близкими."
+  "SITE-description": "Отправьтесь в путешествие на воздушном корабле по волшебным мирам Clyartaylor, соберите как можно больше сокровищ и поделитесь своими впечатлениями с друзьями и близкими.",
+  "MENU-music": "Музыка",
+  "MENU-music-url": "#"
 }

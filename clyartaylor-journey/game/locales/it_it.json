@@ -93,5 +93,7 @@
   "ARIA-disable-sound": "Disattiva l’audio",
   "COPY-LINK-text": "Ho raccolto {{SCORE}} gemme giocando a The Fabulous Artist Journey through Clyartaylor’s World*. Adesso tocca a te giocare su {{URL}} *Il favoloso viaggio Clyartaylor",
   "SITE-title": "The Fabulous Artist Journey through Clyartaylor’s World",
-  "SITE-description": "Guida il dirigibile attraverso i meravigliosi universi Clyartaylor, raccogli più gemme che puoi e condividi questo viaggio favoloso con in tuoi cari."
+  "SITE-description": "Guida il dirigibile attraverso i meravigliosi universi Clyartaylor, raccogli più gemme che puoi e condividi questo viaggio favoloso con in tuoi cari.",
+  "MENU-music": "Musica",
+  "MENU-music-url": "#"
 }

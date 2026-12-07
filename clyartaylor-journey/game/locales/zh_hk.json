@@ -93,5 +93,7 @@
   "ARIA-disable-sound": "關閉聲效",
   "COPY-LINK-text": "我在 The Fabulous Artist Journey through Clyartaylor’s World* 中，收集了{{SCORE}}顆寶石。誠摯邀請您一起探索 {{URL}} *Clyartaylor尋寶奇遇",
   "SITE-title": "The Fabulous Artist Journey through Clyartaylor’s World",
-  "SITE-description": "駕駛飛船穿梭Clyartaylor奇妙世界，盡情收集閃閃發光的寶石，與您的好友分享這段非凡旅程。"
+  "SITE-description": "駕駛飛船穿梭Clyartaylor奇妙世界，盡情收集閃閃發光的寶石，與您的好友分享這段非凡旅程。",
+  "MENU-music": "音乐",
+  "MENU-music-url": "#"
 }

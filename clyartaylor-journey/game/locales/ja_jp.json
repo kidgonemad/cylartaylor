@@ -93,5 +93,7 @@
   "ARIA-disable-sound": "ミュートにする",
   "COPY-LINK-text": "The Fabulous Artist Journey through Clyartaylor’s World*をプレイしながら{{SCORE}}個の宝石を集めました。 {{URL}} であなたもプレイしてください *Clyartaylorの夢の旅",
   "SITE-title": "The Fabulous Artist Journey through Clyartaylor’s World",
-  "SITE-description": "Clyartaylorの不思議な世界を飛行船で周り、できるだけ多くの宝石を集めましょう。この夢の旅は家族や友人にシェアすることができます。"
+  "SITE-description": "Clyartaylorの不思議な世界を飛行船で周り、できるだけ多くの宝石を集めましょう。この夢の旅は家族や友人にシェアすることができます。",
+  "MENU-music": "音楽",
+  "MENU-music-url": "#"
 }

@@ -93,5 +93,7 @@
   "ARIA-disable-sound": "Ton aus",
   "COPY-LINK-text": "Ich habe im Spiel The Fabulous Artist Journey through Clyartaylor’s World* {{SCORE}} Juwelen gesammelt. Hier geht es zum Spiel: {{URL}} * Die fantastische Clyartaylor Reise",
   "SITE-title": "The Fabulous Artist Journey through Clyartaylor’s World",
-  "SITE-description": "Lassen Sie den Zeppelin über die Wunderwelten von Clyartaylor fliegen, sammeln Sie möglichst viele Juwelen ein, und teilen Sie diese fantastische Reise mit Ihren Liebsten."
+  "SITE-description": "Lassen Sie den Zeppelin über die Wunderwelten von Clyartaylor fliegen, sammeln Sie möglichst viele Juwelen ein, und teilen Sie diese fantastische Reise mit Ihren Liebsten.",
+  "MENU-music": "Musik",
+  "MENU-music-url": "#"
 }

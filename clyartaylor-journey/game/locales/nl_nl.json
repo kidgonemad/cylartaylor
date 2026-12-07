@@ -93,5 +93,7 @@
   "ARIA-disable-sound": "Zet het geluid uit",
   "COPY-LINK-text": "Ik heb {{SCORE}} edelstenen verzameld tijdens The Fabulous Artist Journey through Clyartaylor’s World. Nu is het uw beurt om te spelen op {{URL}}",
   "SITE-title": "The Fabulous Artist Journey through Clyartaylor’s World",
-  "SITE-description": "Bestuur uw luchtschip door de wondere wereld van Clyartaylor, verzamel zo veel mogelijk edelstenen en deel deze fabelachtige reis met vrienden en familie."
+  "SITE-description": "Bestuur uw luchtschip door de wondere wereld van Clyartaylor, verzamel zo veel mogelijk edelstenen en deel deze fabelachtige reis met vrienden en familie.",
+  "MENU-music": "Muziek",
+  "MENU-music-url": "#"
 }

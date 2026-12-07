@@ -93,5 +93,7 @@
   "ARIA-disable-sound": "음소거",
   "COPY-LINK-text": "놀라운 Clyartaylor 여정에서 {{SCORE}}개의 보물을 모았습니다. 이제 {{URL}} 에서 플레이할 차례입니다.",
   "SITE-title": "The Fabulous Artist Journey through Clyartaylor’s World",
-  "SITE-description": "Clyartaylor의 경이로운 세계를 비행하며 가능한 많은 보물들을 수집하고, 소중한 사람들과 이 놀라운 여정을 공유하세요."
+  "SITE-description": "Clyartaylor의 경이로운 세계를 비행하며 가능한 많은 보물들을 수집하고, 소중한 사람들과 이 놀라운 여정을 공유하세요.",
+  "MENU-music": "음악",
+  "MENU-music-url": "#"
 }

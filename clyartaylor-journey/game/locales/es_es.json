@@ -93,5 +93,7 @@
   "ARIA-disable-sound": "Silenciar el sonido",
   "COPY-LINK-text": "He conseguido {{SCORE}} joyas jugando a The Fabulous Artist Journey through Clyartaylor’s World*. Juega en {{URL}} * El fabuloso viaje de Clyartaylor",
   "SITE-title": "The Fabulous Artist Journey through Clyartaylor’s World",
-  "SITE-description": "Pilota el dirigible por los maravillosos mundos de Clyartaylor, recoge tantas joyas como puedas y comparte este fabuloso viaje con tus amigos y familiares."
+  "SITE-description": "Pilota el dirigible por los maravillosos mundos de Clyartaylor, recoge tantas joyas como puedas y comparte este fabuloso viaje con tus amigos y familiares.",
+  "MENU-music": "Música",
+  "MENU-music-url": "#"
 }
