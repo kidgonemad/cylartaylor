@@ -25,9 +25,10 @@ After a minute or two the game is live at `https://kidgonemad.github.io/cylartay
 | Header logo | SVG symbol replaced with the traced Clyartaylor script (`branding/clyartaylor-logo.svg`) |
 | Landing title | "The fabulous artist / JOURNEY / through Clyartaylor’s world" (page title and share text: "The Fabulous Artist Journey through Clyartaylor’s World") |
 | Zeppelin envelope | The raised 3D "Cartier" lettering (geometry in the zeppelin model's Ring mesh) was replaced with extruded 3D Clyartaylor lettering on the same curve, same gold material |
-| Zeppelin gondola storefront | 2 painted signs on the texture (desktop and mobile versions); the number 13 is now **41**, Montana’s statehood number |
-| Clyartaylor House (goal building) | 2 storefront signs on the colour and glow textures + the logo on the red gift boxes; storefront number 13 → **41** |
-| Discoveries | 6 seals cut from the PDF artwork, each filling its whole circle (see below) |
+| Zeppelin gondola storefront | 2 painted signs on the texture (desktop and mobile versions); the number 13 is now **41**, Montana’s statehood number, redrawn in the game’s own italic with gilded relief |
+| Clyartaylor House (goal building) | 2 storefront signs on the colour and glow textures; storefront number 13 → **41**; the 23 red gift boxes that lift the house are now red balloons |
+| Discoveries | 6 seals cut from the PDF artwork, each filling its whole circle; cards read “The iconic seal”, “The punctual seal”, … (see below) |
+| Loading screen | Zeppelin drawing carries the Clyartaylor script; the hanging box is removed |
 | All text, 25 languages | 286 strings: brand name in every script (Latin, Japanese, Chinese, Korean, Arabic, Russian, Thai), page title, share text |
 | Links | 236 links to cartier.com pages (privacy, terms, discoveries) set to `#`; discovery cards no longer open a tab. The share link uses this page's own address |
 | Internal names | Icon id, CSS classes and the save-game key renamed (`clyartaylor-journey`) |
