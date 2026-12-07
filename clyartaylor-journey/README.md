@@ -38,7 +38,7 @@ Untouched Cartier originals for every changed file are kept in `branding/origina
 I: Montana state seal, Blackfeet Nation · II: Fort Peck Tribes, Little Shell Chippewa · III: Confederated Salish & Kootenai, Chippewa Cree.
 All 9 seals are in `branding/seals/`. To change the order, run from this folder:
 ```bash
-python3 branding/build_ach.py game branding 600 montana_state,blackfeet,fort_peck,little_shell,cskt_flathead,chippewa_cree
+python3 branding/build_ach.py game branding 620 montana_state,blackfeet,fort_peck,little_shell,cskt_flathead,chippewa_cree
 ```
 
 ## Contents
