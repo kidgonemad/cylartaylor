@@ -1,0 +1,78 @@
+[
+ {
+  "name": "zeppelin",
+  "glb": "b/fibjqj6v0jfi.glb",
+  "all": "b/e1NAUI8SAWJo.ktx2",
+  "emis": null
+ },
+ {
+  "name": "temple_cartier_house",
+  "glb": "b/Ec8t30kTxGLl.glb",
+  "all": "b/UzV1GvKYfalp.ktx2",
+  "emis": "b/x61O2gjzBPvm.ktx2"
+ },
+ {
+  "name": "hot_air_balloon",
+  "glb": "b/Ddvek17EokYk.glb",
+  "all": "b/kMeLhnpanqv5.ktx2"
+ },
+ {
+  "name": "lantern",
+  "glb": "b/GLiHfCU4DRsp.glb",
+  "all": "b/6eTvMKNh0vLg.ktx2"
+ },
+ {
+  "name": "collectible_gem",
+  "glb": "b/6jT9QblEn0Iq.glb",
+  "all": null,
+  "gem": true
+ },
+ {
+  "name": "env_sea_of_clouds",
+  "glb": "b/TBPKEQdpnvYc.glb",
+  "mats": {
+   "c": "b/K1ZaihJkK5DQ.ktx2",
+   "a": "b/79eLX02YPCQb.ktx2",
+   "peaks_b": "b/IcrMdPHdq_cF.ktx2",
+   "peaks_c": "b/b2FSQueFLcuz.ktx2",
+   "peaks_a": "b/fJikp70PPDU9.ktx2"
+  },
+  "env": true
+ },
+ {
+  "name": "env_frozen_lake",
+  "glb": "b/xajWGLoHdVPh.glb",
+  "mats": {
+   "c": "b/rKPdKvX67v3j.ktx2",
+   "peaks_a": "b/Sg6ewfi9UhUT.ktx2",
+   "peaks_c": "b/e-w84YPvlK1p.ktx2",
+   "lac": "b/dMGtp6sBZ2tX.ktx2"
+  },
+  "env": true
+ },
+ {
+  "name": "env_starry_night",
+  "glb": "b/baUUUVyYn_ed.glb",
+  "mats": {
+   "hill": "b/C7K_nkrTur32.ktx2",
+   "plane_003": "b/oy7CTqQV_YER.ktx2",
+   "plane": "b/2QhXidOv1iCe.ktx2",
+   "floor": "b/zMJeFIAznx6j.ktx2",
+   "pearl": "b/mAJsxopYBhxj.ktx2",
+   "arc_triomphe": "b/Y4r33qHiVMmz.ktx2",
+   "eiffel_tower": "b/qrpGfmperde_.ktx2",
+   "neighborhood": "b/ESprj9DHGorv.ktx2",
+   "cube_008": "b/b2kDSc4grHAX.ktx2",
+   "empire": "b/SN0k14xfn_Q3.ktx2"
+  },
+  "emats": {
+   "arc_triomphe": "b/52Rxgh2D6v9T.ktx2",
+   "pearl": "b/EIpOL8Q4buzM.ktx2",
+   "cube_008": "b/VMxgi6aeZWzO.ktx2",
+   "neighborhood": "b/qEcyFQlnyNob.ktx2",
+   "eiffel_tower": "b/4axeTCudwl9Y.ktx2",
+   "empire": "b/j9xutY2iY3z2.ktx2"
+  },
+  "env": true
+ }
+]

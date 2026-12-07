@@ -1,0 +1,43 @@
+<!DOCTYPE html><html><body style="margin:0;background:#1a1a1f">
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js';
+const A='/asset/';
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(1200,900);r.outputColorSpace=THREE.SRGBColorSpace;document.body.appendChild(r.domElement);
+const ktx=new KTX2Loader().setTranscoderPath(A+'vendors/basis/').detectSupport(r);
+const tl=new THREE.TextureLoader();
+const tex=async p=>{ if(!p) return null; const t=p.endsWith('ktx2')?await ktx.loadAsync(A+p):await tl.loadAsync(A+p); t.flipY=false; t.colorSpace=THREE.SRGBColorSpace; return t;};
+window.render=async(job,views)=>{
+  const g=await new GLTFLoader().loadAsync(A+job.glb); const root=g.scene;
+  const all=await tex(job.all), em=await tex(job.emis);
+  const cache={};
+  const meshes=[]; root.traverse(o=>{if(o.isMesh)meshes.push(o)});
+  for(const o of meshes){
+    const mats=Array.isArray(o.material)?o.material:[o.material]; const out=[];
+    for(const m of mats){
+      let map=all; let emap=em;
+      if(job.mats){ map=job.mats[m.name]? (cache[m.name]??=await tex(job.mats[m.name])):null; }
+      if(job.emats&&job.emats[m.name]) emap=await tex(job.emats[m.name]);
+      out.push(job.gem? new THREE.MeshPhysicalMaterial({color:0xff5577,metalness:0.1,roughness:0.05,transmission:0.3,flatShading:true})
+        : new THREE.MeshStandardMaterial({map,color:map?0xffffff:0xb0a8a0,emissiveMap:emap,emissive:emap?0xffffff:0x000000,roughness:0.8,metalness:0,side:THREE.DoubleSide}));
+    }
+    o.material=Array.isArray(o.material)?out:out[0];
+  }
+  const s=new THREE.Scene(); s.background=new THREE.Color(job.env?0x9fb4c8:0x1a1a1f);
+  s.add(new THREE.HemisphereLight(0xffffff,0x554433,1.6)); const d=new THREE.DirectionalLight(0xffffff,2.2); d.position.set(3,5,4); s.add(d);
+  s.add(root);
+  const box=new THREE.Box3().setFromObject(root), c=box.getCenter(new THREE.Vector3()), sz=box.getSize(new THREE.Vector3());
+  const cam=new THREE.PerspectiveCamera(job.env?30:35,1200/900,0.01,1e6);
+  const shots=[];
+  for(const v of views){
+    const R=Math.max(sz.x,sz.y,sz.z)*(v.dist||1.4);
+    cam.position.set(c.x+R*Math.sin(v.az)*Math.cos(v.el),c.y+R*Math.sin(v.el),c.z+R*Math.cos(v.az)*Math.cos(v.el)); cam.lookAt(c);
+    r.render(s,cam); shots.push(r.domElement.toDataURL('image/png'));
+  }
+  return {shots,size:[sz.x,sz.y,sz.z].map(x=>+x.toFixed(2)),mats:meshes.flatMap(o=>(Array.isArray(o.material)?o.material:[o.material]).map(m=>m.name)).length};
+};
+window.dumpKtx=async p=>{ const t=await ktx.loadAsync(A+p); const im=t.mipmaps?.[0]||t.image; return {w:im.width,h:im.height,format:t.format,data:im.data?Array.from(new Uint8Array(im.data.buffer,im.data.byteOffset,Math.min(im.data.byteLength,im.width*im.height*4))):null}; };
+window.ready=true;
+</script></body></html>
