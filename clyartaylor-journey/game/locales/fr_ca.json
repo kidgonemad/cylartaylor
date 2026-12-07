@@ -5,7 +5,7 @@
   "ligation": null,
   "forcertl": null,
   "LANDING-intro": "Clyartaylor présente",
-  "LANDING-subtitle": "*Le Fabuleux Voyage Clyartaylor",
+  "LANDING-subtitle": "*Le Fabuleux Voyage d’un artiste à travers le monde de Clyartaylor",
   "LANDING-text": "Pilotez le dirigeable à travers les mondes merveilleux de Clyartaylor, collectez autant de joyaux que possible et partagez ce fabuleux voyage avec vos proches.",
   "LANDING-cta": "Commencer le voyage",
   "LANDING-legal": "En cliquant sur « Commencer le voyage », j'accepte que mes informations personnelles soient partagées avec Clyartaylor dans le cadre de ce jeu, conformément à la {{LEGALS}} de Clyartaylor.",
@@ -91,7 +91,7 @@
   "ARIA-close": "Fermer",
   "ARIA-enable-sound": "Activer le son",
   "ARIA-disable-sound": "Couper le son",
-  "COPY-LINK-text": "J'ai collecté {{SCORE}} joyaux en jouant à The Fabulous Clyartaylor Journey*. À vous de jouer sur {{URL}} *Le fabuleux voyage Clyartaylor",
-  "SITE-title": "The Fabulous Clyartaylor Journey",
+  "COPY-LINK-text": "J'ai collecté {{SCORE}} joyaux en jouant à The Fabulous Artist Journey through Clyartaylor’s World*. À vous de jouer sur {{URL}} *Le fabuleux voyage Clyartaylor",
+  "SITE-title": "The Fabulous Artist Journey through Clyartaylor’s World",
   "SITE-description": "Pilotez le dirigeable à travers les mondes merveilleux de Clyartaylor, collectez autant de joyaux que possible et partagez ce fabuleux voyage avec vos proches."
 }

@@ -5,7 +5,7 @@
   "ligation": "yes",
   "forcertl": null,
   "LANDING-intro": "Clyartaylor presents",
-  "LANDING-subtitle": "*Clyartaylorの夢の旅",
+  "LANDING-subtitle": "*Clyartaylorの世界をめぐる、アーティストの夢の旅",
   "LANDING-text": "Clyartaylorのイマジネーションの世界を飛行船で巡り、できるだけ多くの宝石を集めましょう。この夢の旅は家族や友人にシェアすることができます。",
   "LANDING-cta": "旅を始める",
   "LANDING-legal": "「送信する」をクリックすることで、Clyartaylorの「規約」に基づき、本ゲームの枠組み内でClyartaylorに個人情報を提供することに同意することになります。{{LEGALS}}",
@@ -73,7 +73,7 @@
   "REGISTER-lastname": "姓",
   "REGISTER-email": "メールアドレス",
   "REGISTER-legals": "Clyartaylorの商品とサービスに関する案内の受け取りを希望します。\t",
-  "REGISTER-legals-msg": "お客様は、本ゲームThe Fabulous Clyartaylor Journeyのスコアを保持する代わりに、Clyartaylorが製品またはサービスに関するマーケティング情報をお客様に送付することに同意するものとします。今後こうした情報を、Eメール、文書、電話、郵便にてお送りする可能性があります。また、お客様の個人情報を使い、個人的なメッセージ、ソーシャルメディアやその他のデジタルプラットフォームでの広告をお送りする機会が生じる可能性があります。お客様はいつでもマーケティング情報の送付を停止するよう要求することができます。個人情報の取り扱いに関しての詳細は、弊社の{{LEGALS}}をご覧ください。",
+  "REGISTER-legals-msg": "お客様は、本ゲームThe Fabulous Artist Journey through Clyartaylor’s Worldのスコアを保持する代わりに、Clyartaylorが製品またはサービスに関するマーケティング情報をお客様に送付することに同意するものとします。今後こうした情報を、Eメール、文書、電話、郵便にてお送りする可能性があります。また、お客様の個人情報を使い、個人的なメッセージ、ソーシャルメディアやその他のデジタルプラットフォームでの広告をお送りする機会が生じる可能性があります。お客様はいつでもマーケティング情報の送付を停止するよう要求することができます。個人情報の取り扱いに関しての詳細は、弊社の{{LEGALS}}をご覧ください。",
   "REGISTER-legal-link": "プライバシーポリシーをご確認ください。",
   "REGISTER-legal-url": "#",
   "REGISTER-cta": "送信する",
@@ -91,7 +91,7 @@
   "ARIA-close": "終了する",
   "ARIA-enable-sound": "ミュートを解除する",
   "ARIA-disable-sound": "ミュートにする",
-  "COPY-LINK-text": "The Fabulous Clyartaylor Journey*をプレイしながら{{SCORE}}個の宝石を集めました。 {{URL}} であなたもプレイしてください *Clyartaylorの夢の旅",
-  "SITE-title": "The Fabulous Clyartaylor Journey",
+  "COPY-LINK-text": "The Fabulous Artist Journey through Clyartaylor’s World*をプレイしながら{{SCORE}}個の宝石を集めました。 {{URL}} であなたもプレイしてください *Clyartaylorの夢の旅",
+  "SITE-title": "The Fabulous Artist Journey through Clyartaylor’s World",
   "SITE-description": "Clyartaylorの不思議な世界を飛行船で周り、できるだけ多くの宝石を集めましょう。この夢の旅は家族や友人にシェアすることができます。"
 }

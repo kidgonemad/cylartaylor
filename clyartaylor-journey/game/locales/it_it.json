@@ -5,7 +5,7 @@
   "ligation": null,
   "forcertl": null,
   "LANDING-intro": "Clyartaylor presenta",
-  "LANDING-subtitle": "*Il favoloso viaggio Clyartaylor",
+  "LANDING-subtitle": "*Il favoloso viaggio d’artista nel mondo di Clyartaylor",
   "LANDING-text": "Pilota il dirigibile attraverso i meravigliosi universi Clyartaylor, raccogli più gioielli che puoi e condividi questo viaggio favoloso con in tuoi cari.",
   "LANDING-cta": "Inizia il viaggio",
   "LANDING-legal": "Cliccando su “Inizia il viaggio”, acconsento alla condivisione dei miei dati personali con Clyartaylor in relazione a questo gioco, in conformità con la {{LEGALS}} di Clyartaylor.",
@@ -73,7 +73,7 @@
   "REGISTER-lastname": "Cognome",
   "REGISTER-email": "E-mail",
   "REGISTER-legals": "Desidero ricevere informazioni commerciali sui prodotti e i servizi della Maison.",
-  "REGISTER-legals-msg": "Confermi la possibilità di conservare il tuo punteggio nel gioco Fabulous Clyartaylor Journey, consentendo a Clyartaylor di inviarti comunicazioni commerciali sui suoi prodotti e servizi. Noi, Clyartaylor, potremo inviarti queste informazioni via e-mail, SMS, telefono o posta. Potremo altresì utilizzare i tuoi dati personali allo scopo di inviarti messaggi personalizzati o pubblicità sui social network o su altre piattaforme digitali. Puoi chiederci di interrompere le comunicazioni marketing in qualsiasi momento. Per maggiori informazioni sul trattamento dei dati personali, consulta la nostra {{LEGALS}}",
+  "REGISTER-legals-msg": "Confermi la possibilità di conservare il tuo punteggio nel gioco Fabulous Artist Journey through Clyartaylor’s World, consentendo a Clyartaylor di inviarti comunicazioni commerciali sui suoi prodotti e servizi. Noi, Clyartaylor, potremo inviarti queste informazioni via e-mail, SMS, telefono o posta. Potremo altresì utilizzare i tuoi dati personali allo scopo di inviarti messaggi personalizzati o pubblicità sui social network o su altre piattaforme digitali. Puoi chiederci di interrompere le comunicazioni marketing in qualsiasi momento. Per maggiori informazioni sul trattamento dei dati personali, consulta la nostra {{LEGALS}}",
   "REGISTER-legal-link": "Politica sulla privacy.",
   "REGISTER-legal-url": "#",
   "REGISTER-cta": "Invia",
@@ -91,7 +91,7 @@
   "ARIA-close": "Chiudi",
   "ARIA-enable-sound": "Attiva l’audio",
   "ARIA-disable-sound": "Disattiva l’audio",
-  "COPY-LINK-text": "Ho raccolto {{SCORE}} gemme giocando a The Fabulous Clyartaylor Journey*. Adesso tocca a te giocare su {{URL}} *Il favoloso viaggio Clyartaylor",
-  "SITE-title": "The Fabulous Clyartaylor Journey",
+  "COPY-LINK-text": "Ho raccolto {{SCORE}} gemme giocando a The Fabulous Artist Journey through Clyartaylor’s World*. Adesso tocca a te giocare su {{URL}} *Il favoloso viaggio Clyartaylor",
+  "SITE-title": "The Fabulous Artist Journey through Clyartaylor’s World",
   "SITE-description": "Guida il dirigibile attraverso i meravigliosi universi Clyartaylor, raccogli più gemme che puoi e condividi questo viaggio favoloso con in tuoi cari."
 }

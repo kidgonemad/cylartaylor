@@ -73,7 +73,7 @@
   "REGISTER-lastname": "Last Name",
   "REGISTER-email": "E-mail",
   "REGISTER-legals": "I would like to receive marketing information about the Maison’s products or services.",
-  "REGISTER-legals-msg": "You agree you are able to retain your score to this game, the Fabulous Clyartaylor Journey, in exchange to allow Clyartaylor to send you marketing information about its products and services. We, Clyartaylor, may send you this information using e-mail, text, telephone or post. We may also use your information to deliver personalised messages or advertising on social media or other digital platforms. You can ask us to stop marketing at any time. For further information about how we use your personal information, please see our {{LEGALS}}",
+  "REGISTER-legals-msg": "You agree you are able to retain your score to this game, the Fabulous Artist Journey through Clyartaylor’s World, in exchange to allow Clyartaylor to send you marketing information about its products and services. We, Clyartaylor, may send you this information using e-mail, text, telephone or post. We may also use your information to deliver personalised messages or advertising on social media or other digital platforms. You can ask us to stop marketing at any time. For further information about how we use your personal information, please see our {{LEGALS}}",
   "REGISTER-legal-link": "Privacy Policy.",
   "REGISTER-legal-url": "#",
   "REGISTER-cta": "Submit",
@@ -91,7 +91,7 @@
   "ARIA-close": "Close",
   "ARIA-enable-sound": "Unmute",
   "ARIA-disable-sound": "Mute",
-  "COPY-LINK-text": "I collected {{SCORE}} gems on The Fabulous Clyartaylor Journey. Now it's your turn to play at {{URL}}",
-  "SITE-title": "The Fabulous Clyartaylor Journey",
+  "COPY-LINK-text": "I collected {{SCORE}} gems on The Fabulous Artist Journey through Clyartaylor’s World. Now it's your turn to play at {{URL}}",
+  "SITE-title": "The Fabulous Artist Journey through Clyartaylor’s World",
   "SITE-description": "Pilot your airship through the wonderful worlds of Clyartaylor, collect as many gems as possible and share this fabulous journey with your loved ones."
 }

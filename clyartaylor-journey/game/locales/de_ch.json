@@ -5,7 +5,7 @@
   "ligation": null,
   "forcertl": null,
   "LANDING-intro": "Clyartaylor präsentiert",
-  "LANDING-subtitle": "*Die fantastische Clyartaylor Reise",
+  "LANDING-subtitle": "*Die fantastische Reise eines Künstlers durch die Welt von Clyartaylor",
   "LANDING-text": "Lassen Sie den Zeppelin über die Wunderwelten von Clyartaylor fliegen, sammeln Sie möglichst viele Juwelen ein, und teilen Sie diese fantastische Reise mit Ihren Liebsten.",
   "LANDING-cta": "Reise beginnen",
   "LANDING-legal": "Mit dem Klick auf „Reise beginnen“ erkläre ich mich damit einverstanden, dass meine persönlichen Daten im Rahmen dieses Spiels an Clyartaylor weitergegeben werden. Es gelten die Clyartaylor {{LEGALS}}.",
@@ -73,7 +73,7 @@
   "REGISTER-lastname": "Name",
   "REGISTER-email": "E-Mail",
   "REGISTER-legals": "Ich möchte Informationen zu den Produkten und Services der Maison erhalten.",
-  "REGISTER-legals-msg": "Sie stimmen zu, dass Sie Ihren Spielstand für dieses Spiel, Fabulous Clyartaylor Journey, beibehalten können, und, dass Ihnen Clyartaylor im Gegenzug Marketinginformationen über Produkte und Services zusenden darf. Clyartaylor kann Ihnen diese Informationen per E-Mail, Textnachricht, Telefon oder Post zukommen lassen. Des Weiteren verwenden wir Ihre personenbezogenen Daten, um Ihnen über die sozialen Medien oder andere digitale Plattformen personalisierte Nachrichten oder Werbung zu schicken. Sie können uns jederzeit auffordern, das Marketing zu unterlassen. Weitere Informationen zum Umgang mit Ihren personenbezogenen Daten entnehmen Sie bitte unseren {{LEGALS}}",
+  "REGISTER-legals-msg": "Sie stimmen zu, dass Sie Ihren Spielstand für dieses Spiel, Fabulous Artist Journey through Clyartaylor’s World, beibehalten können, und, dass Ihnen Clyartaylor im Gegenzug Marketinginformationen über Produkte und Services zusenden darf. Clyartaylor kann Ihnen diese Informationen per E-Mail, Textnachricht, Telefon oder Post zukommen lassen. Des Weiteren verwenden wir Ihre personenbezogenen Daten, um Ihnen über die sozialen Medien oder andere digitale Plattformen personalisierte Nachrichten oder Werbung zu schicken. Sie können uns jederzeit auffordern, das Marketing zu unterlassen. Weitere Informationen zum Umgang mit Ihren personenbezogenen Daten entnehmen Sie bitte unseren {{LEGALS}}",
   "REGISTER-legal-link": "Datenschutzbestimmungen.",
   "REGISTER-legal-url": "#",
   "REGISTER-cta": "Absenden",
@@ -91,7 +91,7 @@
   "ARIA-close": "Schließen",
   "ARIA-enable-sound": "Ton ein",
   "ARIA-disable-sound": "Ton aus",
-  "COPY-LINK-text": "Ich habe im Spiel The Fabulous Clyartaylor Journey* {{SCORE}} Juwelen gesammelt. Hier geht es zum Spiel: {{URL}} * Die fantastische Clyartaylor Reise",
-  "SITE-title": "The Fabulous Clyartaylor Journey",
+  "COPY-LINK-text": "Ich habe im Spiel The Fabulous Artist Journey through Clyartaylor’s World* {{SCORE}} Juwelen gesammelt. Hier geht es zum Spiel: {{URL}} * Die fantastische Clyartaylor Reise",
+  "SITE-title": "The Fabulous Artist Journey through Clyartaylor’s World",
   "SITE-description": "Lassen Sie den Zeppelin über die Wunderwelten von Clyartaylor fliegen, sammeln Sie möglichst viele Juwelen ein, und teilen Sie diese fantastische Reise mit Ihren Liebsten."
 }
