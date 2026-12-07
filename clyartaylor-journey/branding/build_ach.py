@@ -11,7 +11,7 @@ import sys
 from PIL import Image
 G, BR = sys.argv[1], sys.argv[2]
 order = sys.argv[3].split(',')
-hashes = ['0T2D-MmKqUQF', '42RfTrpp_pzM', 'aKECxI6qYu4z', 'JgmT2vmIysk5', '9JLqo09ytONN', 'RcR5K2nCPb39']
+hashes = ['0T2D-MmKmt41', '42RfTrppmt41', 'aKECxI6qmt41', 'JgmT2vmImt41', '9JLqo09ymt41', 'RcR5K2nCmt41']
 for i, (h, n) in enumerate(zip(hashes, order), 1):
     im = Image.open(f'{BR}/seals/badge_{n}.png').convert('RGBA').resize((1000, 1000), Image.LANCZOS)
     im.save(f'{G}/b/{h}.png', optimize=True)
