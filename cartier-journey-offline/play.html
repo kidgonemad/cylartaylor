@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Fabulous Cartier Journey (offline)</title>
+<link rel="stylesheet" href="/game/experience.css">
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#mm-experience-wrapper{position:fixed;inset:0}</style>
+<script>
+  // Same config the Cartier page uses, but every asset resolves to the local /game/ folder.
+  var lang = new URLSearchParams(location.search).get('lang') || 'en_ca';
+  window.MM_EXPERIENCE_CONFIG = { lang: lang, assetsPath: "/game/" };
+</script>
+</head>
+<body>
+<section id="mm-experience-wrapper" class="xp-wrapper"></section>
+<script type="module" crossorigin src="/game/experience.js"></script>
+</body>
+</html>
