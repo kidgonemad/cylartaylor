@@ -105,6 +105,7 @@ const ITEMS = [
   { src: "desk/capitol.webp", w: 160, x: .27, y: .12, r: -5, px: 0.2, py: 0.73 },
   { src: "desk/acoustic-guitar.webp", w: 150, x: .84, y: .56, r: -16, strum: true, px: 0.86, py: 0.82 },
   { src: "desk/notebook.webp", w: 180, x: .22, y: .87, r: -8, phone: false },
+  { src: "desk/laptop.webp", w: 230, x: .05, y: .97, r: 12, phone: false },
   { src: "desk/pen.webp", w: 26, x: .12, y: .14, r: 24, phone: false },
   { src: "desk/marker.webp", w: 46, x: .07, y: .68, r: -18, phone: false },
   { src: "desk/tape.webp", w: 80, x: .25, y: .47, r: 0, phone: false },
@@ -118,6 +119,8 @@ const ITEMS = [
   { src: "desk/montana-seal.webp", w: 150, x: 0.5, y: 0.13, r: -6, px: 0.42, py: 0.15 },
   { src: "desk/kings-hill-cap.webp", w: 130, x: .94, y: .14, r: 8, px: 0.66, py: 0.13 },
   { src: "desk/bitterroot.webp", w: 150, x: .2, y: .67, r: -10, phone: false },
+  { src: "desk/f1card.webp", w: 120, x: .985, y: .47, r: -10, phone: false },
+  { src: "desk/paper.webp", w: 125, x: .745, y: .64, r: 8, phone: false },
   { src: "desk/film.webp", w: 210, x: 0.31, y: 0.69, r: -10, phone: false },
 ];
 const desk = $("#desk");
