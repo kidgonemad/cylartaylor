@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cylar Taylor · Desk</title>
+<meta name="description" content="Cylar Taylor makes music. Songs, links and a messy desk to throw things around on.">
+<link rel="icon" href="../favicon.ico">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preload" href="assets/fonts/UglyDave.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="noise" aria-hidden="true"></div>
+
+<div class="loader" id="loader" aria-hidden="true">
+  <div class="flower"></div>
+  <img class="bubble" src="assets/ink/bubble.webp" alt="">
+</div>
+
+<header class="top">
+  <button class="logo" data-open="home" aria-label="Cylar Taylor, back to the desk">cylar</button>
+  <nav class="pills" id="pills" aria-label="Sections">
+    <button class="pill back" data-open="home" hidden><img src="assets/ink/back.png" alt="">Back</button>
+    <button class="pill" data-open="music"><img src="assets/ink/star.webp" alt="">Music</button>
+    <button class="pill" data-open="explore"><img src="assets/ink/asterisk.webp" alt="">Explore</button>
+    <button class="pill" data-open="store"><img src="assets/ink/sheet.webp" alt="">Store</button>
+    <button class="pill" data-open="about"><img src="assets/ink/eyes-out.webp" alt="">About</button>
+    <button class="pill" data-open="contact"><img src="assets/ink/heart.webp" alt="">Contact</button>
+  </nav>
+  <button class="pill menu" id="menuBtn" aria-expanded="false" aria-controls="pills"><img src="assets/ink/asterisk.webp" alt="">Menu</button>
+</header>
+
+<main id="desk" class="desk" aria-label="Desk: drag and throw things around">
+  <p class="hello">Hey my name is Cylar Taylor and I <span class="ink" aria-hidden="true"><span>make</span><span>make</span></span><span class="sr">make</span> music :)</p>
+  <p class="hint">drag &amp; throw stuff · tap the sticky notes to play a song</p>
+</main>
+
+<!-- panels -->
+<section class="panel" id="music" aria-label="Music" hidden>
+  <div class="wrap">
+    <h2 class="hand">Songs</h2>
+    <ol class="songs" id="songs"></ol>
+    <h3 class="hand small">Listen on</h3>
+    <div class="platforms" id="platforms"></div>
+  </div>
+</section>
+
+<section class="panel" id="explore" aria-label="Explore" hidden>
+  <div class="wrap">
+    <h2 class="hand">Explore</h2>
+    <ol class="steps">
+      <li><a href="../clyartaylor-journey/"><span class="n">1</span><span class="t hand">The Journey</span><span class="d">A little game through Clyartaylor's world. Walk around, find the songs.</span></a></li>
+      <li><a href="../montana/"><span class="n">2</span><span class="t hand">Montana Ride</span><span class="d">Hop in the van and ride through Big Sky country. Links at the trail end.</span></a></li>
+      <li><button data-open="music"><span class="n">3</span><span class="t hand">The Songs</span><span class="d">Blue Mountain, Somebody's Knockin and Must We. Play them right here.</span></button></li>
+      <li><button data-open="store"><span class="n">4</span><span class="t hand">The Store</span><span class="d">Coming soon btw.</span></button></li>
+    </ol>
+  </div>
+</section>
+
+<section class="panel" id="store" aria-label="Store" hidden>
+  <div class="wrap store">
+    <div class="frame"><img src="assets/desk/store-soon.webp" alt="Sticky note: STORE coming soon!!"><img class="van" src="assets/desk/van.webp" alt=""></div>
+    <div class="side">
+      <h2 class="hand">Store: coming soon</h2>
+      <p>Merch and more is on the way. Follow along so you don't miss it.</p>
+      <a class="btn dark" href="https://www.instagram.com/cylartaylor/" target="_blank" rel="noopener">Follow on Instagram</a>
+      <div class="faq">
+        <details open><summary class="hand">When?</summary><p>Soon btw.</p></details>
+        <details><summary class="hand">Where?</summary><p>Right here on this desk.</p></details>
+        <details><summary class="hand">Until then?</summary><p>Stream the songs, it helps a lot :)</p></details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="panel dim" id="about" aria-label="About" hidden>
+  <div class="phone">
+    <img class="screen" src="assets/phone/layer-2.webp" alt="">
+    <div class="app notes">
+      <div class="bar"><span>9:41</span><span>Notes</span></div>
+      <p class="date" id="noteDate"></p>
+      <p><b>Name:</b> Cylar Taylor</p>
+      <p><b>Job:</b> making music</p>
+      <p><b>Now playing:</b> <span id="aboutSong">Blue Mountain</span></p>
+      <p><b>New music:</b> soon btw</p>
+      <p><b>Find me:</b> <a href="https://www.instagram.com/cylartaylor/" target="_blank" rel="noopener">@cylartaylor</a></p>
+    </div>
+    <img class="body" src="assets/phone/layer-1.webp" alt="">
+  </div>
+</section>
+
+<section class="panel dim" id="contact" aria-label="Contact" hidden>
+  <div class="phone">
+    <img class="screen" src="assets/phone/layer-2.webp" alt="">
+    <form class="app mail" id="mail">
+      <div class="bar"><span class="blue" data-open="home">Cancel</span><b>New Message</b><button class="blue" type="submit">Send</button></div>
+      <label>To: <span>@cylartaylor</span></label>
+      <label>Via: <span>Instagram DM</span></label>
+      <textarea id="msg" rows="6" placeholder="Say hi :)"></textarea>
+      <p class="note">Send opens Instagram with your message copied, just paste it.</p>
+    </form>
+    <img class="body" src="assets/phone/layer-1.webp" alt="">
+  </div>
+</section>
+
+<div class="player" id="player">
+  <button id="playBtn" aria-label="Play music"></button>
+  <span class="title" id="songTitle">Blue Mountain</span>
+  <button id="nextBtn" aria-label="Next song"></button>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
