@@ -1,0 +1,18 @@
+.links {
+  position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 20;
+  display: flex; gap: 6px; padding: 7px 10px; border-radius: 999px;
+  background: #fbf6ec; border: 2.5px solid #4a4443; box-shadow: 3px 4px 0 rgba(40, 52, 88, .22);
+  a { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: #4a4443; transition: transform .15s, background .15s; }
+  a:hover { transform: translateY(-3px) rotate(-6px); background: #ffe27a; }
+  svg { width: 20px; height: 20px; }
+}
+.player {
+  position: fixed; right: 14px; top: 14px; z-index: 20; display: flex; align-items: center; gap: 8px;
+  padding: 6px 12px 6px 6px; border-radius: 999px; background: #fbf6ec; border: 2.5px solid #4a4443;
+  box-shadow: 3px 4px 0 rgba(40, 52, 88, .22); font: 600 14px "Plus Jakarta Sans", sans-serif; color: #4a4443;
+  button { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #4a4443; background: #ffe27a; color: #4a4443; cursor: pointer; font-size: 12px; }
+  .title { max-width: 40vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 520px) {
+  .links { gap: 2px; padding: 5px 6px; a { width: 30px; height: 30px; } svg { width: 17px; height: 17px; } }
+}

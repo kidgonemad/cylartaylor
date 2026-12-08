@@ -30,37 +30,80 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-// ---------------- paper textures ----------------
+// ---------------- notebook paper ----------------
+// lined notebook paper: pale blue lines, used on the wall and on every coloured sheet
+const LINE_GAP = 22;
+function linedCanvas(size = 256, base = '#ffffff', line = 'rgba(110,150,215,.55)') {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const g = c.getContext('2d');
+  g.fillStyle = base; g.fillRect(0, 0, size, size);
+  g.fillStyle = line;
+  for (let y = LINE_GAP / 2; y < size; y += LINE_GAP) g.fillRect(0, y, size, 1.6);
+  return c;
+}
+const LINED = linedCanvas();
+function linedTexture(repeatX, repeatY) {
+  const t = new THREE.CanvasTexture(LINED);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeatX, repeatY);
+  t.anisotropy = 4;
+  return t;
+}
+
+// ---------------- paper cut-out textures ----------------
 let loaded = 0, total = 0;
 const onProgress = () => { $('#fill').style.width = (loaded / total * 100).toFixed(0) + '%'; };
-function paper(svgStr, { border = 7, scale = 1 } = {}) {
+// draws a doodle onto a canvas, adds a thin white paper edge, lets the notebook lines show through,
+// and makes a soft blurred shadow version of the same shape
+function paper(svgStr, { border = 6, scale = 1, ink = 5, wobble = 4, doodle = true, lines = true, shadow = true } = {}) {
   total++;
   return new Promise(res => {
     const im = new Image();
     im.onload = () => {
       const w = Math.ceil(im.width * scale), h = Math.ceil(im.height * scale);
+      const pad = border + 4;
       const c = document.createElement('canvas');
-      c.width = w + border * 2; c.height = h + border * 2;
+      c.width = w + pad * 2; c.height = h + pad * 2;
       const g = c.getContext('2d');
       if (border) {
-        // white paper edge: stamp the shape around a circle, then paint it white
         for (let a = 0; a < 16; a++) {
           const t = a / 16 * Math.PI * 2;
-          g.drawImage(im, border + Math.cos(t) * border, border + Math.sin(t) * border, w, h);
+          g.drawImage(im, pad + Math.cos(t) * border, pad + Math.sin(t) * border, w, h);
         }
         g.globalCompositeOperation = 'source-in';
-        g.fillStyle = '#fbf6ec'; g.fillRect(0, 0, c.width, c.height);
+        g.fillStyle = '#fffdf8'; g.fillRect(0, 0, c.width, c.height);
         g.globalCompositeOperation = 'source-over';
       }
-      g.drawImage(im, border, border, w, h);
+      g.drawImage(im, pad, pad, w, h);
+      if (lines) {
+        // notebook lines printed over the coloured paper
+        g.globalCompositeOperation = 'source-atop';
+        g.fillStyle = 'rgba(90,130,200,.16)';
+        for (let y = LINE_GAP / 2; y < c.height; y += LINE_GAP) g.fillRect(0, y, c.width, 1.6);
+        g.globalCompositeOperation = 'source-over';
+      }
       const tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 4;
       tex.userData = { w: c.width, h: c.height, art: w };
+      if (shadow) {
+        // blurred dark copy of the shape (shadowBlur works in every browser, unlike canvas filters)
+        const blur = Math.max(8, Math.min(28, w * .04));
+        const sc = document.createElement('canvas');
+        sc.width = c.width + blur * 4; sc.height = c.height + blur * 4;
+        const sg = sc.getContext('2d');
+        sg.shadowColor = 'rgba(40,30,60,1)'; sg.shadowBlur = blur;
+        sg.shadowOffsetX = 10000;
+        sg.drawImage(c, blur * 2 - 10000, blur * 2);
+        const st = new THREE.CanvasTexture(sc);
+        st.userData = { w: sc.width, h: sc.height };
+        tex.userData.shadow = st;
+      }
       loaded++; onProgress();
       res(tex);
     };
-    im.src = A.toDataURL(svgStr);
+    im.src = A.toDataURL(doodle ? A.doodle(svgStr, ink, wobble) : svgStr);
   });
 }
 
@@ -74,10 +117,11 @@ function cutout(tex, width, { shadow = true, opacity = 1 } = {}) {
   m.scale.set(w, h, 1);
   m.position.y = h / 2;
   g.add(m);
-  if (shadow) {
-    const s = new THREE.Mesh(PLANE, new THREE.MeshBasicMaterial({ map: tex, color: 0x1a0f2a, transparent: true, opacity: .22, depthWrite: false }));
-    s.scale.set(w, h, 1);
-    s.position.set(w * .02, h / 2 - h * .02, -.02);
+  if (shadow && tex.userData.shadow) {
+    const st = tex.userData.shadow;
+    const s = new THREE.Mesh(PLANE, new THREE.MeshBasicMaterial({ map: st, transparent: true, opacity: .3, depthWrite: false }));
+    s.scale.set(st.userData.w * k, st.userData.h * k, 1);
+    s.position.set(w * .06 + .08, h / 2 - h * .04 - .05, -.05);
     g.add(s);
   }
   g.userData = { w, h, mesh: m };
@@ -85,7 +129,7 @@ function cutout(tex, width, { shadow = true, opacity = 1 } = {}) {
 }
 
 // the wooden stick each cut-out is held up by
-const STICK_MAT = new THREE.MeshBasicMaterial({ color: 0x9a7350 });
+const STICK_MAT = new THREE.MeshBasicMaterial({ color: 0xc89a66 });
 function onStick(obj, len = 6) {
   const g = new THREE.Group();
   const s = new THREE.Mesh(PLANE, STICK_MAT);
@@ -95,34 +139,22 @@ function onStick(obj, len = 6) {
   return g;
 }
 
-// a solid block of colour (used to fill under each paper layer)
-const block = (color, w, h) => { const m = new THREE.Mesh(PLANE, new THREE.MeshBasicMaterial({ color })); m.scale.set(w, h, 1); return m; };
+// a block of coloured notebook paper (used under each layer and for the road)
+const block = (color, w, h) => {
+  const m = new THREE.Mesh(PLANE, new THREE.MeshBasicMaterial({ color, map: linedTexture(w / 6, h / 1.8) }));
+  m.scale.set(w, h, 1);
+  return m;
+};
 
-// ---------------- sky that follows the camera ----------------
-const skyCanvas = document.createElement('canvas'); skyCanvas.width = 4; skyCanvas.height = 256;
-const skyTex = new THREE.CanvasTexture(skyCanvas); skyTex.colorSpace = THREE.SRGBColorSpace;
-const sky = new THREE.Mesh(PLANE, new THREE.MeshBasicMaterial({ map: skyTex, depthWrite: false }));
-sky.renderOrder = -10;
-scene.add(sky);
-// golden morning -> bright afternoon -> pink sunset -> purple dusk -> back to morning
-const SKIES = [
-  ['#4a6fb0', '#e9a0a0', '#ffd08a', '#ffe7b0'],
-  ['#3d79c9', '#7fb3e6', '#bfe0f2', '#f3ead0'],
-  ['#2a2c6b', '#a8467a', '#f2805a', '#ffd27a'],
-  ['#1d1b4f', '#5a3a86', '#c25a7a', '#f2a06a'],
-];
-const lerpHex = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t).getStyle();
-let lastSkyKey = '';
+// ---------------- the notebook wall behind everything ----------------
+// it picks up a soft wash of colour as the day goes from morning to sunset and dusk
+const WALL_TINTS = ['#fff6e6', '#f6f9ff', '#ffe9da', '#ece4ff'];
+const wallMats = [];
+const lerpHex = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t);
 function paintSky(p) {
-  const f = ((p % 1) + 1) % 1 * SKIES.length, i = Math.floor(f), t = f - i;
-  const a = SKIES[i], b = SKIES[(i + 1) % SKIES.length];
-  const key = (f * 50 | 0);
-  if (key === lastSkyKey) return;
-  lastSkyKey = key;
-  const g = skyCanvas.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
-  [0, .45, .8, 1].forEach((o, k) => gr.addColorStop(o, lerpHex(a[k], b[k], t)));
-  g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
-  skyTex.needsUpdate = true;
+  const f = ((p % 1) + 1) % 1 * WALL_TINTS.length, i = Math.floor(f), t = f - i;
+  const col = lerpHex(WALL_TINTS[i], WALL_TINTS[(i + 1) % WALL_TINTS.length], t);
+  for (const m of wallMats) m.color.copy(col);
 }
 
 // ---------------- build the world ----------------
@@ -132,25 +164,25 @@ let sunGroup, rays, sunMesh, van, wheels = [];
 async function build() {
   const T = {};
   const jobs = {
-    sun: paper(A.sunSVG(), { border: 0 }), rays: paper(A.raysSVG(), { border: 0 }),
-    farPeaks: paper(A.peaksSVG(2000, 600, 3), { border: 0 }),
-    midPeaks: paper(A.peaksSVG(2000, 500, 11, A.PAL.midRidge, A.PAL.midShade, true), { border: 6 }),
-    hills: paper(A.hillsSVG(2000, 400, 7), { border: 6 }),
-    hills2: paper(A.hillsSVG(2000, 300, 19, '#4f7a52', '#5f8a5f'), { border: 6 }),
+    sun: paper(A.sunFaceSVG(), { border: 8, ink: 6 }), rays: paper(A.raysSVG(), { border: 0, doodle: false, lines: false, shadow: false }),
+    farPeaks: paper(A.peaksSVG(2000, 600, 3), { border: 6, ink: 13, wobble: 7 }),
+    midPeaks: paper(A.peaksSVG(2000, 500, 11, A.PAL.midRidge, A.PAL.midShade, true), { border: 6, ink: 13, wobble: 7 }),
+    hills: paper(A.hillsSVG(2000, 400, 7), { border: 6, ink: 11, wobble: 7 }),
+    hills2: paper(A.hillsSVG(2000, 300, 19, '#4f7a52', '#5f8a5f'), { border: 6, ink: 11, wobble: 7 }),
     pine1: paper(A.pineSVG(1)), pine2: paper(A.pineSVG(5)), pine3: paper(A.pineSVG(9)),
     aspen1: paper(A.aspenSVG(2)), aspen2: paper(A.aspenSVG(6)),
     bison: paper(A.bisonSVG()), elk: paper(A.elkSVG()), barn: paper(A.barnSVG()), cabin: paper(A.cabinSVG()),
-    cloud1: paper(A.cloudSVG(1), { border: 5 }), cloud2: paper(A.cloudSVG(4), { border: 5 }),
-    wheat: paper(A.wheatSVG(), { border: 5 }), river: paper(A.riverSVG(1200, 160, true), { border: 6 }), shimmer: paper(A.shimmerSVG(1200, 160, 9, 200), { border: 0 }),
-    bird0: paper(A.birdSVG(0), { border: 3 }), bird1: paper(A.birdSVG(1), { border: 3 }),
-    van: paper(A.vanSVG(false), { border: 8 }), wheel: paper(A.vanWheel(), { border: 3 }),
+    cloud1: paper(A.cloudSVG(1, true)), cloud2: paper(A.cloudSVG(4, true)),
+    wheat: paper(A.wheatSVG(), { border: 5, doodle: false }), river: paper(A.riverSVG(1200, 160, true), { border: 6, ink: 6 }), shimmer: paper(A.shimmerSVG(1200, 160, 9, 200), { border: 0, doodle: false, lines: false, shadow: false }),
+    bird0: paper(A.birdSVG(0), { border: 3, ink: 2, wobble: 1, shadow: false }), bird1: paper(A.birdSVG(1), { border: 3, ink: 2, wobble: 1, shadow: false }),
+    van: paper(A.vanSVG(false), { border: 7, ink: 4, wobble: 3 }), train: paper(A.trainSVG(5), { border: 6, ink: 6, wobble: 3 }), wheel: paper(A.vanWheel(), { border: 3, ink: 3, wobble: 1, shadow: false }),
   };
   await Promise.all(Object.entries(jobs).map(async ([k, p]) => { T[k] = await p; }));
 
-  // sun + slowly turning rays, kept with the camera like the sky
+  // sun + slowly turning glow, kept with the camera
   sunGroup = new THREE.Group();
-  rays = cutout(T.rays, 30, { shadow: false, opacity: .85 }); rays.children[0].position.y = 0;
-  sunMesh = cutout(T.sun, 18, { shadow: false }); sunMesh.children[0].position.y = 0;
+  rays = cutout(T.rays, 30, { shadow: false, opacity: .6 }); rays.children[0].position.y = 0;
+  sunMesh = cutout(T.sun, 9); sunMesh.children.forEach(ch => ch.position.y -= sunMesh.userData.h / 2);
   sunGroup.add(rays, sunMesh);
   sunGroup.renderOrder = -9;
   scene.add(sunGroup);
@@ -158,6 +190,12 @@ async function build() {
   const R = A.rng(42);
   for (const off of COPIES) {
     const W = new THREE.Group(); W.position.x = off; scene.add(W);
+
+    // notebook wall with red margin lines
+    const wallMat = new THREE.MeshBasicMaterial({ color: '#fff6e6', map: linedTexture(L / 9, 70 / 9) });
+    wallMats.push(wallMat);
+    const wall = new THREE.Mesh(PLANE, wallMat); wall.scale.set(L + .3, 70, 1); wall.position.set(L / 2, 22, -95); W.add(wall);
+    for (let mx = 6; mx < L; mx += 26) { const ml = new THREE.Mesh(PLANE, new THREE.MeshBasicMaterial({ color: '#e98a8a' })); ml.scale.set(.18, 70, 1); ml.position.set(mx, 22, -94.9); W.add(ml); }
 
     // long ridge strips at three depths, each with a solid fill underneath
     const strip = (tex, z, height, baseY, fill, tiles) => {
@@ -178,6 +216,12 @@ async function build() {
     const road = block('#d6ad78', L + .2, .7); road.position.set(L / 2, -.42, -1.5); W.add(road);
     const edge = block('#b98d5a', L + .2, .08); edge.position.set(L / 2, -.07, -1.49); W.add(edge);
     strip(T.hills2, .6, .9, -1.35, '#3f6b45', 10);
+
+    // railway between the far hills and the meadow, with a freight train rolling along it
+    const rail = block('#6b5446', L + .2, .14); rail.position.set(L / 2, 1.42, -15.2); W.add(rail);
+    const bank = block('#5d7f4e', L + .2, 2.4); bank.position.set(L / 2, .2, -15.3); W.add(bank);
+    const train = cutout(T.train, 13); train.position.set(10, 1.4, -15); W.add(train);
+    drifters.push({ o: train, speed: 2.2, base: 10 });
 
     // clouds drifting high up
     for (let i = 0; i < 6; i++) {
@@ -301,14 +345,12 @@ function frame() {
   camera.position.set(x + mouse.x * .35, lookY + bob - mouse.y * .2, dist);
   camera.lookAt(x, lookY + bob, 0);
 
-  // sky + sun travel with the camera
-  const skyD = 120, sh = (dist + skyD) * TAN * 2.2;
-  sky.position.set(x, lookY, -skyD);
-  sky.scale.set(sh * camera.aspect, sh, 1);
+  // the wall's colour wash follows the time of day; the sun travels with the camera
   paintSky(progress);
   if (sunGroup) {
     const sunArc = Math.sin(progress * Math.PI * 2 - Math.PI / 2) * -1; // high at midday, low at sunset
-    sunGroup.position.set(x + 8, lookY + 2 + sunArc * 6, -100);
+    sunGroup.position.set(x + 7, lookY + 6 + sunArc * 5, -85);
+    sunMesh.rotation.z = Math.sin(t * .8) * .06;
     rays.rotation.z = t * .05;
     const pulse = 1 + Math.sin(t * 1.3) * .05;
     sunMesh.scale.setScalar(pulse);

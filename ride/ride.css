@@ -7,7 +7,7 @@ html,body{height:100%;overflow:hidden;background:#2a2c6b;color:#fff;font-family:
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block}
 
-.logo{position:fixed;z-index:2;top:max(16px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(52vw,300px);filter:invert(1) drop-shadow(0 3px 10px rgba(40,20,60,.45));pointer-events:none}
+.logo{position:fixed;z-index:2;top:max(16px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(52vw,300px);opacity:.88;pointer-events:none}
 
 .links{position:fixed;z-index:2;left:50%;transform:translateX(-50%);bottom:calc(max(18px,env(safe-area-inset-bottom)) + 66px);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:min(94vw,520px)}
 .links a{width:42px;height:42px;border-radius:50%;background:#fbf6ec;color:#2b1f35;display:grid;place-items:center;box-shadow:0 2px 0 #e7dccb,0 8px 18px rgba(40,15,50,.35);transition:transform .15s}
@@ -29,7 +29,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .player.muted .eq i{height:3px;animation:none;opacity:.5}
 @keyframes eq{0%,100%{height:4px}50%{height:16px}}
 
-.intro{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(42,44,107,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);transition:opacity .9s ease}
+.intro{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(255,250,240,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);transition:opacity .9s ease}
 .intro.hide{opacity:0;pointer-events:none}
 .intro-card{background:#fbf6ec;color:#2b1f35;border-radius:18px;padding:26px 26px 22px;width:min(86vw,360px);text-align:center;box-shadow:0 16px 40px rgba(20,10,40,.4);transform:rotate(-1.5deg)}
 .intro-title{font-weight:800;font-size:24px;letter-spacing:-.01em}

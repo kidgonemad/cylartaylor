@@ -1,0 +1,170 @@
+import { asset, DRACO, tex } from "../utils/asset";
+import React, { useRef, useState, useMemo } from "react";
+import { useGLTF } from "@react-three/drei";
+import { useKTX2Texture } from "../utils/ktxLoader";
+import { useScrollCurve } from "../hooks/useScrollCurve";
+import * as THREE from "three";
+import { useCutoutGeometry } from "../utils/cutout";
+import { useFrame } from "@react-three/fiber";
+import {
+  initialPandaPoints,
+  PANDA_SHIFT_X_AMOUNT,
+  pandaCurve,
+} from "../components/curve";
+
+export default function Model({ scrollProgress, cameraScrollCurve, ...props }) {
+  const { nodes, materials } = useGLTF(asset("/models/Panda.glb"), DRACO);
+  // Montana: the panda's stick stays, the panda itself is swapped for the van with the guitar
+  const stick = useKTX2Texture(tex("stick"));
+  const vanMat = useKTX2Texture(tex("van"));
+  const wheelMat = useKTX2Texture(tex("wheel"));
+  const regular = stick, samurai = stick, pirate = stick, desert = stick, zombie = stick;
+  const vanGeo = useCutoutGeometry(1.9, 1.21);
+  const wheelGeo = useCutoutGeometry(0.375, 0.375);
+  const pandaRef = useRef();
+  const wheelRefs = [useRef(), useRef()];
+  const lastX = useRef(null);
+
+  const textureMap = useMemo(
+    () => [
+      { threshold: 0, texture: regular, name: "regular" },
+      { threshold: 0.136, texture: samurai, name: "samurai" },
+      { threshold: 0.306, texture: pirate, name: "pirate" },
+      { threshold: 0.501, texture: desert, name: "desert" },
+      { threshold: 0.603, texture: zombie, name: "zombie" },
+      { threshold: 0.705, texture: regular, name: "regular" },
+    ],
+    [regular, samurai, pirate, desert, zombie]
+  );
+
+  const getCurrentTexture = (progress) => {
+    let currentTexture = textureMap[0];
+
+    for (let i = textureMap.length - 1; i >= 0; i--) {
+      if (progress >= textureMap[i].threshold) {
+        currentTexture = textureMap[i];
+        break;
+      }
+    }
+
+    return currentTexture.texture;
+  };
+
+  const [randomOffset] = useState(() => ({
+    position: new THREE.Vector3(),
+    rotation: new THREE.Euler(),
+    time: 0,
+  }));
+
+  const currentTextureRef = useRef(regular);
+
+  const pandaScrollCurve = useScrollCurve(
+    pandaCurve,
+    initialPandaPoints,
+    PANDA_SHIFT_X_AMOUNT
+  );
+
+  useFrame((state, delta) => {
+    if (pandaRef.current && scrollProgress && cameraScrollCurve) {
+      let currentProgress = scrollProgress.current;
+      if (!cameraScrollCurve.transitionCurveActive.current) {
+        const newTexture = getCurrentTexture(currentProgress);
+        if (newTexture !== currentTextureRef.current) {
+          currentTextureRef.current = newTexture;
+          // (costume swap not needed: the van is the same in every scene)
+        }
+      }
+
+      if (
+        cameraScrollCurve.transitionCurveActive.current !==
+        pandaScrollCurve.transitionCurveActive.current
+      ) {
+        pandaScrollCurve.transitionCurveActive.current =
+          cameraScrollCurve.transitionCurveActive.current;
+
+        if (cameraScrollCurve.transitionCurveActive.current) {
+          pandaScrollCurve.loopCounter.current =
+            cameraScrollCurve.loopCounter.current;
+          pandaScrollCurve.initiateTransitionCurve();
+        } else {
+          const direction =
+            cameraScrollCurve.loopCounter.current >
+            pandaScrollCurve.loopCounter.current
+              ? "forward"
+              : "backward";
+
+          pandaScrollCurve.shiftCurvePoints(direction);
+          pandaScrollCurve.loopCounter.current =
+            cameraScrollCurve.loopCounter.current;
+        }
+      }
+
+      const pandaPoint = pandaScrollCurve.getCurrentPoint(currentProgress);
+
+      randomOffset.time += delta;
+
+      const positionAmplitude = 0.05;
+      const rotationAmplitude = 0.02;
+
+      randomOffset.position.x =
+        Math.sin(randomOffset.time * 1.8 + 0.5) * positionAmplitude * 0.3;
+      randomOffset.position.y =
+        Math.sin(randomOffset.time * 1.8 + 1.2) * positionAmplitude * 0.3 - 0.4;
+      randomOffset.position.z =
+        Math.sin(randomOffset.time * 1.1 + 2.1) * positionAmplitude * 0.2;
+
+      randomOffset.rotation.x =
+        Math.sin(randomOffset.time * 2 + 0.8) * rotationAmplitude * 0.2;
+      randomOffset.rotation.y =
+        Math.sin(randomOffset.time * 0.9 + 1.5) * rotationAmplitude * 0;
+      randomOffset.rotation.z =
+        Math.sin(randomOffset.time * 0.6 + 2.3) * rotationAmplitude * 0;
+
+      pandaRef.current.position.x = THREE.MathUtils.lerp(
+        pandaRef.current.position.x,
+        pandaPoint.x + randomOffset.position.x,
+        0.1
+      );
+      pandaRef.current.position.y = THREE.MathUtils.lerp(
+        pandaRef.current.position.y,
+        pandaPoint.y + randomOffset.position.y,
+        0.1
+      );
+      pandaRef.current.position.z = THREE.MathUtils.lerp(
+        pandaRef.current.position.z,
+        pandaPoint.z + randomOffset.position.z,
+        0.1
+      );
+
+      pandaRef.current.rotation.x = randomOffset.rotation.x;
+      pandaRef.current.rotation.y = randomOffset.rotation.y;
+      pandaRef.current.rotation.z = randomOffset.rotation.z;
+
+      // roll the wheels with the distance the van travelled
+      const x = pandaRef.current.position.x;
+      if (lastX.current !== null) {
+        const dx = x - lastX.current;
+        if (Math.abs(dx) < 2) wheelRefs.forEach((w) => w.current && (w.current.rotation.z -= dx / 0.165));
+      }
+      lastX.current = x;
+    }
+  });
+
+  return (
+    <group {...props} dispose={null}>
+      <group ref={pandaRef} position={[-20.664, -5.242, -1.466]}>
+        <mesh
+          geometry={nodes.Mr_Panda004.geometry}
+          material={stick}
+          rotation={[Math.PI, 0, Math.PI]}
+        />
+        <mesh material={vanMat} geometry={vanGeo} position={[0, 6.225, 0.03]} />
+        {[-0.468, 0.519].map((x, i) => (
+          <mesh key={i} ref={wheelRefs[i]} material={wheelMat} geometry={wheelGeo} position={[x, 5.845, 0.04]} />
+        ))}
+      </group>
+    </group>
+  );
+}
+
+useGLTF.preload(asset("/models/Panda.glb"), DRACO);

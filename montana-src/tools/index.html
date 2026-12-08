@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><body><script type="module">
+import { run } from './jobs.js';
+import * as P from './painter.js';
+import * as art from './art.js';
+const post = (n, d) => fetch('/out/' + n, { method: 'POST', body: d });
+// separate pieces that get their own mesh: cabin, van, van wheel  (world size -> px at 300px/unit)
+const EXTRAS = { cabin: [art.cabin, 2.9, 2.2, -9.25, 0.5, -2.44], van: [art.van, 1.9, 1.21], wheel: [art.vanWheel, .42, .42] };
+window.EXTRA_PROPS = async () => {
+  const out = [];
+  for (const [n, [fn, w, h, x, y, z]] of Object.entries(EXTRAS)) {
+    const c = document.createElement('canvas'); c.width = Math.round(w * 540); c.height = Math.round(h * 540);
+    const img = await P.svgImage(fn(Math.round(w * 100), Math.round(h * 100)));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    P.paperizeExport(c, 15);
+    await post(n + '.png', c.toDataURL('image/png'));
+    if (x !== undefined) out.push({ off: c, h0: x, h1: x + w, y0: y, y1: y + h, z });
+  }
+  return out;
+};
+window.DONE = run(post).then(r => 'ok ' + r.join(','), e => 'ERR ' + e.stack);
+</script>

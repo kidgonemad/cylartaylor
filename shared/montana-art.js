@@ -41,6 +41,31 @@ export function sunSVG(r = 120) {
     <circle cx="${s / 2}" cy="${s / 2}" r="${r * .82}" fill="${PAL.sun}"/>`, defs);
 }
 
+// doodle sun with petals and a happy face (notebook style)
+export function sunFaceSVG(r = 120) {
+  const s = r * 3, c = s / 2;
+  let petals = '';
+  for (let i = 0; i < 10; i++) {
+    const a = i / 10 * Math.PI * 2;
+    petals += `<ellipse cx="${c + Math.cos(a) * r * 1.12}" cy="${c + Math.sin(a) * r * 1.12}" rx="${r * .3}" ry="${r * .2}" transform="rotate(${a * 180 / Math.PI} ${c + Math.cos(a) * r * 1.12} ${c + Math.sin(a) * r * 1.12})" fill="#f7a35c"/>`;
+  }
+  return svg(s, s, `${petals}<circle cx="${c}" cy="${c}" r="${r}" fill="#ffd66b"/>
+    <ellipse cx="${c - r * .35}" cy="${c - r * .15}" rx="${r * .17}" ry="${r * .2}" fill="#fff"/><ellipse cx="${c + r * .35}" cy="${c - r * .15}" rx="${r * .17}" ry="${r * .2}" fill="#fff"/>
+    <circle cx="${c - r * .3}" cy="${c - r * .1}" r="${r * .08}" fill="#2b2420"/><circle cx="${c + r * .4}" cy="${c - r * .1}" r="${r * .08}" fill="#2b2420"/>
+    <path d="M${c - r * .38},${c + r * .28} Q${c},${c + r * .62} ${c + r * .38},${c + r * .28}" fill="#c4553f"/>
+    <ellipse cx="${c - r * .62}" cy="${c + r * .2}" rx="${r * .14}" ry="${r * .08}" fill="#f58a7a"/><ellipse cx="${c + r * .62}" cy="${c + r * .2}" rx="${r * .14}" ry="${r * .08}" fill="#f58a7a"/>`);
+}
+
+// little smiley face for clouds
+export const cloudFace = (cx = 190, cy = 70) => `<circle cx="${cx - 26}" cy="${cy}" r="6" fill="#2b2420"/><circle cx="${cx + 26}" cy="${cy}" r="6" fill="#2b2420"/><path d="M${cx - 18},${cy + 14} Q${cx},${cy + 30} ${cx + 18},${cy + 14}" fill="none" stroke="#2b2420" stroke-width="5" stroke-linecap="round"/>`;
+
+// Turn any drawing into a marker doodle: ink outline on every filled shape and a slight hand-drawn wobble.
+export function doodle(svgStr, ink = 5, wobble = 4) {
+  const style = `<defs><filter id="wob" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="${wobble}" xChannelSelector="R" yChannelSelector="G"/></filter></defs>`
+    + `<style>path[fill]:not([fill="none"]),circle,ellipse,rect{stroke:#2b2420;stroke-width:${ink}px;stroke-linejoin:round;stroke-linecap:round;paint-order:stroke}</style>`;
+  return svgStr.replace(/(<svg[^>]*>)/, `$1${style}<g filter="url(#wob)">`).replace(/<\/svg>$/, '</g></svg>');
+}
+
 // rays as their own sprite so they can rotate slowly behind the sun
 export function raysSVG(r = 120, n = 14) {
   const s = r * 6, c = s / 2;
@@ -179,14 +204,14 @@ export function cabinSVG() {
     <rect x="50" y="110" width="34" height="30" fill="#ffd77a"/><rect x="160" y="110" width="34" height="30" fill="#ffd77a"/>`);
 }
 
-export function cloudSVG(seed = 1) {
+export function cloudSVG(seed = 1, face = false) {
   const R = rng(seed);
   let body = '';
   for (let i = 0; i < 6; i++) {
     const cx = 60 + i * 45 + R() * 20, cy = 70 - Math.sin(i / 5 * Math.PI) * 30 + R() * 10, r = 30 + R() * 22;
     body += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${PAL.cloud}"/>`;
   }
-  body = `<ellipse cx="190" cy="92" rx="150" ry="22" fill="${PAL.cloudShade}"/>` + body + `<ellipse cx="190" cy="86" rx="140" ry="18" fill="${PAL.cloud}"/>`;
+  body = `<ellipse cx="190" cy="92" rx="150" ry="22" fill="${PAL.cloudShade}"/>` + body + `<ellipse cx="190" cy="86" rx="140" ry="18" fill="${PAL.cloud}"/>` + (face ? cloudFace() : '');
   return svg(370, 120, body);
 }
 
@@ -225,7 +250,7 @@ export function shimmerSVG(w = 1200, h = 160, seed = 9, inset = 0) {
 export function vanSVG(wheels = true) {
   return svg(360, 230, `
     <!-- guitar lying on the rack -->
-    <g transform="translate(70 18) rotate(-4)">
+    <g transform="translate(118 32) scale(.48) rotate(-3)">
       <rect x="0" y="12" width="120" height="9" rx="3" fill="#5a3b2b"/>
       <rect x="-14" y="9" width="20" height="15" rx="3" fill="#3b2a22"/>
       <ellipse cx="150" cy="16" rx="38" ry="20" fill="#d9893c"/>
@@ -234,8 +259,8 @@ export function vanSVG(wheels = true) {
       <path d="M0,14 L210,14 M0,18 L210,18" stroke="#f3e6cf" stroke-width="1.4"/>
     </g>
     <!-- rack -->
-    <rect x="60" y="52" width="170" height="6" rx="3" fill="#3a3a42"/>
-    <rect x="70" y="56" width="6" height="16" fill="#3a3a42"/><rect x="214" y="56" width="6" height="16" fill="#3a3a42"/>
+    <rect x="100" y="52" width="130" height="6" rx="3" fill="#3a3a42"/>
+    <rect x="108" y="56" width="6" height="12" fill="#3a3a42"/><rect x="216" y="56" width="6" height="12" fill="#3a3a42"/>
     <!-- body: two-tone VW bus -->
     <path d="M40,70 Q40,64 50,64 L300,64 Q336,66 340,120 L344,180 Q344,190 334,190 L32,190 Q22,190 22,180 L22,110 Q22,72 40,70Z" fill="#f6efe2"/>
     <path d="M22,140 L344,140 L344,180 Q344,190 334,190 L32,190 Q22,190 22,180Z" fill="#4d9db3"/>
@@ -254,6 +279,33 @@ export function vanSVG(wheels = true) {
     ${wheels ? `<!-- wheels -->
     <g class="wheel" transform="translate(88 192)"><circle r="30" fill="#24242a"/><circle r="15" fill="#d9d9de"/><circle r="5" fill="#8a8a92"/></g>
     <g class="wheel" transform="translate(282 192)"><circle r="30" fill="#24242a"/><circle r="15" fill="#d9d9de"/><circle r="5" fill="#8a8a92"/></g>` : ''}`);
+}
+
+// freight train: diesel locomotive pulling grain hopper cars across the plains
+export function trainSVG(cars = 4) {
+  const carW = 230, locoW = 300, gap = 14, h = 170;
+  const W = locoW + cars * (carW + gap) + 10;
+  let b = `<rect x="0" y="${h - 16}" width="${W}" height="6" fill="#5a4a42"/>`;
+  const wheels = (x0, x1) => [x0 + 28, x0 + 62, x1 - 62, x1 - 28].map(x => `<circle cx="${x}" cy="${h - 22}" r="14" fill="#2b2420"/><circle cx="${x}" cy="${h - 22}" r="5" fill="#9a9aa2"/>`).join('');
+  // hopper cars (behind the engine, to the left)
+  for (let i = 0; i < cars; i++) {
+    const x = i * (carW + gap) + 5;
+    const col = ['#b85c38', '#c9a24a', '#7a8a96', '#b85c38'][i % 4];
+    b += `<path d="M${x},${h - 120} L${x + carW},${h - 120} L${x + carW - 14},${h - 50} L${x + carW - 50},${h - 36} L${x + 50},${h - 36} L${x + 14},${h - 50}Z" fill="${col}"/>`;
+    for (let r = 1; r < 6; r++) b += `<rect x="${x + r * carW / 6 - 3}" y="${h - 118}" width="6" height="66" fill="#00000022"/>`;
+    b += `<rect x="${x - 4}" y="${h - 126}" width="${carW + 8}" height="10" rx="3" fill="#5c5250"/>`;
+    b += `<rect x="${x + 6}" y="${h - 44}" width="${carW - 12}" height="10" fill="#3b3434"/>` + wheels(x, x + carW);
+  }
+  // locomotive at the front (right)
+  const lx = cars * (carW + gap) + 5;
+  b += `<rect x="${lx}" y="${h - 110}" width="${locoW - 70}" height="66" rx="6" fill="#e07a2e"/>`;
+  b += `<path d="M${lx + locoW - 72},${h - 140} L${lx + locoW - 20},${h - 140} Q${lx + locoW},${h - 136} ${lx + locoW},${h - 110} L${lx + locoW},${h - 44} L${lx + locoW - 72},${h - 44}Z" fill="#e07a2e"/>`;
+  b += `<rect x="${lx + locoW - 62}" y="${h - 132}" width="40" height="28" rx="4" fill="#2f4058"/>`;
+  b += `<rect x="${lx}" y="${h - 78}" width="${locoW}" height="12" fill="#2b2420"/>`;
+  b += `<rect x="${lx + 20}" y="${h - 124}" width="30" height="16" fill="#5c5250"/><rect x="${lx + 70}" y="${h - 100}" width="120" height="14" fill="#c9652a"/>`;
+  b += `<circle cx="${lx + locoW - 4}" cy="${h - 96}" r="7" fill="#ffe9a6"/>`;
+  b += `<rect x="${lx + 6}" y="${h - 46}" width="${locoW - 12}" height="12" fill="#3b3434"/>` + wheels(lx, lx + locoW);
+  return svg(W, h, b);
 }
 
 export const vanWheel = () => svg(64, 64, `<circle cx="32" cy="32" r="30" fill="#24242a"/><circle cx="32" cy="32" r="15" fill="#d9d9de"/><rect x="29" y="18" width="6" height="28" fill="#8a8a92"/><rect x="18" y="29" width="28" height="6" fill="#8a8a92"/>`);
