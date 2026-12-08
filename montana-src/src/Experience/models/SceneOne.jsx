@@ -60,6 +60,17 @@ export default function Model(props) {
   const cabin = useKTX2Texture(tex("cabin"));
   const trainRef = useRef();
   const cabinGeo = useCutoutGeometry(2.9, 2.2);
+  // STORE sticky note: its own cut-out, riding on the "about" sheet so it moves with it.
+  // Square in scene space: centre (-15.81, 3.65), 1.25 wide, tilted a little counter-clockwise, just in front of the wall.
+  const storeNote = useKTX2Texture(tex("store_note"));
+  const storeGeo = useCutoutGeometry(1.36, 1.36);
+  const storeMatrix = useMemo(() => {
+    const about = new THREE.Matrix4().compose(new THREE.Vector3(-15.7, 1.987, aboutOriginalZ),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0.025, 0)), new THREE.Vector3(1, 1, 1));
+    const want = new THREE.Matrix4().compose(new THREE.Vector3(-15.81, 3.65, -2.745),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0.12)), new THREE.Vector3(1, 1, 1));
+    return about.invert().multiply(want);
+  }, []);
 
   useFrame((state) => {
     const t = state.clock.elapsedTime;
@@ -298,7 +309,9 @@ export default function Model(props) {
         rotation={[Math.PI / 2, 0.025, 0]}
         onPointerEnter={() => (aboutHovered.current = true)}
         onPointerLeave={() => (aboutHovered.current = false)}
-      />
+      >
+        <mesh material={storeNote} geometry={storeGeo} matrix={storeMatrix} matrixAutoUpdate={false} />
+      </mesh>
       <mesh
         ref={waterfall}
         geometry={nodes.Waterfall001.geometry}
