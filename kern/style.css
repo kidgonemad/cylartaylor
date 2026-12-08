@@ -38,14 +38,17 @@ img { -webkit-user-drag: none; user-select: none; }
 
 /* ---------- desk ---------- */
 .desk { position: fixed; inset: 0; overflow: hidden; touch-action: none; }
-.hello { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); margin: 0; width: min(90vw, 520px); text-align: center;
-  font-size: 15px; line-height: 1.9; pointer-events: none; z-index: 5000; }
+.card { position: absolute; left: 50%; top: 46%; width: min(540px, 80vw); aspect-ratio: 798 / 584; transform: translate(-50%, -50%) rotate(-2deg);
+  background: url(assets/desk/torn-paper.webp) center / 100% 100% no-repeat; filter: drop-shadow(2px 4px 4px rgba(12, 9, 8, .2));
+  z-index: 4000; pointer-events: none; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 0 8% 14%; }
+.hello { position: relative; margin: 0; text-align: center;
+  font-size: 18px; line-height: 1.9; pointer-events: none; z-index: 5000; }
 .ink { position: relative; display: inline-block; vertical-align: -2px; margin: 0 .15em; }
 .ink span { position: absolute; left: 0; top: 50%; font-family: "UglyDave", cursive; font-size: 32px; line-height: 1; color: #2f2c2b; transform: translateY(-55%) rotate(-3deg); }
 .ink span:first-child { position: relative; display: inline-block; top: auto; transform: translateY(4px) rotate(-3deg); }
 .ink span:last-child { transform: translateY(-52%) rotate(1deg) skewX(-6deg); opacity: 0; }
 .ink.b span:first-child { opacity: 0; } .ink.b span:last-child { opacity: 1; }
-.hint { position: absolute; left: 50%; top: calc(44% + 34px); transform: translateX(-50%); margin: 0; font-size: 12px; color: var(--base-300); white-space: nowrap; pointer-events: none; z-index: 5; }
+.hint { position: relative; margin: 10px 0 0; font-size: 13px; color: var(--base-300); pointer-events: none; text-align: center; }
 .piece { position: absolute; left: 0; top: 0; transform-origin: 50% 50%; will-change: transform; user-select: none; -webkit-user-select: none;
   filter: drop-shadow(2px 3px 2px rgba(12, 9, 8, .22)); transition: filter .2s; }
 .piece.held { filter: drop-shadow(8px 14px 10px rgba(12, 9, 8, .25)); }
@@ -120,8 +123,9 @@ h3.small { font-size: 22px; margin: 44px 0 14px; }
   .pills { display: none; position: absolute; top: 62px; right: 18px; flex-direction: column; align-items: flex-end; }
   .pills.open { display: flex; }
   .logo { font-size: 30px; }
-  .hello { font-size: 13px; top: 40%; width: 84vw; }
-  .hint { top: calc(40% + 44px); font-size: 11px; }
+  .card { top: 41%; }
+  .hello { font-size: 14px; line-height: 1.7; }
+  .hint { font-size: 10.5px; }
   .player { right: 50%; transform: translateX(50%); bottom: 14px; }
   .steps li > * { grid-template-columns: 24px 1fr; } .steps .d { grid-column: 2; }
   .store { grid-template-columns: 1fr; }
