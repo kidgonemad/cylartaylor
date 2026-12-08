@@ -296,7 +296,8 @@ const GUITAR_G = `<g transform="rotate(-3 107 16)"><rect x="0" y="12" width="120
       <ellipse cx="150" cy="16" rx="38" ry="20" fill="#d9893c"/>
       <ellipse cx="190" cy="16" rx="30" ry="17" fill="#d9893c"/>
       <circle cx="162" cy="16" r="8" fill="#3b2a22"/>
-      <path d="M0,14 L210,14 M0,18 L210,18" stroke="#f3e6cf" stroke-width="1.4"/></g>`;
+      <rect x="188" y="10" width="6" height="13" rx="1.5" fill="#3b2a22"/>
+      <path d="M2,14 L191,13.6 M2,15.7 L191,15.5 M2,17.4 L191,17.4 M2,19.1 L191,19.3" stroke="#f3e6cf" stroke-width=".8"/></g>`;
 export function guitarOnly(w, h) {
   return D(w, h, `<g transform="translate(${w / 2 - 107 * (w / 250)} ${h / 2 - 16 * (w / 250)}) scale(${w / 250})">${GUITAR_G}</g>`, 6);
 }

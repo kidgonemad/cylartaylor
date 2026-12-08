@@ -21,10 +21,12 @@ export default function LinksBar() {
       </nav>
       <div className={styles.player}>
         <button onClick={() => music.current && music.current.toggleMute()} aria-label={st.muted || !st.playing ? "Play music" : "Mute music"}>
-          {st.muted || !st.playing ? "▶" : "❚❚"}
+          {st.muted || !st.playing
+            ? <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>
+            : <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><rect x="3.5" y="2.5" width="3" height="11" rx="1"/><rect x="9.5" y="2.5" width="3" height="11" rx="1"/></svg>}
         </button>
         <span className={styles.title}>♪ {st.title}</span>
-        <button onClick={() => music.current && music.current.next()} aria-label="Next song">⏭</button>
+        <button onClick={() => music.current && music.current.next()} aria-label="Next song"><svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M2.5 2.5v11l7-5.5z"/><rect x="10.5" y="2.5" width="3" height="11" rx="1"/></svg></button>
       </div>
     </>
   );

@@ -33,7 +33,7 @@ const IntroScreen = () => {
       <div ref={introRef} className={styles.introScreen}>
         <div className={styles.introScreenContent}>
           <div>
-            <br /> 🎸 scroll/drag up/down to ride through Montana!! 😊
+            <br /> scroll/drag up/down to ride through Montana!!
           </div>
 
           <div className={styles.progressBarContainer}>
