@@ -91,7 +91,9 @@ export function fence(w, h) {
   <rect x="${w * .02}" y="${h * .64}" width="${w * .96}" height="${h * .12}" fill="#b07a50"/>`, 3.5);
 }
 export function stickyNote(w, h, lines, col = '#ffe27a', rot = -3, inset = .06) {
-  const fs = Math.min(w, h) * .2;
+  // shrink the writing so the longest line fits inside the paper (Gaegu bold ~0.55em per letter)
+  const longest = Math.max(1, ...lines.map((l) => l.t.length));
+  const fs = Math.min(Math.min(w, h) * .2, (w * (1 - 2 * inset) * .84) / (longest * .55));
   const t = lines.map((l, i) => `<text class="t" x="${w / 2}" y="${h * .42 + (i - (lines.length - 1) / 2) * fs * 1.05}" font-size="${fs}" font-weight="700" text-anchor="middle" style="fill:${l.c || INK}">${l.t}</text>`).join('');
   return D(w, h, `<g transform="rotate(${rot} ${w / 2} ${h / 2})"><rect x="${w * inset}" y="${h * inset}" width="${w * (1 - 2 * inset)}" height="${h * (1 - 2 * inset)}" fill="${col}"/>${t}
    <path d="M${w * .22},${h * .82} l${w * .1},-${h * .05} M${w * .7},${h * .14} l${w * .08},${h * .04}" stroke="${INK}" stroke-width="3"/></g>`, 4);
