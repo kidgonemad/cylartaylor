@@ -98,7 +98,12 @@ export async function paint(A, key, svg, opts = {}) {
   const img = await svgImage(svg); off.getContext('2d').drawImage(img, 0, 0, ww, hh);
   paperize(off, 0.05 * f.scale * 1.15, opts);
   clear(A, key, f);
-  A.ctx.save(); path(A.ctx, f.poly, 1); A.ctx.clip();
+  A.ctx.save();
+  if (opts.rect) { // paint the whole bounding box (for a piece whose corner lives in a second mesh)
+    const xs = f.poly.map((p) => p[0]), ys = f.poly.map((p) => p[1]);
+    A.ctx.beginPath(); A.ctx.rect(Math.min(...xs) - 1, Math.min(...ys) - 1, Math.max(...xs) - Math.min(...xs) + 2, Math.max(...ys) - Math.min(...ys) + 2);
+  } else path(A.ctx, f.poly, 1);
+  A.ctx.clip();
   // off-canvas pixel -> world (along the quad's own edges; q.o is its top-left corner, e2 points down) -> atlas pixel
   let ex, ey, o;
   if (f.q) { ex = [f.q.e1[0] / ww, f.q.e1[1] / ww]; ey = [f.q.e2[0] / hh, f.q.e2[1] / hh]; o = f.q.o; }

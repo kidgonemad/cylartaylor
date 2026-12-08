@@ -96,7 +96,7 @@ export function stickyNote(w, h, lines, col = '#ffe27a', rot = -3, inset = .06) 
   const fs = Math.min(Math.min(w, h) * .2, (w * (1 - 2 * inset) * .84) / (longest * .55));
   const t = lines.map((l, i) => `<text class="t" x="${w / 2}" y="${h * .42 + (i - (lines.length - 1) / 2) * fs * 1.05}" font-size="${fs}" font-weight="700" text-anchor="middle" style="fill:${l.c || INK}">${l.t}</text>`).join('');
   return D(w, h, `<g transform="rotate(${rot} ${w / 2} ${h / 2})"><rect x="${w * inset}" y="${h * inset}" width="${w * (1 - 2 * inset)}" height="${h * (1 - 2 * inset)}" fill="${col}"/>${t}
-   <path d="M${w * .22},${h * .82} l${w * .1},-${h * .05} M${w * .7},${h * .14} l${w * .08},${h * .04}" stroke="${INK}" stroke-width="3"/></g>`, 4);
+   <path d="M${w * .22},${h * .82} l${w * .1},-${h * .05}${lines.length >= 3 ? '' : ` M${w * .7},${h * .14} l${w * .08},${h * .04}`}" stroke="${INK}" stroke-width="3"/></g>`, 4);
 }
 // handwriting only (no paper behind) – for text written straight on the wall
 export function hand(w, h, lines, size = .18) {

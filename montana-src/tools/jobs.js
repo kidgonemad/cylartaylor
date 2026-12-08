@@ -36,8 +36,9 @@ export async function run(post) {
   await put(nw, 'not_waterfall#13', art.gateBeam);
   // the folded sticky shares its texture with its folded corner, so it stays a plain yellow note
   // one sticky note, not a big one with a small folded one on top
-  await put(nw, 'not_waterfall#1', art.stickyNote, [{ t: 'STORE' }, { t: 'coming' }, { t: 'soon!!' }], '#ffe27a', 0, 0);
+  // the note is two meshes (an L shape + the square in its corner) sharing one patch of texture: paint it as one square
   P.clear(nw, 'not_waterfall#0');
+  await P.paint(nw, 'not_waterfall#1', art.stickyNote(...sz(nw, 'not_waterfall#1'), [{ t: 'STORE' }, { t: 'coming' }, { t: 'soon!!' }], '#ffe27a', 0, 0), { rect: true });
   await put(nw, 'intro#0', art.hand, [{ t: 'Welcome to', b: 1, s: 1.15, y: .24, c: '#4d6b58' }, { t: 'Montana!!', b: 1, s: 1.15, y: .45, c: '#4d6b58' }, { t: '- Cylar Taylor', b: 1, s: .85, y: .64, x: .56, c: '#4d6b58' }, { t: 'p.s. turn the music up!!', y: .86, s: .62 }], .2);
   await put(nw, 'about#0', art.hand, [
     { t: "Hey!! I'm Cylar Taylor", y: .14, a: 'start', x: .03 }, { t: 'and I make music :)', y: .27, a: 'start', x: .03 },
