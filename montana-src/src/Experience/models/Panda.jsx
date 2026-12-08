@@ -18,6 +18,8 @@ const VAN_GROUND = 5.68;
 const BOAT_SCALE = 0.6;
 const BOAT_LIFT = 0.52;
 const BOAT_DX = 0.32;
+// van sits a little in front of the stick, so the stick is behind it like a puppet stick
+const VAN_Z = 0.12;
 
 export default function Model({ scrollProgress, cameraScrollCurve, ...props }) {
   const { nodes, materials } = useGLTF(asset("/models/Panda.glb"), DRACO);
@@ -158,7 +160,7 @@ export default function Model({ scrollProgress, cameraScrollCurve, ...props }) {
       if (vanRef.current) {
         const sc = 1 - (1 - BOAT_SCALE) * b;
         vanRef.current.scale.setScalar(sc);
-        vanRef.current.position.set(BOAT_DX * b, VAN_GROUND + BOAT_LIFT * b, 0);
+        vanRef.current.position.set(BOAT_DX * b, VAN_GROUND + BOAT_LIFT * b, VAN_Z);
         vanRef.current.rotation.z = b * (0.06 * Math.sin(randomOffset.time * 1.4) + 0.03 * Math.sin(randomOffset.time * 2.3));
       }
 
@@ -181,7 +183,7 @@ export default function Model({ scrollProgress, cameraScrollCurve, ...props }) {
           rotation={[Math.PI, 0, Math.PI]}
         />
         {/* pivot at the bottom of the wheels, so it can shrink/rock standing on its wheels */}
-        <group ref={vanRef} position={[0, VAN_GROUND, 0]}>
+        <group ref={vanRef} position={[0, VAN_GROUND, VAN_Z]}>
           <mesh ref={vanMeshRef} material={vanMat} geometry={vanGeo} position={[0, 6.225 - VAN_GROUND, 0.03]} />
           {[-0.468, 0.519].map((x, i) => (
             <mesh key={i} ref={wheelRefs[i]} material={wheelMat} geometry={wheelGeo} position={[x, 5.845 - VAN_GROUND, 0.04]} />
