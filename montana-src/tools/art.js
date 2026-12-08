@@ -257,3 +257,38 @@ export function trainHill(w, h) {
   <path d="M${w * .3},${h * .45} q${w * .03},-${h * .06} ${w * .06},0 M${w * .55},${h * .7} q${w * .03},-${h * .06} ${w * .06},0 M${w * .72},${h * .35} q${w * .03},-${h * .06} ${w * .06},0" stroke="#8fae7a" stroke-width="4" fill="none"/>
   ${ties}<path d="M${w * .14},${top} L${w * .86},${top}" stroke="${INK}" stroke-width="5" fill="none"/>`, 5, 2);
 }
+// country guy for the end sheet (replaces the standing guitar): dark "KINGS HILL" cap, blond hair,
+// mustache, maroon button shirt, gold chain, jeans, boots, little guitar in hand
+export function countryGuy(w, h) {
+  const cx = w / 2, sh = '#8a2f3b', shD = '#6e2430', skin = '#f2c9a4', hair = '#e8c77a';
+  return D(w, h, `
+  <path d="M${cx - 30},${h * .9} L${cx - 26},${h * .62} L${cx + 26},${h * .62} L${cx + 30},${h * .9} Z" fill="#4f6d8f"/>
+  <path d="M${cx},${h * .66} L${cx},${h * .9}" stroke="#3a5272" stroke-width="2.5"/>
+  <path d="M${cx - 34},${h * .97} L${cx - 33},${h * .89} L${cx - 4},${h * .89} L${cx - 2},${h * .97} Z" fill="#6b4226"/>
+  <path d="M${cx + 2},${h * .97} L${cx + 4},${h * .89} L${cx + 33},${h * .89} L${cx + 34},${h * .97} Z" fill="#6b4226"/>
+  <path d="M${cx - 36},${h * .64} C${cx - 40},${h * .5} ${cx - 38},${h * .38} ${cx - 28},${h * .335} L${cx + 28},${h * .335} C${cx + 38},${h * .38} ${cx + 40},${h * .5} ${cx + 36},${h * .64} Z" fill="${sh}"/>
+  <path d="M${cx - 30},${h * .35} C${cx - 52},${h * .42} ${cx - 56},${h * .5} ${cx - 50},${h * .58} L${cx - 40},${h * .57} C${cx - 42},${h * .5} ${cx - 38},${h * .45} ${cx - 30},${h * .42} Z" fill="${sh}"/>
+  <path d="M${cx + 30},${h * .35} C${cx + 52},${h * .42} ${cx + 56},${h * .5} ${cx + 50},${h * .58} L${cx + 40},${h * .57} C${cx + 42},${h * .5} ${cx + 38},${h * .45} ${cx + 30},${h * .42} Z" fill="${sh}"/>
+  <rect x="${cx - 24}" y="${h * .44}" width="16" height="12" fill="${shD}"/><rect x="${cx + 8}" y="${h * .44}" width="16" height="12" fill="${shD}"/>
+  ${[.4, .47, .54, .61].map(y => `<circle cx="${cx}" cy="${h * y}" r="1.8" fill="#f0dcae"/>`).join('')}
+  <path d="M${cx - 10},${h * .335} L${cx},${h * .37} L${cx + 10},${h * .335}" fill="${skin}"/>
+  <path d="M${cx - 9},${h * .34} Q${cx},${h * .39} ${cx + 9},${h * .34}" stroke="#e2b23a" stroke-width="1.8" fill="none"/>
+  <g transform="translate(${cx + 4} ${h * .6}) scale(1.45) translate(${-cx - 4} ${-h * .6}) rotate(-35 ${cx + 6} ${h * .58})">
+    <rect x="${cx - 6}" y="${h * .44}" width="7" height="${h * .13}" fill="#7a4a2a"/>
+    <ellipse cx="${cx - 2.5}" cy="${h * .615}" rx="17" ry="14" fill="#e0a25c"/><ellipse cx="${cx - 2.5}" cy="${h * .585}" rx="13" ry="10" fill="#e0a25c"/>
+    <circle cx="${cx - 2.5}" cy="${h * .6}" r="4.5" fill="#3a2418"/>
+    <path d="M${cx - 3.5},${h * .45} L${cx - 3.5},${h * .64} M${cx - 1.5},${h * .45} L${cx - 1.5},${h * .64}" stroke="#efe6d6" stroke-width=".8"/>
+  </g>
+  <circle cx="${cx - 48}" cy="${h * .585}" r="6" fill="${skin}"/><circle cx="${cx + 46}" cy="${h * .585}" r="6" fill="${skin}"/>
+  <rect x="${cx - 7}" y="${h * .29}" width="14" height="${h * .05}" fill="${skin}"/>
+  <path d="M${cx - 27},${h * .17} C${cx - 30},${h * .26} ${cx - 20},${h * .305} ${cx},${h * .305} C${cx + 20},${h * .305} ${cx + 30},${h * .26} ${cx + 27},${h * .17} Z" fill="${skin}"/>
+  <path d="M${cx - 30},${h * .2} C${cx - 33},${h * .15} ${cx - 30},${h * .12} ${cx - 25},${h * .11} L${cx - 22},${h * .2} Z M${cx + 30},${h * .2} C${cx + 33},${h * .15} ${cx + 30},${h * .12} ${cx + 25},${h * .11} L${cx + 22},${h * .2} Z" fill="${hair}"/>
+  <path d="M${cx - 30},${h * .135} C${cx - 30},${h * .05} ${cx + 30},${h * .05} ${cx + 30},${h * .135} Z" fill="#2f3138"/>
+  <path d="M${cx - 31},${h * .135} L${cx + 40},${h * .135} C${cx + 42},${h * .155} ${cx + 30},${h * .16} ${cx + 22},${h * .152} L${cx - 31},${h * .15} Z" fill="#26282e"/>
+  <text x="${cx}" y="${h * .102}" font-size="7.5" font-weight="700" text-anchor="middle" style="fill:#e8c77a;font-family:Gaegu,cursive">KINGS HILL</text>
+  <circle cx="${cx - 10}" cy="${h * .205}" r="2.6" fill="${INK}"/><circle cx="${cx + 10}" cy="${h * .205}" r="2.6" fill="${INK}"/>
+  <path d="M${cx - 15},${h * .185} q5,-3 9,0 M${cx + 6},${h * .185} q5,-3 9,0" stroke="#b89048" stroke-width="2" fill="none"/>
+  <path d="M${cx - 14},${h * .255} C${cx - 8},${h * .24} ${cx - 3},${h * .245} ${cx},${h * .25} C${cx + 3},${h * .245} ${cx + 8},${h * .24} ${cx + 14},${h * .255} C${cx + 8},${h * .262} ${cx + 3},${h * .258} ${cx},${h * .256} C${cx - 3},${h * .258} ${cx - 8},${h * .262} ${cx - 14},${h * .255} Z" fill="#a0703a"/>
+  <path d="M${cx - 6},${h * .275} q6,${h * .018} 12,0" stroke="${INK}" stroke-width="2" fill="none"/>
+  <ellipse cx="${cx - 18}" cy="${h * .235}" rx="4" ry="2.2" fill="#f0a08a"/><ellipse cx="${cx + 18}" cy="${h * .235}" rx="4" ry="2.2" fill="#f0a08a"/>`, 4);
+}

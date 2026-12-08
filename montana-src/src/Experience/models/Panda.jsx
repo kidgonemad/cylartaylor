@@ -12,6 +12,12 @@ import {
   pandaCurve,
 } from "../components/curve";
 
+// van on the ship: size, and how far up/along to put its wheels on the deck
+const VAN_GROUND = 5.68;
+const BOAT_SCALE = 0.6;
+const BOAT_LIFT = 0.52;
+const BOAT_DX = 0.32;
+
 export default function Model({ scrollProgress, cameraScrollCurve, ...props }) {
   const { nodes, materials } = useGLTF(asset("/models/Panda.glb"), DRACO);
   // Montana: the panda's stick stays, the panda itself is swapped for the van with the guitar
@@ -24,6 +30,8 @@ export default function Model({ scrollProgress, cameraScrollCurve, ...props }) {
   const pandaRef = useRef();
   const wheelRefs = [useRef(), useRef()];
   const lastX = useRef(null);
+  const vanRef = useRef();
+  const onBoat = useRef(0);
 
   const textureMap = useMemo(
     () => [
@@ -140,6 +148,18 @@ export default function Model({ scrollProgress, cameraScrollCurve, ...props }) {
       pandaRef.current.rotation.y = randomOffset.rotation.y;
       pandaRef.current.rotation.z = randomOffset.rotation.z;
 
+      // on the lake (scenes where it rides the ship) the van shrinks, sits on the deck and rocks with the waves
+      const p = currentProgress;
+      const boatTarget = p > 0.315 && p < 0.485 && !cameraScrollCurve.transitionCurveActive.current ? 1 : 0;
+      onBoat.current = THREE.MathUtils.lerp(onBoat.current, boatTarget, 0.08);
+      const b = onBoat.current;
+      if (vanRef.current) {
+        const sc = 1 - (1 - BOAT_SCALE) * b;
+        vanRef.current.scale.setScalar(sc);
+        vanRef.current.position.set(BOAT_DX * b, VAN_GROUND + BOAT_LIFT * b, 0);
+        vanRef.current.rotation.z = b * (0.06 * Math.sin(randomOffset.time * 1.4) + 0.03 * Math.sin(randomOffset.time * 2.3));
+      }
+
       // roll the wheels with the distance the van travelled
       const x = pandaRef.current.position.x;
       if (lastX.current !== null) {
@@ -158,10 +178,13 @@ export default function Model({ scrollProgress, cameraScrollCurve, ...props }) {
           material={stick}
           rotation={[Math.PI, 0, Math.PI]}
         />
-        <mesh material={vanMat} geometry={vanGeo} position={[0, 6.225, 0.03]} />
-        {[-0.468, 0.519].map((x, i) => (
-          <mesh key={i} ref={wheelRefs[i]} material={wheelMat} geometry={wheelGeo} position={[x, 5.845, 0.04]} />
-        ))}
+        {/* pivot at the bottom of the wheels, so it can shrink/rock standing on its wheels */}
+        <group ref={vanRef} position={[0, VAN_GROUND, 0]}>
+          <mesh material={vanMat} geometry={vanGeo} position={[0, 6.225 - VAN_GROUND, 0.03]} />
+          {[-0.468, 0.519].map((x, i) => (
+            <mesh key={i} ref={wheelRefs[i]} material={wheelMat} geometry={wheelGeo} position={[x, 5.845 - VAN_GROUND, 0.04]} />
+          ))}
+        </group>
       </group>
     </group>
   );

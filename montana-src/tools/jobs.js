@@ -92,7 +92,7 @@ export async function run(post) {
   await put(m, 'Actual_Plane#10', art.bushPlane);
 
   const kp = A.kpop;
-  await put(kp, 'rumi002#0', art.guitar);
+  await put(kp, 'rumi002#0', art.countryGuy);
   await put(kp, 'rumi003#0', art.stickyNote, [{ t: 'Thanks for' }, { t: 'riding!! new' }, { t: 'music soon btw' }], '#fbf6ec', 2);
 
   // ---------- walls: clean old baked shadows, bake new ones ----------
