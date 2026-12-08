@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cylar Taylor</title>
+<meta name="description" content="Cylar Taylor: music from Montana. Listen on every platform.">
+<link rel="icon" href="../favicon.ico?v=1" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png?v=1">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=1">
+<link rel="stylesheet" href="desk.css">
+</head>
+<body>
+  <div class="scene" id="scene" aria-hidden="true"></div>
+
+  <main class="desk" id="desk">
+    <header class="hello">
+      <img class="logo" src="../shared/clyartaylor-logo.svg" alt="Cylar Taylor">
+      <h1>Hey, I'm Cylar Taylor and I make <span class="wiggle">music</span> :)</h1>
+      <p class="sub">Grab a sticker, toss it around, tap one to listen.</p>
+    </header>
+    <div class="stickers" id="stickers"></div>
+  </main>
+
+  <div class="player" id="player">
+    <button class="pbtn" id="playBtn" aria-label="Play or mute music"><span class="eq"><i></i><i></i><i></i></span></button>
+    <div class="ptext"><span class="plabel">Now playing</span><span class="ptitle" id="ptitle">Tap anywhere for music</span></div>
+    <button class="pbtn next" id="nextBtn" aria-label="Next song">&#9654;&#9654;</button>
+  </div>
+
+  <script type="module" src="desk.js"></script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Cylar Taylor · Montana Ride</title>
+<meta name="description" content="Ride through paper Montana with Cylar Taylor's music.">
+<link rel="icon" href="../favicon.ico?v=1" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png?v=1">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=1">
+<link rel="stylesheet" href="ride.css">
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <img class="logo" src="../shared/clyartaylor-logo.svg" alt="Cylar Taylor">
+  <nav class="links" id="links" aria-label="Listen to Cylar Taylor"></nav>
+
+  <div class="player" id="player">
+    <button class="pbtn" id="playBtn" aria-label="Play or mute music"><span class="eq"><i></i><i></i><i></i></span></button>
+    <div class="ptext"><span class="plabel">Now playing</span><span class="ptitle" id="ptitle">Tap for music</span></div>
+    <button class="pbtn next" id="nextBtn" aria-label="Next song">&#9654;&#9654;</button>
+  </div>
+
+  <div class="intro" id="intro">
+    <div class="intro-card">
+      <p class="intro-title">Ride through Montana</p>
+      <p class="intro-text">Scroll or drag up/down to roll along</p>
+      <div class="bar"><div class="fill" id="fill"></div></div>
+      <button class="go" id="go" disabled>Loading…</button>
+    </div>
+  </div>
+
+  <script type="module" src="ride.js"></script>
+</body>
+</html>
