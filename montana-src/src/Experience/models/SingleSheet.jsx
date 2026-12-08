@@ -10,6 +10,7 @@ import { SHIFT_X_AMOUNT } from "../components/curve";
 import { useFrame } from "@react-three/fiber";
 import { gsap } from "gsap";
 import * as THREE from "three";
+import { stage } from "../../montana/stage";
 
 export default function Model({ scrollProgress, ...props }) {
   const { nodes, materials } = useGLTF(asset("/models/single_sheet.glb"), DRACO);
@@ -42,6 +43,27 @@ export default function Model({ scrollProgress, ...props }) {
       baseRotation: new THREE.Euler(Math.PI / 2, -0.06, 0),
     },
   }));
+
+  // where the guy's hands are on his cut-out, in the mesh's own coordinates (art units: 139 x 296, y down)
+  React.useEffect(() => {
+    const m = kpopRumiRef.current; if (!m) return;
+    const pos = m.geometry.attributes.position, uv = m.geometry.attributes.uv;
+    const pts = [];
+    for (let i = 0; i < pos.count; i++) pts.push({ p: new THREE.Vector3().fromBufferAttribute(pos, i), u: uv.getX(i), w: uv.getY(i) });
+    const U0 = 642 / 1024, U1 = 1001 / 1024, V0 = 183 / 1024, V1 = 1020 / 1024;
+    const q = pts.filter((a) => a.u > U0 - 0.02 && a.u < U1 + 0.02 && a.w > V0 - 0.02 && a.w < V1 + 0.02);
+    if (q.length < 3) return;
+    // solve position = o + (u-u0)*A + (v-v0)*B from three corners
+    const [a, b, c] = [q[0], q.find((x) => Math.abs(x.u - q[0].u) > 0.1 && Math.abs(x.w - q[0].w) < 0.05) || q[1], q.find((x) => Math.abs(x.w - q[0].w) > 0.1 && Math.abs(x.u - q[0].u) < 0.05) || q[2]];
+    const det = (b.u - a.u) * (c.w - a.w) - (c.u - a.u) * (b.w - a.w);
+    const d1 = b.p.clone().sub(a.p), d2 = c.p.clone().sub(a.p);
+    const A = d1.clone().multiplyScalar((c.w - a.w) / det).addScaledVector(d2, -(b.w - a.w) / det);
+    const B = d2.clone().multiplyScalar((b.u - a.u) / det).addScaledVector(d1, -(c.u - a.u) / det);
+    const at = (ax, ay) => a.p.clone().addScaledVector(A, U0 + (ax / 139) * (U1 - U0) - a.u).addScaledVector(B, V0 + (ay / 296) * (V1 - V0) - a.w);
+    const o = at(0, 0);
+    stage.guy = { mesh: m, o, ex: at(1, 0).sub(o), ey: at(0, 1).sub(o), hand: at(89.5, 177.6) };
+    return () => { stage.guy = null; };
+  }, []);
 
   useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
@@ -145,8 +167,11 @@ export default function Model({ scrollProgress, ...props }) {
           randomOffsets.kpopRumi.rotation.x,
         randomOffsets.kpopRumi.baseRotation.y,
         randomOffsets.kpopRumi.baseRotation.z +
-          randomOffsets.kpopRumi.rotation.z
+          randomOffsets.kpopRumi.rotation.z +
+          stage.playing * 0.05 * Math.sin(t * 5.5)
       );
+      // bop along to his own playing
+      kpopRumiGroupRef.current.position.y += stage.playing * 0.06 * Math.abs(Math.sin(t * 5.5));
     }
 
     if (kpopSignGroupRef.current) {

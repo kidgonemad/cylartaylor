@@ -273,13 +273,10 @@ export function countryGuy(w, h) {
   ${[.4, .47, .54, .61].map(y => `<circle cx="${cx}" cy="${h * y}" r="1.8" fill="#f0dcae"/>`).join('')}
   <path d="M${cx - 10},${h * .335} L${cx},${h * .37} L${cx + 10},${h * .335}" fill="${skin}"/>
   <path d="M${cx - 9},${h * .34} Q${cx},${h * .39} ${cx + 9},${h * .34}" stroke="#e2b23a" stroke-width="1.8" fill="none"/>
-  <g transform="translate(${cx + 4} ${h * .6}) scale(1.45) translate(${-cx - 4} ${-h * .6}) rotate(-35 ${cx + 6} ${h * .58})">
-    <rect x="${cx - 6}" y="${h * .44}" width="7" height="${h * .13}" fill="#7a4a2a"/>
-    <ellipse cx="${cx - 2.5}" cy="${h * .615}" rx="17" ry="14" fill="#e0a25c"/><ellipse cx="${cx - 2.5}" cy="${h * .585}" rx="13" ry="10" fill="#e0a25c"/>
-    <circle cx="${cx - 2.5}" cy="${h * .6}" r="4.5" fill="#3a2418"/>
-    <path d="M${cx - 3.5},${h * .45} L${cx - 3.5},${h * .64} M${cx - 1.5},${h * .45} L${cx - 1.5},${h * .64}" stroke="#efe6d6" stroke-width=".8"/>
-  </g>
-  <circle cx="${cx - 48}" cy="${h * .585}" r="6" fill="${skin}"/><circle cx="${cx + 46}" cy="${h * .585}" r="6" fill="${skin}"/>
+
+  <path d="M${cx - 46},${h * .56} C${cx - 44},${h * .52} ${cx - 38},${h * .49} ${cx - 32},${h * .47}" stroke="${sh}" stroke-width="11" fill="none" stroke-linecap="round"/>
+  <path d="M${cx + 46},${h * .56} C${cx + 44},${h * .6} ${cx + 34},${h * .615} ${cx + 22},${h * .6}" stroke="${sh}" stroke-width="11" fill="none" stroke-linecap="round"/>
+  <circle cx="${cx - 31}" cy="${h * .465}" r="6" fill="${skin}"/><circle cx="${cx + 20}" cy="${h * .6}" r="6" fill="${skin}"/>
   <rect x="${cx - 7}" y="${h * .29}" width="14" height="${h * .05}" fill="${skin}"/>
   <path d="M${cx - 27},${h * .17} C${cx - 30},${h * .26} ${cx - 20},${h * .305} ${cx},${h * .305} C${cx + 20},${h * .305} ${cx + 30},${h * .26} ${cx + 27},${h * .17} Z" fill="${skin}"/>
   <path d="M${cx - 30},${h * .2} C${cx - 33},${h * .15} ${cx - 30},${h * .12} ${cx - 25},${h * .11} L${cx - 22},${h * .2} Z M${cx + 30},${h * .2} C${cx + 33},${h * .15} ${cx + 30},${h * .12} ${cx + 25},${h * .11} L${cx + 22},${h * .2} Z" fill="${hair}"/>
@@ -291,4 +288,23 @@ export function countryGuy(w, h) {
   <path d="M${cx - 14},${h * .255} C${cx - 8},${h * .24} ${cx - 3},${h * .245} ${cx},${h * .25} C${cx + 3},${h * .245} ${cx + 8},${h * .24} ${cx + 14},${h * .255} C${cx + 8},${h * .262} ${cx + 3},${h * .258} ${cx},${h * .256} C${cx - 3},${h * .258} ${cx - 8},${h * .262} ${cx - 14},${h * .255} Z" fill="#a0703a"/>
   <path d="M${cx - 6},${h * .275} q6,${h * .018} 12,0" stroke="${INK}" stroke-width="2" fill="none"/>
   <ellipse cx="${cx - 18}" cy="${h * .235}" rx="4" ry="2.2" fill="#f0a08a"/><ellipse cx="${cx + 18}" cy="${h * .235}" rx="4" ry="2.2" fill="#f0a08a"/>`, 4);
+}
+import { vanSVG as _vanSVG } from '/shared/montana-art.js';
+// the van's roof guitar as its own cut-out (same drawing), and the van without it, so the guitar can fly to the guy
+const GUITAR_G = `<g transform="rotate(-3 107 16)"><rect x="0" y="12" width="120" height="9" rx="3" fill="#5a3b2b"/>
+      <rect x="-14" y="9" width="20" height="15" rx="3" fill="#3b2a22"/>
+      <ellipse cx="150" cy="16" rx="38" ry="20" fill="#d9893c"/>
+      <ellipse cx="190" cy="16" rx="30" ry="17" fill="#d9893c"/>
+      <circle cx="162" cy="16" r="8" fill="#3b2a22"/>
+      <path d="M0,14 L210,14 M0,18 L210,18" stroke="#f3e6cf" stroke-width="1.4"/></g>`;
+export function guitarOnly(w, h) {
+  return D(w, h, `<g transform="translate(${w / 2 - 107 * (w / 250)} ${h / 2 - 16 * (w / 250)}) scale(${w / 250})">${GUITAR_G}</g>`, 6);
+}
+export function vanNoGuitar(w, h) {
+  return D(w, h, embed(_vanSVG(false).replace(/<!-- guitar lying on the rack -->\s*<g[\s\S]*?<\/g>/, ''), w, h, 2), 6);
+}
+export function musicNote(w, h) {
+  return D(w, h, `<path d="M${w * .32},${h * .78} L${w * .32},${h * .14} L${w * .82},${h * .04} L${w * .82},${h * .66}" stroke="${INK}" stroke-width="${w * .07}" fill="none"/>
+  <path d="M${w * .32},${h * .14} L${w * .82},${h * .04} L${w * .82},${h * .18} L${w * .32},${h * .28} Z" fill="${INK}"/>
+  <ellipse cx="${w * .22}" cy="${h * .8}" rx="${w * .16}" ry="${h * .12}" fill="#f2c14e"/><ellipse cx="${w * .72}" cy="${h * .7}" rx="${w * .16}" ry="${h * .12}" fill="#f2c14e"/>`, 4);
 }

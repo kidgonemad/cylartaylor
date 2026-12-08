@@ -6,6 +6,7 @@ import { useScrollCurve } from "../hooks/useScrollCurve";
 import * as THREE from "three";
 import { useCutoutGeometry } from "../utils/cutout";
 import { useFrame } from "@react-three/fiber";
+import Guitar from "./Guitar";
 import {
   initialPandaPoints,
   PANDA_SHIFT_X_AMOUNT,
@@ -31,6 +32,7 @@ export default function Model({ scrollProgress, cameraScrollCurve, ...props }) {
   const wheelRefs = [useRef(), useRef()];
   const lastX = useRef(null);
   const vanRef = useRef();
+  const vanMeshRef = useRef();
   const onBoat = useRef(0);
 
   const textureMap = useMemo(
@@ -180,12 +182,13 @@ export default function Model({ scrollProgress, cameraScrollCurve, ...props }) {
         />
         {/* pivot at the bottom of the wheels, so it can shrink/rock standing on its wheels */}
         <group ref={vanRef} position={[0, VAN_GROUND, 0]}>
-          <mesh material={vanMat} geometry={vanGeo} position={[0, 6.225 - VAN_GROUND, 0.03]} />
+          <mesh ref={vanMeshRef} material={vanMat} geometry={vanGeo} position={[0, 6.225 - VAN_GROUND, 0.03]} />
           {[-0.468, 0.519].map((x, i) => (
             <mesh key={i} ref={wheelRefs[i]} material={wheelMat} geometry={wheelGeo} position={[x, 5.845 - VAN_GROUND, 0.04]} />
           ))}
         </group>
       </group>
+      <Guitar scrollProgress={scrollProgress} vanRef={vanRef} vanMeshRef={vanMeshRef} vanMat={vanMat} />
     </group>
   );
 }

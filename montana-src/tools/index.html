@@ -4,7 +4,7 @@ import * as P from './painter.js';
 import * as art from './art.js';
 const post = (n, d) => fetch('/out/' + n, { method: 'POST', body: d });
 // separate pieces that get their own mesh: cabin, van, van wheel  (world size -> px at 300px/unit)
-const EXTRAS = { cabin: [art.cabin, 2.9, 2.2, -9.25, 0.5, -2.44], van: [art.van, 1.9, 1.21], wheel: [art.vanWheel, .42, .42] };
+const EXTRAS = { van_ng: [art.vanNoGuitar, 1.9, 1.21], guitar: [art.guitarOnly, 2.5, .52], note: [art.musicNote, .5, .5], cabin: [art.cabin, 2.9, 2.2, -9.25, 0.5, -2.44], van: [art.van, 1.9, 1.21], wheel: [art.vanWheel, .42, .42] };
 window.EXTRA_PROPS = async () => {
   const out = [];
   for (const [n, [fn, w, h, x, y, z]] of Object.entries(EXTRAS)) {
