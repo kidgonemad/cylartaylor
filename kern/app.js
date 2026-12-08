@@ -96,14 +96,13 @@ if (!reduced) setInterval(() => ink.classList.toggle("b"), 260);
 // ---------------------------------------------------------------- desk
 // w = width at a 1440px wide desk; x,y = where its centre sits (fractions of the screen); r = tilt in degrees
 const ITEMS = [
-  { src: "desk/song-blue.webp", w: 170, x: .2, y: .3, r: -8, song: 0, px: 0.33, py: 0.64 },
-  { src: "desk/song-knock.webp", w: 165, x: .73, y: .22, r: 7, song: 1, px: 0.72, py: 0.64 },
-  { src: "desk/song-must.webp", w: 160, x: .62, y: .74, r: -5, song: 2, px: 0.52, py: 0.76 },
-  { src: "desk/store-soon.webp", w: 150, x: .37, y: .16, r: 10, open: "store", px: 0.8, py: 0.2 },
-  { src: "desk/van.webp", w: 300, x: .25, y: .85, r: -4, href: "../montana/", phone: false },
+  { src: "desk/note-blue.webp", w: 170, x: .2, y: .3, r: -8, song: 0, px: 0.24, py: 0.63 },
+  { src: "desk/note-knock.webp", w: 165, x: .73, y: .22, r: 7, song: 1, px: 0.72, py: 0.64 },
+  { src: "desk/note-must.webp", w: 160, x: .62, y: .74, r: -5, song: 2, px: 0.5, py: 0.76 },
+  { src: "desk/note-store.webp", w: 150, x: .37, y: .16, r: 10, open: "store", px: 0.8, py: 0.2 },
   { src: "desk/vw-bus.webp", w: 270, x: .5, y: .84, r: 3, href: "../montana/", px: 0.3, py: 0.88 },
   { src: "desk/acoustic-guitar.webp", w: 150, x: .84, y: .56, r: -16, strum: true, px: 0.86, py: 0.82 },
-  { src: "desk/country-guy.webp", w: 120, x: .92, y: .82, r: 6, px: 0.1, py: 0.68 },
+  { src: "desk/notebook.webp", w: 180, x: .22, y: .87, r: -8, phone: false },
   { src: "desk/pen.webp", w: 26, x: .12, y: .14, r: 24, phone: false },
   { src: "desk/marker.webp", w: 46, x: .1, y: .58, r: -18, phone: false },
   { src: "desk/tape.webp", w: 80, x: .23, y: .55, r: 0, phone: false },
