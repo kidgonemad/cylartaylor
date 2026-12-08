@@ -3,3 +3,4 @@
 .menu .social-links{opacity:0;pointer-events:none;transform:translateY(20px);transition:opacity .6s cubic-bezier(.55,0,.1,1),transform .6s cubic-bezier(.55,0,.1,1)}.menu.is-visible .social-links{opacity:1;pointer-events:auto;transform:none;transition-delay:.45s}
 
 .social-links *{transition:none!important;transition-delay:0s!important;transform:none!important;opacity:1!important}
+.zepellin-container[data-v-a64f11de],.zepellin[data-v-a64f11de],.spinner-container[data-v-a64f11de],.spinner-shape[data-v-a64f11de],.spinner-counter[data-v-a64f11de]{-webkit-backface-visibility:hidden;backface-visibility:hidden;outline:1px solid transparent}
