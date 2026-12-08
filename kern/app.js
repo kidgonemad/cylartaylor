@@ -111,7 +111,7 @@ const ITEMS = [
   { src: "desk/scissors.webp", w: 90, x: .88, y: .3, r: 22, phone: false },
   { src: "desk/screwdriver.webp", w: 40, x: .12, y: .84, r: -30, phone: false },
   { src: "desk/yarn.webp", w: 110, x: .26, y: .62, r: 0, phone: false },
-  { src: "desk/cylar-head.webp", w: 170, x: .1, y: .45, r: -6, px: 0.15, py: 0.145 },
+  { src: "desk/cylar-head.webp", w: 155, x: .1, y: .45, r: -6, px: 0.15, py: 0.15 },
   { src: "desk/paint.webp", w: 80, x: .7, y: .47, r: 70, phone: false },
   { src: "desk/sdcards.webp", w: 90, x: 0.62, y: 0.17, r: -12, phone: false },
   { src: "desk/rubberband.webp", w: 90, x: .8, y: .86, r: 30, phone: false },
