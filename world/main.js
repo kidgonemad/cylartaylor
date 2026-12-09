@@ -1182,7 +1182,6 @@ function setupUI() {
       <button class="go hand" id="go" type="button">${BRIEF.go}</button>
       <p class="keys"><span>WASD</span> move · <span>mouse</span> look · <span>Shift</span> run · <span>L</span> headlamp</p>
       <p class="keys touch">left thumb walks · right thumb looks</p>
-      <a class="credits-link" href="./credits.html">credits</a>
     </div>
     <div class="tools">
       ${SILENT ? "" : `<button class="icon" id="sound" type="button" aria-pressed="false" aria-label="Sound on" title="Sound"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5.6 15.7c2.5-.2 5-.1 7.4 0c3.3-2.9 6.3-5.4 9.6-8c.4 8.6.3 17.1.1 25.6c-3.3-2.5-6.5-5.1-9.8-7.8c-2.5.1-5 .2-7.4 0c-.2-3.3-.1-6.5.1-9.8z"/><g class="waves"><path d="M27 15.2c1.8 3.1 1.9 6.4.1 9.8"/><path d="M31.2 11.4c3.6 5.6 3.6 11.4.2 17.3"/></g><g class="x"><path d="M27.3 15.6c2.9 2.9 5.4 5.8 8.2 8.9"/><path d="M35.4 15.3c-2.8 3.1-5.5 6.1-8.4 9.1"/></g></svg></button>`}
