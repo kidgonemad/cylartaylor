@@ -1174,7 +1174,7 @@ function setupUI() {
     ui.hidden = true;
     return;
   }
-  // the corner: back to the desk, and the credits (index.html), with the page's own controls
+  // the corner: back to the desk (index.html), with the page's own controls
   const powered = document.getElementById("powered");
   if (powered) powered.hidden = false;
   ui.innerHTML = `
