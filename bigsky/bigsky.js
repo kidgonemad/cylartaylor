@@ -271,6 +271,34 @@ function build() {
     }, { win: [], wheels: [14, 27, 53, 66].map(cx => [cx * S, 5 * S]) });
     return [engine, coach('#3f6e5a', 1201), coach('#3f6e5a', 1211), boxcar];
   };
+  const bisonSprites = () => { // body (legs are drawn live) and head, facing right; ground at y = h
+    const k = S * 1.15, h = 36 * k, w = 60 * k, pad = 6, P = a => a.map(([x, y]) => [x * k, y * k]);
+    const body = P([[6, 25], [4, 15], [10, 9], [24, 8], [34, 3], [42, 3], [48, 9], [51, 18], [50, 27], [36, 28], [20, 27], [8, 27]]);
+    const mane = P([[33, 3], [42, 3], [48, 9], [51, 18], [50, 29], [41, 30], [37, 16]]);
+    const head = P([[0, -5], [8, -4], [13, 4], [13, 12], [8, 15], [3, 14], [-3, 7]]);
+    const make = (cw, ch, ox, oy, fills, inks) => { const [base, b] = canvas(cw, ch, Q, pad); b.translate(ox, oy); fills(b);
+      return [0, 1, 2].map(v => { const [c, x] = canvas(cw, ch, Q, pad); x.drawImage(base, -pad, 0, cw + pad * 2, ch); x.translate(ox, oy); inks(x, 1400 + v * 41 + ox); return { c, w: cw + pad * 2, h: ch, ox: ox + pad, oy }; }); };
+    const bodies = make(w, h, 0, 0, b => {
+      paint(b, body, '#7a5232', { layers: 12, alpha: .13, amp: 1.4, seed: 1401, maxLen: 9 });
+      paint(b, mane, '#4a2f20', { layers: 10, alpha: .13, amp: 1.6, seed: 1402, maxLen: 8 });
+      hatch(b, mane, '#2b1c14', { gap: 2.6 * k, ang: -1.3, alpha: .35, seed: 1403, w: .8 * k });
+    }, (x, s) => {
+      pen(x, [...body, body[0]], { w: 1.5 * k, wob: .9, seed: s, taper: false });
+      pen(x, [mane[0], mane[6], mane[5]], { w: 1 * k, wob: 1, seed: s + 1, alpha: .7 });
+      pen(x, P([[5, 13], [1, 19], [2, 23]]), { w: 1.2 * k, wob: .5, seed: s + 2 });
+      pen(x, P([[1, 22], [3, 25], [2, 22]]), { w: 2 * k, wob: .4, seed: s + 3 });
+    });
+    const heads = make(20 * k, 30 * k, 5 * k, 8 * k, b => {
+      paint(b, head, '#3b261a', { layers: 10, alpha: .14, amp: 1, seed: 1410, maxLen: 6 });
+      paint(b, P([[5, 13], [8, 21], [11, 13]]), '#2b1c14', { layers: 8, alpha: .14, amp: .8, seed: 1411, maxLen: 5 });
+    }, (x, s) => {
+      pen(x, [...head, head[0]], { w: 1.4 * k, wob: .6, seed: s, taper: false });
+      pen(x, P([[5, 13], [8, 21], [11, 13]]), { w: 1 * k, wob: .5, seed: s + 1, alpha: .8 });
+      pen(x, P([[4, -4], [2, -8], [5, -9.5]]), { w: 1.3 * k, wob: .3, seed: s + 2 });
+      x.fillStyle = INK; x.beginPath(); x.arc(9 * k, 3 * k, 1.1 * k, 0, 7); x.fill();
+    });
+    return { bodies, heads, k, neck: [47 * k, 11 * k], legs: [12, 18, 40, 46].map(v => v * k), hip: 26 * k, h };
+  };
   const cloudSprite = (seed, w) => {
     const h = w * .32, [c, x] = canvas(w + 40, h + 40, Q), Rc = rng(seed), pts = [];
     for (let i = 0; i <= 10; i++) { const u = i / 10; pts.push([20 + u * w, 20 + h * .75 - Math.sin(u * Math.PI) * h * (.55 + Rc() * .45)]); }
@@ -282,6 +310,7 @@ function build() {
   sprites.aspens = [1, 2].map(s => aspenSprite(s * 17, 130 * S));
   sprites.cabin = cabinSprite();
   sprites.train = trainSprites();
+  sprites.bison = bisonSprites();
   clouds = [0, 1, 2].map(i => ({ sp: cloudSprite(60 + i, (220 + i * 60) * S), y: L.horizon * (.12 + i * .17), v: 5 + i * 3, off: i * .41 }));
 
   // where things stand
@@ -297,6 +326,7 @@ function build() {
   stars = Array.from({ length: 80 }, () => ({ x: Rt() * W, y: Rt() * L.horizon * .75, s: (1.8 + Rt() * 3) * S, ph: Rt() * 6.28 }));
   flies = Array.from({ length: 26 }, () => ({ x: Rt(), y: Rt(), ph: Rt() * 6.28, sp: .3 + Rt() * .5 }));
   train = still ? { head: W * .66, dir: 1, v: 0, t0: 0 } : null; trainPuffs.length = 0;
+  herd = [.52, .6, .69].map((u, i) => ({ home: W * u, x: W * u + (Rt() - .5) * 30 * S, dir: i === 1 ? -1 : 1, walk: Rt() < .5, until: 0, step: Rt() * 6, head: .8, trot: 0, s: i === 1 ? .85 : 1 }));
   if (gl) gl.size(cv.width, cv.height);
   if (still) frame(performance.now());
 }
@@ -393,6 +423,29 @@ function drawTrain(t, mxo, boil, wind) {
     puff(p.x + mxo + (-dir * 6 * S + wind * 5) * a, p.y - a * 16 * S, (3 + a * 5) * S, .6 * (1 - a / 3), 830 + (i % 5) * 9 + boil); }
   if (!still) { const tail = head - dir * train.len; if (dir > 0 ? tail > W + 80 : tail < -80) { train = null; nextTrain = t + 25 + Math.random() * 20; } }
 }
+let herd = [];
+function drawHerd(t, dt, mxo, boil) { // a few bison wander the shore meadow, stopping to graze
+  const B = sprites.bison, gy = (L.meadow - L.shore) * .5;
+  for (const b of herd) {
+    if (!still) {
+      if (t > b.until) { b.walk = !b.walk; b.until = t + (b.walk ? 4 + Math.random() * 5 : 6 + Math.random() * 8); if (b.walk && Math.random() < .35) b.dir *= -1; }
+      const sp = (b.trot > t ? 34 : 6) * S * B.k;
+      if (b.walk || b.trot > t) { b.x += b.dir * sp * dt; b.step += sp * dt / (7 * S); }
+      if (Math.abs(b.x - b.home) > Math.max(50 * S, W * .07)) { b.dir = Math.sign(b.home - b.x); b.x += b.dir; }
+      const want = b.trot > t ? .1 : b.walk ? .35 : .95 + Math.sin(t * 1.7 + b.home) * .08; b.head += (want - b.head) * Math.min(1, dt * 3);
+    }
+    const x = b.x + mxo, base = hillY(b.x) + gy, sc = b.s, moving = !still && (b.walk || b.trot > t);
+    ctx.save(); ctx.translate(x, base); ctx.scale(b.dir * sc, sc); ctx.translate(-30 * B.k, 0);
+    ctx.strokeStyle = '#2b1c14'; ctx.lineCap = 'round'; ctx.lineWidth = 2.6 * B.k;
+    B.legs.forEach((lx, j) => { const sw = moving ? Math.sin(b.step + (j % 2 ? Math.PI : 0) + (j > 1 ? Math.PI / 2 : 0)) * 3.2 * B.k : 0;
+      ctx.beginPath(); ctx.moveTo(lx, -B.h + B.hip); ctx.lineTo(lx + sw, -1); ctx.stroke(); });
+    const bd = B.bodies[boil], hd = B.heads[boil], bob = moving ? Math.abs(Math.sin(b.step)) * .8 : 0;
+    ctx.drawImage(bd.c, -bd.ox, -B.h - bob, bd.w, bd.h);
+    ctx.translate(B.neck[0], -B.h + B.neck[1] - bob); ctx.rotate(b.head); ctx.drawImage(hd.c, -hd.ox, -hd.oy, hd.w, hd.h);
+    ctx.restore();
+    b.box = [x - 34 * B.k * sc, base - B.h * sc, x + 34 * B.k * sc, base + 2];
+  }
+}
 let ac = null;
 function toot() { // two soft steam-whistle notes, only when the music is on
   const s = music.state(); if (!s.playing || s.muted) return;
@@ -418,7 +471,10 @@ function drawSprite(sp, x, base, scale, sway) {
 
 function frame(now) {
   if (!layers.back) return;
-  const t = now / 1000, boil = still ? 0 : Math.floor(t * 8) % 3;
+  const t = now / 1000, boil = still ? 0 : Math.floor(t * 8) % 3, dt = clamp(t - (lastT ?? t), 0, .1); lastT = t;
+  // the day runs by itself: down to night and back up, pausing while someone drags and for a few seconds after
+  idleT ??= t;
+  if (!still && !drag && t - idleT > 5) { let p = phase + autoDir * dt * .022; if (p >= 2) { p = 2; autoDir = -1; } else if (p <= 0) { p = 0; autoDir = 1; } setPhase(p); }
   const night = clamp(phase - 1), late = clamp(phase);
   par += (parT - par) * .05;
   const wind = Math.sin(t * .55) * .55 + Math.sin(t * 1.63) * .2 + Math.max(0, Math.sin(t * .13)) ** 8 * .9;
@@ -502,6 +558,7 @@ function frame(now) {
   for (const tr of nearTrees) if (tr.x < L.cabin.x) drawSprite((tr.kind === 'a' ? sprites.aspens[tr.v % 2] : sprites.pines[tr.v])[boil], tr.x + mxo, L.shore + 10 * S, tr.s, still ? 0 : wind * .05 + Math.sin(t * 1.4 + tr.ph) * .018);
   ctx.drawImage(cab.c, cx - cab.ax, cby - cab.h, cab.w, cab.h);
   for (const tr of nearTrees) if (tr.x >= L.cabin.x) drawSprite((tr.kind === 'a' ? sprites.aspens[tr.v % 2] : sprites.pines[tr.v])[boil], tr.x + mxo, L.shore + 10 * S, tr.s, still ? 0 : wind * .05 + Math.sin(t * 1.4 + tr.ph) * .018);
+  drawHerd(t, dt, mxo, boil);
 
   // meadow, big trees and grass
   const fxo = -par * 44;
@@ -538,13 +595,13 @@ function frame(now) {
   if (gl) gl.draw(t, still ? 1 : (k => k * k * (3 - 2 * k))(clamp((t - (t0 ??= t)) / 3.6)));
   if (!still) requestAnimationFrame(frame);
 }
-let t0 = null;
+let t0 = null, lastT = null, idleT = null, autoDir = 1;
 
 // ---------- input ----------
 const timeEl = document.getElementById('time'), label = document.getElementById('timeLabel');
 const nameOf = p => p < .6 ? 'Golden hour' : p < 1.35 ? 'Sunset' : 'Night';
-const setPhase = p => { phase = clamp(p, 0, 2); timeEl.value = phase.toFixed(2); label.textContent = nameOf(phase); if (still) frame(performance.now()); };
-timeEl.addEventListener('input', () => setPhase(+timeEl.value));
+const setPhase = p => { phase = clamp(p, 0, 2); timeEl.value = phase.toFixed(2); const n = nameOf(phase); if (label.textContent !== n) label.textContent = n; if (still) frame(performance.now()); };
+timeEl.addEventListener('input', () => { idleT = performance.now() / 1000; setPhase(+timeEl.value); });
 label.textContent = nameOf(phase);
 const target = gl ? document.getElementById('paint') : cv;
 let drag = null;
@@ -553,6 +610,8 @@ target.addEventListener('pointerdown', e => {
   if (near(e, pos.sun, pos.sun[2] * 1.9 + 14) && phase < 1.25) drag = 'sun';
   else if (near(e, pos.moon, 50 * S) && phase > 1.15) drag = 'moon';
   if (drag) { target.setPointerCapture(e.pointerId); target.className = 'grabbing'; dragged = true; return; }
+  const bi = herd.find(b => b.box && e.clientX > b.box[0] && e.clientX < b.box[2] && e.clientY > b.box[1] - 8 && e.clientY < b.box[3] + 6);
+  if (bi) { const now = performance.now() / 1000; for (const b of herd) { b.trot = now + 1.6 + Math.random() * .6; b.dir = Math.sign(b.x - bi.x) || bi.dir; b.walk = true; b.until = b.trot + 2; } return; }
   if (trainBoxes.some(([x0, y0, x1, y1]) => e.clientX > x0 - 6 && e.clientX < x1 + 6 && e.clientY > y0 - 10 && e.clientY < y1 + 6)) {
     whistleT = performance.now() / 1000; nextTrainPuff = 0; toot(); if (still) frame(performance.now()); return; }
   for (const fl of flocks) if (!fl.scared && fl.birds.some(b => Math.hypot(b.x - e.clientX, b.y - e.clientY) < 70 * S)) {
@@ -563,7 +622,7 @@ target.addEventListener('pointermove', e => {
   else if (drag === 'moon') setPhase(1 + (L.horizon - e.clientY) / (H * .36));
   else if (e.pointerType === 'mouse') target.className = (near(e, pos.sun, pos.sun[2] * 1.9 + 14) && phase < 1.25) || (near(e, pos.moon, 50 * S) && phase > 1.15) ? 'grab' : '';
 });
-const endDrag = () => { if (drag) { drag = null; target.className = ''; } };
+const endDrag = () => { if (drag) { drag = null; target.className = ''; idleT = performance.now() / 1000; } };
 target.addEventListener('pointerup', endDrag); target.addEventListener('pointercancel', endDrag);
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse') parT = e.clientX / W - .5; });
 addEventListener('deviceorientation', e => { if (e.gamma != null) parT = clamp(e.gamma / 40, -.5, .5); });
@@ -578,7 +637,9 @@ btn.addEventListener('click', () => { if (!music.state().playing) music.start();
 // listen links: plain ink icons along the bottom
 const nav = document.getElementById('links');
 for (const pl of PLATFORMS) { const a = document.createElement('a'); a.href = pl.url; a.target = '_blank'; a.rel = 'noopener'; a.title = pl.name; a.setAttribute('aria-label', pl.name);
-  a.innerHTML = pl.svg.replace('#b3202c', '#f2e8d2'); nav.append(a); }
+  a.innerHTML = pl.name === 'UnitedMasters' // letters cut out of the ink disc, like the Spotify and Shazam marks
+    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><mask id="um"><rect width="24" height="24" fill="#fff"/><text x="12" y="16.2" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="11" fill="#000">UM</text></mask><circle cx="12" cy="12" r="11" fill="currentColor" mask="url(#um)"/></svg>'
+    : pl.svg; nav.append(a); }
 
 build();
 document.fonts.ready.then(() => requestAnimationFrame(frame));
