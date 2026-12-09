@@ -143,31 +143,42 @@ float fv_segd(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = c
 float fv_hgt(vec2 p) {
   return FV_F(p * 0.38 + 2.0).r * 0.22 + FV_F(p * 1.4 + 5.0).a * 0.07 + FV_N(p * 4.5).g * 0.02 + FV_N(p * 13.0).b * 0.006;
 }
+vec2 fv_tslope = vec2(0.0); // the photographs' own relief, set by fv_base
 vec2 fv_relief(vec2 p) {
   const float e = 0.03;
-  return vec2(fv_hgt(p + vec2(e, 0.0)) - fv_hgt(p - vec2(e, 0.0)), fv_hgt(p + vec2(0.0, e)) - fv_hgt(p - vec2(0.0, e))) / (2.0 * e) * 1.4;
+  return vec2(fv_hgt(p + vec2(e, 0.0)) - fv_hgt(p - vec2(e, 0.0)), fv_hgt(p + vec2(0.0, e)) - fv_hgt(p - vec2(0.0, e))) / (2.0 * e) * 1.4 + fv_tslope;
+}
+// A photographed ground (Poly Haven, CC0), layer L of tGd, s metres a tile:
+// read twice, at two sizes turned against each other, and the two mixed by a
+// slow noise, so the tile never lines up into a grid
+const mat2 FV_TURN = mat2(0.8, 0.6, -0.6, 0.8);
+vec3 fv_td(float L, vec2 p, float s) {
+  vec3 a = texture(tGd, vec3(p / s, L)).rgb;
+  vec3 b = texture(tGd, vec3(FV_TURN * p / (s * 2.7) + 0.37, L)).rgb;
+  return mix(a, b, smoothstep(0.3, 0.7, FV_F(p * 0.13 + L * 3.1).r) * 0.65);
+}
+// its relief from the normal map, as a slope
+vec2 fv_tn(float L, vec2 p, float s) {
+  vec3 n = texture(tGn, vec3(p / s, L)).rgb * 2.0 - 1.0;
+  return vec2(-n.x, n.y) / max(n.z, 0.35);
 }
 vec4 fv_base(vec2 p, float grain, float fine) {
   float n1 = FV_F(p * 0.23 + 3.0).r, n2 = FV_F(p * 0.9 + 11.0).a, n3 = FV_N(p * 3.1).b, n4 = FV_N(p * 11.0).g;
-  // grass: straw-dry, with greener patches where the ground holds water and
-  // dark clumps; blades too fine to see at a few metres, so a speckle
-  vec3 grass = mix(vec3(0.13, 0.105, 0.055), vec3(0.05, 0.07, 0.028), smoothstep(0.38, 0.72, n1));
-  grass = mix(grass, vec3(0.035, 0.04, 0.022), smoothstep(0.5, 0.8, n2) * 0.65);
-  grass *= mix(0.55, 1.3, n4) * mix(0.85, 1.1, n3);
+  // grass: late summer, mostly cured to straw, greener in swathes where the
+  // ground holds water (two photographs of grass, sparse green and withered)
+  float dry = smoothstep(0.5, 0.85, n1) * 0.45 + smoothstep(0.65, 0.9, n2) * 0.2;
+  vec3 grass = mix(fv_td(0.0, p, 2.1) * 0.85, fv_td(1.0, p, 2.3) * 0.42, dry);
   // at the scale of a few metres: drier and greener swathes, so no two
   // stretches of the meadow are the same colour
   float n5 = FV_F(p * 0.045 + 7.0).a, n6 = FV_F(p * 0.11 + 19.0).r;
-  grass *= mix(vec3(1.15, 1.08, 0.9), vec3(0.8, 0.95, 0.85), smoothstep(0.3, 0.7, n5)) * mix(0.75, 1.15, n6);
-  // moss in the damp hollows
-  grass = mix(grass, vec3(0.03, 0.05, 0.022), smoothstep(0.62, 0.8, n6) * smoothstep(0.4, 0.7, n2) * 0.8);
-  // under each spruce: a mat of fallen needles, rust-brown, with no grass
+  grass *= mix(vec3(1.08, 1.04, 0.94), vec3(0.88, 0.97, 0.9), smoothstep(0.3, 0.7, n5)) * mix(0.8, 1.12, n6);
+  // under each spruce: fallen needles and dark earth, with no grass
   float duff = 0.0;
   for (int i = 0; i < ${PINES.length}; i++) {
     float dt = length(p - FVTREES[i].xy);
     duff = max(duff, 1.0 - smoothstep(FVTREES[i].z * 0.55, FVTREES[i].z + 0.9 + n2 * 0.8, dt));
   }
-  vec3 needles = vec3(0.075, 0.045, 0.026) * mix(0.55, 1.25, n4) * mix(0.8, 1.1, n3);
-  grass = mix(grass, needles, duff);
+  grass = mix(grass, fv_td(4.0, p, 1.9) * 0.6, duff);
   // worn earth
   float d = 1e3;
   for (int i = 0; i < ${PATH.length - 1}; i++) d = min(d, fv_segd(p, FVPATH[i], FVPATH[i + 1]));
@@ -176,23 +187,30 @@ vec4 fv_base(vec2 p, float grain, float fine) {
   wear = max(wear, 1.0 - smoothstep(1.0, 2.2 + n1, length((p - vec2(0.0, -0.8)) * vec2(0.75, 1.0))));
   wear = max(wear, 1.0 - smoothstep(0.7, 1.5 + n2, length(p - vec2(${CHOPPING.x.toFixed(2)}, ${CHOPPING.z.toFixed(2)}))));
   wear *= smoothstep(0.1, 0.4, n3 + wear * 0.6);
-  vec3 dirt = vec3(0.085, 0.073, 0.06) * mix(0.7, 1.15, grain) * mix(0.8, 1.15, n4);
+  // the path: trodden earth in the middle, tufts and bare patches at its edges
+  vec3 dirt = mix(fv_td(2.0, p, 2.0), fv_td(3.0, p, 1.8), smoothstep(0.55, 0.95, wear)) * 0.6;
   // ash and charcoal trodden out round the ring
   float ash = 1.0 - smoothstep(0.6, 1.3 + n2 * 0.4, length(p - vec2(${FIRE_AT.x.toFixed(2)}, ${FIRE_AT.z.toFixed(2)})));
   dirt = mix(dirt, vec3(0.05, 0.047, 0.043), ash * 0.7);
   // the railway's stone, spilled off its bed
   float bal = 1.0 - smoothstep(1.55, 2.0 + n2 * 0.7, abs(p.y - ${RAIL.z.toFixed(2)}));
-  vec3 gravel = vec3(0.11, 0.105, 0.098) * mix(0.45, 1.3, n4);
+  vec3 gravel = fv_td(5.0, p, 1.4) * 0.7;
   // shingle along the shore, wet and dark at the water's edge
   // the water's edge wanders: small bays and points of shingle
   float edge = ${SHORE_Z.toFixed(2)} + 0.3 + (n2 - 0.5) * 0.3 + sin(p.x * 0.23 + 0.4) * 0.35 + sin(p.x * 0.071 + 1.3) * 0.3;
   float shore = smoothstep(edge - 1.9 - n1, edge - 0.9, p.y);
-  vec3 shingle = vec3(0.07, 0.066, 0.06) * mix(0.35, 1.4, FV_N(p * 13.0).r);
+  vec3 shingle = fv_td(6.0, p, 1.5) * 0.5;
   shingle *= 1.0 - smoothstep(edge - 0.6, edge, p.y) * 0.5;
   float water = smoothstep(edge - 0.02, edge + 0.08, p.y);
   vec3 col = mix(grass, dirt, wear * 0.92);
   col = mix(col, gravel, bal);
   col = mix(col, shingle, shore);
+  // each photograph's relief, weighted as its colour is
+  float wGrass = (1.0 - wear * 0.92) * (1.0 - bal) * (1.0 - shore);
+  fv_tslope = (fv_tn(mix(1.0, 4.0, step(0.5, duff)), p, 2.2) * wGrass * 0.35
+    + fv_tn(3.0, p, 1.8) * wear * 0.92 * (1.0 - bal) * (1.0 - shore) * 0.5
+    + fv_tn(5.0, p, 1.4) * bal * (1.0 - shore) * 0.6
+    + fv_tn(6.0, p, 1.5) * shore * 0.6) * (1.0 - water);
   float r = mix(0.97, 0.92, wear);
   r = mix(r, 0.55, smoothstep(edge - 0.5, edge, p.y));
   col = mix(col, vec3(0.004, 0.005, 0.006), water);
@@ -936,9 +954,172 @@ async function placeModels(scene) {
   return { pile, guitar };
 }
 
+/** The ground's photographs (Poly Haven, CC0): seven layers, colour at 1024
+ *  and relief at 512, each set one array (one texture unit for the lot). */
+async function loadLayers(prefix, n, size, srgb) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext("2d", { willReadFrequently: true });
+  const data = new Uint8Array(size * size * 4 * n);
+  await Promise.all(
+    Array.from({ length: n }, async (_, i) => {
+      const blob = await (await fetch(new URL(`./textures/${prefix}${i}.jpg`, import.meta.url))).blob();
+      const img = await createImageBitmap(blob);
+      return { i, img };
+    }),
+  ).then((all) => {
+    for (const { i, img } of all) {
+      g.drawImage(img, 0, 0, size, size);
+      data.set(g.getImageData(0, 0, size, size).data, i * size * size * 4);
+    }
+  });
+  const t = new THREE.DataArrayTexture(data, size, size, n);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 8;
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.needsUpdate = true;
+  return t;
+}
+
+/** Scanned plants and rocks (Poly Haven, CC0) scattered where the walk sees
+ *  them up close: clumps of grass thick beside the path and thinning out,
+ *  ferns and dry fallen branches under the spruces, dandelions in the
+ *  meadow, a few mossy rocks at its edges. Each scanned piece is drawn as
+ *  one instanced mesh, every copy turned and sized its own way. */
+async function scatterScans(scene) {
+  let seed = 90210;
+  const R = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const load = (f) => new GLTFLoader().loadAsync(new URL(`./models/ph/${f}.glb`, import.meta.url).href);
+  // every mesh of a file, its geometry in the file's own frame, by name
+  const pieces = async (f, keep = () => true, alpha = true) => {
+    const [g, cut] = await Promise.all([load(f), alpha ? new THREE.TextureLoader().loadAsync(new URL(`./models/ph/alpha/${f}.jpg`, import.meta.url).href) : null]);
+    if (cut) cut.flipY = false;
+    g.scene.updateMatrixWorld(true);
+    const out = [];
+    g.scene.traverse((o) => {
+      if (!o.isMesh || !keep(o.name)) return;
+      // (each piece sits at its own spot in the file: take it back to the origin)
+      const geo = o.geometry.clone();
+      const m = o.material;
+      m.envMapIntensity = 0.025;
+      // (the scans keep their cut-out in a map of its own)
+      if (cut) {
+        m.alphaMap = cut;
+        m.alphaTest = 0.3;
+        m.color.multiplyScalar(0.72);
+      }
+      m.transparent = false;
+      m.depthWrite = true;
+      m.side = THREE.DoubleSide;
+      out.push({ geo, mat: m, name: o.name });
+    });
+    return out;
+  };
+  const near = (x, z) => {
+    let d = 1e3;
+    for (let i = 0; i < PATH.length - 1; i++) {
+      const [ax, az] = PATH[i], [bx, bz] = PATH[i + 1], vx = bx - ax, vz = bz - az;
+      const h = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
+      d = Math.min(d, Math.hypot(x - ax - vx * h, z - az - vz * h));
+    }
+    return d;
+  };
+  const underTree = (x, z) => PINES.some(([px, pz, r]) => Math.hypot(x - px, z - pz) < r + 0.6);
+  const inTree = (x, z) => PINES.some(([px, pz]) => Math.hypot(x - px, z - pz) < 0.5);
+  const clear = (x, z) => !wornAt(x, z) && z < SHORE_Z - 1.8 && !inTree(x, z);
+  // a set of instances, spread over the kinds of piece in it
+  const plant = (kinds, spots, { scale = [0.8, 1.3], sink = 0.005, shadow = false } = {}) => {
+    const per = kinds.map(() => []);
+    for (const [x, z] of spots) per[Math.floor(R() * kinds.length)].push([x, z, R() * 6.283, scale[0] + R() * (scale[1] - scale[0]), (R() - 0.5) * 0.12, (R() - 0.5) * 0.12]);
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), T3 = new THREE.Vector3();
+    // (each kind cut by 7 m cells, so what is behind the walker is not drawn)
+    const cells = [];
+    kinds.forEach((k, i) => {
+      const by = new Map();
+      for (const it of per[i]) {
+        const key = `${Math.floor(it[0] / 7)},${Math.floor(it[1] / 7)}`;
+        if (!by.has(key)) by.set(key, []);
+        by.get(key).push(it);
+      }
+      for (const list of by.values()) cells.push([k, list]);
+    });
+    cells.forEach(([k, list]) => {
+      const mesh = new THREE.InstancedMesh(k.geo, k.mat, list.length);
+      list.forEach(([x, z, ry, sc, rx, rz], j) => {
+        E.set(rx, ry, rz);
+        Q.setFromEuler(E);
+        S.set(sc, sc, sc);
+        T3.set(x, -sink, z);
+        mesh.setMatrixAt(j, M.compose(T3, Q, S));
+      });
+      mesh.castShadow = shadow;
+      mesh.receiveShadow = true;
+      mesh.userData.passable = true;
+      mesh.computeBoundingSphere();
+      scene.add(mesh);
+    });
+  };
+  // spots: along the walk, more of them close to it
+  const alongWalk = (n, from, to, test) => {
+    const out = [];
+    for (let k = 0; k < n * 4 && out.length < n; k++) {
+      const i = Math.floor(R() * (PATH.length - 1)), f = R();
+      const side = R() < 0.5 ? -1 : 1, d = from + Math.pow(R(), 1.7) * (to - from);
+      const x = PATH[i][0] + (PATH[i + 1][0] - PATH[i][0]) * f + side * d, z = PATH[i][1] + (PATH[i + 1][1] - PATH[i][1]) * f + (R() - 0.5) * 3.5;
+      if (test(x, z)) out.push([x, z]);
+    }
+    return out;
+  };
+  const [grassA, grassB, fern, dand, branches, rocks] = await Promise.all([
+    pieces("grass_medium_01", (n) => /small|mid|tall|large/.test(n)),
+    pieces("grass_medium_02"),
+    pieces("fern_02"),
+    pieces("dandelion_01", (n) => /_c_|_d_|_e_/.test(n)),
+    pieces("dry_branches_medium_01", undefined, false),
+    pieces("rock_moss_set_01", undefined, false),
+  ]);
+  // grass: clumps in drifts, thick at the path's edge
+  const drift = (x, z) => 0.5 + 0.5 * Math.sin(x * 0.7 + Math.sin(z * 0.45) * 2.2) * Math.sin(z * 0.9 + x * 0.2);
+  // (in tussocks: each spot throws a few clumps around it, so the grass
+  //  stands thick in patches with bare ground between, the way it grows)
+  const phone = matchMedia("(pointer: coarse)").matches;
+  const tufts = [];
+  for (const [x, z] of alongWalk(phone ? 420 : 850, 0.55, 6, (x, z) => clear(x, z) && !underTree(x, z) && R() < 0.3 + drift(x, z) * 0.7)) {
+    const n = 3 + Math.floor(R() * 5);
+    for (let k = 0; k < n; k++) {
+      const a = R() * 6.283, d = R() * 0.45, tx = x + Math.cos(a) * d, tz = z + Math.sin(a) * d;
+      if (clear(tx, tz) && near(tx, tz) > 0.5) tufts.push([tx, tz]);
+    }
+  }
+  plant([...grassA, ...grassB], tufts, { scale: [1.6, 3.0] });
+  // ferns under and beside the spruces
+  const fernSpots = [];
+  for (const [px, pz, r] of PINES) for (let k = 0; k < 9; k++) {
+    const a = R() * 6.283, d = r * (0.5 + R() * 0.9), x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d;
+    if (clear(x, z)) fernSpots.push([x, z]);
+  }
+  plant(fern, fernSpots, { scale: [0.7, 1.3] });
+  // dandelions in the meadow
+  plant(dand, alongWalk(160, 0.7, 7, (x, z) => clear(x, z) && !underTree(x, z)), { scale: [1, 1.6] });
+  // dry branches fallen under the spruces
+  const branchSpots = [];
+  for (const [px, pz, r] of PINES) for (let k = 0; k < 4; k++) {
+    const a = R() * 6.283, d = 0.7 + R() * r, x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d;
+    if (clear(x, z)) branchSpots.push([x, z]);
+  }
+  plant(branches, branchSpots, { scale: [0.8, 1.4], sink: 0.02 });
+  // a few mossy rocks, sunk well in, at the meadow's edges
+  plant(rocks, alongWalk(10, 4.5, 12, clear), { scale: [0.22, 0.45], sink: 0.08, shadow: true });
+}
+
 export async function buildPlace({ scene, uniforms, env, rand }) {
   // a dry, clear night: no damp air round the lamps (lookdev.md, the soft glow)
   if (!new URLSearchParams(location.search).has("glow")) uniforms.uGlow.value.x = 0;
+  const [tGd, tGn] = await Promise.all([loadLayers("g", 7, 1024, true), loadLayers("n", 7, 512, false)]);
+  PLACE.surface.textures = { tGd, tGn };
   const P = new Parts();
   const train = buildTrain({ scene, env, uniforms });
   const solids = [
@@ -955,6 +1136,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   ];
   buildFar(P, rand);
   await placeModels(scene);
+  if (!new URLSearchParams(location.search).has("noscan")) await scatterScans(scene);
   if (!new URLSearchParams(location.search).has("nograss")) buildGrass(P, rand); // last, so the random draws above stay as they were drawn
   buildLitter(P);
   if (!new URLSearchParams(location.search).has("nograss")) buildCover(P); // after the litter: its draws come last

@@ -257,6 +257,9 @@ export function groundMaterial({ env, mirror, uniforms, fields, grain, surface =
     s.uniforms.uMirrorRes = uniforms.uMirrorRes;
     s.uniforms.uFoot = uniforms.uFoot;
     s.uniforms.uBias = uniforms.uBias;
+    // (the scene's own photographs for the ground, surface.textures: each a
+    // uniform its fv_base can sample; an array of layers takes one unit)
+    for (const [k, t] of Object.entries(look.textures ?? {})) s.uniforms[k] = { value: t };
     s.vertexShader = s.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vWp; varying vec4 vMirror; uniform mat4 uTexMatrix;")
       .replace(
@@ -279,6 +282,7 @@ ${RIPPLES}
 ${LINE}
 ${look.markings}
 float fv_bgloss = 0.0;
+${Object.entries(look.textures ?? {}).map(([k, t]) => `uniform ${t.isDataArrayTexture ? "sampler2DArray" : "sampler2D"} ${k};`).join("\n")}
 ${look.base ?? ""}
 float fv_rough; vec3 fv_nofs; float fv_puddle; vec2 fv_hit;`,
       )
