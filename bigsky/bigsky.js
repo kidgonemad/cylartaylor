@@ -228,7 +228,7 @@ function build() {
       const [base, b] = canvas(w, h + 3, Q, pad); fills(b);
       return [0, 1, 2].map(v => { const [c, x] = canvas(w, h + 3, Q, pad); x.drawImage(base, -pad, 0, w + pad * 2, h + 3); inks(x, 1000 + v * 37 + w); return { c, w: w + pad * 2, h: h + 3, len: w, ...extra }; });
     };
-    const S2 = S, wheel = (x, cx, r, s) => { pen(x, closed(circ(cx, h - r, r)), { w: 1.5 * S2, wob: .5, seed: s, taper: false }); pen(x, [[cx - r * .5, h - r], [cx + r * .5, h - r]], { w: 1 * S2, wob: .3, seed: s + 1, alpha: .8 }); };
+    const S2 = S, wheel = (x, cx, r, s) => { pen(x, closed(circ(cx, h - r, r)), { w: 1.5 * S2, wob: .5, seed: s, taper: false }); }; // spokes and rods turn in drawTrain
     const engine = make(100 * S, b => {
       paint(b, box(6 * S, 6 * S, 36 * S, 37 * S), '#b84a34', { layers: 12, alpha: .13, amp: 1.2, seed: 1101, maxLen: 10 });
       paint(b, box(34 * S, 17 * S, 88 * S, 37 * S), '#3f4656', { layers: 12, alpha: .13, amp: 1.2, seed: 1102, maxLen: 10 });
@@ -248,8 +248,7 @@ function build() {
       pen(x, closed(circ(91 * S, 23 * S, 3 * S)), { w: 1.3 * S, wob: .4, seed: s + 8, taper: false });
       pen(x, [[4 * S, 37 * S], [92 * S, 37 * S]], { w: 2 * S, seed: s + 9, taper: false });
       wheel(x, 21 * S, 8 * S, s + 10); wheel(x, 47 * S, 8 * S, s + 12); wheel(x, 78 * S, 5 * S, s + 14);
-      pen(x, [[21 * S, h - 8 * S], [47 * S, h - 8 * S]], { w: 1.4 * S, seed: s + 16, taper: false });
-    }, { win: [[20.5 * S, 16.5 * S]], stack: [75 * S, 3 * S], lamp: [94 * S, 23 * S] });
+    }, { win: [[20.5 * S, 16.5 * S]], stack: [75 * S, 3 * S], lamp: [94 * S, 23 * S], wheels: [[21 * S, 8 * S], [47 * S, 8 * S], [78 * S, 5 * S]], rod: true });
     const coach = (col, seed) => make(86 * S, b => {
       paint(b, box(3 * S, 9 * S, 83 * S, 37 * S), col, { layers: 12, alpha: .13, amp: 1.2, seed, maxLen: 10 });
       paint(b, [[1 * S, 10 * S], [8 * S, 4 * S], [78 * S, 4 * S], [85 * S, 10 * S]], '#3a3438', { layers: 8, alpha: .13, amp: .8, seed: seed + 1, maxLen: 10 });
@@ -259,7 +258,7 @@ function build() {
       for (let i = 0; i < 5; i++) { const wx = (10 + i * 14.4) * S; pen(x, closed(box(wx, 14 * S, wx + 9 * S, 24 * S)), { w: 1.1 * S, wob: .7, seed: s + 2 + i, taper: false }); }
       pen(x, [[5 * S, 29 * S], [81 * S, 29 * S]], { w: .9 * S, seed: s + 9, alpha: .6 });
       wheel(x, 15 * S, 5 * S, s + 10); wheel(x, 28 * S, 5 * S, s + 12); wheel(x, 58 * S, 5 * S, s + 14); wheel(x, 71 * S, 5 * S, s + 16);
-    }, { win: [0, 1, 2, 3, 4].map(i => [(14.5 + i * 14.4) * S, 19 * S]) });
+    }, { win: [0, 1, 2, 3, 4].map(i => [(14.5 + i * 14.4) * S, 19 * S]), wheels: [15, 28, 58, 71].map(cx => [cx * S, 5 * S]) });
     const boxcar = make(80 * S, b => {
       paint(b, box(3 * S, 7 * S, 77 * S, 37 * S), '#9a6a42', { layers: 12, alpha: .13, amp: 1.2, seed: 1301, maxLen: 10 });
     }, (x, s) => {
@@ -268,7 +267,7 @@ function build() {
       pen(x, closed(box(28 * S, 11 * S, 52 * S, 36 * S)), { w: 1.3 * S, seed: s + 7, taper: false });
       pen(x, [[28 * S, 11 * S], [52 * S, 36 * S]], { w: 1 * S, seed: s + 8, alpha: .7 }); pen(x, [[52 * S, 11 * S], [28 * S, 36 * S]], { w: 1 * S, seed: s + 9, alpha: .7 });
       wheel(x, 14 * S, 5 * S, s + 10); wheel(x, 27 * S, 5 * S, s + 12); wheel(x, 53 * S, 5 * S, s + 14); wheel(x, 66 * S, 5 * S, s + 16);
-    }, { win: [] });
+    }, { win: [], wheels: [14, 27, 53, 66].map(cx => [cx * S, 5 * S]) });
     return [engine, coach('#3f6e5a', 1201), coach('#3f6e5a', 1211), boxcar];
   };
   const cloudSprite = (seed, w) => {
@@ -372,7 +371,17 @@ function drawTrain(t, mxo, boil, wind) {
     const x = cxw + mxo, y = hillY(cxw) + L.track, ang = Math.atan2(hillY(cxw + 20 * S) - hillY(cxw - 20 * S), 40 * S);
     if (x < -sp.w || x > W + sp.w) return;
     const bob = still ? 0 : Math.sin(t * 14 + i * 1.7) * .6;
-    ctx.save(); ctx.translate(x, y + bob); ctx.rotate(ang); ctx.scale(dir, 1); ctx.drawImage(sp.c, -sp.w / 2, -sp.h + 1, sp.w, sp.h); ctx.restore();
+    ctx.save(); ctx.translate(x, y + bob); ctx.rotate(ang); ctx.scale(dir, 1); ctx.drawImage(sp.c, -sp.w / 2, -sp.h + 1, sp.w, sp.h);
+    // turning wheels: spokes, hubs and (on the engine) the side rods, rolling with the distance travelled
+    ctx.translate(-sp.len / 2, -sp.h + 1); ctx.strokeStyle = INK; ctx.fillStyle = INK; ctx.lineCap = 'round'; ctx.globalAlpha = .85;
+    const hb = sp.h - 3, dist = train.v * (t - train.t0);
+    for (const [wx, r] of sp.wheels) { const a = dist / r; ctx.lineWidth = 1.1 * S; ctx.beginPath();
+      for (let k = 0; k < 3; k++) { const b = a + k * Math.PI / 3, c = Math.cos(b) * r * .82, d = Math.sin(b) * r * .82; ctx.moveTo(wx - c, hb - r - d); ctx.lineTo(wx + c, hb - r + d); }
+      ctx.stroke(); ctx.beginPath(); ctx.arc(wx, hb - r, 1.3 * S, 0, 7); ctx.fill(); }
+    if (sp.rod) { const [[x1, r1], [x2]] = sp.wheels, a = dist / r1, px = Math.cos(a) * r1 * .55, py = Math.sin(a) * r1 * .55, cy = hb - r1;
+      ctx.globalAlpha = 1; ctx.lineWidth = 2 * S; ctx.beginPath(); ctx.moveTo(x1 + px, cy + py); ctx.lineTo(x2 + px, cy + py); ctx.stroke();
+      ctx.lineWidth = 1.6 * S; ctx.beginPath(); ctx.moveTo(x2 + px, cy + py); ctx.lineTo(68 * S + px * .6, cy - 3 * S); ctx.stroke(); }
+    ctx.restore();
     trainBoxes.push([x - sp.len / 2, y - sp.h, x + sp.len / 2, y + 4]);
     const at = ([lx, ly]) => [x + dir * (lx - sp.len / 2), y - (sp.h - 3 - ly) + bob];
     for (const w of sp.win) trainLights.push(at(w));
