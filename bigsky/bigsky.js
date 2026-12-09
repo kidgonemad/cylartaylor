@@ -449,7 +449,11 @@ target.addEventListener('pointerup', endDrag); target.addEventListener('pointerc
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse') parT = e.clientX / W - .5; });
 addEventListener('deviceorientation', e => { if (e.gamma != null) parT = clamp(e.gamma / 40, -.5, .5); });
 const btn = document.getElementById('music');
-const music = createMusic({ onChange: s => { btn.textContent = s.playing && !s.muted ? s.title : 'Play music'; btn.setAttribute('aria-pressed', String(s.playing && !s.muted)); } });
+const music = createMusic({ onChange: s => {
+  const on = s.playing && !s.muted, label = !s.playing ? 'Play music' : on ? `Mute music (${s.title})` : 'Unmute music';
+  btn.classList.toggle('on', !!s.playing); btn.classList.toggle('muted', !!s.muted);
+  btn.setAttribute('aria-pressed', String(on)); btn.setAttribute('aria-label', label); btn.title = label;
+} });
 btn.addEventListener('click', () => { if (!music.state().playing) music.start(); else music.toggleMute(); });
 
 build();
