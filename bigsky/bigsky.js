@@ -514,12 +514,29 @@ function updateWeather(t, dt) {
   if (wx.target === 0) wx.wasStorm = false;
   if (!skyDrag) wx.level += (wx.lt - wx.level) * (still ? 1 : Math.min(1, dt * .35));
   wx.rain = clamp(wx.level); wx.storm = clamp(wx.level - 1); wx.snow = clamp(-wx.level);
-  if (wx.storm > .55 && !still && t > wx.nextBolt) { // lightning: a jagged stroke from the clouds down to the peaks
-    const x0 = W * (.1 + Math.random() * .8), y0 = L.horizon * (.08 + Math.random() * .1), y1 = L.horizon - H * (.05 + Math.random() * .15), pts = [[x0, y0]];
-    let x = x0; for (let y = y0; y < y1; y += (14 + Math.random() * 18) * S) { x += (Math.random() - .5) * 40 * S; pts.push([x, y]); }
-    wx.bolt = { t0: t, pts, seed: Math.floor(Math.random() * 999) }; wx.nextBolt = t + 3.5 + Math.random() * 7;
-    setTimeout(thunder, 400 + Math.random() * 900);
-  }
+  if (wx.storm > .55 && !still && t > wx.nextBolt) strike(t, W * (.1 + Math.random() * .8));
+}
+function strike(t, x0) { // lightning: a jagged stroke with forks, from the clouds down to the peaks
+  const y0 = L.horizon * (.13 + Math.random() * .08), y1 = L.horizon - H * (.03 + Math.random() * .12), pts = [[x0, y0]], forks = [];
+  let x = x0; for (let y = y0; y < y1; y += (12 + Math.random() * 16) * S) { x += (Math.random() - .5) * 36 * S; pts.push([x, y]); }
+  pts.push([x + (Math.random() - .5) * 12 * S, y1]);
+  for (let i = 2; i < pts.length - 2; i++) if (Math.random() < .3) { const f = [pts[i]], d = Math.random() < .5 ? -1 : 1; let [fx, fy] = pts[i];
+    for (let j = 0; j < 2 + Math.floor(Math.random() * 3); j++) { fx += d * (8 + Math.random() * 16) * S; fy += (10 + Math.random() * 14) * S; f.push([fx, fy]); } forks.push(f); }
+  wx.bolt = { t0: t, pts, forks, seed: Math.floor(Math.random() * 999) }; wx.nextBolt = t + 2.5 + Math.random() * 5;
+  setTimeout(thunder, 350 + Math.random() * 900);
+}
+function drawBolt(t) {
+  const b = wx.bolt; if (!b) return; const a = t - b.t0; if (a > .6) return;
+  const on = a < .12 || (a > .19 && a < .28) || (a > .36 && a < .44); // it flickers a few times
+  const fl = a < .1 ? 1 - a * 5 : on ? .6 : 0;
+  if (fl) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(205,214,255,${.32 * fl})`; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; }
+  if (!on) return;
+  ctx.globalCompositeOperation = 'lighter';
+  pen(ctx, b.pts, { w: 12 * S, wob: 1, seed: b.seed, color: '#7f97ff', alpha: .35, taper: true });
+  for (const f of b.forks) pen(ctx, f, { w: 6 * S, wob: .8, seed: b.seed + 3, color: '#7f97ff', alpha: .3, taper: true });
+  ctx.globalCompositeOperation = 'source-over';
+  pen(ctx, b.pts, { w: 3.2 * S, wob: 1, seed: b.seed, color: '#fffdf0', alpha: 1, taper: true });
+  for (const f of b.forks) pen(ctx, f, { w: 1.6 * S, wob: .8, seed: b.seed + 3, color: '#fffdf0', alpha: .95, taper: true });
 }
 function thunder() { // a low rumble, only when the music is on
   const s = music.state(); if (!s.playing || s.muted) return;
@@ -674,9 +691,6 @@ function frame(now) {
     for (const c of stormClouds) { const span = W + c.sp.w * 2, x = (((still ? 0 : t) * c.v * (1 + wx.storm) + c.off * span) % span) - c.sp.w + par * 8;
       ctx.globalAlpha = Math.min(1, overcast * 1.1) * (1 - night * .3); ctx.drawImage(c.sp.c, x, c.y, c.sp.w, c.sp.h); }
     ctx.globalAlpha = 1; }
-  if (wx.bolt && t - wx.bolt.t0 < .45) { const a = t - wx.bolt.t0, on = a < .12 || (a > .2 && a < .3);
-    if (on) { ctx.globalCompositeOperation = 'lighter'; pen(ctx, wx.bolt.pts, { w: 7 * S, wob: 1, seed: wx.bolt.seed, color: '#8fa6ff', alpha: .35, taper: true }); ctx.globalCompositeOperation = 'source-over';
-      pen(ctx, wx.bolt.pts, { w: 2.6 * S, wob: 1, seed: wx.bolt.seed, color: '#fffbe8', alpha: 1, taper: true }); } }
 
   // birds
   if (!still && t > nextFlock && wx.rain < .35 && wx.snow < .35) { spawnFlock(t); nextFlock = t + 8 + Math.random() * 9; }
@@ -763,8 +777,7 @@ function frame(now) {
 
   drawFire(t, mxo, night);
   drawRain(t); drawSnow(t);
-  if (wx.bolt && t - wx.bolt.t0 < .35) { const a = t - wx.bolt.t0, fl = a < .1 ? 1 - a / .1 * .5 : a > .2 && a < .28 ? .7 : 0;
-    if (fl) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(200,210,255,${.28 * fl})`; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; } }
+  drawBolt(t);
 
   // paper grain over everything so the paint sits in the paper
   ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = .5; ctx.drawImage(layers.paper, 0, 0, W, H); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
@@ -796,7 +809,7 @@ target.addEventListener('pointerdown', e => {
   for (const fl of flocks) if (!fl.scared && fl.birds.some(b => Math.hypot(b.x - e.clientX, b.y - e.clientY) < 70 * S)) { scared = true;
     fl.scared = 1; for (const b of fl.birds) { b.vx = (Math.random() - .5) * 240; b.vy = -60 - Math.random() * 120; } }
   const inCloud = clouds.some(c => c.box && e.clientX > c.box[0] + 20 && e.clientX < c.box[2] - 20 && e.clientY > c.box[1] + 10 && e.clientY < c.box[3] - 10) || (wx.rain > .3 && e.clientY < L.horizon * .4);
-  if (skyDrag) skyDrag.tap = !scared && inCloud; // a tap on a cloud (without dragging) steps the weather on: clear, rain, storm
+  if (skyDrag) { skyDrag.tap = !scared && inCloud; skyDrag.zap = !scared && wx.storm > .5 && e.clientY < L.horizon * .8; } // a tap on a cloud (without dragging) steps the weather on: clear, rain, storm
 });
 target.addEventListener('pointermove', e => {
   if (skyDrag && skyDrag.id === e.pointerId) { const dx = e.clientX - skyDrag.x0;
@@ -807,7 +820,7 @@ target.addEventListener('pointermove', e => {
   else if (e.pointerType === 'mouse') target.className = (near(e, pos.sun, pos.sun[2] * 1.9 + 14) && phase < 1.25) || (near(e, pos.moon, 50 * S) && phase > 1.15) ? 'grab' : '';
 });
 const endDrag = () => { skyDrag = null; if (drag) { drag = null; target.className = ''; idleT = performance.now() / 1000; } };
-target.addEventListener('pointerup', () => { if (skyDrag && !skyDrag.on && skyDrag.tap) { setWeather([1, 2, -1, 0][wx.target + 1], performance.now() / 1000); if (still) { wx.level = wx.lt; frame(performance.now()); } } endDrag(); }); target.addEventListener('pointercancel', endDrag);
+target.addEventListener('pointerup', e => { if (skyDrag && !skyDrag.on && skyDrag.zap) { strike(performance.now() / 1000, e.clientX); if (still) frame(performance.now()); } else if (skyDrag && !skyDrag.on && skyDrag.tap) { setWeather([1, 2, -1, 0][wx.target + 1], performance.now() / 1000); if (still) { wx.level = wx.lt; frame(performance.now()); } } endDrag(); }); target.addEventListener('pointercancel', endDrag);
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse') parT = e.clientX / W - .5; });
 addEventListener('deviceorientation', e => { if (e.gamma != null) parT = clamp(e.gamma / 40, -.5, .5); });
 const btn = document.getElementById('music');
