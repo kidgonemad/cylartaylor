@@ -504,16 +504,16 @@ function drawHerd(t, dt, mxo, boil) { // a few bison wander the shore meadow, st
   }
 }
 // ---------- weather: clear, rain, storm; runs by itself, or tap a cloud ----------
-const wx = { rain: 0, storm: 0, level: 0, lt: 0, target: 0, next: null, bolt: null, nextBolt: 0 }; // level 0 clear .. 1 rain .. 2 storm
+const wx = { rain: 0, storm: 0, snow: 0, level: 0, lt: 0, target: 0, next: null, bolt: null, nextBolt: 0 }; // level -1 snow .. 0 clear .. 1 rain .. 2 storm
 let skyDrag = null; // dragging the sky sideways sets the weather: right for rain, further for a storm
 const hash = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
-function setWeather(target, t) { wx.target = target; wx.lt = target; wx.next = t + (target === 0 ? 50 + Math.random() * 40 : target === 1 ? 18 + Math.random() * 14 : 16 + Math.random() * 10); }
+function setWeather(target, t) { wx.target = target; wx.lt = target; wx.next = t + (target === 0 ? 50 + Math.random() * 40 : target === 1 ? 18 + Math.random() * 14 : target === -1 ? 30 + Math.random() * 20 : 16 + Math.random() * 10); }
 function updateWeather(t, dt) {
   wx.next ??= t + 30 + Math.random() * 20;
-  if (!still && t > wx.next) setWeather(wx.target === 0 ? 1 : wx.target === 1 ? (wx.wasStorm ? 0 : (Math.random() < .7 ? 2 : 0)) : 1, t), wx.wasStorm = wx.target === 1 && wx.storm > .5;
+  if (!still && t > wx.next) setWeather(wx.target === 0 ? (Math.random() < .3 ? -1 : 1) : wx.target === -1 ? 0 : wx.target === 1 ? (wx.wasStorm ? 0 : (Math.random() < .7 ? 2 : 0)) : 1, t), wx.wasStorm = wx.target === 1 && wx.storm > .5;
   if (wx.target === 0) wx.wasStorm = false;
   if (!skyDrag) wx.level += (wx.lt - wx.level) * (still ? 1 : Math.min(1, dt * .35));
-  wx.rain = clamp(wx.level); wx.storm = clamp(wx.level - 1);
+  wx.rain = clamp(wx.level); wx.storm = clamp(wx.level - 1); wx.snow = clamp(-wx.level);
   if (wx.storm > .55 && !still && t > wx.nextBolt) { // lightning: a jagged stroke from the clouds down to the peaks
     const x0 = W * (.1 + Math.random() * .8), y0 = L.horizon * (.08 + Math.random() * .1), y1 = L.horizon - H * (.05 + Math.random() * .15), pts = [[x0, y0]];
     let x = x0; for (let y = y0; y < y1; y += (14 + Math.random() * 18) * S) { x += (Math.random() - .5) * 40 * S; pts.push([x, y]); }
@@ -528,6 +528,21 @@ function thunder() { // a low rumble, only when the music is on
   const src = ac.createBufferSource(), lp = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = buf; lp.type = 'lowpass'; lp.frequency.value = 260;
   g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(.55, n + .12); g.gain.exponentialRampToValueAtTime(.001, n + len);
   src.connect(lp); lp.connect(g); g.connect(ac.destination); src.start(n);
+}
+function snowCover(poly, xo, k) { // a soft white layer settling on the ground
+  ctx.save(); ctx.translate(xo, 0); ctx.fillStyle = `rgba(248,250,255,${.55 * k})`; ctx.beginPath(); poly.forEach(([x, y], i) => i ? ctx.lineTo(x, y - 2 * S) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = `rgba(255,255,255,${.8 * k})`; ctx.lineWidth = 3 * S; ctx.lineCap = 'round'; ctx.beginPath(); poly.slice(1, -1).forEach(([x, y], i) => i ? ctx.lineTo(x, y - 1 * S) : ctx.moveTo(x, y - 1 * S)); ctx.stroke(); ctx.restore();
+}
+function drawSnow(t) {
+  const k = wx.snow; if (k < .02) return; const n = Math.round(W * H / 2400 * k), tt = still ? 0 : t;
+  ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.beginPath();
+  for (let i = 0; i < n; i++) { const hy = hash(i + 3), hx = hash(i + 501), r = Math.max(1.6, (1.6 + hash(i + 9) * 2.4) * S), sp = (28 + hy * 40) * S,
+    y = (tt * sp + hy * (H + 40)) % (H + 40) - 20, x = ((hx * (W + 60) + Math.sin(tt * (.6 + hy) + i) * 18 * S) % (W + 60)) - 30;
+    if (i % 6) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 7); } }
+  ctx.fill();
+  for (let i = 0; i < n; i += 6) { const hy = hash(i + 3), hx = hash(i + 501), r = (2.6 + hash(i + 9) * 2) * S, sp = (28 + hy * 40) * S, // a few inked flakes
+    y = (tt * sp + hy * (H + 40)) % (H + 40) - 20, x = ((hx * (W + 60) + Math.sin(tt * (.6 + hy) + i) * 18 * S) % (W + 60)) - 30, a = tt * .8 + i;
+    for (let j = 0; j < 3; j++) { const b = a + j * Math.PI / 3; pen(ctx, [[x - Math.cos(b) * r, y - Math.sin(b) * r], [x + Math.cos(b) * r, y + Math.sin(b) * r]], { w: 1.1 * S, wob: .3, seed: i + j, color: '#ffffff', alpha: .95, taper: false }); } }
 }
 function drawRain(t) {
   const r = wx.rain; if (r < .02) return;
@@ -634,7 +649,7 @@ function frame(now) {
   }
 
   // sun with a breathing glow and pen-stroke rays
-  const sx = W * .64 + par * 6, sy = sunY(), sr = 46 * S, sunA = (1 - clamp((phase - 1.08) / .2)) * (1 - wx.rain * .7); pos.sun = [sx, sy, sr];
+  const sx = W * .64 + par * 6, sy = sunY(), sr = 46 * S, sunA = (1 - clamp((phase - 1.08) / .2)) * (1 - Math.max(wx.rain, wx.snow * .8) * .7); pos.sun = [sx, sy, sr];
   if (sunA > 0) {
     const br = 1 + Math.sin(t * 1.1) * .07, gl = ctx.createRadialGradient(sx, sy, sr * .6, sx, sy, sr * 5.5 * br);
     gl.addColorStop(0, `rgba(255,222,140,${.55 * sunA})`); gl.addColorStop(.35, `rgba(255,190,120,${.2 * sunA})`); gl.addColorStop(1, 'rgba(255,170,110,0)');
@@ -654,16 +669,17 @@ function frame(now) {
     pen(ctx, [[sx + sd * sr * 1.95, sy - sr * .75 + bob], [sx + sd * sr * 1.55, sy - sr * .45], [sx + sd * sr * 1.25, sy - sr * .3]], { w: 1.4, wob: .8, seed: 95 + boil, alpha: .8 }); }
   for (const c of clouds) { const span = W + c.sp.w * 2, x = ((t * c.v + c.off * span) % span) - c.sp.w + par * 8;
     ctx.globalAlpha = 1 - night * .75; ctx.drawImage(c.sp.c, x, c.y, c.sp.w, c.sp.h); ctx.globalAlpha = 1; c.box = [x, c.y, x + c.sp.w, c.y + c.sp.h]; }
-  if (wx.rain > .02) { // the sky greys over and heavy clouds roll in
+  const overcast = Math.max(wx.rain, wx.snow * .85);
+  if (overcast > .02) { // the sky greys over and heavy clouds roll in
     for (const c of stormClouds) { const span = W + c.sp.w * 2, x = (((still ? 0 : t) * c.v * (1 + wx.storm) + c.off * span) % span) - c.sp.w + par * 8;
-      ctx.globalAlpha = Math.min(1, wx.rain * 1.1) * (1 - night * .3); ctx.drawImage(c.sp.c, x, c.y, c.sp.w, c.sp.h); }
+      ctx.globalAlpha = Math.min(1, overcast * 1.1) * (1 - night * .3); ctx.drawImage(c.sp.c, x, c.y, c.sp.w, c.sp.h); }
     ctx.globalAlpha = 1; }
   if (wx.bolt && t - wx.bolt.t0 < .45) { const a = t - wx.bolt.t0, on = a < .12 || (a > .2 && a < .3);
     if (on) { ctx.globalCompositeOperation = 'lighter'; pen(ctx, wx.bolt.pts, { w: 7 * S, wob: 1, seed: wx.bolt.seed, color: '#8fa6ff', alpha: .35, taper: true }); ctx.globalCompositeOperation = 'source-over';
       pen(ctx, wx.bolt.pts, { w: 2.6 * S, wob: 1, seed: wx.bolt.seed, color: '#fffbe8', alpha: 1, taper: true }); } }
 
   // birds
-  if (!still && t > nextFlock && wx.rain < .35) { spawnFlock(t); nextFlock = t + 8 + Math.random() * 9; }
+  if (!still && t > nextFlock && wx.rain < .35 && wx.snow < .35) { spawnFlock(t); nextFlock = t + 8 + Math.random() * 9; }
   if (!still && t - hawkT > 40 && Math.random() < .002) hawkT = t;
   for (let i = flocks.length - 1; i >= 0; i--) {
     const fl = flocks[i]; fl.x += fl.dir * fl.sp / 60 * (1 + fl.scared * 1.5); let alive = false;
@@ -695,6 +711,7 @@ function frame(now) {
   // near shore: hills, cabin and its smoke, trees
   const mxo = -par * 26;
   ctx.drawImage(layers.mid, mxo - 40, 0, W + 80, H);
+  if (wx.snow > .02) snowCover(L.hill, mxo, wx.snow);
   const cab = sprites.cabin[boil], cx = L.cabin.x + mxo, cby = L.cabin.y;
   if (!still && t > nextPuff) { puffs.push({ t0: t }); nextPuff = t + .9; }
   for (let i = puffs.length - 1; i >= 0; i--) { const a2 = t - puffs[i].t0; if (a2 > 6) { puffs.splice(i, 1); continue; }
@@ -711,6 +728,7 @@ function frame(now) {
   // meadow, big trees and grass
   const fxo = -par * 44;
   ctx.drawImage(layers.front, fxo - 40, 0, W + 80, H);
+  if (wx.snow > .02) snowCover(L.mead, fxo, wx.snow);
   for (const tr of frontTrees) drawSprite((tr.kind === 'a' ? sprites.aspens[tr.v % 2] : sprites.pines[tr.v])[boil], tr.x + fxo, L.meadow + 16 * S, tr.s, still ? 0 : wind * .06 + Math.sin(t * 1.4 + tr.ph) * .02);
   for (const g of grass) {
     const x = g.x - par * 50, b = H + 4, bend = still ? 0 : (wind * 16 + Math.sin(t * 2.1 + g.ph) * 5) * (g.h / 60), tx = x + bend, ty = b - g.h;
@@ -723,26 +741,28 @@ function frame(now) {
   // evening: a violet glaze over the land, warm windows, fireflies
   const shade = late * .22 + night * .5;
   if (shade > 0) { ctx.globalCompositeOperation = 'multiply'; const eg = ctx.createLinearGradient(0, L.horizon - H * .38, 0, L.horizon - H * .2); eg.addColorStop(0, '#ffffff'); eg.addColorStop(1, mix('#ffffff', '#4b4f9c', Math.min(1, shade * 1.3))); ctx.fillStyle = eg; ctx.fillRect(0, L.horizon - H * .38, W, H); ctx.globalCompositeOperation = 'source-over'; }
-  if (wx.rain > .02) { ctx.globalCompositeOperation = 'multiply'; const wg = ctx.createLinearGradient(0, 0, 0, H);
-    wg.addColorStop(0, mix('#ffffff', '#5f6580', Math.min(1, wx.rain * .55 + wx.storm * .4))); wg.addColorStop(1, mix('#ffffff', '#7e859c', Math.min(1, wx.rain * .35 + wx.storm * .3)));
+  if (wx.rain > .02 || wx.snow > .02) { ctx.globalCompositeOperation = 'multiply'; const wg = ctx.createLinearGradient(0, 0, 0, H);
+    wg.addColorStop(0, mix('#ffffff', '#5f6580', Math.min(1, wx.rain * .55 + wx.storm * .4 + wx.snow * .3))); wg.addColorStop(1, mix('#ffffff', '#7e859c', Math.min(1, wx.rain * .35 + wx.storm * .3 + wx.snow * .12)));
     ctx.fillStyle = wg; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; }
   const glow = Math.max(clamp((phase - .7) / .5), wx.storm * .8);
   if (glow > 0) { ctx.globalCompositeOperation = 'lighter';
     for (const [wx, wy] of cab.win) { const gx = cx - cab.ax + wx, gy = cby - cab.h + wy, gg = ctx.createRadialGradient(gx, gy, 0, gx, gy, 30 * S);
       gg.addColorStop(0, `rgba(255,196,96,${.85 * glow})`); gg.addColorStop(1, 'rgba(255,150,70,0)'); ctx.fillStyle = gg; ctx.fillRect(gx - 30 * S, gy - 30 * S, 60 * S, 60 * S); }
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.rect(cx - cab.ax + 10, cby - cab.h + 4 * S, cab.w - 20, cab.h - 10 - 4 * S); ctx.clip('evenodd'); // the train runs behind the cabin: keep its lights off the house
     for (const [gx, gy] of trainLights) { const gg = ctx.createRadialGradient(gx, gy, 0, gx, gy, 9 * S);
       gg.addColorStop(0, `rgba(255,200,110,${.75 * glow})`); gg.addColorStop(1, 'rgba(255,150,70,0)'); ctx.fillStyle = gg; ctx.fillRect(gx - 9 * S, gy - 9 * S, 18 * S, 18 * S); }
     if (trainLights.lamp && train) { const [lx, ly] = trainLights.lamp, d = train.dir, beam = ctx.createLinearGradient(lx, 0, lx + d * 120 * S, 0);
       beam.addColorStop(0, `rgba(255,226,150,${.45 * glow})`); beam.addColorStop(1, 'rgba(255,200,120,0)'); ctx.fillStyle = beam;
       ctx.beginPath(); ctx.moveTo(lx, ly - 2 * S); ctx.lineTo(lx + d * 120 * S, ly - 22 * S); ctx.lineTo(lx + d * 120 * S, ly + 18 * S); ctx.lineTo(lx, ly + 2 * S); ctx.fill();
       const lg = ctx.createRadialGradient(lx, ly, 0, lx, ly, 10 * S); lg.addColorStop(0, `rgba(255,240,190,${glow})`); lg.addColorStop(1, 'rgba(255,220,150,0)'); ctx.fillStyle = lg; ctx.fillRect(lx - 10 * S, ly - 10 * S, 20 * S, 20 * S); }
-    const ff = clamp((phase - .6) / .6) * (1 - wx.rain);
+    ctx.restore();
+    const ff = clamp((phase - .6) / .6) * (1 - wx.rain) * (1 - wx.snow);
     for (const fl of flies) { const x = fl.x * W + Math.sin(t * fl.sp + fl.ph) * 40, y = L.shore + (H - L.shore) * fl.y + Math.cos(t * fl.sp * 1.3 + fl.ph) * 14;
       ctx.fillStyle = `rgba(255,240,150,${ff * (.35 + .65 * Math.max(0, Math.sin(t * 2.4 + fl.ph)))})`; ctx.beginPath(); ctx.arc(x, y, 2.6 * S, 0, 7); ctx.fill(); }
     ctx.globalCompositeOperation = 'source-over'; }
 
   drawFire(t, mxo, night);
-  drawRain(t);
+  drawRain(t); drawSnow(t);
   if (wx.bolt && t - wx.bolt.t0 < .35) { const a = t - wx.bolt.t0, fl = a < .1 ? 1 - a / .1 * .5 : a > .2 && a < .28 ? .7 : 0;
     if (fl) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(200,210,255,${.28 * fl})`; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; } }
 
@@ -756,7 +776,7 @@ let t0 = null, lastT = null, idleT = null, autoDir = 1;
 // ---------- input ----------
 const timeEl = document.getElementById('time'), label = document.getElementById('timeLabel');
 const nameOf = p => p < .6 ? 'Golden hour' : p < 1.35 ? 'Sunset' : 'Night';
-function updLabel() { const n = nameOf(phase) + (wx.rain > .5 ? (wx.storm > .5 ? ' · storm' : ' · rain') : ''); if (label.textContent !== n) label.textContent = n; }
+function updLabel() { const n = nameOf(phase) + (wx.rain > .5 ? (wx.storm > .5 ? ' · storm' : ' · rain') : wx.snow > .5 ? ' · snow' : ''); if (label.textContent !== n) label.textContent = n; }
 const setPhase = p => { phase = clamp(p, 0, 2); timeEl.value = phase.toFixed(2); updLabel(); if (still) frame(performance.now()); };
 timeEl.addEventListener('input', () => { idleT = performance.now() / 1000; setPhase(+timeEl.value); });
 label.textContent = nameOf(phase);
@@ -781,13 +801,13 @@ target.addEventListener('pointerdown', e => {
 target.addEventListener('pointermove', e => {
   if (skyDrag && skyDrag.id === e.pointerId) { const dx = e.clientX - skyDrag.x0;
     if (!skyDrag.on && Math.abs(dx) > 14) { skyDrag.on = true; target.setPointerCapture(e.pointerId); }
-    if (skyDrag.on) { wx.level = wx.lt = clamp(skyDrag.l0 + dx / (Math.min(W, 900) * .45) * 2, 0, 2); wx.target = Math.round(wx.level); wx.next = performance.now() / 1000 + 45; if (still) frame(performance.now()); return; } }
+    if (skyDrag.on) { wx.level = wx.lt = clamp(skyDrag.l0 + dx / (Math.min(W, 900) * .45) * 2, -1, 2); wx.target = Math.round(wx.level); wx.next = performance.now() / 1000 + 45; if (still) frame(performance.now()); return; } }
   if (drag === 'sun') setPhase(1.1 * (1 - (L.horizon - e.clientY) / (H * .4)));
   else if (drag === 'moon') setPhase(1 + (L.horizon - e.clientY) / (H * .36));
   else if (e.pointerType === 'mouse') target.className = (near(e, pos.sun, pos.sun[2] * 1.9 + 14) && phase < 1.25) || (near(e, pos.moon, 50 * S) && phase > 1.15) ? 'grab' : '';
 });
 const endDrag = () => { skyDrag = null; if (drag) { drag = null; target.className = ''; idleT = performance.now() / 1000; } };
-target.addEventListener('pointerup', () => { if (skyDrag && !skyDrag.on && skyDrag.tap) { setWeather((wx.target + 1) % 3, performance.now() / 1000); if (still) { wx.level = wx.lt; frame(performance.now()); } } endDrag(); }); target.addEventListener('pointercancel', endDrag);
+target.addEventListener('pointerup', () => { if (skyDrag && !skyDrag.on && skyDrag.tap) { setWeather([1, 2, -1, 0][wx.target + 1], performance.now() / 1000); if (still) { wx.level = wx.lt; frame(performance.now()); } } endDrag(); }); target.addEventListener('pointercancel', endDrag);
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse') parT = e.clientX / W - .5; });
 addEventListener('deviceorientation', e => { if (e.gamma != null) parT = clamp(e.gamma / 40, -.5, .5); });
 const btn = document.getElementById('music');
