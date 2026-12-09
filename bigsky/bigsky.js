@@ -156,7 +156,8 @@ function build() {
 
   // near shore hills
   const [mc, mx2] = canvas(W, H, Q, 40), hill = [[-40, H]];
-  for (let x = -40; x <= W + 40; x += 30 * S) hill.push([x, L.shore + Math.sin(x / (240 * S)) * 14 * S + Math.sin(x / (90 * S) + 1) * 5 * S]);
+  for (let x = -40; x <= W + 40; x += 30 * S) hill.push([x, L.shore + Math.sin(x / (240 * S)) * 14 * S + Math.sin(x / (90 * S) + 1) * 5 * S
+    - 20 * S * Math.exp(-(((x - W * .2) / (85 * S)) ** 2))]); // a grassy knoll for the cabin to stand on
   hill.push([W + 40, H]);
   paint(mx2, hill, '#6f9a5e', { layers: 24, alpha: .075, amp: 5, seed: 600 });
   paint(mx2, hill.map(([x, y]) => [x, y + 14 * S]), '#557f4c', { layers: 12, alpha: .06, amp: 9, seed: 601, edge: false });
@@ -315,7 +316,8 @@ function build() {
 
   // where things stand
   const Rt = rng(5); nearTrees = []; frontTrees = [];
-  L.cabin = { x: W * .2, y: L.shore + 8 * S };
+  // the cabin stands on the shore: its walls (10px above the sprite's bottom edge) sit at the lowest ground under it
+  { const cx = W * .2; L.cabin = { x: cx, y: Math.max(hillY(cx - 45 * S), hillY(cx), hillY(cx + 45 * S)) + 5 * S + 10 }; }
   for (let i = 0; i < Math.max(14, Math.round(W / 55)); i++) { const x = Rt() * (W + 60) - 30; if (Math.abs(x - L.cabin.x) < 90 * S) continue;
     nearTrees.push({ x, s: .45 + Rt() * .3, kind: Rt() < .3 ? 'a' : 'p', v: Math.floor(Rt() * 4), ph: Rt() * 6.28 }); }
   for (let i = 0; i < Math.max(6, Math.round(W / 95)); i++) { const x = Rt() * (W + 60) - 30; if (Math.abs(x - W * .5) < W * .14 || Math.abs(x - L.cabin.x) < 70 * S) continue;
@@ -549,15 +551,15 @@ function frame(now) {
   // near shore: hills, cabin and its smoke, trees
   const mxo = -par * 26;
   ctx.drawImage(layers.mid, mxo - 40, 0, W + 80, H);
-  drawTrain(t, mxo, boil, wind);
   const cab = sprites.cabin[boil], cx = L.cabin.x + mxo, cby = L.cabin.y;
   if (!still && t > nextPuff) { puffs.push({ t0: t }); nextPuff = t + .9; }
   for (let i = puffs.length - 1; i >= 0; i--) { const a2 = t - puffs[i].t0; if (a2 > 6) { puffs.splice(i, 1); continue; }
     const p0x = cx - cab.ax + cab.chim[0], p0y = cby - cab.h + cab.chim[1], px2 = p0x + a2 * 8 * S + wind * a2 * 5, py2 = p0y - a2 * 15 * S, r = (3 + a2 * 3.5) * S;
     puff(px2, py2, r, .55 * (1 - a2 / 6), 800 + (i % 5) * 9 + boil); }
-  for (const tr of nearTrees) if (tr.x < L.cabin.x) drawSprite((tr.kind === 'a' ? sprites.aspens[tr.v % 2] : sprites.pines[tr.v])[boil], tr.x + mxo, L.shore + 10 * S, tr.s, still ? 0 : wind * .05 + Math.sin(t * 1.4 + tr.ph) * .018);
   ctx.drawImage(cab.c, cx - cab.ax, cby - cab.h, cab.w, cab.h);
-  for (const tr of nearTrees) if (tr.x >= L.cabin.x) drawSprite((tr.kind === 'a' ? sprites.aspens[tr.v % 2] : sprites.pines[tr.v])[boil], tr.x + mxo, L.shore + 10 * S, tr.s, still ? 0 : wind * .05 + Math.sin(t * 1.4 + tr.ph) * .018);
+  drawTrain(t, mxo, boil, wind);
+  for (const tr of nearTrees) if (tr.x < L.cabin.x) drawSprite((tr.kind === 'a' ? sprites.aspens[tr.v % 2] : sprites.pines[tr.v])[boil], tr.x + mxo, hillY(tr.x) + 9 * S, tr.s, still ? 0 : wind * .05 + Math.sin(t * 1.4 + tr.ph) * .018);
+  for (const tr of nearTrees) if (tr.x >= L.cabin.x) drawSprite((tr.kind === 'a' ? sprites.aspens[tr.v % 2] : sprites.pines[tr.v])[boil], tr.x + mxo, hillY(tr.x) + 9 * S, tr.s, still ? 0 : wind * .05 + Math.sin(t * 1.4 + tr.ph) * .018);
   drawHerd(t, dt, mxo, boil);
 
   // meadow, big trees and grass
