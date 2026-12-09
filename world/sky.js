@@ -149,10 +149,37 @@ function moonGlsl(m) {
   }`;
 }
 
+// A photographed night sky in place of the made one (sky.photo: { url,
+// yaw, gain, span }): an equirectangular photograph's upper part, from the
+// zenith down to span degrees, its mean brought to the sky's own night
+// level, so the stars and the Milky Way are the camera's and the light is
+// still the place's.
+function photoSkyGlsl(ph) {
+  return `{
+    float az = atan(d.x, d.z) + ${(ph.yaw ?? 0).toFixed(4)};
+    float el = asin(clamp(d.y, -1.0, 1.0)) * 57.2958;
+    vec2 puv = vec2(fract(az / 6.28318 + 0.5), 1.0 - (90.0 - el) / ${(ph.span ?? 93.6).toFixed(2)});
+    vec3 ph = textureGrad(tSkyPhoto, puv, dFdx(puv) * vec2(step(abs(dFdx(puv.x)), 0.5), 1.0), dFdy(puv) * vec2(step(abs(dFdy(puv.x)), 0.5), 1.0)).rgb;
+    vec3 mean = max(textureLod(tSkyPhoto, vec2(0.5), 12.0).rgb, vec3(1e-4));
+    col = ph / dot(mean, vec3(0.333)) * ${v3(look_night_of(ph))} * ${(ph.gain ?? 1).toFixed(4)};
+  }`;
+}
+const look_night_of = (ph) => ph.level ?? [1.6e-3, 2.1e-3, 3.8e-3];
+const SKY_PHOTOS = {};
+function skyPhoto(url) {
+  if (SKY_PHOTOS[url]) return SKY_PHOTOS[url];
+  const t = new THREE.TextureLoader().load(url);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return (SKY_PHOTOS[url] = t);
+}
+
 function clearSkyFrag(look) {
   const t = Math.hypot(look.toward[0], look.toward[1]) || 1;
   return /* glsl */ `
 uniform float uTime; uniform float uStatic; uniform float uFvNvg;
+${look.photo ? "uniform sampler2D tSkyPhoto;" : ""}
 varying vec3 vDir;
 ${NOISE}
 ${VR_FRAG}
@@ -201,6 +228,7 @@ void main() {
   // stars, at two scales; dimmed and reddened low down where the air is thick
   vec3 st = fv_stars(d, 70.0, fp, 0.55) + fv_stars(d, 190.0, fp, 0.35) * 0.4;
   col += st * smoothstep(-0.02, 0.25, d.y) * mix(vec3(1.0, 0.8, 0.6), vec3(1.0), smoothstep(0.0, 0.4, d.y));
+  ${look.photo ? photoSkyGlsl(look.photo) : ""}
   // a place's own sky (sky.gain: a darker or brighter night than the one
   // above), and in the near infrared the airglow is several times brighter
   // (sky.nir, 5 unless a place says)
@@ -262,6 +290,7 @@ export function skyMaterial(uniforms, isStatic = false, sky = {}) {
       tFvAir: uniforms.tFvAir,
       uFvProjInv: uniforms.uFvProjInv,
       uFvNvg: uniforms.uFvNvg ?? { value: 0 },
+      ...(({ ...SKY, ...sky }).photo ? { tSkyPhoto: { value: skyPhoto(({ ...SKY, ...sky }).photo.url) } } : {}),
     },
     vertexShader: /* glsl */ `varying vec3 vDir; ${VR_VERT} void main(){ vDir = (modelMatrix * vec4(position, 0.0)).xyz; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; ${VR_VERT_END} }`,
     fragmentShader: skyFrag({ ...SKY, ...sky }),

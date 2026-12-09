@@ -58,6 +58,7 @@ const GUITAR = { x: 3.55, z: 17.78, w: 0.4, d: 0.3, h: 0.97 }; // an acoustic, n
 const SHORE_Z = 25.2;
 const LAKE = { x0: -70, x1: 70, z0: SHORE_Z, z1: 50 };
 // Pines: tall, narrow, standing back from the walk (round: x, z, radius at the foot of the crown).
+let STANDS = []; // where the card trees stand (plantTrees): [x, z, height]
 const TREECARDS = !new URLSearchParams(location.search).has("oldtrees");
 const PINES = [
   [-9.5, -3.5, 2.2, 17], [-12.5, 5.5, 2.6, 19], [9.5, -5.5, 2.4, 18], [12.5, 3.5, 2.8, 21],
@@ -179,7 +180,7 @@ vec4 fv_base(vec2 p, float grain, float fine) {
     float dt = length(p - FVTREES[i].xy);
     duff = max(duff, 1.0 - smoothstep(FVTREES[i].z * 0.55, FVTREES[i].z + 0.9 + n2 * 0.8, dt));
   }
-  grass = mix(grass, fv_td(4.0, p, 1.9) * 0.6, duff);
+  grass = mix(grass, fv_td(4.0, p, 1.9) * ${TREECARDS ? "1.05" : "0.6"}, duff * ${TREECARDS ? "0.8" : "1.0"});
   // worn earth
   float d = 1e3;
   for (int i = 0; i < ${PATH.length - 1}; i++) d = min(d, fv_segd(p, FVPATH[i], FVPATH[i + 1]));
@@ -235,6 +236,9 @@ export const PLACE = {
     gain: 1,
     below: [0.0004, 0.0005, 0.0007],
     moon: { dir: [-0.35, 0.36, 1], r: 0.0047, radiance: 0.9, glow: 0.004 },
+    // the stars and the Milky Way as a camera took them (Poly Haven
+    // rogland_clear_night, CC0), its Milky Way over the lake
+    ...(new URLSearchParams(location.search).has("madesky") ? {} : { photo: { url: new URL("./textures/sky.jpg", import.meta.url).href, yaw: 0.6, gain: 2.2 } }),
   },
   ambient: { sky: [0.32, 0.4, 0.62], ground: [0.02, 0.02, 0.018], strength: 0.03 }, // moonlight: a few hundredths of a lux
   flames: 35,
@@ -397,9 +401,11 @@ function buildCabin(P) {
   P.add("trim", box(1.0, 0.05, 0.32, 0, 0.025, zf - 0.16)); // the threshold
   for (let k = 0; k < 5; k++) P.add("door", at(box(0.19, 2.0, 0.045, -0.4 + k * 0.2, 1.02, 0), -0.5, 0, zf - 0.3, 1.15));
   P.add("dark", at(box(0.95, 0.1, 0.03, 0.47, 0.5, -0.04), -0.5, 0, zf - 0.3, 1.15), at(box(0.95, 0.1, 0.03, 0.47, 1.6, -0.04), -0.5, 0, zf - 0.3, 1.15));
-  P.add("room", box(1.0, 2.05, 0.02, 0, 1.025, zf - 2.4)); // the far side of the room, lit
-  P.add("floor", box(1.0, 0.03, 2.4, 0, 0.03, zf - 1.2));
-  for (const sx of [-1, 1]) P.add(T("logs"), box(0.06, 2.05, 2.4, sx * 0.53, 1.025, zf - 1.5)); // the room's sides past the door
+  // the room seen past the door: a pane just inside the jambs that shows the
+  // room's photograph by the way through it (scene.js roomThrough)
+  P.add("room", box(1.0, 2.05, 0.02, 0, 1.025, zf - 0.34));
+  P.add("floor", box(1.0, 0.03, 0.34, 0, 0.03, zf - 0.17));
+  for (const sx of [-1, 1]) P.add(T("logs"), box(0.06, 2.05, 0.34, sx * 0.53, 1.025, zf - 0.17)); // the jambs' depth
   // the two front windows: a frame, a cross bar, the lit glass set in
   for (const [a0, a1, y0, y1] of [winL, winR]) {
     const cx = (a0 + a1) / 2, w = a1 - a0, hh = y1 - y0, cy = (y0 + y1) / 2;
@@ -1012,6 +1018,7 @@ async function plantTrees(scene) {
     if (stands.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 5)) continue;
     stands.push([x, z, 15 + R() * 10]);
   }
+  STANDS = stands;
   const n = stands.length;
   const g = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
   const aTree = new Float32Array(n * 4);
@@ -1022,7 +1029,7 @@ async function plantTrees(scene) {
   });
   g.setAttribute("aTree", new THREE.InstancedBufferAttribute(aTree, 4));
   const m = new THREE.MeshStandardMaterial({ map: albedo, normalMap: normal, alphaTest: 0.5, roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
-  m.color.setRGB(0.55, 0.6, 0.55);
+  m.color.setRGB(0.42, 0.46, 0.42);
   m.envMapIntensity = 0.025;
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
@@ -1063,10 +1070,26 @@ vNormalMapUv.y = 1.0 - vNormalMapUv.y;
 #endif`,
       );
   };
+  // (the scan's bark came out pale beside the needles: the grey of the
+  //  sheet, where there is no green, is taken down to a wet trunk's)
+  {
+    const ob = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => {
+      ob(sh, r);
+      sh.fragmentShader = sh.fragmentShader.replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+{ vec3 c = diffuseColor.rgb; float hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b));
+  diffuseColor.rgb *= mix(0.4, 1.0, smoothstep(0.12, 0.35, (hi - lo) / max(hi, 1e-3))); }`,
+      );
+    };
+  }
   m.customProgramCacheKey = () => "fv-tree-card";
   const mesh = new THREE.InstancedMesh(g, m, n);
   const M = new THREE.Matrix4();
-  stands.forEach(([x, z], i) => mesh.setMatrixAt(i, M.makeTranslation(x, -0.05, z)));
+  // (sunk by the flare of the scan's foot, which on a card stands as a flat
+  //  grey wedge: the trunk goes into the ground as a trunk does)
+  stands.forEach(([x, z, h], i) => mesh.setMatrixAt(i, M.makeTranslation(x, -0.45 * (h / 18), z)));
   mesh.frustumCulled = false; // (the cards turn in the shader: their box is not where three thinks)
   mesh.receiveShadow = true;
   scene.add(mesh);
@@ -1172,6 +1195,26 @@ async function scatterScans(scene) {
   // (young firs from the scanned sapling: thinned enough to draw, they lost
   //  their needles and read as sticks; left out until they can be cards)
   const saplings = [];
+  // under the trees: old stumps, a fallen dead trunk or two, mossy stones
+  if (TREECARDS && STANDS.length) {
+    const [stump, dead, mossy] = await Promise.all([
+      pieces("tree_stump_02", undefined, false),
+      pieces("dead_tree_trunk", undefined, false),
+      pieces("rock_moss_set_02", undefined, false),
+    ]);
+    const by = (n, lo, hi, test = () => true) => {
+      const out = [];
+      for (let k = 0; k < n * 30 && out.length < n; k++) {
+        const [px, pz, r] = PINES[Math.floor(R() * PINES.length)];
+        const a = R() * 6.283, d = lo + R() * (hi + r * 0.5 - lo), x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d;
+        if (clear(x, z) && near(x, z) > 1.4 && test(x, z)) out.push([x, z]);
+      }
+      return out;
+    };
+    plant(stump, by(4, 2, 4), { scale: [0.55, 0.8], sink: 0.04, shadow: true });
+    plant(dead, by(3, 2.5, 4.5), { scale: [1.3, 1.9], sink: 0.03, shadow: true });
+    plant(mossy, by(10, 1.5, 4), { scale: [0.3, 0.6], sink: 0.1, shadow: true });
+  }
   // young firs coming up round the old ones
   if (saplings.length) {
     const spots = [];
@@ -1198,7 +1241,7 @@ async function scatterScans(scene) {
   plant([...grassA, ...grassB], tufts, { scale: [1.6, 3.0] });
   // ferns under and beside the spruces
   const fernSpots = [];
-  for (const [px, pz, r] of PINES) for (let k = 0; k < 9; k++) {
+  for (const [px, pz, r] of PINES) for (let k = 0; k < 16; k++) {
     const a = R() * 6.283, d = r * (0.5 + R() * 0.9), x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d;
     if (clear(x, z)) fernSpots.push([x, z]);
   }
@@ -1333,6 +1376,42 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     room: lampMaterial(uniforms, new THREE.Color(...WINDOW), 4),
     bulb: lampMaterial(uniforms, new THREE.Color(...BULB), 4000),
   });
+  // The room through the windows and the door: each lit pane shows, where a
+  // ray from the eye through it meets the room's far walls, that part of a
+  // photographed room (Poly Haven fireplace, CC0: a warm room with a stove),
+  // its mean held to the pane's old colour. So the room moves behind the
+  // glass as he walks, as a room does, and is no flat glow.
+  if (!new URLSearchParams(location.search).has("noroom")) {
+    const tRoom = new THREE.TextureLoader().load(new URL("./textures/room.jpg", import.meta.url).href);
+    tRoom.colorSpace = THREE.SRGBColorSpace;
+    const { x0, x1, z0, z1 } = CABIN, in_ = 0.32;
+    for (const name of ["window", "room"]) {
+      const m = meshes[name]?.material;
+      if (!m) continue;
+      m.uniforms.tRoom = { value: tRoom };
+      m.vertexShader = m.vertexShader.replace("void main() {", "varying vec3 vFvRoomW;\nvoid main() {\n  vFvRoomW = (modelMatrix * vec4(position, 1.0)).xyz;");
+      m.fragmentShader = m.fragmentShader
+        .replace(
+          "varying float vDim;",
+          `varying float vDim; varying vec3 vFvRoomW; uniform sampler2D tRoom;
+vec3 fv_room() {
+  vec3 o = cameraPosition, d = normalize(vFvRoomW - o);
+  vec3 bmin = vec3(${(x0 + in_).toFixed(2)}, 0.0, ${(z0 + in_).toFixed(2)}), bmax = vec3(${(x1 - in_).toFixed(2)}, 2.7, ${(z1 - in_).toFixed(2)});
+  vec3 ta = (bmin - o) / d, tb = (bmax - o) / d, tf = max(ta, tb);
+  float t = min(min(tf.x, tf.y), tf.z);
+  vec3 q = o + d * t;
+  vec3 r = normalize(q - vec3(0.0, 1.5, ${((z0 + z1) / 2).toFixed(2)}));
+  vec2 uv = vec2(fract(atan(r.x, -r.z) / 6.28318 + 0.5 + 0.42), asin(clamp(r.y, -1.0, 1.0)) / 3.14159 + 0.5);
+  vec3 c = textureLod(tRoom, uv, 0.0).rgb;
+  vec3 mean = max(textureLod(tRoom, vec2(0.5), 11.0).rgb, vec3(0.02));
+  c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.7); // (a little of its colour off: the camera's warm cast, not the room's)
+  return c / dot(mean, vec3(0.333)) * 0.9;
+}`,
+        )
+        .replace("gl_FragColor = vec4(uColor * (vDim * uLitGain), 0.0);", "gl_FragColor = vec4(uColor * fv_room() * (vDim * uLitGain), 0.0);");
+      m.needsUpdate = true;
+    }
+  }
   // Photographs on the made things (Poly Haven scans, CC0): the kit's parts
   // carry no uv, so each is laid on in the world from the three sides and
   // blended by the surface's facing. The photo moves the paint's colour by
