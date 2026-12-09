@@ -370,7 +370,7 @@ function build() {
   // where things stand
   const Rt = rng(5); nearTrees = []; frontTrees = [];
   // the cabin stands on the shore: its walls (10px above the sprite's bottom edge) sit at the lowest ground under it
-  { const cx = W * .2; L.cabin = { x: cx, y: Math.max(hillY(cx - 45 * S), hillY(cx), hillY(cx + 45 * S)) + 24 * S + 10 }; } // down on the grass, in front of the railway
+  { const cx = W * .2; L.cabin = { x: cx, y: Math.max(hillY(cx - 45 * S), hillY(cx), hillY(cx + 45 * S)) + 10 * S + 10 }; } // on the railway's line, just in front of the rails
   { const fx = L.cabin.x + 66 * S; L.camp = { fire: fx, log: fx - 15 * 1.3 * S, y: hillY(fx) + 44 * S }; } // campfire on the grass in front of the cabin
   for (let i = 0; i < Math.max(14, Math.round(W / 55)); i++) { const x = Rt() * (W + 60) - 30; if (Math.abs(x - L.cabin.x) < 90 * S) continue;
     nearTrees.push({ x, s: .45 + Rt() * .3, kind: Rt() < .3 ? 'a' : 'p', v: Math.floor(Rt() * 4), ph: Rt() * 6.28 }); }
