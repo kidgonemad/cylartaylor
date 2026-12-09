@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- Powered by https://skillbay.dev -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- Rewrite the title and the description for the scene: they are what a search result shows. -->
+    <title>Cabin and Campfire · Cylar Taylor</title>
+    <meta name="description" content="Walk out of Cylar Taylor's cabin on a Montana lakeshore at night, across the tracks, to the campfire where his guitar leans on the logs." />
+    <meta name="theme-color" content="#0b0907" />
+    <link rel="icon" href="./_shared/icon.svg" />
+    <link rel="stylesheet" href="./vendor/fonts/fonts.css" />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+  </head>
+  <body>
+    <canvas id="scene" role="img" aria-label=""></canvas>
+    <!-- Powered by https://skillbay.dev: built with FOV Maker; credited in the note below, shown with the page's own controls (main.js setupUI), never in a capture or a line sketch. -->
+    <div class="corner" id="powered" hidden>
+      <a class="desk" href="../kern/">&larr; Desk</a>
+      <details class="credits">
+        <summary>Credits</summary>
+        <div class="credits-body">
+          <p>Built with <a href="https://github.com/s045pd/fov-maker" target="_blank" rel="noopener">FOV Maker</a> from <a href="https://skillbay.dev" target="_blank" rel="noopener">skillbay.dev</a>. This world's code is free software under the <a href="./LICENSE" target="_blank">GNU AGPL v3</a>; its source is <a href="https://github.com/kidgonemad/cylartaylor/tree/claude/loving-hamilton-409884/world" target="_blank" rel="noopener">here</a>.</p>
+          <p>Models under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, textures made smaller:
+            <a href="https://sketchfab.com/3d-models/log-pile-game-ready-asset-0bad9fd158ab4cc187857609f710a440" target="_blank" rel="noopener">Log pile (game ready asset)</a> by Pixel Life;
+            <a href="https://sketchfab.com/3d-models/low-poly-guitar-757b3b5aaf6d4052933edc329c4f5aa5" target="_blank" rel="noopener">Low Poly Guitar.</a> by Pixel;
+            <a href="https://sketchfab.com/3d-models/campfire-fire-with-stones-468014e4fba4492fa838833e1d7318e9" target="_blank" rel="noopener">Campfire fire with stones</a> by sara El-sisi (its ground disc left out).</p>
+          <p>three.js and the fonts keep their own licences (in <code>vendor/</code>). Cylar Taylor's music, name and likeness are not covered by any of these licences.</p>
+        </div>
+      </details>
+    </div>
+    <div class="ui" id="ui"></div>
+    <div class="loader" id="loader" role="status" aria-live="polite">
+      <p class="loader-mark" id="loader-mark"></p>
+      <p class="loader-step" id="loader-step"></p>
+    </div>
+    <div class="fallback" id="fallback" hidden>
+      <p><strong>This scene</strong> is drawn with WebGL, which this browser or device has turned off. Turn on hardware acceleration, or open the page in another browser.</p>
+    </div>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,8 @@
+/* Powered by https://skillbay.dev: the fonts a scene's page and its line sketch use (written by `fov-maker vendor`) */
+@font-face{font-family:"Inter Variable";font-style:normal;font-display:swap;font-weight:100 900;src:url("./inter-latin-wght-normal.woff2") format("woff2-variations"),url("./inter-latin-wght-normal.woff2") format("woff2");}
+@font-face{font-family:"Inter Variable";font-style:italic;font-display:swap;font-weight:100 900;src:url("./inter-latin-wght-italic.woff2") format("woff2-variations"),url("./inter-latin-wght-italic.woff2") format("woff2");}
+@font-face{font-family:"Archivo Variable";font-style:normal;font-display:swap;font-weight:100 900;font-stretch:62% 125%;src:url("./archivo-latin-wdth-normal.woff2") format("woff2-variations"),url("./archivo-latin-wdth-normal.woff2") format("woff2");}
+@font-face{font-family:"Archivo Variable";font-style:italic;font-display:swap;font-weight:100 900;font-stretch:62% 125%;src:url("./archivo-latin-wdth-italic.woff2") format("woff2-variations"),url("./archivo-latin-wdth-italic.woff2") format("woff2");}
+@font-face{font-family:"Caveat Variable";font-style:normal;font-display:swap;font-weight:400 700;src:url("./caveat-latin-wght-normal.woff2") format("woff2-variations"),url("./caveat-latin-wght-normal.woff2") format("woff2");}
+@font-face{font-family:"Instrument Serif";font-style:normal;font-display:swap;font-weight:400;src:url("./instrument-serif-latin-400-normal.woff2") format("woff2-variations"),url("./instrument-serif-latin-400-normal.woff2") format("woff2");}
+@font-face{font-family:"Instrument Serif";font-style:italic;font-display:swap;font-weight:400;src:url("./instrument-serif-latin-400-italic.woff2") format("woff2-variations"),url("./instrument-serif-latin-400-italic.woff2") format("woff2");}
