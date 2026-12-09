@@ -558,8 +558,8 @@ function frame(now) {
     puff(px2, py2, r, .55 * (1 - a2 / 6), 800 + (i % 5) * 9 + boil); }
   ctx.drawImage(cab.c, cx - cab.ax, cby - cab.h, cab.w, cab.h);
   drawTrain(t, mxo, boil, wind);
-  for (const tr of nearTrees) if (tr.x < L.cabin.x) drawSprite((tr.kind === 'a' ? sprites.aspens[tr.v % 2] : sprites.pines[tr.v])[boil], tr.x + mxo, hillY(tr.x) + 9 * S, tr.s, still ? 0 : wind * .05 + Math.sin(t * 1.4 + tr.ph) * .018);
-  for (const tr of nearTrees) if (tr.x >= L.cabin.x) drawSprite((tr.kind === 'a' ? sprites.aspens[tr.v % 2] : sprites.pines[tr.v])[boil], tr.x + mxo, hillY(tr.x) + 9 * S, tr.s, still ? 0 : wind * .05 + Math.sin(t * 1.4 + tr.ph) * .018);
+  for (const tr of nearTrees) if (tr.x < L.cabin.x) drawSprite((tr.kind === 'a' ? sprites.aspens[tr.v % 2] : sprites.pines[tr.v])[boil], tr.x + mxo, hillY(tr.x) + (12 + tr.s * 20) * S, tr.s, still ? 0 : wind * .05 + Math.sin(t * 1.4 + tr.ph) * .018);
+  for (const tr of nearTrees) if (tr.x >= L.cabin.x) drawSprite((tr.kind === 'a' ? sprites.aspens[tr.v % 2] : sprites.pines[tr.v])[boil], tr.x + mxo, hillY(tr.x) + (12 + tr.s * 20) * S, tr.s, still ? 0 : wind * .05 + Math.sin(t * 1.4 + tr.ph) * .018);
   drawHerd(t, dt, mxo, boil);
 
   // meadow, big trees and grass
