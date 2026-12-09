@@ -300,6 +300,58 @@ function build() {
     });
     return { bodies, heads, k, neck: [47 * k, 11 * k], legs: [12, 18, 40, 46].map(v => v * k), hip: 26 * k, h };
   };
+  const guySprites = () => { // Cylar: curly hair, moustache, red flannel, jeans, guitar. Poses for walking, kneeling and playing.
+    const u = 1.3 * S, cw = 40 * u, ch = 44 * u, ox = 18 * u, oy = 41 * u, pad = 4, P = ([x, y]) => [ox + x * u, oy + y * u];
+    const SKIN = '#e9b48e', HAIR = '#8b5a33', SHIRT = '#b8503a', JEANS = '#3f557a', BOOT = '#3a2a20', GTR = '#c98b3a';
+    const off = (pts, d) => pts.map((q, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [q[0] - dy / l * d, q[1] + dx / l * d]; });
+    const circ = (c, r, n = 12) => Array.from({ length: n }, (_, j) => [c[0] + Math.cos(j / n * 6.283) * r, c[1] + Math.sin(j / n * 6.283) * r]);
+    const ell = (c, rx, ry, a, n = 14) => Array.from({ length: n }, (_, j) => { const q = j / n * 6.283, x = Math.cos(q) * rx, y = Math.sin(q) * ry; return [c[0] + x * Math.cos(a) - y * Math.sin(a), c[1] + x * Math.sin(a) + y * Math.cos(a)]; });
+    const figure = (c, F, ink, s) => {
+      const fill = (poly, col, k = 0) => ink ? pen(c, [...poly.map(P), P(poly[0])], { w: .9 * S, wob: .45, seed: s + k, taper: false, alpha: .85 }) : paint(c, poly.map(P), col, { layers: 8, alpha: .17, amp: .5, seed: 1500 + k, maxLen: 3 });
+      const limb = (pts, col, wd, k) => { const q = pts.map(P);
+        if (ink) { pen(c, off(q, wd * u / 2), { w: .7 * S, wob: .35, seed: s + k, taper: false, alpha: .75 }); pen(c, off(q, -wd * u / 2), { w: .7 * S, wob: .35, seed: s + k + 1, taper: false, alpha: .75 }); return; }
+        c.strokeStyle = col; c.lineCap = 'round'; c.lineJoin = 'round';
+        for (const [al, f, o] of [[.6, 1, 0], [.45, .8, .25]]) { c.globalAlpha = al; c.lineWidth = wd * u * f; c.beginPath(); q.forEach(([x, y], i) => i ? c.lineTo(x + o * u, y) : c.moveTo(x + o * u, y)); c.stroke(); }
+        c.globalAlpha = 1; };
+      const gtr = (body, rx, ry, a, neckTo, k) => { const nb = [body[0] + Math.cos(a) * rx * .8, body[1] + Math.sin(a) * rx * .8];
+        limb([nb, neckTo], '#6b4423', 1.3, k + 7); fill(ell(body, rx, ry, a), GTR, k); if (!ink) fill(ell(body, rx * .3, ry * .3, a, 8), '#3a2a20', k + 1);
+        else pen(c, circ(P(body), rx * .3 * u, 8).concat([circ(P(body), rx * .3 * u, 8)[0]]), { w: .6 * S, wob: .2, seed: s + k + 2, taper: false }); };
+      if (F.gb) gtr(F.gb[0], 3.4, 5, F.gb[1], F.gb[2], 60);
+      if (F.gg) gtr(F.gg[0], 5, 3.6, F.gg[1], F.gg[2], 60);
+      limb([F.hip, F.knees[1], F.feet[1]], JEANS, 3.1, 10); limb([F.feet[1], [F.feet[1][0] + 1.6, F.feet[1][1]]], BOOT, 2.2, 12);
+      limb([F.sh, F.elbows[1], F.hands[1]], SHIRT, 2.4, 14);
+      fill(F.torso, SHIRT, 20); if (!ink) { c.save(); c.beginPath(); F.torso.map(P).forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.clip(); hatch(c, F.torso.map(P), '#7d2f22', { gap: 1.6 * u, ang: .9, alpha: .35, seed: 1521, w: .5 * u }); c.restore(); }
+      limb([F.hip, F.knees[0], F.feet[0]], JEANS, 3.1, 22); limb([F.feet[0], [F.feet[0][0] + 1.6, F.feet[0][1]]], BOOT, 2.2, 24);
+      const hd = F.head; fill(circ(hd, 3.8), SKIN, 30);
+      for (const [dx, dy, r] of [[-2, -3, 2.2], [.7, -3.8, 2.2], [2.8, -2.6, 1.8], [-3.4, -1, 1.9], [-3, 1.2, 1.5]]) if (!ink) fill(circ([hd[0] + dx, hd[1] + dy], r, 9), HAIR, 31);
+      if (ink) { pen(c, [P([hd[0] - 3.9, hd[1] + 1.5]), P([hd[0] - 4.6, hd[1] - 2]), P([hd[0] - 2.6, hd[1] - 4.8]), P([hd[0] + .8, hd[1] - 5.9]), P([hd[0] + 3.6, hd[1] - 4.3]), P([hd[0] + 4.3, hd[1] - 1.8])], { w: .9 * S, wob: .9, seed: s + 33, taper: false });
+        pen(c, [P([hd[0] + 1.6, hd[1] + 1.7]), P([hd[0] + 3.4, hd[1] + 1.2]), P([hd[0] + 4, hd[1] + 2.2])], { w: 1.1 * S, wob: .2, seed: s + 34, color: '#5a3820' });
+        c.fillStyle = INK; c.beginPath(); c.arc(...P([hd[0] + 2.2, hd[1] - .6]), .55 * u, 0, 7); c.fill(); }
+      if (F.gl) gtr(F.gl[0], 5, 3.8, F.gl[1], F.gl[2], 60);
+      limb([F.sh, F.elbows[0], F.hands[0]], SHIRT, 2.4, 40);
+      if (!ink) for (const h of F.hands) fill(circ(h, 1.2, 7), SKIN, 42);
+    };
+    const make = F => { const [base, b] = canvas(cw, ch, Q, pad); figure(b, F, false, 0);
+      return [0, 1, 2].map(v => { const [c, x] = canvas(cw, ch, Q, pad); x.drawImage(base, -pad, 0, cw + pad * 2, ch); figure(x, F, true, 1600 + v * 53); return { c, w: cw + pad * 2, h: ch, ax: ox + pad, ay: oy }; }); };
+    const walk = [0, 1, 0, -1].map(sw => make({ hip: [0, -14], knees: [[2 * sw, -7], [-2 * sw, -7]], feet: [[4 * sw, 0], [-4 * sw, 0]], torso: [[-4, -14], [4, -14], [4.5, -24], [-4, -24.5]], head: [.6, -28.4],
+      sh: [.3, -22.5], elbows: [[-2 * sw + .5, -18.5], [2 * sw + .5, -18.5]], hands: [[-3 * sw + 1, -14.5], [3 * sw + 1, -14.5]], gb: [[-4.5, -17], -1.2, [1.5, -33]] }));
+    const kneel = [0, 1].map(k => make({ hip: [0, -9], knees: [[5, -9], [2, -1]], feet: [[5, 0], [-4, -.5]], torso: [[-3, -9], [4, -10], [7, -19], [-.5, -20]], head: [6.3, -23.6],
+      sh: [4.2, -18], elbows: [[7.5, -12], [8, -13.5]], hands: [[10.5 + k, -5], [11.5, -6.5 + k]], gg: [[-10, -2.4], 0, [-1, -2.4]] }));
+    const sit = [-1.2, 0, 1.2].map(st => make({ hip: [0, -7], knees: [[6, -8.5], [5.5, -8]], feet: [[7, 0], [6.2, 0]], torso: [[-4, -7], [3.5, -7], [3.9, -17.5], [-4, -17.5]], head: [.8, -21.8],
+      sh: [.2, -16.4], elbows: [[2.4, -11.2 + st * .3], [6, -14.5]], hands: [[4.6, -10.4 + st], [11.5, -15]], gl: [[4.2, -9.6], -.45, [14.5, -15.6]] }));
+    const prop = (cw2, ch2, fills, inks) => { const [base, b] = canvas(cw2 * u, ch2 * u, Q, pad); fills(b, ([x, y]) => [x * u, y * u]);
+      return [0, 1, 2].map(v => { const [c, x] = canvas(cw2 * u, ch2 * u, Q, pad); x.drawImage(base, -pad, 0, cw2 * u + pad * 2, ch2 * u); inks(x, ([x2, y2]) => [x2 * u, y2 * u], 1700 + v * 31); return { c, w: cw2 * u + pad * 2, h: ch2 * u, ax: cw2 * u / 2 + pad }; }); };
+    const logPoly = [[1, 3], [2, 1], [16, .5], [17, 2.5], [16.5, 6], [2, 6.4]];
+    const log = prop(18, 7, (b, Q2) => { paint(b, logPoly.map(Q2), '#7a5232', { layers: 10, alpha: .15, amp: .5, seed: 1701, maxLen: 3 }); paint(b, circ([16.6, 3.4], 2.2, 9).map(Q2), '#c9a273', { layers: 8, alpha: .15, amp: .3, seed: 1702, maxLen: 3 }); },
+      (x, Q2, s2) => { pen(x, [...logPoly, logPoly[0]].map(Q2), { w: 1 * S, wob: .4, seed: s2, taper: false }); pen(x, [...circ([16.6, 3.4], 2.2, 9), circ([16.6, 3.4], 2.2, 9)[0]].map(Q2), { w: .7 * S, wob: .2, seed: s2 + 1, taper: false });
+        pen(x, [[4, 3.4], [12, 3]].map(Q2), { w: .6 * S, wob: .4, seed: s2 + 2, alpha: .6 }); });
+    const stones = [[2, 4.5, 2], [6, 5.3, 2.2], [10.5, 5.5, 2.3], [15, 5.2, 2.1], [18.5, 4.5, 1.9]];
+    const pit = prop(21, 7, (b, Q2) => { for (const [x, y, r] of stones) paint(b, circ([x, y], r, 9).map(([a, c2]) => [a, c2 - (c2 - y) * .3]).map(Q2), '#8e8a92', { layers: 8, alpha: .16, amp: .3, seed: 1710 + x, maxLen: 3 }); },
+      (x, Q2, s2) => { for (const [sx, y, r] of stones) { const c2 = circ([sx, y], r, 9).map(([a, b2]) => [a, b2 - (b2 - y) * .3]); pen(x, [...c2, c2[0]].map(Q2), { w: .8 * S, wob: .3, seed: s2 + sx, taper: false }); } });
+    const sticks = prop(21, 9, (b, Q2) => { for (const [a, c2] of [[[4, 7], [16, 1.5]], [[17, 7], [5, 1.5]], [[7, 7.5], [13, .5]]]) { b.strokeStyle = '#6b4423'; b.lineWidth = 1.6 * u; b.lineCap = 'round'; b.globalAlpha = .8; b.beginPath(); b.moveTo(...Q2(a)); b.lineTo(...Q2(c2)); b.stroke(); b.globalAlpha = 1; } },
+      (x, Q2, s2) => { for (const [i, [a, c2]] of [[[4, 7], [16, 1.5]], [[17, 7], [5, 1.5]], [[7, 7.5], [13, .5]]].entries()) pen(x, [a, c2].map(Q2), { w: .7 * S, wob: .3, seed: s2 + i, alpha: .8 }); });
+    return { walk, kneel, sit, log, pit, sticks, u };
+  };
   const cloudSprite = (seed, w) => {
     const h = w * .32, [c, x] = canvas(w + 40, h + 40, Q), Rc = rng(seed), pts = [];
     for (let i = 0; i <= 10; i++) { const u = i / 10; pts.push([20 + u * w, 20 + h * .75 - Math.sin(u * Math.PI) * h * (.55 + Rc() * .45)]); }
@@ -312,15 +364,17 @@ function build() {
   sprites.cabin = cabinSprite();
   sprites.train = trainSprites();
   sprites.bison = bisonSprites();
+  sprites.guy = guySprites();
   clouds = [0, 1, 2].map(i => ({ sp: cloudSprite(60 + i, (220 + i * 60) * S), y: L.horizon * (.12 + i * .17), v: 5 + i * 3, off: i * .41 }));
 
   // where things stand
   const Rt = rng(5); nearTrees = []; frontTrees = [];
   // the cabin stands on the shore: its walls (10px above the sprite's bottom edge) sit at the lowest ground under it
-  { const cx = W * .2; L.cabin = { x: cx, y: Math.max(hillY(cx - 45 * S), hillY(cx), hillY(cx + 45 * S)) + 5 * S + 10 }; }
+  { const cx = W * .2; L.cabin = { x: cx, y: Math.max(hillY(cx - 45 * S), hillY(cx), hillY(cx + 45 * S)) + 24 * S + 10 }; } // down on the grass, in front of the railway
+  { const fx = L.cabin.x + 66 * S; L.camp = { fire: fx, log: fx - 15 * 1.3 * S, y: hillY(fx) + 44 * S }; } // campfire on the grass in front of the cabin
   for (let i = 0; i < Math.max(14, Math.round(W / 55)); i++) { const x = Rt() * (W + 60) - 30; if (Math.abs(x - L.cabin.x) < 90 * S) continue;
     nearTrees.push({ x, s: .45 + Rt() * .3, kind: Rt() < .3 ? 'a' : 'p', v: Math.floor(Rt() * 4), ph: Rt() * 6.28 }); }
-  for (let i = 0; i < Math.max(6, Math.round(W / 95)); i++) { const x = Rt() * (W + 60) - 30; if (Math.abs(x - W * .5) < W * .14 || Math.abs(x - L.cabin.x) < 70 * S) continue;
+  for (let i = 0; i < Math.max(6, Math.round(W / 95)); i++) { const x = Rt() * (W + 60) - 30; if (Math.abs(x - W * .5) < W * .14 || Math.abs(x - L.cabin.x - 30 * S) < 115 * S) continue; // keep the cabin and campfire clear
     frontTrees.push({ x, s: .85 + Rt() * .5, kind: Rt() < .3 ? 'a' : 'p', v: Math.floor(Rt() * 4), ph: Rt() * 6.28 }); }
   nearTrees.sort((p, q) => p.s - q.s); frontTrees.sort((p, q) => p.s - q.s);
   const FL = ['#d9668a', '#9a7cc9', '#f2f0e6', '#e9a23b'];
@@ -328,7 +382,7 @@ function build() {
   stars = Array.from({ length: 80 }, () => ({ x: Rt() * W, y: Rt() * L.horizon * .75, s: (1.8 + Rt() * 3) * S, ph: Rt() * 6.28 }));
   flies = Array.from({ length: 26 }, () => ({ x: Rt(), y: Rt(), ph: Rt() * 6.28, sp: .3 + Rt() * .5 }));
   train = still ? { head: W * .66, dir: 1, v: 0, t0: 0 } : null; trainPuffs.length = 0;
-  herd = [.52, .6, .69].map((u, i) => ({ home: W * u, x: W * u + (Rt() - .5) * 30 * S, dir: i === 1 ? -1 : 1, walk: Rt() < .5, until: 0, step: Rt() * 6, head: .8, trot: 0, s: i === 1 ? .85 : 1 }));
+  herd = [[.42, .62, 1], [.63, .3, .8], [.86, .5, .92]].map(([u, d, sc], i) => ({ home: W * u, x: W * u + (Rt() - .5) * 30 * S, depth: d, dir: i === 1 ? -1 : 1, walk: Rt() < .5, until: 0, step: Rt() * 6, head: .8, trot: 0, s: sc }));
   if (gl) gl.size(cv.width, cv.height);
   if (still) frame(performance.now());
 }
@@ -436,7 +490,7 @@ function drawHerd(t, dt, mxo, boil) { // a few bison wander the shore meadow, st
       if (Math.abs(b.x - b.home) > Math.max(50 * S, W * .07)) { b.dir = Math.sign(b.home - b.x); b.x += b.dir; }
       const want = b.trot > t ? .1 : b.walk ? .35 : .95 + Math.sin(t * 1.7 + b.home) * .08; b.head += (want - b.head) * Math.min(1, dt * 3);
     }
-    const x = b.x + mxo, base = hillY(b.x) + gy, sc = b.s, moving = !still && (b.walk || b.trot > t);
+    const x = b.x + mxo, base = hillY(b.x) + (L.meadow - L.shore) * b.depth, sc = b.s, moving = !still && (b.walk || b.trot > t);
     ctx.save(); ctx.translate(x, base); ctx.scale(b.dir * sc, sc); ctx.translate(-30 * B.k, 0);
     ctx.strokeStyle = '#2b1c14'; ctx.lineCap = 'round'; ctx.lineWidth = 2.6 * B.k;
     B.legs.forEach((lx, j) => { const sw = moving ? Math.sin(b.step + (j % 2 ? Math.PI : 0) + (j > 1 ? Math.PI / 2 : 0)) * 3.2 * B.k : 0;
@@ -447,6 +501,48 @@ function drawHerd(t, dt, mxo, boil) { // a few bison wander the shore meadow, st
     ctx.restore();
     b.box = [x - 34 * B.k * sc, base - B.h * sc, x + 34 * B.k * sc, base + 2];
   }
+}
+// ---------- Cylar comes out of the cabin, lights a fire and plays guitar ----------
+let campT = null;
+const camp = { fire: 0, sticks: false, guy: null, door: 0 };
+function updateCamp(t, mxo, boil) {
+  const G = sprites.guy, u = G.u, C = L.camp, cab = sprites.cabin[boil];
+  campT ??= t + 7; const tt = still ? 1e9 : t - campT;
+  const doorX = L.cabin.x, doorY = L.cabin.y - 10, kneelX = C.fire - 9 * u, sitX = C.log;
+  const walkDur = Math.hypot(kneelX - doorX, C.y - doorY) / (13 * u), tK = .5 + walkDur, tS = tK + 4.2;
+  camp.door = tt > 0 && tt < 1.6 + Math.min(1.2, walkDur) ? clamp(Math.min(tt / .3, (1.6 + Math.min(1.2, walkDur) - tt) / .3)) : 0;
+  camp.sticks = tt > tK + .6; camp.fire = clamp((tt - tK - 2.4) / 2); camp.tS = tt - tS;
+  let g = null;
+  if (tt >= .5 && tt < tK) { const k = (tt - .5) / walkDur, e = k < .5 ? 2 * k * k : 1 - 2 * (1 - k) ** 2;
+    g = { sp: G.walk[Math.floor(tt * 6) % 4], x: doorX + (kneelX - doorX) * e, y: doorY + (C.y - doorY) * e, a: clamp((tt - .5) / .3) }; }
+  else if (tt >= tK && tt < tS) g = { sp: G.kneel[Math.floor(tt * 3) % 2], x: kneelX, y: C.y, a: 1 };
+  else if (tt >= tS) { const fr = still ? 1 : [0, 1, 2, 1][Math.floor(tt * 5) % 4]; g = { sp: G.sit[fr], x: sitX + 4 * u, y: C.y, a: 1 }; }
+  camp.guy = g && { ...g, sp: g.sp[boil] };
+  // the door, open while he steps out
+  if (camp.door > 0) { const x = doorX + mxo, w = 14 * S * camp.door; ctx.fillStyle = 'rgba(58,42,32,.88)'; ctx.fillRect(x - 7 * S, doorY - 24 * S, w, 24 * S); }
+}
+function drawCamp(t, mxo, boil) { // props and figure, drawn among the near-shore things
+  const G = sprites.guy, u = G.u, C = L.camp, put = (sp, x, y) => ctx.drawImage(sp.c, x + mxo - sp.ax, y - sp.h, sp.w, sp.h);
+  put(G.pit[boil], C.fire, C.y + 1.5 * u); if (camp.sticks) put(G.sticks[boil], C.fire, C.y - .5 * u);
+  put(G.log[boil], C.log, C.y + .8 * u);
+  const g = camp.guy; if (g) { ctx.globalAlpha = g.a; ctx.drawImage(g.sp.c, g.x + mxo - g.sp.ax, g.y - g.sp.ay, g.sp.w, g.sp.h); ctx.globalAlpha = 1; }
+  if (camp.tS > 0 && !still) for (let k = Math.floor(camp.tS / 1.1); k >= 0 && camp.tS - k * 1.1 < 2.6; k--) { // notes drift up from the guitar
+    const a = camp.tS - k * 1.1, x = C.log + 14 * u + mxo + Math.sin(a * 2.5 + k) * 3 * u + a * 4 * u, y = C.y - 16 * u - a * 9 * u, al = .8 * (1 - a / 2.6);
+    ctx.save(); ctx.translate(x, y); ctx.globalAlpha = al; ctx.fillStyle = INK; ctx.strokeStyle = INK; ctx.lineWidth = .9 * S; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.ellipse(0, 0, 1.6 * u, 1.15 * u, -.4, 0, 7); ctx.fill(); ctx.beginPath(); ctx.moveTo(1.4 * u, -.4 * u); ctx.lineTo(1.4 * u, -6 * u);
+    if (k % 2) ctx.quadraticCurveTo(3.8 * u, -4.8 * u, 3.4 * u, -2.6 * u); ctx.stroke(); ctx.restore(); }
+}
+function drawFire(t, mxo, night) { // flames and their glow sit on top of the evening glaze so they always burn bright
+  const f = camp.fire; if (f <= 0) return; const u = sprites.guy.u, x = L.camp.fire + mxo, y = L.camp.y - 1 * u;
+  ctx.globalCompositeOperation = 'lighter'; const gr = (40 + night * 50) * S, gg = ctx.createRadialGradient(x, y - 4 * u, 0, x, y - 4 * u, gr);
+  gg.addColorStop(0, `rgba(255,170,80,${(.35 + night * .45) * f})`); gg.addColorStop(1, 'rgba(255,120,40,0)'); ctx.fillStyle = gg; ctx.fillRect(x - gr, y - 4 * u - gr, gr * 2, gr * 2);
+  ctx.globalCompositeOperation = 'source-over';
+  for (const [col, sc, al] of [['#e2622a', 1, .85], ['#f5a33a', .7, .9], ['#ffe08a', .38, .95]]) for (let i = -1; i <= 1; i++) {
+    const tt = still ? 0 : t, h = (10 + 3.5 * Math.sin(tt * 9 + i * 2.1) + 2 * Math.sin(tt * 15 + i)) * u * sc * f * (i ? .75 : 1), bx = x + i * 3.2 * u * sc, wob = Math.sin(tt * 7 + i * 3) * 1.5 * u * sc, w = 3.2 * u * sc;
+    ctx.globalAlpha = al; ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(bx - w, y); ctx.quadraticCurveTo(bx - w * .9, y - h * .55, bx + wob, y - h); ctx.quadraticCurveTo(bx + w * .9, y - h * .5, bx + w, y); ctx.closePath(); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  if (!still) for (let k = Math.floor(t / .23); k > Math.floor(t / .23) - 6; k--) { const a = t - k * .23, sx = x + Math.sin(k * 12.9) * 4 * u + Math.sin(a * 6 + k) * 1.5 * u, sy = y - 8 * u * f - a * 14 * u;
+    ctx.fillStyle = `rgba(255,210,120,${f * Math.max(0, .9 - a / 1.4)})`; ctx.beginPath(); ctx.arc(sx, sy, .7 * u, 0, 7); ctx.fill(); }
 }
 let ac = null;
 function toot() { // two soft steam-whistle notes, only when the music is on
@@ -556,10 +652,12 @@ function frame(now) {
   for (let i = puffs.length - 1; i >= 0; i--) { const a2 = t - puffs[i].t0; if (a2 > 6) { puffs.splice(i, 1); continue; }
     const p0x = cx - cab.ax + cab.chim[0], p0y = cby - cab.h + cab.chim[1], px2 = p0x + a2 * 8 * S + wind * a2 * 5, py2 = p0y - a2 * 15 * S, r = (3 + a2 * 3.5) * S;
     puff(px2, py2, r, .55 * (1 - a2 / 6), 800 + (i % 5) * 9 + boil); }
-  ctx.drawImage(cab.c, cx - cab.ax, cby - cab.h, cab.w, cab.h);
   drawTrain(t, mxo, boil, wind);
+  ctx.drawImage(cab.c, cx - cab.ax, cby - cab.h, cab.w, cab.h);
+  updateCamp(t, mxo, boil);
   for (const tr of nearTrees) if (tr.x < L.cabin.x) drawSprite((tr.kind === 'a' ? sprites.aspens[tr.v % 2] : sprites.pines[tr.v])[boil], tr.x + mxo, hillY(tr.x) + (12 + tr.s * 20) * S, tr.s, still ? 0 : wind * .05 + Math.sin(t * 1.4 + tr.ph) * .018);
   for (const tr of nearTrees) if (tr.x >= L.cabin.x) drawSprite((tr.kind === 'a' ? sprites.aspens[tr.v % 2] : sprites.pines[tr.v])[boil], tr.x + mxo, hillY(tr.x) + (12 + tr.s * 20) * S, tr.s, still ? 0 : wind * .05 + Math.sin(t * 1.4 + tr.ph) * .018);
+  drawCamp(t, mxo, boil);
   drawHerd(t, dt, mxo, boil);
 
   // meadow, big trees and grass
@@ -591,6 +689,8 @@ function frame(now) {
     for (const fl of flies) { const x = fl.x * W + Math.sin(t * fl.sp + fl.ph) * 40, y = L.shore + (H - L.shore) * fl.y + Math.cos(t * fl.sp * 1.3 + fl.ph) * 14;
       ctx.fillStyle = `rgba(255,240,150,${ff * (.35 + .65 * Math.max(0, Math.sin(t * 2.4 + fl.ph)))})`; ctx.beginPath(); ctx.arc(x, y, 2.6 * S, 0, 7); ctx.fill(); }
     ctx.globalCompositeOperation = 'source-over'; }
+
+  drawFire(t, mxo, night);
 
   // paper grain over everything so the paint sits in the paper
   ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = .5; ctx.drawImage(layers.paper, 0, 0, W, H); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
