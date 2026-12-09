@@ -58,6 +58,7 @@ const GUITAR = { x: 3.55, z: 17.78, w: 0.4, d: 0.3, h: 0.97 }; // an acoustic, n
 const SHORE_Z = 25.2;
 const LAKE = { x0: -70, x1: 70, z0: SHORE_Z, z1: 50 };
 // Pines: tall, narrow, standing back from the walk (round: x, z, radius at the foot of the crown).
+const TREECARDS = !new URLSearchParams(location.search).has("oldtrees");
 const PINES = [
   [-9.5, -3.5, 2.2, 17], [-12.5, 5.5, 2.6, 19], [9.5, -5.5, 2.4, 18], [12.5, 3.5, 2.8, 21],
   [-8.5, 16.5, 2.2, 15], [-15, 14, 2.6, 20], [14.5, 15.5, 2.5, 18], [10.5, 23, 1.8, 12],
@@ -984,6 +985,93 @@ async function loadLayers(prefix, n, size, srgb) {
   return t;
 }
 
+/** The spruces as photographs of a scanned fir (Poly Haven fir_tree_01,
+ *  CC0): three trees of the scan, each drawn from twelve sides into one
+ *  sheet, colour and the way each needle faces. A tree is one card that
+ *  turns about its trunk to face the walker and shows the side of the tree
+ *  he would see from there; the needles' facings light it by the headlamp
+ *  and the fire as the real crown would be lit. Then more of them standing
+ *  back in the dark, where the code-made silhouettes thinned out. */
+async function plantTrees(scene) {
+  const base = new URL("./textures/trees/", import.meta.url).href;
+  const [info, albedo, normal] = await Promise.all([
+    fetch(base + "trees.json").then((r) => r.json()),
+    new THREE.TextureLoader().loadAsync(base + "albedo.webp"),
+    new THREE.TextureLoader().loadAsync(base + "normal.webp"),
+  ]);
+  albedo.colorSpace = THREE.SRGBColorSpace;
+  for (const t of [albedo, normal]) t.anisotropy = 8;
+  const { TW, TH, COLS, V, W, H } = info;
+  // where they stand: the place's spruces, and a ring further out
+  let seed = 4471;
+  const R = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const stands = PINES.map(([x, z, , h]) => [x, z, h]);
+  for (let k = 0; stands.length < 60 && k < 2000; k++) {
+    const a = R() * 6.283, d = 24 + R() * 40, x = Math.cos(a) * d, z = 6 + Math.sin(a) * d;
+    if (z > SHORE_Z - 3 || Math.abs(z - RAIL.z) < 3.5) continue;
+    if (stands.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 5)) continue;
+    stands.push([x, z, 15 + R() * 10]);
+  }
+  const n = stands.length;
+  const g = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+  const aTree = new Float32Array(n * 4);
+  stands.forEach(([x, z, h], i) => {
+    const t = h >= 19 ? 0 : i % 3 === 2 ? 2 : 1, tr = info.trees[t];
+    const k = h / tr.H; // the scan's height to this tree's
+    aTree.set([t, R() * 6.283, tr.halfH * 2 * k, tr.halfH * k], i * 4);
+  });
+  g.setAttribute("aTree", new THREE.InstancedBufferAttribute(aTree, 4));
+  const m = new THREE.MeshStandardMaterial({ map: albedo, normalMap: normal, alphaTest: 0.5, roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
+  m.color.setRGB(0.55, 0.6, 0.55);
+  m.envMapIntensity = 0.025;
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+attribute vec4 aTree; // which tree, its turn, the card's height, half its width
+vec3 fv_face; vec3 fv_right; vec2 fv_tile;`,
+      )
+      .replace(
+        "#include <beginnormal_vertex>",
+        `vec3 fv_c = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+vec2 fv_d = cameraPosition.xz - fv_c.xz;
+fv_d = length(fv_d) > 1e-4 ? normalize(fv_d) : vec2(0.0, 1.0);
+fv_face = vec3(fv_d.x, 0.0, fv_d.y);
+fv_right = vec3(fv_d.y, 0.0, -fv_d.x);
+// the side of the scan drawn nearest the way he sees it
+float fv_a = atan(fv_d.x, fv_d.y) - aTree.y;
+float fv_v = mod(floor(fv_a / ${(Math.PI * 2 / 12).toFixed(6)} + 0.5), ${V.toFixed(1)});
+float fv_i = aTree.x * ${V.toFixed(1)} + fv_v;
+fv_tile = vec2(mod(fv_i, ${COLS.toFixed(1)}), floor(fv_i / ${COLS.toFixed(1)}));
+vec3 objectNormal = fv_face;
+#ifdef USE_TANGENT
+vec3 objectTangent = fv_right;
+#endif`,
+      )
+      .replace("#include <begin_vertex>", "vec3 transformed = fv_right * position.x * aTree.w * 2.0 + vec3(0.0, position.y * aTree.z, 0.0);")
+      .replace(
+        "#include <uv_vertex>",
+        `#include <uv_vertex>
+#ifdef USE_MAP
+vMapUv = (fv_tile + vec2(uv.x, 1.0 - uv.y)) * vec2(${(TW / W).toFixed(6)}, ${(TH / H).toFixed(6)});
+vMapUv.y = 1.0 - vMapUv.y;
+#endif
+#ifdef USE_NORMALMAP
+vNormalMapUv = (fv_tile + vec2(uv.x, 1.0 - uv.y)) * vec2(${(TW / W).toFixed(6)}, ${(TH / H).toFixed(6)});
+vNormalMapUv.y = 1.0 - vNormalMapUv.y;
+#endif`,
+      );
+  };
+  m.customProgramCacheKey = () => "fv-tree-card";
+  const mesh = new THREE.InstancedMesh(g, m, n);
+  const M = new THREE.Matrix4();
+  stands.forEach(([x, z], i) => mesh.setMatrixAt(i, M.makeTranslation(x, -0.05, z)));
+  mesh.frustumCulled = false; // (the cards turn in the shader: their box is not where three thinks)
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+}
+
 /** Scanned plants and rocks (Poly Haven, CC0) scattered where the walk sees
  *  them up close: clumps of grass thick beside the path and thinning out,
  *  ferns and dry fallen branches under the spruces, dandelions in the
@@ -1081,6 +1169,19 @@ async function scatterScans(scene) {
     pieces("dry_branches_medium_01", undefined, false),
     pieces("rock_moss_set_01", undefined, false),
   ]);
+  // (young firs from the scanned sapling: thinned enough to draw, they lost
+  //  their needles and read as sticks; left out until they can be cards)
+  const saplings = [];
+  // young firs coming up round the old ones
+  if (saplings.length) {
+    const spots = [];
+    for (const [px, pz, r] of PINES) for (let k = 0; k < 2; k++) {
+      const a = R() * 6.283, d = 1.2 + R() * (r + 1.5), x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d;
+      if (clear(x, z) && near(x, z) > 1.6) spots.push([x, z]);
+    }
+    for (const k of saplings) k.mat.color.multiplyScalar(0.5);
+    plant(saplings, spots, { scale: [1.4, 3.2], shadow: true });
+  }
   // grass: clumps in drifts, thick at the path's edge
   const drift = (x, z) => 0.5 + 0.5 * Math.sin(x * 0.7 + Math.sin(z * 0.45) * 2.2) * Math.sin(z * 0.9 + x * 0.2);
   // (in tussocks: each spot throws a few clumps around it, so the grass
@@ -1131,11 +1232,14 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     solidLocal(LOG.x, LOG.z, LOG.ry, -LOG.w / 2 - 0.03, LOG.w / 2 + 0.03, -LOG.d / 2 - 0.03, LOG.d / 2 + 0.03),
     ...buildLog(P, LOG2),
     solid(GUITAR.x, GUITAR.z, 0.22, 0.15),
-    ...buildPines(P, rand),
+    // (the cards' trunks stop a walker, not the old skirts of boughs; the
+    //  draws stay as they were, cards or not)
+    ...(TREECARDS ? (buildPines({ add() {} }, rand), PINES.flatMap(([x, z]) => roundSolid(x, z, 0.5))) : buildPines(P, rand)),
     ...buildShore(P, rand),
   ];
   buildFar(P, rand);
   await placeModels(scene);
+  if (TREECARDS) await plantTrees(scene);
   if (!new URLSearchParams(location.search).has("noscan")) await scatterScans(scene);
   if (!new URLSearchParams(location.search).has("nograss")) buildGrass(P, rand); // last, so the random draws above stay as they were drawn
   buildLitter(P);
@@ -1160,7 +1264,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     ...tones("split", 0x9a7a55, 0.85, KIND.wood, 0.2),
     ...tones("endgrain", 0xa88a62, 0.85, KIND.wood, 0.25),
     ...tones("oldend", 0x6e665a, 0.95, KIND.wood, 0.25),
-    ...tones("chink", 0x8d877b, 0.95, KIND.concrete, 0.12),
+    ...tones("chink", 0x6f695e, 0.95, KIND.concrete, 0.12),
     ...tones("stone", 0x6a6761, 0.9, KIND.stone, 0.35),
     ...tones("pebble", 0x58544e, 0.85, KIND.stone, 0.45),
     ...tones("wetstone", 0x3e3b37, 0.35, KIND.stone, 0.4),
@@ -1229,6 +1333,68 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     room: lampMaterial(uniforms, new THREE.Color(...WINDOW), 4),
     bulb: lampMaterial(uniforms, new THREE.Color(...BULB), 4000),
   });
+  // Photographs on the made things (Poly Haven scans, CC0): the kit's parts
+  // carry no uv, so each is laid on in the world from the three sides and
+  // blended by the surface's facing. The photo moves the paint's colour by
+  // its own light and dark about its mean, so the tuned colour stays the
+  // colour and the photo brings the grain, the checks, the rust.
+  const photo = (() => {
+    const cache = {};
+    const tex = (f) =>
+      (cache[f] ??= (() => {
+        const t = new THREE.TextureLoader().load(new URL(`./textures/photo/${f}.jpg`, import.meta.url).href);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.anisotropy = 8;
+        return t;
+      })());
+    // axis: which way the grain runs in the world (0 x, 1 y, 2 z; -1: the
+    // horizontal one along the part, as on a log lying either way)
+    return (m, f, { size = 1, k = 1, axis = -1 } = {}) => {
+      const u = { tPhoto: { value: tex(f) }, uPhoto: { value: new THREE.Vector3(1 / size, k, axis) } };
+      const ob = m.onBeforeCompile;
+      m.onBeforeCompile = (sh, r) => {
+        ob(sh, r);
+        Object.assign(sh.uniforms, u);
+        sh.fragmentShader = sh.fragmentShader
+          .replace(
+            "uniform float uWet;",
+            `uniform sampler2D tPhoto; uniform vec3 uPhoto;
+// the grain's run, in v: g the world axis it follows
+vec2 fv_puv(vec2 a, vec2 b, int ia, int ib, int g) { return g == ia ? vec2(b.x, a.x) : vec2(a.x, b.x); }
+vec3 fv_photo(vec3 p, vec3 n) {
+  vec3 w = pow(abs(n), vec3(4.0)); w /= dot(w, vec3(1.0));
+  int g = int(uPhoto.z);
+  if (g < 0) g = abs(n.x) < abs(n.z) ? 0 : 2;
+  p *= uPhoto.x;
+  // (each side's two axes, the grain's along v where it lies in that side)
+  vec2 ux = g == 2 ? vec2(p.y, p.z) : vec2(p.z, p.y);
+  vec2 uy = g == 0 ? vec2(p.z, p.x) : vec2(p.x, p.z);
+  vec2 uz = g == 0 ? vec2(p.y, p.x) : vec2(p.x, p.y);
+  vec3 c = texture2D(tPhoto, ux).rgb * w.x + texture2D(tPhoto, uy + 0.37).rgb * w.y + texture2D(tPhoto, uz + 0.71).rgb * w.z;
+  vec3 mean = max(textureLod(tPhoto, vec2(0.5), 12.0).rgb, vec3(0.02));
+  return mix(vec3(1.0), c / mean, uPhoto.y);
+}
+uniform float uWet;`,
+          )
+          .replace("fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));", "diffuseColor.rgb *= fv_photo(vWp2, normalize(vNw));\nfv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));");
+      };
+      m.customProgramCacheKey = () => "fv-paint-photo";
+      m.needsUpdate = true;
+    };
+  })();
+  if (!new URLSearchParams(location.search).has("nophoto"))
+    for (const [name, mesh] of Object.entries(meshes)) {
+      const m = mesh.material;
+      if (!m || Array.isArray(m)) continue;
+      if (/^(logs|split|chink)\d/.test(name) || /^(trim|planks|handle)$/.test(name)) photo(m, "wood", { size: 0.9, k: name.startsWith("chink") ? 0.8 : 1.8 });
+      else if (/^(bark|twig)\d/.test(name)) photo(m, "bark", { size: 1.4, axis: 1 });
+      else if (/^(stone|pebble|wetstone)\d/.test(name)) photo(m, "rock", { size: 0.9, k: 1.3, axis: 1 });
+      else if (name === "door" || name === "floor") photo(m, "boards", { size: 1.6, axis: 1 });
+      else if (name === "sleeper") photo(m, "boards", { size: 1.2, axis: 2 });
+      else if (name === "roof") photo(m, "roof", { size: 1.6, k: 0.9, axis: 2 });
+      else if (name === "rail" || name === "dark") photo(m, "rust", { size: 0.8, k: 0.55, axis: 0 });
+    }
   // The reflection probe holds the lamps as bright blobs with no place: its
   // light reached everything rough at any distance (the far mountains came
   // up tan). Matt stuff takes only a little of it, the far ridges none.
