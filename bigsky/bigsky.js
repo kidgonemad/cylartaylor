@@ -3,6 +3,7 @@
 // painted once into layers; ink lines are pen strokes with pressure, and the moving
 // parts (trees, grass, birds, water, smoke) are drawn every frame on top.
 import { createMusic } from '../shared/music.js';
+import { PLATFORMS } from '../shared/platforms.js';
 
 const cv = document.getElementById('sky');
 const ctx = cv.getContext('2d');
@@ -573,6 +574,11 @@ const music = createMusic({ onChange: s => {
   btn.setAttribute('aria-pressed', String(on)); btn.setAttribute('aria-label', label); btn.title = label;
 } });
 btn.addEventListener('click', () => { if (!music.state().playing) music.start(); else music.toggleMute(); });
+
+// listen links: plain ink icons along the bottom
+const nav = document.getElementById('links');
+for (const pl of PLATFORMS) { const a = document.createElement('a'); a.href = pl.url; a.target = '_blank'; a.rel = 'noopener'; a.title = pl.name; a.setAttribute('aria-label', pl.name);
+  a.innerHTML = pl.svg.replace('#b3202c', '#f2e8d2'); nav.append(a); }
 
 build();
 document.fonts.ready.then(() => requestAnimationFrame(frame));
