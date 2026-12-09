@@ -15,20 +15,9 @@
   </head>
   <body>
     <canvas id="scene" role="img" aria-label=""></canvas>
-    <!-- Powered by https://skillbay.dev: built with FOV Maker; credited in the note below, shown with the page's own controls (main.js setupUI), never in a capture or a line sketch. -->
+    <!-- Powered by https://skillbay.dev: built with FOV Maker; credited on credits.html, linked from the start screen, shown with the page's own controls (main.js setupUI), never in a capture or a line sketch. -->
     <div class="corner" id="powered" hidden>
-      <a class="desk" href="../kern/">&larr; Desk</a>
-      <details class="credits">
-        <summary>Credits</summary>
-        <div class="credits-body">
-          <p>Built with <a href="https://github.com/s045pd/fov-maker" target="_blank" rel="noopener">FOV Maker</a> from <a href="https://skillbay.dev" target="_blank" rel="noopener">skillbay.dev</a>. This world's code is free software under the <a href="./LICENSE" target="_blank">GNU AGPL v3</a>; its source is <a href="https://github.com/kidgonemad/cylartaylor/tree/claude/loving-hamilton-409884/world" target="_blank" rel="noopener">here</a>.</p>
-          <p>Models under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, textures made smaller:
-            <a href="https://sketchfab.com/3d-models/log-pile-game-ready-asset-0bad9fd158ab4cc187857609f710a440" target="_blank" rel="noopener">Log pile (game ready asset)</a> by Pixel Life;
-            <a href="https://sketchfab.com/3d-models/low-poly-guitar-757b3b5aaf6d4052933edc329c4f5aa5" target="_blank" rel="noopener">Low Poly Guitar.</a> by Pixel;
-            <a href="https://sketchfab.com/3d-models/campfire-fire-with-stones-468014e4fba4492fa838833e1d7318e9" target="_blank" rel="noopener">Campfire fire with stones</a> by sara El-sisi (its ground disc left out).</p>
-          <p>three.js and the fonts keep their own licences (in <code>vendor/</code>). Cylar Taylor's music, name and likeness are not covered by any of these licences.</p>
-        </div>
-      </details>
+      <a class="icon" href="../kern/" aria-label="Back to the desk" title="Desk"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4.5 15.8c10.4-.9 20.6-.7 31.2.3"/><path d="M5.2 16.3l-.4 3.1c10-.6 20.3-.5 30.6.2l.2-3.2"/><path d="M7.3 19.6c-.2 5.3.1 10.4-.4 15.2"/><path d="M32.9 19.9c.3 5.1 0 10 .5 14.9"/><path d="M20.4 19.8c-.2 4.4.2 8.9-.1 13.2c4.1.2 8.2 0 12.6.1"/><path d="M20.5 26.1c4.1-.2 8.1.1 12.3-.1"/><path d="M25.2 22.8h3.1M25.4 29.4h3"/><path d="M11 15.4c-.3-3.1-.1-5.6 0-8.2c3.6-.3 7.2.1 10.6-.1c.2 2.7-.1 5.4.3 8"/><path d="M15.9 10.4c.9-.1 1.8 0 2.6 0"/></svg></a>
     </div>
     <div class="ui" id="ui"></div>
     <div class="loader" id="loader" role="status" aria-live="polite">

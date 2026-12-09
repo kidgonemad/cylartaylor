@@ -1179,17 +1179,14 @@ function setupUI() {
   if (powered) powered.hidden = false;
   ui.innerHTML = `
     <div class="card" id="card">
-      <p class="kicker">${BRIEF.kicker}</p>
-      <h1>${BRIEF.title}</h1>
-      <p class="lede">${BRIEF.lede}</p>
-      <button class="go" id="go" type="button">${BRIEF.go}</button>
-      <p class="keys"><span>WASD or arrows</span> move · <span>mouse</span> look · <span>Shift</span> run · <span>L</span> headlamp · <span>Esc</span> stop</p>
-      <p class="keys"><span>Gamepad</span> left stick walks · right stick looks · <span>LT</span> runs</p>
-      <p class="keys touch">Left thumb walks, right thumb looks</p>
+      <button class="go hand" id="go" type="button">${BRIEF.go}</button>
+      <p class="keys"><span>WASD</span> move · <span>mouse</span> look · <span>Shift</span> run · <span>L</span> headlamp</p>
+      <p class="keys touch">left thumb walks · right thumb looks</p>
+      <a class="credits-link" href="./credits.html">credits</a>
     </div>
     <div class="tools">
-      ${SILENT ? "" : `<button class="pause" id="sound" type="button" aria-pressed="false">Sound on</button>`}
-      <button class="pause" id="pause" type="button" aria-pressed="false">Pause</button>
+      ${SILENT ? "" : `<button class="icon" id="sound" type="button" aria-pressed="false" aria-label="Sound on" title="Sound"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5.6 15.7c2.5-.2 5-.1 7.4 0c3.3-2.9 6.3-5.4 9.6-8c.4 8.6.3 17.1.1 25.6c-3.3-2.5-6.5-5.1-9.8-7.8c-2.5.1-5 .2-7.4 0c-.2-3.3-.1-6.5.1-9.8z"/><g class="waves"><path d="M27 15.2c1.8 3.1 1.9 6.4.1 9.8"/><path d="M31.2 11.4c3.6 5.6 3.6 11.4.2 17.3"/></g><g class="x"><path d="M27.3 15.6c2.9 2.9 5.4 5.8 8.2 8.9"/><path d="M35.4 15.3c-2.8 3.1-5.5 6.1-8.4 9.1"/></g></svg></button>`}
+      <button class="icon" id="pause" type="button" aria-pressed="false" aria-label="Pause" title="Pause"><svg viewBox="0 0 40 40" aria-hidden="true"><g class="bars"><path d="M14.1 9.6c-.3 7-.1 14 .2 20.9"/><path d="M25.6 9.3c.3 7.1.1 14.2-.3 21.2"/></g><path class="play" d="M13.2 9.4c-.4 7.2.2 14.3-.3 21.4c6.3-3.2 12.3-6.6 18.4-10.5c-5.9-3.7-11.8-7.4-18.1-10.9z"/></svg></button>
     </div>
     <p class="note">${BRIEF.note}</p>
   `;
@@ -1201,7 +1198,8 @@ function setupUI() {
   const syncSound = () => {
     if (!soundBtn) return;
     const on = world.sound.started && !world.sound.muted;
-    soundBtn.textContent = on ? "Sound off" : "Sound on";
+    soundBtn.classList.toggle("on", on);
+    soundBtn.setAttribute("aria-label", on ? "Sound off" : "Sound on");
     soundBtn.setAttribute("aria-pressed", String(on));
   };
   soundBtn?.addEventListener("click", () => {
@@ -1257,11 +1255,13 @@ function setupUI() {
   pause.addEventListener("click", () => {
     if (stage.playing) {
       stage.pause();
-      pause.textContent = "Play";
+      pause.classList.add("paused");
+      pause.setAttribute("aria-label", "Play");
       pause.setAttribute("aria-pressed", "true");
     } else {
       stage.play();
-      pause.textContent = "Pause";
+      pause.classList.remove("paused");
+      pause.setAttribute("aria-label", "Pause");
       pause.setAttribute("aria-pressed", "false");
     }
   });
