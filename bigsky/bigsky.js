@@ -91,6 +91,10 @@ function ridgeLine(seed, base, top, rough, peaks) { // jagged Rocky Mountain sky
   return ys.map((v, i) => [-40 + (W + 80) * i / (n - 1), base - (base - top) * ((v - mn) / (mxv - mn))]);
 }
 
+function hillY(x) { // height of the near shore at x, from the hill outline
+  const p = L.hill, i = clamp(1 + Math.floor((x + 40) / (30 * S)), 1, p.length - 3), a = p[i], b = p[i + 1];
+  return a[1] + (b[1] - a[1]) * clamp((x - a[0]) / (b[0] - a[0]));
+}
 function build() {
   DPR = Math.min(1.5, devicePixelRatio || 1); W = innerWidth; H = innerHeight; Q = Math.min(DPR, 1.25);
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
@@ -157,7 +161,13 @@ function build() {
   paint(mx2, hill.map(([x, y]) => [x, y + 14 * S]), '#557f4c', { layers: 12, alpha: .06, amp: 9, seed: 601, edge: false });
   hatch(mx2, hill, '#3e6b44', { gap: 6, ang: -.5, alpha: .12, seed: 602 });
   sketch(mx2, hill.slice(1, -1), 61);
-  layers.mid = mc; L.hill = hill;
+  L.hill = hill; L.track = 7 * S;
+  // railway along the shore: a gravel bed, ties and a rail
+  const rail = hill.slice(1, -1).map(([x, y]) => [x, y + L.track]);
+  paint(mx2, [...rail.map(([x, y]) => [x, y - 1 * S]), ...rail.slice().reverse().map(([x, y]) => [x, y + 4 * S])], '#7d6a5a', { layers: 10, alpha: .12, amp: 1.5, seed: 640, maxLen: 30, edge: false });
+  for (let x = -36, i = 0; x < W + 40; x += 9 * S, i++) { const y = hillY(x) + L.track; pen(mx2, [[x, y], [x - .6 * S, y + 3.4 * S]], { w: 1.3 * S, wob: .4, seed: 650 + i, alpha: .55, taper: false }); }
+  pen(mx2, rail, { w: 1.5 * S, wob: .6, seed: 660, taper: false });
+  layers.mid = mc;
 
   // foreground meadow
   const [fc, fx] = canvas(W, H, Q, 40), mead = [[-40, H + 10]];
@@ -211,6 +221,56 @@ function build() {
       for (const wx of [x0 + 14 * S, x1 - 30 * S]) pen(x, [[wx, yw + 12 * S], [wx + 16 * S, yw + 12 * S], [wx + 16 * S, yw + 28 * S], [wx, yw + 28 * S], [wx, yw + 12 * S]], { w: 1.2 * S, seed: s + wx, taper: false });
       return { c, w: w + pad * 2, h: h + pad, ax: pad + w / 2, win: [[x0 + 22 * S, yw + 20 * S], [x1 - 22 * S, yw + 20 * S]], chim: [x1 - 20 * S, ytop + 6 * S] }; });
   };
+  const trainSprites = () => { // engine, two coaches and a boxcar, facing right; base of the wheels at y = h
+    const h = 46 * S, pad = 6, circ = (cx, cy, r) => Array.from({ length: 11 }, (_, j) => [cx + Math.cos(j / 10 * 6.283) * r, cy + Math.sin(j / 10 * 6.283) * r]);
+    const box = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], closed = p => [...p, p[0]];
+    const make = (w, fills, inks, extra) => {
+      const [base, b] = canvas(w, h + 3, Q, pad); fills(b);
+      return [0, 1, 2].map(v => { const [c, x] = canvas(w, h + 3, Q, pad); x.drawImage(base, -pad, 0, w + pad * 2, h + 3); inks(x, 1000 + v * 37 + w); return { c, w: w + pad * 2, h: h + 3, len: w, ...extra }; });
+    };
+    const S2 = S, wheel = (x, cx, r, s) => { pen(x, closed(circ(cx, h - r, r)), { w: 1.5 * S2, wob: .5, seed: s, taper: false }); pen(x, [[cx - r * .5, h - r], [cx + r * .5, h - r]], { w: 1 * S2, wob: .3, seed: s + 1, alpha: .8 }); };
+    const engine = make(100 * S, b => {
+      paint(b, box(6 * S, 6 * S, 36 * S, 37 * S), '#b84a34', { layers: 12, alpha: .13, amp: 1.2, seed: 1101, maxLen: 10 });
+      paint(b, box(34 * S, 17 * S, 88 * S, 37 * S), '#3f4656', { layers: 12, alpha: .13, amp: 1.2, seed: 1102, maxLen: 10 });
+      paint(b, [[70 * S, 17 * S], [68 * S, 4 * S], [82 * S, 4 * S], [79 * S, 17 * S]], '#2f2b30', { layers: 10, alpha: .14, amp: .8, seed: 1103, maxLen: 8 });
+      paint(b, [[86 * S, 30 * S], [99 * S, h - 1 * S], [86 * S, h - 1 * S]], '#8a3f1c', { layers: 8, alpha: .14, amp: .6, seed: 1104, maxLen: 8 });
+      paint(b, box(4 * S, 2 * S, 38 * S, 7 * S), '#2f2b30', { layers: 8, alpha: .14, amp: .6, seed: 1105, maxLen: 10 });
+    }, (x, s) => {
+      pen(x, closed(box(6 * S, 6 * S, 36 * S, 37 * S)), { w: 1.6 * S, seed: s, taper: false });
+      pen(x, [[2 * S, 3 * S], [40 * S, 2 * S]], { w: 2 * S, seed: s + 1, taper: false });
+      pen(x, closed(box(12 * S, 11 * S, 29 * S, 22 * S)), { w: 1.2 * S, seed: s + 2, taper: false });
+      pen(x, [[36 * S, 17 * S], [88 * S, 17 * S], [88 * S, 37 * S], [36 * S, 37 * S]], { w: 1.6 * S, seed: s + 3, taper: false });
+      for (const bx of [50, 62, 74]) pen(x, [[bx * S, 17.5 * S], [bx * S, 36.5 * S]], { w: .9 * S, seed: s + bx, alpha: .7 });
+      pen(x, closed([[70 * S, 17 * S], [68 * S, 4 * S], [82 * S, 4 * S], [79 * S, 17 * S]]), { w: 1.5 * S, seed: s + 4, taper: false });
+      pen(x, closed(circ(56 * S, 14 * S, 3.5 * S)), { w: 1.2 * S, wob: .4, seed: s + 5, taper: false });
+      pen(x, closed([[86 * S, 30 * S], [99 * S, h - 1 * S], [86 * S, h - 1 * S]]), { w: 1.4 * S, seed: s + 6, taper: false });
+      pen(x, [[90 * S, h - 4 * S], [88 * S, 33 * S]], { w: .9 * S, seed: s + 7, alpha: .7 });
+      pen(x, closed(circ(91 * S, 23 * S, 3 * S)), { w: 1.3 * S, wob: .4, seed: s + 8, taper: false });
+      pen(x, [[4 * S, 37 * S], [92 * S, 37 * S]], { w: 2 * S, seed: s + 9, taper: false });
+      wheel(x, 21 * S, 8 * S, s + 10); wheel(x, 47 * S, 8 * S, s + 12); wheel(x, 78 * S, 5 * S, s + 14);
+      pen(x, [[21 * S, h - 8 * S], [47 * S, h - 8 * S]], { w: 1.4 * S, seed: s + 16, taper: false });
+    }, { win: [[20.5 * S, 16.5 * S]], stack: [75 * S, 3 * S], lamp: [94 * S, 23 * S] });
+    const coach = (col, seed) => make(86 * S, b => {
+      paint(b, box(3 * S, 9 * S, 83 * S, 37 * S), col, { layers: 12, alpha: .13, amp: 1.2, seed, maxLen: 10 });
+      paint(b, [[1 * S, 10 * S], [8 * S, 4 * S], [78 * S, 4 * S], [85 * S, 10 * S]], '#3a3438', { layers: 8, alpha: .13, amp: .8, seed: seed + 1, maxLen: 10 });
+    }, (x, s) => {
+      pen(x, closed(box(3 * S, 9 * S, 83 * S, 37 * S)), { w: 1.6 * S, seed: s, taper: false });
+      pen(x, [[1 * S, 10 * S], [8 * S, 4 * S], [78 * S, 4 * S], [85 * S, 10 * S]], { w: 1.6 * S, seed: s + 1, taper: false });
+      for (let i = 0; i < 5; i++) { const wx = (10 + i * 14.4) * S; pen(x, closed(box(wx, 14 * S, wx + 9 * S, 24 * S)), { w: 1.1 * S, wob: .7, seed: s + 2 + i, taper: false }); }
+      pen(x, [[5 * S, 29 * S], [81 * S, 29 * S]], { w: .9 * S, seed: s + 9, alpha: .6 });
+      wheel(x, 15 * S, 5 * S, s + 10); wheel(x, 28 * S, 5 * S, s + 12); wheel(x, 58 * S, 5 * S, s + 14); wheel(x, 71 * S, 5 * S, s + 16);
+    }, { win: [0, 1, 2, 3, 4].map(i => [(14.5 + i * 14.4) * S, 19 * S]) });
+    const boxcar = make(80 * S, b => {
+      paint(b, box(3 * S, 7 * S, 77 * S, 37 * S), '#9a6a42', { layers: 12, alpha: .13, amp: 1.2, seed: 1301, maxLen: 10 });
+    }, (x, s) => {
+      pen(x, closed(box(3 * S, 7 * S, 77 * S, 37 * S)), { w: 1.6 * S, seed: s, taper: false });
+      for (let i = 1; i < 6; i++) pen(x, [[3 * S, (7 + i * 5) * S], [77 * S, (7 + i * 5) * S]], { w: .8 * S, seed: s + i, alpha: .45 });
+      pen(x, closed(box(28 * S, 11 * S, 52 * S, 36 * S)), { w: 1.3 * S, seed: s + 7, taper: false });
+      pen(x, [[28 * S, 11 * S], [52 * S, 36 * S]], { w: 1 * S, seed: s + 8, alpha: .7 }); pen(x, [[52 * S, 11 * S], [28 * S, 36 * S]], { w: 1 * S, seed: s + 9, alpha: .7 });
+      wheel(x, 14 * S, 5 * S, s + 10); wheel(x, 27 * S, 5 * S, s + 12); wheel(x, 53 * S, 5 * S, s + 14); wheel(x, 66 * S, 5 * S, s + 16);
+    }, { win: [] });
+    return [engine, coach('#3f6e5a', 1201), coach('#3f6e5a', 1211), boxcar];
+  };
   const cloudSprite = (seed, w) => {
     const h = w * .32, [c, x] = canvas(w + 40, h + 40, Q), Rc = rng(seed), pts = [];
     for (let i = 0; i <= 10; i++) { const u = i / 10; pts.push([20 + u * w, 20 + h * .75 - Math.sin(u * Math.PI) * h * (.55 + Rc() * .45)]); }
@@ -221,6 +281,7 @@ function build() {
   sprites.pines = [1, 2, 3, 4].map(s => pineSprite(s * 11, 160 * S));
   sprites.aspens = [1, 2].map(s => aspenSprite(s * 17, 130 * S));
   sprites.cabin = cabinSprite();
+  sprites.train = trainSprites();
   clouds = [0, 1, 2].map(i => ({ sp: cloudSprite(60 + i, (220 + i * 60) * S), y: L.horizon * (.12 + i * .17), v: 5 + i * 3, off: i * .41 }));
 
   // where things stand
@@ -235,6 +296,7 @@ function build() {
   grass = Array.from({ length: Math.round(W / 7) }, (_, i) => ({ x: (i + Rt()) * 7, h: (22 + Rt() * 46) * S, ph: Rt() * 6.28, fl: Rt() < .14 ? FL[Math.floor(Rt() * 4)] : Rt() < .3 ? 'wheat' : null, seed: i }));
   stars = Array.from({ length: 80 }, () => ({ x: Rt() * W, y: Rt() * L.horizon * .75, s: (1.8 + Rt() * 3) * S, ph: Rt() * 6.28 }));
   flies = Array.from({ length: 26 }, () => ({ x: Rt(), y: Rt(), ph: Rt() * 6.28, sp: .3 + Rt() * .5 }));
+  train = still ? { head: W * .66, dir: 1, v: 0, t0: 0 } : null; trainPuffs.length = 0;
   if (gl) gl.size(cv.width, cv.height);
   if (still) frame(performance.now());
 }
@@ -291,6 +353,44 @@ void main(){
 // ---------- motion ----------
 let phase = +document.getElementById('time').value, par = 0, parT = 0;
 const flocks = []; let nextFlock = 1, hawkT = -99; const puffs = []; let nextPuff = 0;
+let train = null, nextTrain = null, trainBoxes = [], trainLights = [], whistleT = -99; const trainPuffs = []; let nextTrainPuff = 0;
+function puff(x, y, r, alpha, seed) { // one ink smoke ring
+  pen(ctx, Array.from({ length: 13 }, (_, j) => [x + Math.cos(j / 12 * 6.283) * r, y + Math.sin(j / 12 * 6.283) * r * .8]), { w: 1.1, wob: 1, seed, alpha, taper: false });
+}
+function drawTrain(t, mxo, boil, wind) {
+  trainBoxes = []; trainLights = [];
+  if (!still) {
+    if (nextTrain === null) nextTrain = t + 6;
+    if (!train && t > nextTrain) { const dir = Math.random() < .5 ? 1 : -1, len = sprites.train.reduce((a, c) => a + c[0].len + 5 * S, 0);
+      train = { dir, t0: t, head: dir > 0 ? -60 : W + 60, len, v: Math.max(70 * S, (W + 120 + len) / 18) }; }
+    if (!train) return;
+  }
+  const { dir } = train, head = train.head + dir * train.v * (t - train.t0);
+  let off = 0;
+  sprites.train.forEach((car, i) => {
+    const sp = car[boil], cxw = head - dir * (off + sp.len / 2); off += sp.len + 5 * S;
+    const x = cxw + mxo, y = hillY(cxw) + L.track, ang = Math.atan2(hillY(cxw + 20 * S) - hillY(cxw - 20 * S), 40 * S);
+    if (x < -sp.w || x > W + sp.w) return;
+    const bob = still ? 0 : Math.sin(t * 14 + i * 1.7) * .6;
+    ctx.save(); ctx.translate(x, y + bob); ctx.rotate(ang); ctx.scale(dir, 1); ctx.drawImage(sp.c, -sp.w / 2, -sp.h + 1, sp.w, sp.h); ctx.restore();
+    trainBoxes.push([x - sp.len / 2, y - sp.h, x + sp.len / 2, y + 4]);
+    const at = ([lx, ly]) => [x + dir * (lx - sp.len / 2), y - (sp.h - 3 - ly) + bob];
+    for (const w of sp.win) trainLights.push(at(w));
+    if (i === 0) { trainLights.lamp = at(sp.lamp); const st = at(sp.stack);
+      if (!still && t > nextTrainPuff) { trainPuffs.push({ x: st[0] - mxo, y: st[1], t0: t }); nextTrainPuff = t + (t < whistleT + 1 ? .08 : .35); } }
+  });
+  for (let i = trainPuffs.length - 1; i >= 0; i--) { const p = trainPuffs[i], a = t - p.t0; if (a > 3) { trainPuffs.splice(i, 1); continue; }
+    puff(p.x + mxo + (-dir * 6 * S + wind * 5) * a, p.y - a * 16 * S, (3 + a * 5) * S, .6 * (1 - a / 3), 830 + (i % 5) * 9 + boil); }
+  if (!still) { const tail = head - dir * train.len; if (dir > 0 ? tail > W + 80 : tail < -80) { train = null; nextTrain = t + 25 + Math.random() * 20; } }
+}
+let ac = null;
+function toot() { // two soft steam-whistle notes, only when the music is on
+  const s = music.state(); if (!s.playing || s.muted) return;
+  ac ??= new (window.AudioContext || window.webkitAudioContext)(); const n = ac.currentTime + .02;
+  [[0, .22], [.32, .5]].forEach(([at, d]) => { const g = ac.createGain(); g.connect(ac.destination);
+    g.gain.setValueAtTime(0, n + at); g.gain.linearRampToValueAtTime(.05, n + at + .04); g.gain.setValueAtTime(.05, n + at + d - .08); g.gain.linearRampToValueAtTime(0, n + at + d);
+    for (const f of [440, 554, 659]) { const o = ac.createOscillator(); o.type = 'triangle'; o.frequency.value = f; o.connect(g); o.start(n + at); o.stop(n + at + d + .05); } });
+}
 function spawnFlock(t) {
   const dir = Math.random() < .5 ? 1 : -1, n = 4 + Math.floor(Math.random() * 5), birds = [];
   for (let i = 0; i < n; i++) { const k = Math.ceil(i / 2), sd = i % 2 ? 1 : -1; birds.push({ dx: -dir * k * 28 * S, dy: sd * k * 13 * S, ph: Math.random() * 6.28, rate: 6 + Math.random() * 3, s: (.8 + Math.random() * .4) * S, ox: 0, oy: 0, vx: 0, vy: 0 }); }
@@ -383,11 +483,12 @@ function frame(now) {
   // near shore: hills, cabin and its smoke, trees
   const mxo = -par * 26;
   ctx.drawImage(layers.mid, mxo - 40, 0, W + 80, H);
+  drawTrain(t, mxo, boil, wind);
   const cab = sprites.cabin[boil], cx = L.cabin.x + mxo, cby = L.cabin.y;
   if (!still && t > nextPuff) { puffs.push({ t0: t }); nextPuff = t + .9; }
   for (let i = puffs.length - 1; i >= 0; i--) { const a2 = t - puffs[i].t0; if (a2 > 6) { puffs.splice(i, 1); continue; }
     const p0x = cx - cab.ax + cab.chim[0], p0y = cby - cab.h + cab.chim[1], px2 = p0x + a2 * 8 * S + wind * a2 * 5, py2 = p0y - a2 * 15 * S, r = (3 + a2 * 3.5) * S;
-    pen(ctx, Array.from({ length: 13 }, (_, j) => [px2 + Math.cos(j / 12 * 6.283) * r, py2 + Math.sin(j / 12 * 6.283) * r * .8]), { w: 1.1, wob: 1, seed: 800 + (i % 5) * 9 + boil, alpha: .55 * (1 - a2 / 6), taper: false }); }
+    puff(px2, py2, r, .55 * (1 - a2 / 6), 800 + (i % 5) * 9 + boil); }
   for (const tr of nearTrees) if (tr.x < L.cabin.x) drawSprite((tr.kind === 'a' ? sprites.aspens[tr.v % 2] : sprites.pines[tr.v])[boil], tr.x + mxo, L.shore + 10 * S, tr.s, still ? 0 : wind * .05 + Math.sin(t * 1.4 + tr.ph) * .018);
   ctx.drawImage(cab.c, cx - cab.ax, cby - cab.h, cab.w, cab.h);
   for (const tr of nearTrees) if (tr.x >= L.cabin.x) drawSprite((tr.kind === 'a' ? sprites.aspens[tr.v % 2] : sprites.pines[tr.v])[boil], tr.x + mxo, L.shore + 10 * S, tr.s, still ? 0 : wind * .05 + Math.sin(t * 1.4 + tr.ph) * .018);
@@ -411,6 +512,12 @@ function frame(now) {
   if (glow > 0) { ctx.globalCompositeOperation = 'lighter';
     for (const [wx, wy] of cab.win) { const gx = cx - cab.ax + wx, gy = cby - cab.h + wy, gg = ctx.createRadialGradient(gx, gy, 0, gx, gy, 30 * S);
       gg.addColorStop(0, `rgba(255,196,96,${.85 * glow})`); gg.addColorStop(1, 'rgba(255,150,70,0)'); ctx.fillStyle = gg; ctx.fillRect(gx - 30 * S, gy - 30 * S, 60 * S, 60 * S); }
+    for (const [gx, gy] of trainLights) { const gg = ctx.createRadialGradient(gx, gy, 0, gx, gy, 9 * S);
+      gg.addColorStop(0, `rgba(255,200,110,${.75 * glow})`); gg.addColorStop(1, 'rgba(255,150,70,0)'); ctx.fillStyle = gg; ctx.fillRect(gx - 9 * S, gy - 9 * S, 18 * S, 18 * S); }
+    if (trainLights.lamp && train) { const [lx, ly] = trainLights.lamp, d = train.dir, beam = ctx.createLinearGradient(lx, 0, lx + d * 120 * S, 0);
+      beam.addColorStop(0, `rgba(255,226,150,${.45 * glow})`); beam.addColorStop(1, 'rgba(255,200,120,0)'); ctx.fillStyle = beam;
+      ctx.beginPath(); ctx.moveTo(lx, ly - 2 * S); ctx.lineTo(lx + d * 120 * S, ly - 22 * S); ctx.lineTo(lx + d * 120 * S, ly + 18 * S); ctx.lineTo(lx, ly + 2 * S); ctx.fill();
+      const lg = ctx.createRadialGradient(lx, ly, 0, lx, ly, 10 * S); lg.addColorStop(0, `rgba(255,240,190,${glow})`); lg.addColorStop(1, 'rgba(255,220,150,0)'); ctx.fillStyle = lg; ctx.fillRect(lx - 10 * S, ly - 10 * S, 20 * S, 20 * S); }
     const ff = clamp((phase - .6) / .6);
     for (const fl of flies) { const x = fl.x * W + Math.sin(t * fl.sp + fl.ph) * 40, y = L.shore + (H - L.shore) * fl.y + Math.cos(t * fl.sp * 1.3 + fl.ph) * 14;
       ctx.fillStyle = `rgba(255,240,150,${ff * (.35 + .65 * Math.max(0, Math.sin(t * 2.4 + fl.ph)))})`; ctx.beginPath(); ctx.arc(x, y, 2.6 * S, 0, 7); ctx.fill(); }
@@ -436,6 +543,8 @@ target.addEventListener('pointerdown', e => {
   if (near(e, pos.sun, pos.sun[2] * 1.9 + 14) && phase < 1.25) drag = 'sun';
   else if (near(e, pos.moon, 50 * S) && phase > 1.15) drag = 'moon';
   if (drag) { target.setPointerCapture(e.pointerId); target.className = 'grabbing'; dragged = true; return; }
+  if (trainBoxes.some(([x0, y0, x1, y1]) => e.clientX > x0 - 6 && e.clientX < x1 + 6 && e.clientY > y0 - 10 && e.clientY < y1 + 6)) {
+    whistleT = performance.now() / 1000; nextTrainPuff = 0; toot(); if (still) frame(performance.now()); return; }
   for (const fl of flocks) if (!fl.scared && fl.birds.some(b => Math.hypot(b.x - e.clientX, b.y - e.clientY) < 70 * S)) {
     fl.scared = 1; for (const b of fl.birds) { b.vx = (Math.random() - .5) * 240; b.vy = -60 - Math.random() * 120; } }
 });
