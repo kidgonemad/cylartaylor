@@ -92,7 +92,7 @@ function ridgeLine(seed, base, top, rough, peaks) { // jagged Rocky Mountain sky
 }
 
 function build() {
-  DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; Q = Math.min(DPR, 1.25);
+  DPR = Math.min(1.5, devicePixelRatio || 1); W = innerWidth; H = innerHeight; Q = Math.min(DPR, 1.25);
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   S = clamp(Math.min(W / 1300, H / 800), .6, 1.3);
   const tall = H > W;
@@ -226,18 +226,67 @@ function build() {
   // where things stand
   const Rt = rng(5); nearTrees = []; frontTrees = [];
   L.cabin = { x: W * .2, y: L.shore + 8 * S };
-  for (let i = 0; i < Math.round(W / 55); i++) { const x = Rt() * (W + 60) - 30; if (Math.abs(x - L.cabin.x) < 90 * S) continue;
+  for (let i = 0; i < Math.max(14, Math.round(W / 55)); i++) { const x = Rt() * (W + 60) - 30; if (Math.abs(x - L.cabin.x) < 90 * S) continue;
     nearTrees.push({ x, s: .45 + Rt() * .3, kind: Rt() < .3 ? 'a' : 'p', v: Math.floor(Rt() * 4), ph: Rt() * 6.28 }); }
-  for (let i = 0; i < Math.round(W / 95); i++) { const x = Rt() * (W + 60) - 30; if (Math.abs(x - W * .5) < W * .14 || Math.abs(x - L.cabin.x) < 70 * S) continue;
+  for (let i = 0; i < Math.max(6, Math.round(W / 95)); i++) { const x = Rt() * (W + 60) - 30; if (Math.abs(x - W * .5) < W * .14 || Math.abs(x - L.cabin.x) < 70 * S) continue;
     frontTrees.push({ x, s: .85 + Rt() * .5, kind: Rt() < .3 ? 'a' : 'p', v: Math.floor(Rt() * 4), ph: Rt() * 6.28 }); }
   nearTrees.sort((p, q) => p.s - q.s); frontTrees.sort((p, q) => p.s - q.s);
   const FL = ['#d9668a', '#9a7cc9', '#f2f0e6', '#e9a23b'];
   grass = Array.from({ length: Math.round(W / 7) }, (_, i) => ({ x: (i + Rt()) * 7, h: (22 + Rt() * 46) * S, ph: Rt() * 6.28, fl: Rt() < .14 ? FL[Math.floor(Rt() * 4)] : Rt() < .3 ? 'wheat' : null, seed: i }));
   stars = Array.from({ length: 80 }, () => ({ x: Rt() * W, y: Rt() * L.horizon * .75, s: (1.8 + Rt() * 3) * S, ph: Rt() * 6.28 }));
   flies = Array.from({ length: 26 }, () => ({ x: Rt(), y: Rt(), ph: Rt() * 6.28, sp: .3 + Rt() * .5 }));
+  if (gl) gl.size(cv.width, cv.height);
   if (still) frame(performance.now());
 }
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(build, 150); });
+
+// ---------- sun and moon follow the time of day ----------
+const pos = { sun: [0, 0, 0], moon: null }; let dragged = false;
+const sunY = () => L.horizon - H * .4 * (1 - phase / 1.1);
+const moonY = () => L.horizon - H * .36 * clamp(phase - 1);
+
+// ---------- watercolour pass (WebGL) ----------
+// The painting is drawn on a hidden 2D canvas, then a shader makes the paint bleed a little,
+// darkens pigment where colours meet, settles it into the paper grain, and on load lets the
+// whole picture spread in like wet paint from a few drops.
+const gl = (() => {
+  const el = document.getElementById('paint'), g = el.getContext('webgl', { premultipliedAlpha: false, antialias: false });
+  if (!g) { document.body.classList.add('no-gl'); return null; }
+  const vs = 'attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
+  const fs = `precision mediump float;varying vec2 v;uniform sampler2D tex;uniform vec2 res;uniform float time,reveal;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n(p);p*=2.03;a*=.5;}return s;}
+void main(){
+  vec2 uv=v, px=1./res, asp=vec2(res.x/res.y,1.);
+  vec2 off=(vec2(fbm(uv*asp*5.+1.7+time*.015),fbm(uv*asp*5.+5.3-time*.015))-.5)*px*7.;
+  vec3 c=texture2D(tex,uv+off).rgb;
+  vec3 a=(texture2D(tex,uv+off+vec2(px.x*2.,0.)).rgb+texture2D(tex,uv+off-vec2(px.x*2.,0.)).rgb+texture2D(tex,uv+off+vec2(0.,px.y*2.)).rgb+texture2D(tex,uv+off-vec2(0.,px.y*2.)).rgb)*.25;
+  c*=1.-clamp(length(c-a)*2.4,0.,.32)*(.6+.8*fbm(uv*asp*3.));
+  float lum=dot(c,vec3(.3,.59,.11)), g=n(uv*res/2.2)*.6+n(uv*res/7.)*.4;
+  c*=1.-(1.-lum)*(g-.5)*.22;
+  vec2 q=uv*asp;
+  float d=min(min(distance(q,vec2(.62,.62)*asp),distance(q,vec2(.2,.35)*asp)),min(min(distance(q,vec2(.85,.2)*asp),distance(q,vec2(.35,.85)*asp)),distance(q,vec2(.8,.88)*asp)));
+  float field=d+(fbm(q*4.)-.5)*.32+(n(q*22.)-.5)*.05, front=reveal*.8-.06;
+  float inside=smoothstep(front+.015,front-.035,field), rim=smoothstep(.07,0.,abs(field-front+.01))*inside;
+  vec3 paper=vec3(.949,.91,.824)*(.97+.06*n(uv*res/3.));
+  gl_FragColor=vec4(mix(paper,c*(1.-.28*rim),inside),1.);
+}`;
+  const sh = (t, src) => { const o = g.createShader(t); g.shaderSource(o, src); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(o)); return o; };
+  let pr;
+  try { pr = g.createProgram(); g.attachShader(pr, sh(g.VERTEX_SHADER, vs)); g.attachShader(pr, sh(g.FRAGMENT_SHADER, fs)); g.linkProgram(pr); g.useProgram(pr); }
+  catch (err) { console.warn(err); document.body.classList.add('no-gl'); return null; }
+  g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), g.STATIC_DRAW);
+  const loc = g.getAttribLocation(pr, 'p'); g.enableVertexAttribArray(loc); g.vertexAttribPointer(loc, 2, g.FLOAT, false, 0, 0);
+  const tx = g.createTexture(); g.bindTexture(g.TEXTURE_2D, tx);
+  [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]].forEach(([k, v]) => g.texParameteri(g.TEXTURE_2D, k, v));
+  g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, true);
+  const U = n => g.getUniformLocation(pr, n), uRes = U('res'), uTime = U('time'), uRev = U('reveal');
+  return {
+    size(w, h) { el.width = w; el.height = h; g.viewport(0, 0, w, h); g.uniform2f(uRes, w, h); },
+    draw(t, rev) { g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, cv); g.uniform1f(uTime, t); g.uniform1f(uRev, rev); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); },
+  };
+})();
 
 // ---------- motion ----------
 let phase = +document.getElementById('time').value, par = 0, parT = 0;
@@ -274,12 +323,13 @@ function frame(now) {
   if (night > 0) {
     for (const s of stars) { const a = night * (.5 + .5 * Math.sin(t * 2 + s.ph)); if (a < .06) continue;
       for (let k = 0; k < 2; k++) pen(ctx, k ? [[s.x - s.s, s.y], [s.x + s.s, s.y]] : [[s.x, s.y - s.s], [s.x, s.y + s.s]], { w: 1.1, wob: .5, seed: s.ph * 100 + k, color: '#fff3c4', alpha: a, taper: false }); }
-    ctx.globalAlpha = night; ctx.fillStyle = '#fff4d6'; ctx.beginPath(); ctx.arc(W * .18, L.horizon * .26, 22 * S, 0, 7); ctx.fill();
-    ctx.fillStyle = mix(PH[2][0], PH[2][1], .3); ctx.beginPath(); ctx.arc(W * .18 + 9 * S, L.horizon * .26 - 5 * S, 19 * S, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+    const my = moonY(); ctx.globalAlpha = night; ctx.fillStyle = '#fff4d6'; ctx.beginPath(); ctx.arc(W * .18, my, 22 * S, 0, 7); ctx.fill();
+    ctx.fillStyle = mix(PH[2][0], PH[2][1], .3); ctx.beginPath(); ctx.arc(W * .18 + 9 * S, my - 5 * S, 19 * S, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+    pos.moon = [W * .18, my];
   }
 
   // sun with a breathing glow and pen-stroke rays
-  const sx = W * .64 + par * 6, sy = L.horizon - H * (.16 - late * .17), sr = 46 * S, sunA = 1 - clamp((phase - .85) / .3);
+  const sx = W * .64 + par * 6, sy = sunY(), sr = 46 * S, sunA = 1 - clamp((phase - 1.08) / .2); pos.sun = [sx, sy, sr];
   if (sunA > 0) {
     const br = 1 + Math.sin(t * 1.1) * .07, gl = ctx.createRadialGradient(sx, sy, sr * .6, sx, sy, sr * 5.5 * br);
     gl.addColorStop(0, `rgba(255,222,140,${.55 * sunA})`); gl.addColorStop(.35, `rgba(255,190,120,${.2 * sunA})`); gl.addColorStop(1, 'rgba(255,170,110,0)');
@@ -291,6 +341,12 @@ function frame(now) {
     pen(ctx, Array.from({ length: 25 }, (_, i) => [sx + Math.cos(i / 24 * 6.283) * sr, sy + Math.sin(i / 24 * 6.283) * sr]), { w: 1.8, wob: 1.4, seed: 70 + boil, color: '#b9652f', alpha: sunA, taper: false });
   }
 
+  if (!dragged && sunA > .5) { const bob = Math.sin(t * 3) * 4 * S;
+    for (const dir of [-1, 1]) { const ay = sy + dir * (sr * 1.55 + 6 * S) + dir * bob;
+      pen(ctx, [[sx - 7 * S, ay - dir * 6 * S], [sx, ay], [sx + 7 * S, ay - dir * 6 * S]], { w: 1.8, wob: .8, seed: 90 + dir + boil, alpha: .85, taper: false }); }
+    ctx.font = `${Math.max(17, Math.round(22 * S))}px UglyDave, cursive`; ctx.fillStyle = INK; const tw = ctx.measureText('drag me').width, sd = sx + sr * 1.9 + tw < W - 8 ? 1 : -1, tx2 = sd > 0 ? sx + sr * 1.9 : sx - sr * 1.9 - tw;
+    ctx.globalAlpha = .85; ctx.fillText('drag me', tx2, sy - sr * .9 + bob); ctx.globalAlpha = 1;
+    pen(ctx, [[sx + sd * sr * 1.95, sy - sr * .75 + bob], [sx + sd * sr * 1.55, sy - sr * .45], [sx + sd * sr * 1.25, sy - sr * .3]], { w: 1.4, wob: .8, seed: 95 + boil, alpha: .8 }); }
   for (const c of clouds) { const span = W + c.sp.w * 2, x = ((t * c.v + c.off * span) % span) - c.sp.w + par * 8;
     ctx.globalAlpha = 1 - night * .75; ctx.drawImage(c.sp.c, x, c.y, c.sp.w, c.sp.h); ctx.globalAlpha = 1; }
 
@@ -362,20 +418,36 @@ function frame(now) {
 
   // paper grain over everything so the paint sits in the paper
   ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = .5; ctx.drawImage(layers.paper, 0, 0, W, H); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  if (gl) gl.draw(t, still ? 1 : (k => k * k * (3 - 2 * k))(clamp((t - (t0 ??= t)) / 3.6)));
   if (!still) requestAnimationFrame(frame);
 }
+let t0 = null;
 
 // ---------- input ----------
 const timeEl = document.getElementById('time'), label = document.getElementById('timeLabel');
-const nameOf = p => p < .6 ? 'Golden hour' : p < 1.4 ? 'Dusk' : 'Night';
-timeEl.addEventListener('input', () => { phase = +timeEl.value; label.textContent = nameOf(phase); if (still) frame(performance.now()); });
+const nameOf = p => p < .6 ? 'Golden hour' : p < 1.35 ? 'Sunset' : 'Night';
+const setPhase = p => { phase = clamp(p, 0, 2); timeEl.value = phase.toFixed(2); label.textContent = nameOf(phase); if (still) frame(performance.now()); };
+timeEl.addEventListener('input', () => setPhase(+timeEl.value));
 label.textContent = nameOf(phase);
-addEventListener('pointermove', e => { if (e.pointerType === 'mouse') parT = e.clientX / W - .5; });
-addEventListener('deviceorientation', e => { if (e.gamma != null) parT = clamp(e.gamma / 40, -.5, .5); });
-cv.addEventListener('pointerdown', e => {
+const target = gl ? document.getElementById('paint') : cv;
+let drag = null;
+const near = (e, p, r) => p && Math.hypot(e.clientX - p[0], e.clientY - p[1]) < r;
+target.addEventListener('pointerdown', e => {
+  if (near(e, pos.sun, pos.sun[2] * 1.9 + 14) && phase < 1.25) drag = 'sun';
+  else if (near(e, pos.moon, 50 * S) && phase > 1.15) drag = 'moon';
+  if (drag) { target.setPointerCapture(e.pointerId); target.className = 'grabbing'; dragged = true; return; }
   for (const fl of flocks) if (!fl.scared && fl.birds.some(b => Math.hypot(b.x - e.clientX, b.y - e.clientY) < 70 * S)) {
     fl.scared = 1; for (const b of fl.birds) { b.vx = (Math.random() - .5) * 240; b.vy = -60 - Math.random() * 120; } }
 });
+target.addEventListener('pointermove', e => {
+  if (drag === 'sun') setPhase(1.1 * (1 - (L.horizon - e.clientY) / (H * .4)));
+  else if (drag === 'moon') setPhase(1 + (L.horizon - e.clientY) / (H * .36));
+  else if (e.pointerType === 'mouse') target.className = (near(e, pos.sun, pos.sun[2] * 1.9 + 14) && phase < 1.25) || (near(e, pos.moon, 50 * S) && phase > 1.15) ? 'grab' : '';
+});
+const endDrag = () => { if (drag) { drag = null; target.className = ''; } };
+target.addEventListener('pointerup', endDrag); target.addEventListener('pointercancel', endDrag);
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse') parT = e.clientX / W - .5; });
+addEventListener('deviceorientation', e => { if (e.gamma != null) parT = clamp(e.gamma / 40, -.5, .5); });
 const btn = document.getElementById('music');
 const music = createMusic({ onChange: s => { btn.textContent = s.playing && !s.muted ? s.title : 'Play music'; btn.setAttribute('aria-pressed', String(s.playing && !s.muted)); } });
 btn.addEventListener('click', () => { if (!music.state().playing) music.start(); else music.toggleMute(); });

@@ -3,29 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Big Sky · Cylar Taylor</title>
-<meta name="description" content="A hand-drawn Montana sunset from Cylar Taylor. Swaying pines, birds over the sun, and the songs.">
-<meta name="theme-color" content="#f3ead6">
+<title>Montana · Cylar Taylor</title>
+<meta name="description" content="A hand-painted Montana sunset from Cylar Taylor. Drag the sun to change the time of day.">
+<meta name="theme-color" content="#f2e8d2">
 <link rel="icon" href="../favicon.ico">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <link rel="preload" href="../kern/assets/fonts/UglyDave.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="bigsky.css">
 </head>
 <body>
-<canvas id="sky" aria-label="A cartoon Montana landscape at sunset: mountains, a lake, pines swaying in the wind and birds crossing the sun"></canvas>
+<canvas id="sky" aria-hidden="true"></canvas>
+<canvas id="paint" role="img" aria-label="A watercolour Montana landscape at sunset: snowy mountains over a lake, a cabin, pines swaying and birds crossing the sun. Drag the sun up or down to change the time of day."></canvas>
 
 <header class="top">
   <a class="pill" href="../kern/"><span class="arrow" aria-hidden="true">&larr;</span>Desk</a>
-  <h1 class="hand">Big Sky</h1>
+  <h1 class="hand">Montana</h1>
   <button class="pill" id="music" type="button" aria-pressed="false">Play music</button>
 </header>
 
 <footer class="bottom">
-  <label class="time">
-    <span class="hand" id="timeLabel">Golden hour</span>
-    <input id="time" type="range" min="0" max="2" step="0.01" value="0.3" aria-label="Time of day, from golden hour to dusk to night">
-  </label>
-  <p class="hint">tap the birds</p>
+  <span class="hand time-label" id="timeLabel" aria-live="polite">Golden hour</span>
+  <p class="hint">drag the sun up or down &middot; tap the birds</p>
+  <label class="sr-only">Time of day <input id="time" type="range" min="0" max="2" step="0.01" value="0.35"></label>
 </footer>
 
 <script type="module" src="bigsky.js"></script>
