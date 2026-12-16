@@ -39,38 +39,31 @@ img { -webkit-user-drag: none; user-select: none; }
 @keyframes squish { 0% { transform: scale(1, 1); } 25% { transform: scale(1.18, .82); } 55% { transform: scale(.92, 1.08); } 100% { transform: scale(1, 1); } }
 .menu { display: none; }
 
-/* ---------- player: the song's cover, its title in hand, how far in ---------- */
-.player { position: fixed; right: 18px; bottom: 18px; z-index: 30; display: flex; align-items: center; gap: 10px; width: 320px; max-width: calc(100vw - 36px); height: 56px;
-  padding: 0 8px 0 62px; border-radius: 16px; background: var(--cream); color: var(--ink); box-shadow: 0 6px 18px rgba(0, 0, 0, .28); }
-/* the cover sits on the bar like a sticker, a little over its edge */
-.pcover { position: absolute; left: 4px; bottom: 6px; width: 60px; height: 60px; transform: rotate(-6deg); transform-origin: 50% 90%; pointer-events: none; }
-.pcover[src=""] { visibility: hidden; }
-.player.on .pcover { animation: sway 3.2s ease-in-out infinite alternate; }
-.player .pcover.swap { animation: deal .5s cubic-bezier(.3, 1.5, .5, 1); }
-@keyframes sway { from { transform: rotate(-6deg); } to { transform: rotate(-2deg) translateY(-1px); } }
-@keyframes deal { from { transform: rotate(-24deg) translate(-8px, 14px) scale(.7); opacity: 0; } }
-.player .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.player .title { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 19px; line-height: 1.25;
+/* ---------- player: handwriting on the page under a line; a long title runs across ---------- */
+.player { position: fixed; right: 18px; bottom: 0; z-index: 30; display: flex; align-items: center; gap: 12px; width: 340px; max-width: calc(100vw - 36px);
+  padding: 9px 2px 14px; border-top: 1.5px solid var(--cream); background: var(--brown); color: var(--cream); }
+.player .now { font: 600 10px "Outfit", sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--cream-dim);
+  writing-mode: vertical-rl; transform: rotate(180deg); line-height: 1; }
+.player button { flex: none; width: 30px; height: 30px; display: grid; place-items: center; color: var(--cream); border-radius: 50%; transition: transform .15s, color .2s; }
+.player button:active { transform: scale(.88); }
+@media (hover: hover) { .player button:hover { color: var(--accent); } }
+.player svg { width: 17px; height: 17px; }
+.player .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 23px; line-height: 1.3;
   -webkit-mask: linear-gradient(90deg, #000 calc(100% - 14px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 14px), transparent); }
 .player .run { display: inline-block; }
 .player .title.long { text-overflow: clip; -webkit-mask: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 14px), transparent); mask: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 14px), transparent); }
 .player .title.long .run { animation: run var(--d, 10s) linear infinite; }
 .player .title.long .run span { padding-right: 36px; }
-/* the line: thin; a wider band takes the taps */
-.seek { position: relative; height: 14px; cursor: pointer; touch-action: none; outline: none; }
-.seek::before, .seek i { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 2px; border-radius: 2px; }
-.seek::before { background: rgba(12, 9, 8, .14); }
-.seek i { background: var(--accent); transform: scaleX(0); transform-origin: 0 50%; }
-.seek:hover::before, .seek.drag::before, .seek:focus-visible::before { background: rgba(12, 9, 8, .24); }
-.seek:focus-visible i, .seek.drag i { height: 3px; top: 5.5px; }
-.player button { flex: none; display: grid; place-items: center; border-radius: 50%; transition: transform .15s, background .2s; }
-.player button:active { transform: scale(.9); }
-#playBtn { width: 38px; height: 38px; background: var(--ink); color: var(--cream); }
-#playBtn svg { width: 13px; height: 13px; }
-#nextBtn { width: 30px; height: 30px; color: var(--ink); }
-@media (hover: hover) { #nextBtn:hover { background: rgba(12, 9, 8, .08); } }
-#nextBtn svg { width: 13px; height: 13px; }
-@media (prefers-reduced-motion: reduce) { .player.on .pcover, .pcover.swap { animation: none; } }
+/* the sound: still while paused, moving while it plays */
+.player .wave { flex: none; display: flex; align-items: center; gap: 3px; height: 22px; }
+.player .wave i { width: 2px; height: 4px; border-radius: 2px; background: var(--cream); opacity: .55; transition: height .3s, opacity .3s; }
+.player.on .wave i { opacity: 1; animation: wave 1.1s ease-in-out infinite alternate; }
+.player.on .wave i:nth-child(1) { animation-delay: -.2s; } .player.on .wave i:nth-child(2) { animation-delay: -.7s; }
+.player.on .wave i:nth-child(3) { animation-delay: -.4s; } .player.on .wave i:nth-child(4) { animation-delay: -.9s; }
+.player.on .wave i:nth-child(5) { animation-delay: -.1s; } .player.on .wave i:nth-child(6) { animation-delay: -.6s; }
+.player.on .wave i:nth-child(7) { animation-delay: -.3s; }
+@keyframes wave { from { height: 3px; } to { height: 20px; } }
+@media (prefers-reduced-motion: reduce) { .player.on .wave i { animation: none; height: 10px; } }
 @keyframes run { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 
 /* ---------- panels ---------- */
@@ -181,7 +174,7 @@ svg.zoomed .states path.on { animation: none; fill: #e8b67a; }
   .pills { display: none; position: absolute; top: 62px; right: 18px; flex-direction: column; align-items: flex-end; }
   .pills.open { display: flex; }
   .logo { font-size: 30px; }
-  .player { right: 50%; transform: translateX(50%); bottom: 14px; width: min(340px, calc(100vw - 28px)); }
+  .player { right: 14px; left: 14px; width: auto; max-width: none; }
   .covers { grid-template-columns: 1fr 1fr; gap: 22px 14px; }
   .covers .t { font-size: 19px; }
   .covers .d { grid-column: 1 / -1; justify-self: start; }
@@ -203,6 +196,8 @@ svg.zoomed .states path.on { animation: none; fill: #e8b67a; }
 .pill img.ell { transform: scaleX(.7) rotate(130deg); }
 /* the logo over a bright sky */
 body:has(#bg.show) .logo { text-shadow: 0 1px 4px rgba(12, 9, 8, .55); }
+body:has(#bg.show) .player { background: linear-gradient(transparent, rgba(12, 9, 8, .45)); background-image: linear-gradient(transparent, rgba(12, 9, 8, .45)); text-shadow: 0 1px 4px rgba(12, 9, 8, .6); }
+body:has(#bg.show) .player svg { filter: drop-shadow(0 1px 3px rgba(12, 9, 8, .6)); }
 .bg-dots { position: absolute; left: 50%; bottom: 28px; translate: -50% 0; display: flex; gap: 10px; z-index: 2; }
 .bg-dots button { width: 10px; height: 10px; border-radius: 50%; background: rgba(236, 227, 203, .45); }
 .bg-dots button[aria-current="true"] { background: var(--cream); }
@@ -218,7 +213,7 @@ body:has(#bg.show) .logo { text-shadow: 0 1px 4px rgba(12, 9, 8, .55); }
    every frame (that blend is what made phones stutter) */
 @media (pointer: coarse) {
   .noise { display: none; }
-  html, body, .panel, .loader { background-image: url(paper/brown.webp); background-size: 275px 275px; }
+  html, body, .panel, .loader, .player { background-image: url(paper/brown.webp); background-size: 275px 275px; }
   .panel.dim { background-image: none; }
 }
 @media (prefers-reduced-motion: reduce) { .pill.squish, .states path.open, .city, .soon span, .soon .dots b, .platforms .run { animation: none; opacity: 1; }

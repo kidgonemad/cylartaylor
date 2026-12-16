@@ -51,13 +51,7 @@ function render() {
   $("#playBtn").innerHTML = on ? ICON.pause : ICON.play;
   $("#playBtn").setAttribute("aria-label", on ? "Pause music" : "Play music");
   $("#player").classList.toggle("on", on);
-  if (run.dataset.t !== TRACKS[current].title) {
-    run.dataset.t = TRACKS[current].title; setTitle(TRACKS[current].title);
-    const c = $("#pCover"); c.src = TRACKS[current].cover.replace("covers/", "covers/cut/");
-    c.classList.remove("swap"); void c.offsetWidth; c.classList.add("swap");
-    c.onanimationend = (e) => e.animationName === "deal" && c.classList.remove("swap");
-  }
-  tick();
+  if (run.dataset.t !== TRACKS[current].title) { run.dataset.t = TRACKS[current].title; setTitle(TRACKS[current].title); }
   $("#aboutSong").textContent = TRACKS[current].title;
   $$("#covers li.song").forEach((li, i) => {
     const now = i === current && on;
@@ -67,33 +61,6 @@ function render() {
     b.setAttribute("aria-label", (now ? "Pause " : "Play ") + TRACKS[i].title);
   });
 }
-// how far into the song: a line under the title; tap or drag it to move
-const seek = $("#seek"), fill = $("#seek i");
-let raf = 0;
-function tick() {
-  cancelAnimationFrame(raf);
-  const d = audio.duration, k = d ? audio.currentTime / d : 0;
-  fill.style.transform = `scaleX(${k})`;
-  seek.setAttribute("aria-valuenow", Math.round(k * 100));
-  if (playing()) raf = requestAnimationFrame(tick);
-}
-audio.addEventListener("seeked", tick);
-audio.addEventListener("emptied", tick);
-const seekTo = (x) => {
-  if (!audio.duration) return;
-  const r = seek.getBoundingClientRect();
-  audio.currentTime = Math.min(1, Math.max(0, (x - r.left) / r.width)) * audio.duration;
-  tick();
-};
-seek.addEventListener("pointerdown", (e) => { seek.setPointerCapture(e.pointerId); seek.classList.add("drag"); seekTo(e.clientX); });
-seek.addEventListener("pointermove", (e) => { if (seek.hasPointerCapture(e.pointerId)) seekTo(e.clientX); });
-seek.addEventListener("pointerup", () => seek.classList.remove("drag"));
-seek.addEventListener("pointercancel", () => seek.classList.remove("drag"));
-seek.addEventListener("keydown", (e) => {
-  const step = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key];
-  if (!step || !audio.duration) return;
-  e.preventDefault(); audio.currentTime = Math.min(audio.duration, Math.max(0, audio.currentTime + step)); tick();
-});
 $("#nextBtn").innerHTML = ICON.next;
 $("#playBtn").onclick = () => (playing() ? audio.pause() : play());
 $("#nextBtn").onclick = () => play(current + 1);
