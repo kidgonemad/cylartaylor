@@ -77,7 +77,16 @@ $$("#covers .cover").forEach((b) => (b.onclick = () => toggleListen(+b.dataset.i
 // all the places, artist pages, at the foot of the songs
 // the UnitedMasters letters take the colour behind the icon, so they show
 const ink = (p, bg) => p.svg.replace("#b3202c", bg);
-$("#platforms").innerHTML = PLATFORMS.map((p) => `<a href="${p.url}" target="_blank" rel="noopener" title="${p.name}" aria-label="${p.name}">${ink(p, "#ece3cb")}</a>`).join("");
+// each one a little paper tag: icon, name, a nudge of an arrow
+$("#platforms").innerHTML = PLATFORMS.map((p) => `<a href="${p.url}" target="_blank" rel="noopener">${ink(p, "#ece3cb")}<span class="hand">${p.name}</span><i aria-hidden="true">&#8599;</i></a>`).join("");
+
+// Store: "Coming soon", each letter wiggling on its own beat, dots after
+{
+  const s = $("#store .soon"), txt = s.textContent;
+  s.setAttribute("aria-label", txt);
+  s.innerHTML = [...txt].map((ch, i) => `<span aria-hidden="true" style="--i:${i}">${ch === " " ? "&nbsp;" : ch}</span>`).join("") +
+    `<span class="dots" aria-hidden="true"><b>.</b><b>.</b><b>.</b></span>`;
+}
 
 // where to listen to one song: a strip that opens right under its row of
 // covers, on the page. Its own page on Apple Music, the artist on the rest.
