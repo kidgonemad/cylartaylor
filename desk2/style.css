@@ -162,6 +162,8 @@ svg.zoomed .states path.on { animation: none; fill: #e8b67a; }
 .bg-prev, .bg-next { position: absolute; top: 50%; translate: 0 -50%; width: 52px; height: 52px; border-radius: 50%; background: var(--cream); display: grid; place-items: center; z-index: 2; box-shadow: 0 3px 10px rgba(0,0,0,.3); }
 .bg-prev { left: 18px; } .bg-next { right: 18px; }
 .bg-prev img, .bg-next img { width: 18px; } .bg-prev img { transform: scaleX(-1); }
+/* the Life icon: the ink chevron turned to read as an L */
+.pill img.ell { transform: scaleX(.7) rotate(130deg); }
 /* the logo over a bright sky */
 body:has(#bg.show) .logo { text-shadow: 0 1px 4px rgba(12, 9, 8, .55); }
 .bg-dots { position: absolute; left: 50%; bottom: 28px; translate: -50% 0; display: flex; gap: 10px; z-index: 2; }
