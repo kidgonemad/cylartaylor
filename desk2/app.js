@@ -75,8 +75,9 @@ $$("#covers .play").forEach((b) => (b.onclick = () => (+b.dataset.i === current 
 $$("#covers .cover").forEach((b) => (b.onclick = () => openSheet(+b.dataset.i)));
 
 // all the places, artist pages, at the foot of the songs
-const ink = (p) => p.svg.replace("#b3202c", "currentColor");
-$("#platforms").innerHTML = PLATFORMS.map((p) => `<a href="${p.url}" target="_blank" rel="noopener" title="${p.name}" aria-label="${p.name}">${ink(p)}</a>`).join("");
+// the UnitedMasters letters take the colour behind the icon, so they show
+const ink = (p, bg) => p.svg.replace("#b3202c", bg);
+$("#platforms").innerHTML = PLATFORMS.map((p) => `<a href="${p.url}" target="_blank" rel="noopener" title="${p.name}" aria-label="${p.name}">${ink(p, "#ece3cb")}</a>`).join("");
 
 // where to listen to one song: its own page on Apple Music, the artist on the rest
 const LISTEN = ["Apple Music", "Spotify", "YouTube", "UnitedMasters", "Shazam"];
@@ -87,7 +88,7 @@ function openSheet(i) {
   $("#sheetTitle").textContent = t.title;
   $("#sheetWhere").innerHTML = LISTEN.map((n) => PLATFORMS.find((p) => p.name === n)).filter(Boolean).map((p) => {
     const url = p.name === "Apple Music" ? t.apple : p.url;
-    return `<a href="${url}" target="_blank" rel="noopener">${ink(p)}<span>${p.name}</span></a>`;
+    return `<a href="${url}" target="_blank" rel="noopener">${ink(p, "#0c0908")}<span>${p.name}</span></a>`;
   }).join("");
   lastFocus = document.activeElement;
   const s = $("#sheet");
