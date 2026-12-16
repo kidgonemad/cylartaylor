@@ -199,7 +199,7 @@ svg.zoomed .states path.on { animation: none; fill: #e8b67a; }
   .pills .pill:nth-child(4) { --k: 4; --tilt: 12deg; --rest: 1.6deg; }
   .pills .pill:nth-child(5) { --k: 5; --tilt: -11deg; --rest: -1.2deg; }
   .logo { font-size: 30px; }
-  .player { right: 14px; left: 14px; width: auto; max-width: none; }
+  .player { right: 0; left: 0; width: auto; max-width: none; padding: 22px 16px calc(14px + env(safe-area-inset-bottom)); }
   .covers { grid-template-columns: 1fr 1fr; gap: 22px 14px; }
   .covers .t { font-size: 19px; }
   .covers .d { grid-column: 1 / -1; justify-self: start; }
