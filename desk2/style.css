@@ -132,19 +132,24 @@ h3.small { font-size: 22px; margin: 48px 0 14px; }
 
 /* ---------- tour: the US cut out of paper, Montana inked ---------- */
 .map svg { display: block; width: 100%; height: auto; overflow: visible; }
-/* left alone for a few seconds, the camera drifts over the paper map and
-   settles over Montana, like b-roll */
+/* left alone for a few seconds, the camera drifts over the paper map like
+   b-roll: east coast, down over the south, out west, and up to Montana,
+   where it hangs a moment before drifting back */
 .map { perspective: 1100px; }
-.map svg { transform-origin: 29% 16%; transition: transform .9s cubic-bezier(.3, .7, .3, 1); }
-.map.broll svg { animation: broll 9s ease-in-out infinite alternate; }
+.map svg { transform-origin: 50% 50%; transition: transform .9s cubic-bezier(.3, .7, .3, 1); }
+.map.broll svg { animation: broll 24s ease-in-out infinite alternate; }
 #tour:has(.map.broll) { overflow: hidden; }
 .map + .cityline { position: relative; z-index: 1; }
 @keyframes broll {
   0% { transform: none; }
-  30% { transform: rotateX(40deg) rotateZ(-4deg) translateX(-6%) scale(1.1); }
-  65% { transform: rotateX(48deg) rotateZ(3deg) translateX(5%) scale(1.3); }
-  100% { transform: rotateX(34deg) rotateZ(-2deg) translateY(6%) scale(1.5); }
+  12% { transform: rotateX(30deg) rotateZ(2deg) scale(1.2) translate(-14%, 0); }
+  32% { transform: rotateX(44deg) rotateZ(4deg) scale(1.55) translate(-24%, -6%); }
+  52% { transform: rotateX(46deg) rotateZ(-1deg) scale(1.6) translate(-2%, -16%); }
+  70% { transform: rotateX(42deg) rotateZ(-4deg) scale(1.5) translate(24%, -6%); }
+  88%, 100% { transform: rotateX(32deg) rotateZ(-2deg) scale(1.9) translate(21%, 44%); }
 }
+
+
 .states path { fill: var(--cream); stroke: #b8a684; stroke-width: calc(.8px / var(--z, 1)); stroke-linejoin: round; transition: fill .3s, opacity .4s; }
 .states path.open { fill: var(--accent); stroke: var(--ink); stroke-width: calc(1.4px / var(--z, 1)); cursor: pointer; outline: none; animation: beckon 2.4s ease-in-out infinite; }
 .states path.open:hover, .states path.open:focus-visible { fill: #eaa95e; }
