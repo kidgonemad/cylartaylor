@@ -39,17 +39,38 @@ img { -webkit-user-drag: none; user-select: none; }
 @keyframes squish { 0% { transform: scale(1, 1); } 25% { transform: scale(1.18, .82); } 55% { transform: scale(.92, 1.08); } 100% { transform: scale(1, 1); } }
 .menu { display: none; }
 
-/* ---------- player: one line, a fixed width; a long title runs across ---------- */
-.player { position: fixed; right: 18px; bottom: 18px; z-index: 30; display: flex; align-items: center; gap: 10px; width: 260px; max-width: calc(100vw - 36px);
-  padding: 6px 6px 6px 6px; border-radius: 999px; background: var(--cream); color: var(--ink); font: 600 14px "Outfit", sans-serif; }
-.player button { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: var(--cream); display: grid; place-items: center; }
-.player svg { width: 12px; height: 12px; }
-.player .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-  -webkit-mask: linear-gradient(90deg, transparent, #000 8px, #000 calc(100% - 12px), transparent); mask: linear-gradient(90deg, transparent, #000 8px, #000 calc(100% - 12px), transparent); }
-.player .run { display: inline-block; padding-left: 4px; }
-.player .title.long { text-overflow: clip; }
+/* ---------- player: the song's cover, its title in hand, how far in ---------- */
+.player { position: fixed; right: 18px; bottom: 18px; z-index: 30; display: flex; align-items: center; gap: 10px; width: 320px; max-width: calc(100vw - 36px); height: 56px;
+  padding: 0 8px 0 62px; border-radius: 16px; background: var(--cream); color: var(--ink); box-shadow: 0 6px 18px rgba(0, 0, 0, .28); }
+/* the cover sits on the bar like a sticker, a little over its edge */
+.pcover { position: absolute; left: 4px; bottom: 6px; width: 60px; height: 60px; transform: rotate(-6deg); transform-origin: 50% 90%; pointer-events: none; }
+.pcover[src=""] { visibility: hidden; }
+.player.on .pcover { animation: sway 3.2s ease-in-out infinite alternate; }
+.player .pcover.swap { animation: deal .5s cubic-bezier(.3, 1.5, .5, 1); }
+@keyframes sway { from { transform: rotate(-6deg); } to { transform: rotate(-2deg) translateY(-1px); } }
+@keyframes deal { from { transform: rotate(-24deg) translate(-8px, 14px) scale(.7); opacity: 0; } }
+.player .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.player .title { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 19px; line-height: 1.25;
+  -webkit-mask: linear-gradient(90deg, #000 calc(100% - 14px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 14px), transparent); }
+.player .run { display: inline-block; }
+.player .title.long { text-overflow: clip; -webkit-mask: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 14px), transparent); mask: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 14px), transparent); }
 .player .title.long .run { animation: run var(--d, 10s) linear infinite; }
 .player .title.long .run span { padding-right: 36px; }
+/* the line: thin; a wider band takes the taps */
+.seek { position: relative; height: 14px; cursor: pointer; touch-action: none; outline: none; }
+.seek::before, .seek i { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 2px; border-radius: 2px; }
+.seek::before { background: rgba(12, 9, 8, .14); }
+.seek i { background: var(--accent); transform: scaleX(0); transform-origin: 0 50%; }
+.seek:hover::before, .seek.drag::before, .seek:focus-visible::before { background: rgba(12, 9, 8, .24); }
+.seek:focus-visible i, .seek.drag i { height: 3px; top: 5.5px; }
+.player button { flex: none; display: grid; place-items: center; border-radius: 50%; transition: transform .15s, background .2s; }
+.player button:active { transform: scale(.9); }
+#playBtn { width: 38px; height: 38px; background: var(--ink); color: var(--cream); }
+#playBtn svg { width: 13px; height: 13px; }
+#nextBtn { width: 30px; height: 30px; color: var(--ink); }
+@media (hover: hover) { #nextBtn:hover { background: rgba(12, 9, 8, .08); } }
+#nextBtn svg { width: 13px; height: 13px; }
+@media (prefers-reduced-motion: reduce) { .player.on .pcover, .pcover.swap { animation: none; } }
 @keyframes run { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 
 /* ---------- panels ---------- */
@@ -160,7 +181,7 @@ svg.zoomed .states path.on { animation: none; fill: #e8b67a; }
   .pills { display: none; position: absolute; top: 62px; right: 18px; flex-direction: column; align-items: flex-end; }
   .pills.open { display: flex; }
   .logo { font-size: 30px; }
-  .player { right: 50%; transform: translateX(50%); bottom: 14px; width: min(300px, calc(100vw - 28px)); }
+  .player { right: 50%; transform: translateX(50%); bottom: 14px; width: min(340px, calc(100vw - 28px)); }
   .covers { grid-template-columns: 1fr 1fr; gap: 22px 14px; }
   .covers .t { font-size: 19px; }
   .covers .d { grid-column: 1 / -1; justify-self: start; }
@@ -189,8 +210,8 @@ body:has(#bg.show) .logo { text-shadow: 0 1px 4px rgba(12, 9, 8, .55); }
   .platforms a { font-size: 28px; padding: 0 16px; }
   .platforms a::after { margin-left: 16px; }
   .platforms svg { width: 24px; height: 24px; }
-  .bg-prev, .bg-next { top: auto; bottom: 84px; translate: none; width: 46px; height: 46px; }
-  .bg-dots { bottom: 102px; }
+  .bg-prev, .bg-next { top: auto; bottom: 96px; translate: none; width: 46px; height: 46px; }
+  .bg-dots { bottom: 114px; }
 }
 
 /* touch screens: the grain is baked into the page, not blended over it
