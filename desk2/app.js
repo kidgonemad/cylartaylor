@@ -52,7 +52,7 @@ function render() {
   $("#playBtn").setAttribute("aria-label", on ? "Pause music" : "Play music");
   if (run.dataset.t !== TRACKS[current].title) { run.dataset.t = TRACKS[current].title; setTitle(TRACKS[current].title); }
   $("#aboutSong").textContent = TRACKS[current].title;
-  $$("#covers li").forEach((li, i) => {
+  $$("#covers li.song").forEach((li, i) => {
     const now = i === current && on;
     li.classList.toggle("now", now);
     const b = $(".play", li);
@@ -66,46 +66,67 @@ $("#nextBtn").onclick = () => play(current + 1);
 
 // the covers
 const year = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" });
-$("#covers").innerHTML = TRACKS.map((t, i) => `<li>
-  <div class="art"><button class="cover" data-i="${i}" aria-label="Where to listen to ${esc(t.title)}"><img src="${t.cover.replace("covers/", "covers/cut/")}" alt="" loading="lazy" width="660" height="660"></button>
+$("#covers").innerHTML = TRACKS.map((t, i) => `<li class="song">
+  <div class="art"><button class="cover" data-i="${i}" aria-label="Where to listen to ${esc(t.title)}" aria-expanded="false"><img src="${t.cover.replace("covers/", "covers/cut/")}" alt="" loading="lazy" width="660" height="660"></button>
   <button class="play" data-i="${i}"></button></div>
   <span class="t hand">${esc(t.title)}</span><span class="d">${year(t.out)}</span>
 </li>`).join("");
 $$("#covers .play").forEach((b) => (b.onclick = () => (+b.dataset.i === current && playing() ? audio.pause() : play(+b.dataset.i))));
-$$("#covers .cover").forEach((b) => (b.onclick = () => openSheet(+b.dataset.i)));
+$$("#covers .cover").forEach((b) => (b.onclick = () => toggleListen(+b.dataset.i)));
 
 // all the places, artist pages, at the foot of the songs
 // the UnitedMasters letters take the colour behind the icon, so they show
 const ink = (p, bg) => p.svg.replace("#b3202c", bg);
 $("#platforms").innerHTML = PLATFORMS.map((p) => `<a href="${p.url}" target="_blank" rel="noopener" title="${p.name}" aria-label="${p.name}">${ink(p, "#ece3cb")}</a>`).join("");
 
-// where to listen to one song: its own page on Apple Music, the artist on the rest
+// where to listen to one song: a strip that opens right under its row of
+// covers, on the page. Its own page on Apple Music, the artist on the rest.
 const LISTEN = ["Apple Music", "Spotify", "YouTube", "UnitedMasters", "Shazam"];
-let lastFocus = null;
-function openSheet(i) {
+const coversEl = $("#covers");
+let strip = null, openI = -1;
+const songLis = () => $$("li.song", coversEl);
+function stripHTML(i) {
   const t = TRACKS[i];
-  $("#sheetArt").src = t.cover;
-  $("#sheetTitle").textContent = t.title;
-  $("#sheetWhere").innerHTML = LISTEN.map((n) => PLATFORMS.find((p) => p.name === n)).filter(Boolean).map((p) => {
-    const url = p.name === "Apple Music" ? t.apple : p.url;
-    return `<a href="${url}" target="_blank" rel="noopener">${ink(p, "#0c0908")}<span>${p.name}</span></a>`;
-  }).join("");
-  lastFocus = document.activeElement;
-  const s = $("#sheet");
-  s.hidden = false;
-  requestAnimationFrame(() => s.classList.add("show"));
-  $("#sheetClose").focus();
+  return `<div class="in"><p class="lbl">Listen to <span class="hand">${esc(t.title)}</span></p><div class="links">${
+    LISTEN.map((n) => PLATFORMS.find((p) => p.name === n)).filter(Boolean).map((p) =>
+      `<a href="${p.name === "Apple Music" ? t.apple : p.url}" target="_blank" rel="noopener">${ink(p, "#5b3f2c")}<span>${p.name}</span></a>`).join("")
+  }</div></div>`;
 }
-function closeSheet() {
-  const s = $("#sheet");
-  if (s.hidden) return;
+function rowEnd(li) {
+  // the last cover on the same row as this one
+  let end = li;
+  for (const o of songLis()) if (Math.abs(o.offsetTop - li.offsetTop) < 4) end = o;
+  return end;
+}
+function mark(i) {
+  songLis().forEach((li, k) => { li.classList.toggle("open", k === i); $(".cover", li).setAttribute("aria-expanded", String(k === i)); });
+}
+function closeListen(instant) {
+  if (!strip) return;
+  const s = strip; strip = null; openI = -1; mark(-1);
+  if (instant || reduced) return s.remove();
   s.classList.remove("show");
-  setTimeout(() => (s.hidden = true), 250);
-  lastFocus && lastFocus.focus();
+  setTimeout(() => s.remove(), 380);
 }
-$("#sheetClose").onclick = closeSheet;
-$("#sheet").addEventListener("click", (e) => { if (e.target.id === "sheet") closeSheet(); });
-$("#sheetWhere").addEventListener("click", (e) => { if (e.target.closest("a")) setTimeout(closeSheet, 300); });
+function toggleListen(i) {
+  if (i === openI) return closeListen();
+  const li = songLis()[i];
+  // the same row: change what it says, in place
+  if (strip && strip.previousElementSibling === rowEnd(li)) {
+    strip.innerHTML = stripHTML(i); openI = i; mark(i); return;
+  }
+  closeListen(true);
+  const s = document.createElement("li");
+  s.className = "listen";
+  s.innerHTML = stripHTML(i);
+  rowEnd(li).after(s);
+  strip = s; openI = i; mark(i);
+  requestAnimationFrame(() => requestAnimationFrame(() => s.classList.add("show")));
+  // (if it opened out of sight, bring it in once it has grown)
+  setTimeout(() => s.isConnected && s.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" }), 400);
+}
+// the row can change with the window
+addEventListener("resize", () => { if (strip && openI >= 0) { const i = openI; closeListen(true); toggleListen(i); } });
 load(0); render();
 
 // ---------------------------------------------------------------- tour map
@@ -268,7 +289,7 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
-  if (!$("#sheet").hidden) closeSheet();
+  if (strip) closeListen();
   else if (zoomed) closeState();
   else show("music");
 });

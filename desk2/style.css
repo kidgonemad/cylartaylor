@@ -86,21 +86,19 @@ h3.small { font-size: 22px; margin: 48px 0 14px; }
 .platforms a { width: 44px; height: 44px; border-radius: 50%; background: var(--cream); display: grid; place-items: center; color: var(--ink); transition: transform .15s; }
 .platforms a:hover { transform: translateY(-3px) rotate(-6deg); }
 
-/* where to listen: a card over the page */
-.sheet { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 20px; background: rgba(20, 12, 6, .55); opacity: 0; transition: opacity .25s; }
-.sheet.show { opacity: 1; }
-.sheet[hidden] { display: none; }
-.sheet .card { position: relative; width: min(360px, 100%); max-height: calc(100% - 20px); overflow: auto; background: var(--cream); color: var(--ink); border-radius: 6px; padding: 18px 18px 14px;
-  transform: translateY(14px) rotate(-1deg); transition: transform .3s cubic-bezier(.3, 1.4, .5, 1); box-shadow: 6px 18px 40px rgba(0,0,0,.4); }
-.sheet.show .card { transform: translateY(0) rotate(-1deg); }
-.sheet .x { position: absolute; right: 10px; top: 6px; width: 34px; height: 34px; font-size: 26px; line-height: 1; border-radius: 50%; background: var(--cream); }
-.sheet .art { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 3px; }
-.sheet h3 { font-size: 28px; margin: 14px 0 2px; }
-.sheet .sub { margin: 0 0 10px; font-size: 13px; color: #6b5a47; }
-.where { display: grid; gap: 6px; }
-.where a { display: flex; align-items: center; gap: 12px; height: 46px; padding: 0 14px; border-radius: 999px; background: var(--ink); color: var(--cream); text-decoration: none; font: 600 15px "Outfit", sans-serif; transition: transform .15s, background .15s; }
-.where a:hover { transform: translateX(4px); background: var(--brown-dark); }
-.where svg { width: 20px; height: 20px; flex: none; }
+/* where to listen: a strip that opens under the row */
+.covers li.listen { grid-column: 1 / -1; display: grid; grid-template-rows: 0fr; opacity: 0; margin: -14px 0 -10px;
+  transition: grid-template-rows .38s cubic-bezier(.2, .8, .2, 1), opacity .3s, margin .38s; }
+.covers li.listen.show { grid-template-rows: 1fr; opacity: 1; margin: 0; }
+.listen .in { min-height: 0; overflow: hidden; }
+.listen .lbl { margin: 2px 0 12px; font-size: 13px; color: var(--cream-dim); }
+.listen .lbl .hand { font-size: 22px; color: var(--cream); margin-left: 4px; }
+.listen .links { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 6px; }
+.listen a { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px 0 10px; border-radius: 999px; color: var(--cream); text-decoration: none;
+  font: 500 14px "Outfit", sans-serif; border: 1.5px solid rgba(236, 227, 203, .35); transition: background .2s, color .2s, border-color .2s; }
+.listen a:hover, .listen a:focus-visible { background: var(--cream); color: var(--ink); border-color: var(--cream); }
+.listen a svg { width: 18px; height: 18px; flex: none; }
+.covers li.open .cover { transform: translateY(-4px); }
 
 /* ---------- tour: the US cut out of paper, Montana inked ---------- */
 .map svg { display: block; width: 100%; height: auto; overflow: visible; }
