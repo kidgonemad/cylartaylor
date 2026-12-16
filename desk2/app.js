@@ -136,12 +136,15 @@ document.addEventListener("pointerdown", (e) => { if (openI >= 0 && !e.target.cl
     });
     $("#stCount").textContent = `${top + 1} / ${n}`;
   };
-  const deal = (dir) => {
+  // the top one goes off the side it's pushed to, and under the pile
+  const toss = (dir) => {
     if (openI >= 0) turn(-1);
-    const old = lis[top];
-    top = (top + dir + n) % n;
-    if (!reduced && dir > 0) { old.classList.add("leaving"); setTimeout(() => old.classList.remove("leaving"), 280); }
-    paint();
+    const li = lis[top];
+    if (reduced) { top = (top + 1) % n; paint(); return; }
+    li.classList.remove("dragging");
+    li.classList.add("leaving");
+    li.style.transform = `translate(${dir * 125}%, 26px) rotate(${dir * 18}deg)`;
+    setTimeout(() => { li.classList.remove("leaving"); li.style.transform = ""; top = (top + 1) % n; paint(); }, 300);
   };
   const apply = (v) => {
     view = v;
@@ -159,22 +162,51 @@ document.addEventListener("pointerdown", (e) => { if (openI >= 0 && !e.target.cl
     if (document.startViewTransition && !reduced) document.startViewTransition(() => apply(v)); else apply(v);
   };
   $$(".views button").forEach((b) => (b.onclick = () => set(b.dataset.view)));
-  $("#stPrev").onclick = () => deal(-1);
-  $("#stNext").onclick = () => deal(1);
-  // swipe the pile sideways for the next one (a swipe isn't a tap: no flip)
-  let sx = null, sy = 0, swiped = false;
-  ol.addEventListener("pointerdown", (e) => { if (view === "stack") { sx = e.clientX; sy = e.clientY; swiped = false; } });
-  ol.addEventListener("pointerup", (e) => {
-    if (sx === null) return;
-    const dx = e.clientX - sx, dy = e.clientY - sy;
-    sx = null;
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { swiped = true; deal(dx < 0 ? 1 : -1); }
+  // the switch shows only the layout in use; tap it for the other two
+  const views = $("#views"), vb = $$("#views button");
+  const fold = (open) => {
+    views.classList.toggle("open", open);
+    vb.forEach((b) => { const on = b.getAttribute("aria-pressed") === "true"; b.tabIndex = open || on ? 0 : -1; if (on) b.setAttribute("aria-expanded", String(open)); else b.removeAttribute("aria-expanded"); });
+  };
+  vb.forEach((b) => (b.onclick = () => {
+    if (!views.classList.contains("open")) return fold(true);
+    set(b.dataset.view); fold(false);
+  }));
+  document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#views")) fold(false); });
+  views.addEventListener("keydown", (e) => { if (e.key === "Escape") { fold(false); $('#views [aria-pressed="true"]').focus(); } });
+  // stack: drag the top cover sideways; let go past a little way and it's
+  // tossed under the pile, otherwise it springs back. A drag isn't a tap.
+  let drag = null, swiped = false;
+  ol.addEventListener("pointerdown", (e) => {
+    if (view !== "stack" || openI >= 0 || !e.target.closest("li.top")) return;
+    drag = { x: e.clientX, y: e.clientY, id: e.pointerId, li: lis[top], dx: 0, on: false };
   });
-  ol.addEventListener("click", (e) => { if (swiped) { swiped = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.on) {
+      if (Math.abs(dx) < 8) return;
+      if (Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
+      drag.on = true; drag.li.classList.add("dragging");
+    }
+    drag.dx = dx;
+    drag.li.style.transform = `translate(${dx}px, ${-Math.abs(dx) * 0.05}px) rotate(${dx / 18}deg)`;
+  });
+  const release = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag; drag = null;
+    if (!d.on) return;
+    swiped = true; setTimeout(() => (swiped = false), 0);
+    if (e.type === "pointerup" && Math.abs(d.dx) > 70) toss(d.dx < 0 ? -1 : 1);
+    else { d.li.classList.remove("dragging"); d.li.style.transform = ""; }
+  };
+  addEventListener("pointerup", release);
+  addEventListener("pointercancel", release);
+  ol.addEventListener("click", (e) => { if (swiped) { e.stopPropagation(); e.preventDefault(); } }, true);
   ol.addEventListener("keydown", (e) => {
-    if (view !== "stack" || openI >= 0) return;
-    if (e.key === "ArrowRight") { e.preventDefault(); deal(1); lis[top].querySelector(".cover").focus(); }
-    if (e.key === "ArrowLeft") { e.preventDefault(); deal(-1); lis[top].querySelector(".cover").focus(); }
+    if (view !== "stack" || openI >= 0 || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    e.preventDefault(); toss(e.key === "ArrowLeft" ? -1 : 1);
+    setTimeout(() => lis[top].querySelector(".cover").focus({ preventScroll: true }), 320);
   });
   let saved = "grid";
   try { saved = localStorage.getItem("desk2-view") || "grid"; } catch {}
@@ -322,6 +354,11 @@ function brollArm() {
   if (reduced) return;
   brollT = setTimeout(() => { if (shown === "tour" && !zoomed && !lifting && !document.hidden) map.classList.add("broll"); }, 5000);
 }
+// the flight ends over Montana; a few seconds there, then back up
+svg.addEventListener("animationend", (e) => {
+  if (e.animationName !== "fly") return;
+  brollT = setTimeout(() => { brollStop(false); brollArm(); }, 3000);
+});
 const tourPanel = $("#tour");
 tourPanel.addEventListener("pointerdown", (e) => { brollStop(!!e.target.closest(".states path.open")); brollArm(); }, true);
 tourPanel.addEventListener("keydown", () => { brollStop(true); brollArm(); }, true);
