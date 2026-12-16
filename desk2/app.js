@@ -77,8 +77,12 @@ $$("#covers .cover").forEach((b) => (b.onclick = () => toggleListen(+b.dataset.i
 // all the places, artist pages, at the foot of the songs
 // the UnitedMasters letters take the colour behind the icon, so they show
 const ink = (p, bg) => p.svg.replace("#b3202c", bg);
-// each one a little paper tag: icon, name, a nudge of an arrow
-$("#platforms").innerHTML = PLATFORMS.map((p) => `<a href="${p.url}" target="_blank" rel="noopener">${ink(p, "#ece3cb")}<span class="hand">${p.name}</span><i aria-hidden="true">&#8599;</i></a>`).join("");
+// a band of names that keeps moving (pauses under the pointer). The second
+// copy only closes the loop, so screen readers and tabbing skip it.
+{
+  const one = (hide) => PLATFORMS.map((p) => `<a href="${p.url}" target="_blank" rel="noopener" class="hand"${hide ? ' tabindex="-1"' : ""}>${ink(p, "#5b3f2c")}${p.name}</a>`).join("");
+  $("#platforms").innerHTML = `<div class="run"><div>${one(false)}</div><div aria-hidden="true">${one(true)}</div></div>`;
+}
 
 // Store: "Coming soon", each letter wiggling on its own beat, dots after
 {
