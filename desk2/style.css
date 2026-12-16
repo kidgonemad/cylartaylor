@@ -174,7 +174,15 @@ svg.zoomed .states path.on { animation: none; fill: #e8b67a; }
 .panel.dim .phone { z-index: 1; }
 
 @media (max-width: 760px) {
-  .menu { display: inline-flex; }
+  .menu { display: inline-grid; overflow: hidden; }
+  /* two faces in the one button: where you are, and now and then "Menu" */
+  .menu .face { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    transition: transform .45s cubic-bezier(.3, 1.4, .5, 1), opacity .25s; }
+  .menu .hint { transform: translateY(110%) rotate(8deg); opacity: 0; }
+  .menu.hinting .now { transform: translateY(-110%) rotate(-8deg); opacity: 0; }
+  .menu.hinting .hint { transform: none; opacity: 1; }
+  .menu.hinting .hint img { animation: spin 3s ease-in-out; }
+  @keyframes spin { 0% { transform: rotate(-90deg); } 30%, 100% { transform: rotate(0); } }
   /* the menu: the pills drop out of the button one after another, like
      paper tags, a little tilted; closing folds them back up into it */
   .pills { position: absolute; top: 62px; right: 18px; flex-direction: column; align-items: flex-end;
@@ -189,9 +197,9 @@ svg.zoomed .states path.on { animation: none; fill: #e8b67a; }
   .pills .pill:nth-child(3) { --k: 3; --tilt: -9deg; --rest: -.8deg; }
   .pills .pill:nth-child(4) { --k: 4; --tilt: 12deg; --rest: 1.6deg; }
   .pills .pill:nth-child(5) { --k: 5; --tilt: -11deg; --rest: -1.2deg; }
-  .menu > img, .menu .eyes { transition: transform .4s cubic-bezier(.3, 1.6, .5, 1); }
-  .menu[aria-expanded="true"] > img, .menu[aria-expanded="true"] .eyes { transform: rotate(-16deg) scale(1.12); }
-  .menu[aria-expanded="true"] > img.ell { transform: scaleX(.7) rotate(114deg) scale(1.12); }
+  .menu .now > img, .menu .now .eyes { transition: transform .4s cubic-bezier(.3, 1.6, .5, 1); }
+  .menu[aria-expanded="true"] .now > img, .menu[aria-expanded="true"] .now .eyes { transform: rotate(-16deg) scale(1.12); }
+  .menu[aria-expanded="true"] .now > img.ell { transform: scaleX(.7) rotate(114deg) scale(1.12); }
   .logo { font-size: 30px; }
   .player { right: 14px; left: 14px; width: auto; max-width: none; }
   .covers { grid-template-columns: 1fr 1fr; gap: 22px 14px; }
@@ -235,7 +243,7 @@ body:has(#bg.show) .player svg { filter: drop-shadow(0 1px 3px rgba(12, 9, 8, .6
   html, body, .panel, .loader, .player { background-image: url(paper/brown.webp); background-size: 275px 275px; }
   .panel.dim { background-image: none; }
 }
-@media (prefers-reduced-motion: reduce) { .pills .pill, .pills.open .pill { transition: opacity .15s; transform: none; } .pill.squish, .states path.open, .city, .soon span, .soon .dots b, .platforms .run { animation: none; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .menu .face { transition: opacity .3s; transform: none !important; } .menu.hinting .hint img { animation: none; } .pills .pill, .pills.open .pill { transition: opacity .15s; transform: none; } .pill.squish, .states path.open, .city, .soon span, .soon .dots b, .platforms .run { animation: none; opacity: 1; }
   .platforms .run { width: auto; flex-wrap: wrap; } .platforms .run > div { flex-wrap: wrap; } .platforms .run > div[aria-hidden] { display: none; } }
 
 /* ---------- tour in 3D: Montana lifted off the page ---------- */

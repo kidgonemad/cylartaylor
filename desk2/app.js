@@ -313,7 +313,7 @@ function show(name) {
   $$(".pill[data-open]").forEach((b) => b.classList.toggle("active", b.dataset.open === name));
   // the phone's menu button says where you are: that page's icon and name
   const here_ = $(`.pill[data-open="${name}"]`);
-  menuBtn.innerHTML = here_.innerHTML;
+  $(".face.now", menuBtn).innerHTML = here_.innerHTML;
   menuBtn.setAttribute("aria-label", `Menu, now on ${here_.textContent.trim()}`);
   closeMenu();
   history.replaceState(null, "", name === "music" ? location.pathname : "#" + name);
@@ -332,9 +332,21 @@ document.addEventListener("keydown", (e) => {
 });
 $$(".panel.dim").forEach((p) => p.addEventListener("click", (e) => { if (e.target === p) show("music"); }));
 const menuBtn = $("#menuBtn");
+// now and then the button turns over to say "Menu" for a few seconds, so
+// people know it opens the rest (once soon after the page opens, then every so often)
+{
+  const hint = () => {
+    if (menuBtn.getAttribute("aria-expanded") === "true" || document.hidden) return;
+    menuBtn.classList.add("hinting");
+    setTimeout(() => menuBtn.classList.remove("hinting"), 3000);
+  };
+  setTimeout(hint, 1800);
+  setInterval(hint, 14000);
+}
 function closeMenu() { $("#pills").classList.remove("open"); menuBtn.setAttribute("aria-expanded", "false"); }
 menuBtn.onclick = () => {
   const o = !$("#pills").classList.contains("open");
+  menuBtn.classList.remove("hinting");
   $("#pills").classList.toggle("open", o); menuBtn.setAttribute("aria-expanded", String(o));
   menuBtn.classList.remove("squish"); void menuBtn.offsetWidth; menuBtn.classList.add("squish");
 };
