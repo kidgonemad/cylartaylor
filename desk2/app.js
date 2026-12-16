@@ -70,7 +70,7 @@ const ink = (p, bg) => p.svg.replace("#b3202c", bg);
 const LISTEN = ["Apple Music", "Spotify", "YouTube", "UnitedMasters", "Shazam"];
 // the covers. Tap one and it turns over: where to listen is written on the back
 const year = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" });
-$("#covers").innerHTML = TRACKS.map((t, i) => `<li class="song">
+$("#covers").innerHTML = TRACKS.map((t, i) => `<li class="song" style="view-transition-name: song-${i}">
   <div class="art"><div class="card">
     <button class="cover" data-i="${i}" aria-label="Where to listen to ${esc(t.title)}" aria-expanded="false"><img src="${t.cover.replace("covers/", "covers/cut/")}" alt="" loading="lazy" width="660" height="660"></button>
     <div class="back" inert><img src="${t.cover.replace("covers/", "covers/back/")}?v=2" alt="" loading="lazy" width="660" height="660">
@@ -121,6 +121,65 @@ function turn(i, keys) {
   if (i >= 0 && keys) $$("#covers li.song")[i].querySelector(".back a").focus({ preventScroll: true });
 }
 document.addEventListener("pointerdown", (e) => { if (openI >= 0 && !e.target.closest("#covers .art")) turn(-1); });
+
+// three ways to lay the covers out: a grid, a pile you deal through, or a
+// strip that scrolls sideways. The choice is remembered.
+{
+  const ol = $("#covers"), lis = $$("#covers li.song"), n = lis.length, nav = $(".stacknav");
+  let view = "grid", top = 0;
+  const paint = () => {
+    lis.forEach((li, k) => {
+      const d = (k - top + n) % n;
+      li.style.setProperty("--k", d);
+      li.classList.toggle("top", d === 0);
+      li.inert = view === "stack" && d !== 0;
+    });
+    $("#stCount").textContent = `${top + 1} / ${n}`;
+  };
+  const deal = (dir) => {
+    if (openI >= 0) turn(-1);
+    const old = lis[top];
+    top = (top + dir + n) % n;
+    if (!reduced && dir > 0) { old.classList.add("leaving"); setTimeout(() => old.classList.remove("leaving"), 280); }
+    paint();
+  };
+  const apply = (v) => {
+    view = v;
+    ol.classList.toggle("stack", v === "stack");
+    ol.classList.toggle("row", v === "row");
+    nav.hidden = v !== "stack";
+    $$(".views button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === v)));
+    paint();
+    if (v === "row") lis[top].scrollIntoView({ inline: "center", block: "nearest" });
+  };
+  const set = (v) => {
+    if (v === view) return;
+    if (openI >= 0) turn(-1);
+    try { localStorage.setItem("desk2-view", v); } catch {}
+    if (document.startViewTransition && !reduced) document.startViewTransition(() => apply(v)); else apply(v);
+  };
+  $$(".views button").forEach((b) => (b.onclick = () => set(b.dataset.view)));
+  $("#stPrev").onclick = () => deal(-1);
+  $("#stNext").onclick = () => deal(1);
+  // swipe the pile sideways for the next one (a swipe isn't a tap: no flip)
+  let sx = null, sy = 0, swiped = false;
+  ol.addEventListener("pointerdown", (e) => { if (view === "stack") { sx = e.clientX; sy = e.clientY; swiped = false; } });
+  ol.addEventListener("pointerup", (e) => {
+    if (sx === null) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    sx = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { swiped = true; deal(dx < 0 ? 1 : -1); }
+  });
+  ol.addEventListener("click", (e) => { if (swiped) { swiped = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  ol.addEventListener("keydown", (e) => {
+    if (view !== "stack" || openI >= 0) return;
+    if (e.key === "ArrowRight") { e.preventDefault(); deal(1); lis[top].querySelector(".cover").focus(); }
+    if (e.key === "ArrowLeft") { e.preventDefault(); deal(-1); lis[top].querySelector(".cover").focus(); }
+  });
+  let saved = "grid";
+  try { saved = localStorage.getItem("desk2-view") || "grid"; } catch {}
+  apply(["grid", "stack", "row"].includes(saved) ? saved : "grid");
+}
 load(0); render();
 
 // ---------------------------------------------------------------- tour map
