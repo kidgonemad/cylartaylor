@@ -73,7 +73,7 @@ const year = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { mont
 $("#covers").innerHTML = TRACKS.map((t, i) => `<li class="song">
   <div class="art"><div class="card">
     <button class="cover" data-i="${i}" aria-label="Where to listen to ${esc(t.title)}" aria-expanded="false"><img src="${t.cover.replace("covers/", "covers/cut/")}" alt="" loading="lazy" width="660" height="660"></button>
-    <div class="back" inert><img src="${t.cover.replace("covers/", "covers/back/")}" alt="" loading="lazy" width="660" height="660">
+    <div class="back" inert><img src="${t.cover.replace("covers/", "covers/back/")}?v=2" alt="" loading="lazy" width="660" height="660">
       <div class="note"><p class="hand">Listen to<br>${esc(t.title)}</p><ul>${backLinks(t)}</ul></div></div>
   </div><button class="play" data-i="${i}"></button></div>
   <span class="t hand">${esc(t.title)}</span><span class="d">${year(t.out)}</span>
