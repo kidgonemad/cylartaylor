@@ -88,8 +88,7 @@ h3.small { font-size: 22px; margin: 48px 0 14px; }
 .platforms .run { display: flex; width: max-content; animation: run 30s linear infinite; }
 .platforms .run > div { display: flex; }
 .platforms:hover .run, .platforms:focus-within .run { animation-play-state: paused; }
-.platforms a { display: inline-flex; align-items: center; gap: 12px; padding: 0 22px; color: var(--cream); text-decoration: none; font-size: 34px; line-height: 1.2; white-space: nowrap; transition: color .2s; }
-.platforms a::after { content: "\2733"; font-size: 16px; margin-left: 22px; color: var(--accent); }
+.platforms a { display: inline-flex; align-items: center; gap: 12px; padding: 0 34px; color: var(--cream); text-decoration: none; font-size: 34px; line-height: 1.2; white-space: nowrap; transition: color .2s; }
 .platforms a:hover, .platforms a:focus-visible { color: var(--accent); }
 .platforms svg { width: 28px; height: 28px; flex: none; }
 
