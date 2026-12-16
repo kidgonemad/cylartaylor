@@ -256,32 +256,42 @@ svg.addEventListener("keydown", (e) => {
 // ---------------------------------------------------------------- panels
 const panels = ["music", "tour", "bg", "store", "about"];
 let shown = null, bgLoaded = false;
-// leaving a page: it tears away like a sheet off a pad, a ragged edge
-// with a white lip running up the screen; the next page is underneath
-function tear(el, done) {
-  const W = innerWidth, H = innerHeight, M = Math.round(W / 6), rnd = (a, b) => a + Math.random() * (b - a);
-  const slope = rnd(-.07, .07);
-  // one torn edge: it wanders (a random walk), with fine fibres on top;
-  // the white of the tear along it is thicker in places
-  const walk = (n, step, lim) => { let v = 0; return Array.from({ length: n }, () => (v = Math.max(-lim, Math.min(lim, v + rnd(-step, step))))); };
-  const xs = Array.from({ length: M + 1 }, (_, i) => -8 + (i / M) * (W + 16));
-  const w1 = walk(M + 1, 2.2, 9), w2 = walk(M + 1, .9, 3);
-  const j = xs.map((_, i) => w1[i] + rnd(-1.3, 1.3));
-  const lip = xs.map((_, i) => 3.5 + w2[i] + rnd(0, 1.6));
-  const yAt = (base) => xs.map((x, i) => base + slope * (x - W / 2) + j[i]);
-  const pts = (arr) => arr.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(",");
-  const page = (base) => { const y = yAt(base); return `polygon(-8px -8px, ${W + 8}px -8px, ${pts(xs.map((x, i) => [x, y[i]]).reverse())})`; };
-  const edge = (base) => { const y = yAt(base); return `polygon(${pts(xs.map((x, i) => [x, y[i] - 1]))}, ${pts(xs.map((x, i) => [x, y[i] + lip[i]]).reverse())})`; };
-  const from = H + 40 + Math.abs(slope) * W, to = -40 - Math.abs(slope) * W;
-  const opt = { duration: 640, easing: "cubic-bezier(.55, .05, .35, 1)", fill: "forwards" };
-  const fiber = document.createElement("div");
-  fiber.className = "tearlip";
-  document.body.append(fiber);
-  el.classList.add("tearing");
-  const a = el.animate([{ clipPath: page(from) }, { clipPath: page(to) }], opt);
-  fiber.animate([{ clipPath: edge(from) }, { clipPath: edge(to) }], opt);
-  const end = () => { fiber.remove(); el.classList.remove("tearing"); el._tear = null; };
-  el._tear = a;
+// leaving a page: it crumples into a ball of paper and gets tossed,
+// and the next page is there underneath
+// (the creases are a photo; fetch it once the page has settled, so the
+// first crumple has it)
+addEventListener("load", () => setTimeout(() => { new Image().src = here("paper/crease.webp"); }, 1500));
+function crumple(el, done) {
+  const W = innerWidth, H = innerHeight, cx = W / 2, cy = H / 2, N = 56, R = Math.min(W, H) * 0.16;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const ang = Array.from({ length: N }, (_, k) => (k / N) * Math.PI * 2);
+  // where a ray from the middle leaves the screen (a little past it)
+  const edge = (a) => { const c = Math.cos(a), s = Math.sin(a), t = Math.min(Math.abs(cx / (c || 1e-6)), Math.abs(cy / (s || 1e-6))) * 1.06; return [cx + c * t, cy + s * t]; };
+  const poly = (pts) => `polygon(${pts.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(",")})`;
+  const sq = [1, .8, .5]; // the page shrinks as it's balled up
+  const flat = ang.map(edge);
+  // lumpy, not spiky: a few slow waves round the edge and a little jitter
+  const ph = Array.from({ length: 4 }, () => rnd(0, 6.28));
+  const lump = (a, amp) => 1 + amp * (Math.sin(2 * a + ph[0]) * .5 + Math.sin(3 * a + ph[1]) * .35 + Math.sin(5 * a + ph[2]) * .2) + rnd(-amp, amp) * .35;
+  const crinkle = ang.map((a) => { const [x, y] = edge(a), f = Math.min(.6 * lump(a, .16) / sq[1], 1.06); return [cx + (x - cx) * f, cy + (y - cy) * f]; });
+  const ball = ang.map((a) => { const r = R * lump(a, .22) / sq[2]; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; });
+  const toss = `translate(${(W * rnd(.18, .3)).toFixed(0)}px, ${(H / 2 + R * 2).toFixed(0)}px) rotate(${rnd(150, 230).toFixed(0)}deg) scale(${(sq[2] * .85).toFixed(2)})`;
+  const frames = [
+    { offset: 0, clipPath: poly(flat), transform: "none", easing: "cubic-bezier(.4, 0, .6, 1)" },
+    { offset: .3, clipPath: poly(crinkle), transform: `rotate(-5deg) scale(${sq[1]})`, easing: "cubic-bezier(.3, 0, .2, 1)" },
+    { offset: .56, clipPath: poly(ball), transform: `rotate(12deg) scale(${sq[2]})`, easing: "ease-out" },
+    { offset: .68, clipPath: poly(ball), transform: `translate(8px, -22px) rotate(40deg) scale(${sq[2]})`, easing: "cubic-bezier(.55, 0, .9, .5)" },
+    { offset: 1, clipPath: poly(ball), transform: toss },
+  ];
+  const opt = { duration: 1000, fill: "forwards" };
+  const sheet = document.createElement("div");
+  sheet.className = "crease";
+  document.body.append(sheet);
+  el.classList.add("crumpling");
+  const a = el.animate(frames, opt);
+  sheet.animate(frames.map((f, i) => ({ ...f, opacity: [0, .8, 1, 1, 1][i] })), opt);
+  const end = () => { sheet.remove(); el.classList.remove("crumpling"); el._crumple = null; };
+  el._crumple = a;
   a.finished.then(() => { done(); end(); a.cancel(); }, end);
 }
 function show(name) {
@@ -289,8 +299,8 @@ function show(name) {
   if (name === shown) { closeMenu(); return; }
   for (const p of panels) {
     const el = $("#" + p);
-    if (p === name) { el._tear?.cancel(); el.hidden = false; requestAnimationFrame(() => el.classList.add("show")); }
-    else if (!el.hidden && p === shown && !reduced) tear(el, () => { if (shown !== p) { el.classList.remove("show"); el.hidden = true; } });
+    if (p === name) { el._crumple?.cancel(); el.hidden = false; requestAnimationFrame(() => el.classList.add("show")); }
+    else if (!el.hidden && p === shown && !reduced) crumple(el, () => { if (shown !== p) { el.classList.remove("show"); el.hidden = true; } });
     else if (!el.hidden) { el.classList.remove("show"); setTimeout(() => { if (shown !== p) el.hidden = true; }, 350); }
   }
   shown = name;

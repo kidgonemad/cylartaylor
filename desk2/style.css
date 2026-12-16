@@ -72,10 +72,10 @@ img { -webkit-user-drag: none; user-select: none; }
 .panel.show { opacity: 1; }
 .panel.dim { background: rgba(12, 9, 8, .25); display: grid; place-items: center; padding-top: 80px; }
 .panel[hidden] { display: none; }
-/* a page being torn away: over the next one, with the white of the tear along its edge */
-.panel.tearing { z-index: 22; pointer-events: none; overflow: hidden; transition: none; }
-.panel.dim.tearing { background-color: #442f21; }
-.tearlip { position: fixed; inset: 0; z-index: 23; pointer-events: none; background: #f3ecdc; }
+/* a page being balled up: over the next one; the creases ride on it */
+.panel.crumpling { z-index: 22; pointer-events: none; overflow: hidden; transition: none; }
+.panel.dim.crumpling { background-color: #442f21; }
+.crease { position: fixed; inset: 0; z-index: 23; pointer-events: none; background: url(paper/crease.webp) center / cover; opacity: 0; }
 .wrap { max-width: 760px; margin: 0 auto; }
 .wrap.wide { max-width: 980px; }
 h2.hand { font-size: 34px; margin: 0 0 24px; }
