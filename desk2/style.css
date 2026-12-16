@@ -68,9 +68,9 @@ h3.small { font-size: 22px; margin: 48px 0 14px; }
 .covers .art { position: relative; grid-column: 1 / -1; margin-bottom: 12px; }
 .covers li:nth-child(odd) .art { transform: rotate(-1.2deg); } .covers li:nth-child(even) .art { transform: rotate(1deg); }
 /* each cover on a card snipped out of paper (edges and shadow baked into
-   covers/cut/, which reach 26/600 of the art past it on every side) */
+   covers/cut/, which reach 30/600 of the art past it on every side) */
 .cover { position: relative; display: block; width: 100%; aspect-ratio: 1; transition: transform .2s; }
-.cover img { position: absolute; left: -4.333%; top: -4.333%; width: 108.667%; height: 108.667%; display: block; }
+.cover img { position: absolute; left: -5%; top: -5%; width: 110%; height: 110%; display: block; }
 .covers li .cover:hover, .covers li .cover:focus-visible { transform: translateY(-4px); }
 .covers .play { position: absolute; right: 10px; bottom: 10px; width: 44px; height: 44px; border-radius: 50%; background: var(--cream); color: var(--ink);
   display: grid; place-items: center; box-shadow: 0 3px 10px rgba(0,0,0,.3); transition: transform .15s; }

@@ -67,7 +67,7 @@ $("#nextBtn").onclick = () => play(current + 1);
 // the covers
 const year = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" });
 $("#covers").innerHTML = TRACKS.map((t, i) => `<li>
-  <div class="art"><button class="cover" data-i="${i}" aria-label="Where to listen to ${esc(t.title)}"><img src="${t.cover.replace("covers/", "covers/cut/")}" alt="" loading="lazy" width="652" height="652"></button>
+  <div class="art"><button class="cover" data-i="${i}" aria-label="Where to listen to ${esc(t.title)}"><img src="${t.cover.replace("covers/", "covers/cut/")}" alt="" loading="lazy" width="660" height="660"></button>
   <button class="play" data-i="${i}"></button></div>
   <span class="t hand">${esc(t.title)}</span><span class="d">${year(t.out)}</span>
 </li>`).join("");
