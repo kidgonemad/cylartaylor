@@ -1,0 +1,222 @@
+// Cylar Taylor, desk 2: the songs with their covers (tap a cover for where
+// to listen), a tour map, the store, about and contact. A brown page.
+import { TRACKS } from "./tracks.js";
+import { PLATFORMS } from "../shared/platforms.js";
+import { VIEW, STATES, BOUNDS, CITIES } from "./map.js";
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const here = (p) => new URL(p, import.meta.url).href;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+// ---------------------------------------------------------------- music
+const ICON = {
+  play: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.5v11l9-5.5z"/></svg>',
+  pause: '<svg viewBox="0 0 16 16" fill="currentColor"><rect x="3.5" y="2.5" width="3" height="11" rx="1"/><rect x="9.5" y="2.5" width="3" height="11" rx="1"/></svg>',
+  next: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M2.5 2.5v11l7-5.5z"/><rect x="10.5" y="2.5" width="3" height="11" rx="1"/></svg>',
+};
+const audio = new Audio();
+audio.preload = "none";
+audio.volume = 0.75;
+let current = 0;
+const playing = () => !audio.paused && !audio.ended;
+function load(i) { current = (i + TRACKS.length) % TRACKS.length; audio.src = here(TRACKS[current].file); }
+function play(i) {
+  if (i != null && i !== current) load(i);
+  if (!audio.src) load(current);
+  audio.play().catch(() => {});
+}
+audio.addEventListener("ended", () => play(current + 1));
+["play", "pause", "emptied"].forEach((e) => audio.addEventListener(e, render));
+
+// the bar's title: one line always; a long one runs slowly across
+const run = $("#songTitle .run");
+function setTitle(t) {
+  run.textContent = "♪ " + t;
+  const box = $("#songTitle");
+  box.classList.remove("long");
+  run.style.removeProperty("--d");
+  requestAnimationFrame(() => {
+    const over = run.scrollWidth - box.clientWidth;
+    if (over > 2 && !reduced) {
+      run.innerHTML = `<span>♪ ${esc(t)}</span><span aria-hidden="true">♪ ${esc(t)}</span>`;
+      box.classList.add("long");
+      run.style.setProperty("--d", (run.scrollWidth / 2 / 28).toFixed(1) + "s");
+    }
+  });
+}
+function render() {
+  const on = playing();
+  $("#playBtn").innerHTML = on ? ICON.pause : ICON.play;
+  $("#playBtn").setAttribute("aria-label", on ? "Pause music" : "Play music");
+  if (run.dataset.t !== TRACKS[current].title) { run.dataset.t = TRACKS[current].title; setTitle(TRACKS[current].title); }
+  $("#aboutSong").textContent = TRACKS[current].title;
+  $$("#covers li").forEach((li, i) => {
+    const now = i === current && on;
+    li.classList.toggle("now", now);
+    const b = $(".play", li);
+    b.innerHTML = now ? ICON.pause : ICON.play;
+    b.setAttribute("aria-label", (now ? "Pause " : "Play ") + TRACKS[i].title);
+  });
+}
+$("#nextBtn").innerHTML = ICON.next;
+$("#playBtn").onclick = () => (playing() ? audio.pause() : play());
+$("#nextBtn").onclick = () => play(current + 1);
+
+// the covers
+const year = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" });
+$("#covers").innerHTML = TRACKS.map((t, i) => `<li>
+  <div class="art"><button class="cover" data-i="${i}" aria-label="Where to listen to ${esc(t.title)}"><img src="${t.cover}" alt="" loading="lazy" width="600" height="600"></button>
+  <button class="play" data-i="${i}"></button></div>
+  <span class="t hand">${esc(t.title)}</span><span class="d">${year(t.out)}</span>
+</li>`).join("");
+$$("#covers .play").forEach((b) => (b.onclick = () => (+b.dataset.i === current && playing() ? audio.pause() : play(+b.dataset.i))));
+$$("#covers .cover").forEach((b) => (b.onclick = () => openSheet(+b.dataset.i)));
+
+// all the places, artist pages, at the foot of the songs
+const ink = (p) => p.svg.replace("#b3202c", "currentColor");
+$("#platforms").innerHTML = PLATFORMS.map((p) => `<a href="${p.url}" target="_blank" rel="noopener" title="${p.name}" aria-label="${p.name}">${ink(p)}</a>`).join("");
+
+// where to listen to one song: its own page on Apple Music, the artist on the rest
+const LISTEN = ["Apple Music", "Spotify", "YouTube", "UnitedMasters", "Shazam"];
+let lastFocus = null;
+function openSheet(i) {
+  const t = TRACKS[i];
+  $("#sheetArt").src = t.cover;
+  $("#sheetTitle").textContent = t.title;
+  $("#sheetWhere").innerHTML = LISTEN.map((n) => PLATFORMS.find((p) => p.name === n)).filter(Boolean).map((p) => {
+    const url = p.name === "Apple Music" ? t.apple : p.url;
+    return `<a href="${url}" target="_blank" rel="noopener">${ink(p)}<span>${p.name}</span></a>`;
+  }).join("");
+  lastFocus = document.activeElement;
+  const s = $("#sheet");
+  s.hidden = false;
+  requestAnimationFrame(() => s.classList.add("show"));
+  $("#sheetClose").focus();
+}
+function closeSheet() {
+  const s = $("#sheet");
+  if (s.hidden) return;
+  s.classList.remove("show");
+  setTimeout(() => (s.hidden = true), 250);
+  lastFocus && lastFocus.focus();
+}
+$("#sheetClose").onclick = closeSheet;
+$("#sheet").addEventListener("click", (e) => { if (e.target.id === "sheet") closeSheet(); });
+$("#sheetWhere").addEventListener("click", (e) => { if (e.target.closest("a")) setTimeout(closeSheet, 300); });
+load(0); render();
+
+// ---------------------------------------------------------------- tour map
+const NS = "http://www.w3.org/2000/svg";
+const map = $("#map");
+const open = new Set(Object.keys(CITIES));
+map.innerHTML = `<svg viewBox="0 0 ${VIEW[0]} ${VIEW[1]}" role="img" aria-label="Map of the United States. Montana can be opened.">
+  <g class="states">${STATES.map((s) => `<path d="${s.d}" data-name="${s.name}" class="${open.has(s.name) ? "open" : ""}"${open.has(s.name) ? ` tabindex="0" role="button" aria-label="${s.name}: show cities"` : ""}/>`).join("")}</g>
+  <g class="cities"></g>
+</svg>`;
+const svg = $("svg", map);
+let vb = [0, 0, ...VIEW], zoomed = null, anim = 0;
+function setVB(to) {
+  cancelAnimationFrame(anim);
+  const from = vb.slice(), t0 = performance.now(), dur = reduced ? 0 : 650;
+  const step = (t) => {
+    const k = dur ? Math.min(1, (t - t0) / dur) : 1, e = 1 - (1 - k) ** 3;
+    vb = from.map((v, i) => v + (to[i] - v) * e);
+    svg.setAttribute("viewBox", vb.join(" "));
+    svg.style.setProperty("--z", (VIEW[0] / vb[2]).toFixed(3));
+    if (k < 1) anim = requestAnimationFrame(step);
+  };
+  anim = requestAnimationFrame(step);
+}
+function openState(name) {
+  const [[x0, y0], [x1, y1]] = BOUNDS[name];
+  const pad = 40, w = x1 - x0 + pad * 2, h = y1 - y0 + pad * 2;
+  // keep the map's shape: grow the short side
+  const r = VIEW[0] / VIEW[1];
+  let W = w, H = h;
+  if (W / H < r) W = H * r; else H = W / r;
+  setVB([(x0 + x1) / 2 - W / 2, (y0 + y1) / 2 - H / 2, W, H]);
+  zoomed = name;
+  svg.classList.add("zoomed");
+  $$(".states path", svg).forEach((p) => p.classList.toggle("on", p.dataset.name === name));
+  const g = $(".cities", svg);
+  g.innerHTML = CITIES[name].map((c, i) => `<g class="city" style="--i:${i}" transform="translate(${c.x} ${c.y})">
+    <circle r="${c.capital ? 2.6 : 2}"/>${c.capital ? '<circle class="ring" r="4.4"/>' : ""}<text x="4.5" y="-3.5">${c.n}</text></g>`).join("");
+  $("#cityline").textContent = CITIES[name].map((c) => c.n).join(" · ");
+}
+function closeState() {
+  if (!zoomed) return;
+  zoomed = null;
+  setVB([0, 0, ...VIEW]);
+  svg.classList.remove("zoomed");
+  $$(".states path.on", svg).forEach((p) => p.classList.remove("on"));
+  $(".cities", svg).innerHTML = "";
+  $("#cityline").textContent = "";
+}
+svg.addEventListener("click", (e) => {
+  const p = e.target.closest(".states path.open");
+  if (p && zoomed !== p.dataset.name) openState(p.dataset.name); else closeState();
+});
+svg.addEventListener("keydown", (e) => {
+  const p = e.target.closest(".states path.open");
+  if (p && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); zoomed ? closeState() : openState(p.dataset.name); }
+});
+
+// ---------------------------------------------------------------- panels
+const panels = ["music", "tour", "store", "about", "contact"];
+let shown = null;
+function show(name) {
+  if (!panels.includes(name)) name = "music";
+  if (name === shown) { closeMenu(); return; }
+  for (const p of panels) {
+    const el = $("#" + p);
+    if (p === name) { el.hidden = false; requestAnimationFrame(() => el.classList.add("show")); }
+    else if (!el.hidden) { el.classList.remove("show"); setTimeout(() => { if (shown !== p) el.hidden = true; }, 350); }
+  }
+  shown = name;
+  if (name !== "tour") closeState();
+  $$(".pill[data-open]").forEach((b) => b.classList.toggle("active", b.dataset.open === name));
+  closeMenu();
+  history.replaceState(null, "", name === "music" ? location.pathname : "#" + name);
+}
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-open]"); if (!t) return;
+  e.preventDefault();
+  if (t.classList.contains("pill")) { t.classList.remove("squish"); void t.offsetWidth; t.classList.add("squish"); }
+  show(t.dataset.open);
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (!$("#sheet").hidden) closeSheet();
+  else if (zoomed) closeState();
+  else show("music");
+});
+$$(".panel.dim").forEach((p) => p.addEventListener("click", (e) => { if (e.target === p) show("music"); }));
+const menuBtn = $("#menuBtn");
+function closeMenu() { $("#pills").classList.remove("open"); menuBtn.setAttribute("aria-expanded", "false"); }
+menuBtn.onclick = () => {
+  const o = !$("#pills").classList.contains("open");
+  $("#pills").classList.toggle("open", o); menuBtn.setAttribute("aria-expanded", String(o));
+  menuBtn.classList.remove("squish"); void menuBtn.offsetWidth; menuBtn.classList.add("squish");
+};
+$("#noteDate").textContent = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+$("#mail").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const msg = $("#msg").value.trim();
+  if (msg && navigator.clipboard) navigator.clipboard.writeText(msg).catch(() => {});
+  window.open("https://ig.me/m/cylartaylor", "_blank", "noopener");
+});
+
+// ---------------------------------------------------------------- loader
+const flower = $(".flower");
+const petals = Array.from({ length: 8 }, (_, i) => { const im = new Image(); im.src = here(`../kern/assets/ink/petal-${i + 1}.webp`); im.alt = ""; flower.appendChild(im); return im; });
+let k = 0;
+const petalTimer = setInterval(() => { petals[k % 8].classList.toggle("on", k < 8 || !petals[k % 8].classList.contains("on")); k++; }, 110);
+Promise.all([document.fonts.ready, new Promise((r) => setTimeout(r, 900))]).then(() => {
+  clearInterval(petalTimer);
+  $("#loader").classList.add("done");
+  show(location.hash.slice(1) || "music");
+  // (the title's width is known once the font is in)
+  run.dataset.t = ""; render();
+});

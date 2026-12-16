@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cylar Taylor</title>
+<meta name="description" content="Cylar Taylor makes music. Songs, where to listen, the tour and how to say hi.">
+<meta name="theme-color" content="#5b3f2c">
+<link rel="icon" href="../favicon.ico">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preload" href="../kern/assets/fonts/UglyDave.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="noise" aria-hidden="true"></div>
+
+<div class="loader" id="loader" aria-hidden="true">
+  <div class="flower"></div>
+</div>
+
+<header class="top">
+  <button class="logo" data-open="music" aria-label="Cylar Taylor, songs">cylar</button>
+  <nav class="pills" id="pills" aria-label="Sections">
+    <button class="pill" data-open="music"><img src="ink/note.svg" alt="">Music</button>
+    <button class="pill" data-open="tour"><img src="../kern/assets/ink/asterisk.webp" alt="">Tour</button>
+    <button class="pill" data-open="store"><img src="../kern/assets/ink/sheet.webp" alt="">Store</button>
+    <button class="pill" data-open="about"><span class="eyes"><img src="../kern/assets/ink/eyes-out.webp" alt=""><img src="../kern/assets/ink/eyes-in.webp" alt=""></span>About</button>
+    <button class="pill" data-open="contact"><img src="../kern/assets/ink/heart.webp" alt="">Contact</button>
+  </nav>
+  <button class="pill menu" id="menuBtn" aria-expanded="false" aria-controls="pills"><img src="../kern/assets/ink/asterisk.webp" alt="">Menu</button>
+</header>
+
+<!-- panels -->
+<section class="panel" id="music" aria-label="Music" hidden>
+  <div class="wrap">
+    <h2 class="hand">Songs</h2>
+    <ol class="covers" id="covers"></ol>
+    <h3 class="hand small">Find me on</h3>
+    <div class="platforms" id="platforms"></div>
+  </div>
+</section>
+
+<section class="panel" id="tour" aria-label="Tour" hidden>
+  <div class="wrap wide">
+    <h2 class="hand">Tour</h2>
+    <p class="lede">Dates coming soon. Starting at home: tap Montana.</p>
+    <div class="map" id="map"></div>
+    <p class="cityline hand" id="cityline" aria-live="polite"></p>
+  </div>
+</section>
+
+<section class="panel" id="store" aria-label="Store" hidden>
+  <div class="wrap store">
+    <div class="frame"><img src="../kern/assets/desk/note-store.webp" alt="Torn note: STORE coming soon!!"><img class="van" src="../kern/assets/desk/vw-bus.webp" alt=""></div>
+    <div class="side">
+      <h2 class="hand">Store: coming soon</h2>
+      <p>Merch and more is on the way. Follow along so you don't miss it.</p>
+      <a class="btn" href="https://www.instagram.com/cylartaylor/" target="_blank" rel="noopener">Follow on Instagram</a>
+      <div class="faq">
+        <details open><summary class="hand">When?</summary><p>Soon btw.</p></details>
+        <details><summary class="hand">Where?</summary><p>Right here.</p></details>
+        <details><summary class="hand">Until then?</summary><p>Stream the songs, it helps a lot :)</p></details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="panel dim" id="about" aria-label="About" hidden>
+  <div class="phone">
+    <img class="screen" src="../kern/assets/phone/layer-2.webp" alt="">
+    <div class="app notes">
+      <div class="bar"><span>9:41</span><span>Notes</span></div>
+      <p class="date" id="noteDate"></p>
+      <p><b>Name:</b> Cylar Taylor</p>
+      <p><b>Job:</b> making music</p>
+      <p><b>From:</b> Montana</p>
+      <p><b>Now playing:</b> <span id="aboutSong"></span></p>
+      <p><b>New music:</b> Love Doesn't Leave, out now</p>
+      <p><b>Find me:</b> <a href="https://www.instagram.com/cylartaylor/" target="_blank" rel="noopener">@cylartaylor</a></p>
+    </div>
+    <img class="body" src="../kern/assets/phone/layer-1.webp" alt="">
+  </div>
+</section>
+
+<section class="panel dim" id="contact" aria-label="Contact" hidden>
+  <div class="phone">
+    <img class="screen" src="../kern/assets/phone/layer-2.webp" alt="">
+    <form class="app mail" id="mail">
+      <div class="bar"><span class="blue" data-open="music">Cancel</span><b>New Message</b><button class="blue" type="submit">Send</button></div>
+      <label>To: <span>@cylartaylor</span></label>
+      <label>Via: <span>Instagram DM</span></label>
+      <textarea id="msg" rows="6" placeholder="Say hi :)"></textarea>
+      <p class="note">Send opens Instagram with your message copied, just paste it.</p>
+    </form>
+    <img class="body" src="../kern/assets/phone/layer-1.webp" alt="">
+  </div>
+</section>
+
+<!-- where to listen to one song -->
+<div class="sheet" id="sheet" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <button class="x" id="sheetClose" aria-label="Close">&times;</button>
+    <img class="art" id="sheetArt" alt="">
+    <h3 class="hand" id="sheetTitle"></h3>
+    <p class="sub">Listen on</p>
+    <div class="where" id="sheetWhere"></div>
+  </div>
+</div>
+
+<div class="player" id="player">
+  <button id="playBtn" aria-label="Play music"></button>
+  <span class="title" id="songTitle"><span class="run"></span></span>
+  <button id="nextBtn" aria-label="Next song"></button>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
