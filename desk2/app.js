@@ -73,7 +73,7 @@ $("#covers").innerHTML = TRACKS.map((t, i) => `<li class="song">
   <div class="art"><div class="card">
     <button class="cover" data-i="${i}" aria-label="Where to listen to ${esc(t.title)}" aria-expanded="false"><img src="${t.cover.replace("covers/", "covers/cut/")}" alt="" loading="lazy" width="660" height="660"></button>
     <div class="back" inert><img src="${t.cover.replace("covers/", "covers/back/")}" alt="" loading="lazy" width="660" height="660">
-      <div class="note"><p class="hand">Listen on</p><ul>${backLinks(t)}</ul></div></div>
+      <div class="note"><p class="hand">Listen to<br>${esc(t.title)}</p><ul>${backLinks(t)}</ul></div></div>
   </div><button class="play" data-i="${i}"></button></div>
   <span class="t hand">${esc(t.title)}</span><span class="d">${year(t.out)}</span>
 </li>`).join("");
@@ -101,7 +101,7 @@ $$("#covers .back").forEach((b) => (b.onclick = (e) => { if (!e.target.closest("
 // where to listen to one song: its own page on Apple Music, the artist on the rest
 function backLinks(t) {
   return LISTEN.map((n) => PLATFORMS.find((p) => p.name === n)).filter(Boolean).map((p) =>
-    `<li><a href="${p.name === "Apple Music" ? t.apple : p.url}" target="_blank" rel="noopener" class="hand">${ink(p, "#f2ecde")}${p.name}</a></li>`).join("");
+    `<li><a href="${p.name === "Apple Music" ? t.apple : p.url}" target="_blank" rel="noopener" aria-label="${esc(t.title)} on ${p.name}" title="${p.name}">${ink(p, "#f2ecde")}</a></li>`).join("");
 }
 // one cover turned over at a time; -1 turns them all face up
 let openI = -1;

@@ -100,13 +100,13 @@ h3.small { font-size: 22px; margin: 48px 0 14px; }
 .card .cover, .card .back { -webkit-backface-visibility: hidden; backface-visibility: hidden; }
 .back { position: absolute; inset: 0; transform: rotateY(180deg); cursor: pointer; }
 .back > img { position: absolute; left: -5%; top: -5%; width: 110%; height: 110%; display: block; pointer-events: none; }
-.note { position: absolute; inset: 0; padding: 7cqw 9cqw; color: #5b3f2c; display: flex; flex-direction: column; }
-.note p { margin: 0 0 3cqw; font-size: 8cqw; color: #9a7d62; }
-.note ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; justify-content: space-between; flex: 1; }
-.note a { display: inline-flex; align-items: center; gap: 3.5cqw; color: inherit; text-decoration: none; font-size: 9.5cqw; line-height: 1.15; white-space: nowrap;
-  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1.5px no-repeat; transition: background-size .25s, color .2s; }
-.note a:hover, .note a:focus-visible { background-size: 100% 1.5px; color: #b0662a; outline: none; }
-.note a svg { width: 8cqw; height: 8cqw; flex: none; }
+.note { position: absolute; inset: 0; padding: 9cqw; color: #5b3f2c; display: flex; flex-direction: column; justify-content: center; gap: 7cqw; }
+.note p { margin: 0; font-size: 9cqw; line-height: 1.05; text-align: center; }
+.note ul { list-style: none; margin: 0; padding: 0 4cqw; display: flex; flex-wrap: wrap; justify-content: center; gap: 5cqw 9cqw; }
+.note ul > li { display: contents; }
+.note a { display: grid; place-items: center; width: 17cqw; height: 17cqw; color: inherit; border-radius: 4cqw; transition: transform .2s, color .2s; }
+.note a:hover, .note a:focus-visible { color: #b0662a; transform: translateY(-1.5cqw) rotate(-4deg); outline: none; }
+.note a svg { width: 15cqw; height: 15cqw; }
 /* the play button belongs to the front */
 .covers .play { transition: transform .15s, opacity .25s; }
 .covers li.open .play { opacity: 0; pointer-events: none; }
