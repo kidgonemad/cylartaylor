@@ -41,7 +41,8 @@ img { -webkit-user-drag: none; user-select: none; }
 
 /* ---------- player: handwriting on the page under a line; a long title runs across ---------- */
 .player { position: fixed; right: 18px; bottom: 0; z-index: 30; display: flex; align-items: center; gap: 12px; width: 340px; max-width: calc(100vw - 36px);
-  padding: 9px 2px 14px; border-top: 1.5px solid var(--cream); background: var(--brown); color: var(--cream); }
+  padding: 22px 2px 14px; background: var(--brown); color: var(--cream);
+  -webkit-mask: linear-gradient(transparent, #000 18px); mask: linear-gradient(transparent, #000 18px); }
 .player .now { font: 600 10px "Outfit", sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--cream-dim);
   writing-mode: vertical-rl; transform: rotate(180deg); line-height: 1; }
 .player button { flex: none; width: 30px; height: 30px; display: grid; place-items: center; color: var(--cream); border-radius: 50%; transition: transform .15s, color .2s; }
@@ -92,7 +93,6 @@ h3.small { font-size: 22px; margin: 48px 0 14px; }
 .covers .play svg { width: 14px; height: 14px; }
 .covers .t { font-size: 24px; line-height: 1.1; margin-top: 10px; }
 .covers .d { font-size: 12px; color: var(--cream-dim); justify-self: end; }
-.covers li.now .t { text-decoration: underline wavy var(--accent) 2px; text-underline-offset: 6px; }
 .covers li.now .play { background: var(--accent); }
 
 .btn { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 18px; border-radius: 999px; background: var(--cream); color: var(--ink); font: 600 14px "Outfit", sans-serif; text-decoration: none; }
