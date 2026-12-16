@@ -114,7 +114,7 @@ const map = $("#map");
 const open = new Set(Object.keys(CITIES));
 map.innerHTML = `<svg viewBox="0 0 ${VIEW[0]} ${VIEW[1]}" role="img" aria-label="Map of the United States. Montana can be opened.">
   <image class="paper" href="paper/us-cut.webp" x="-24" y="-24" width="1023" height="658" preserveAspectRatio="none"/>
-  <g class="states">${STATES.map((s) => `<path d="${s.d}" data-name="${s.name}" class="${open.has(s.name) ? "open" : ""}"${open.has(s.name) ? ` tabindex="0" role="button" aria-label="${s.name}: show cities"` : ""}/>`).join("")}</g>
+  <g class="states">${[...STATES].sort((x, y) => open.has(x.name) - open.has(y.name)).map((s) => `<path d="${s.d}" data-name="${s.name}" class="${open.has(s.name) ? "open" : ""}"${open.has(s.name) ? ` tabindex="0" role="button" aria-label="${s.name}: show cities"` : ""}/>`).join("")}</g>
   <g class="cities"></g>
 </svg>`;
 const svg = $("svg", map);
@@ -131,6 +131,35 @@ function setVB(to) {
   };
   anim = requestAnimationFrame(step);
 }
+// the line under the map: what to do, and what is happening. Over the 3D
+// view it moves to the top layer (out of the page, which sits below it).
+const line = $("#cityline"), lineHome = line.parentNode, lineAfter = line.nextSibling;
+const REST = ["Dates coming soon", "Tap Montana to interact"];
+let restGen = 0;
+function say(text) { restGen++; line.classList.remove("swap"); line.textContent = text; }
+function rest() {
+  const gen = ++restGen;
+  let i = 0;
+  line.classList.remove("swap");
+  line.textContent = REST[0];
+  const tick = () => {
+    if (gen !== restGen) return;
+    line.classList.add("swap"); // fade out, change, fade in
+    setTimeout(() => {
+      if (gen !== restGen) return;
+      line.textContent = REST[(i = (i + 1) % REST.length)];
+      line.classList.remove("swap");
+      setTimeout(tick, 2800);
+    }, 300);
+  };
+  setTimeout(tick, 2800);
+}
+function floatLine(on) {
+  if (on) { document.body.appendChild(line); line.classList.add("float"); }
+  else { lineHome.insertBefore(line, lineAfter); line.classList.remove("float"); }
+}
+rest();
+
 function openState(name) {
   zoomed = name;
   // Montana in 3D: the map stays put, the camera comes down over it
@@ -139,7 +168,8 @@ function openState(name) {
     // show the tap landed while the land loads
     const pth = $(`.states path[data-name="${name}"]`, svg);
     pth.classList.add("wait");
-    $("#cityline").textContent = "Opening Montana...";
+    floatLine(true);
+    say("Opening Montana...");
     (async () => {
       try {
         const mod = await import("./montana3d.js");
@@ -148,15 +178,16 @@ function openState(name) {
         lifted = await mod.openMontana({
           svgEl: svg,
           onRequestClose: closeState,
-          onPick: (n) => ($("#cityline").textContent = n),
+          onPick: (n) => say(n),
         });
+        if (lifted && line.textContent === "Opening Montana...") say("Tap a town");
       } catch (err) {
         console.warn("3D map unavailable", err);
         if (zoomed === name) zoom2D(name);
       } finally {
         lifting = false;
         pth.classList.remove("wait");
-        if ($("#cityline").textContent === "Opening Montana...") $("#cityline").textContent = "";
+        if (!lifted) { floatLine(false); if (!zoomed) rest(); }
         if (closeWanted) { closeWanted = false; closeState(); }
       }
     })();
@@ -178,7 +209,7 @@ function zoom2D(name) {
   const g = $(".cities", svg);
   g.innerHTML = CITIES[name].map((c, i) => `<g class="city" style="--i:${i}" transform="translate(${c.x} ${c.y})">
     <circle r="${c.capital ? 2.6 : 2}"/>${c.capital ? '<circle class="ring" r="4.4"/>' : ""}<text x="4.5" y="-3.5">${c.n}</text></g>`).join("");
-  $("#cityline").textContent = CITIES[name].map((c) => c.n).join(" · ");
+  say(CITIES[name].map((c) => c.n).join(" · "));
 }
 let lifted = null, lifting = false, closeWanted = false;
 async function closeState() {
@@ -188,14 +219,14 @@ async function closeState() {
     const l = lifted;
     lifted = null;
     await l.close();
-    $("#cityline").textContent = "";
   }
+  floatLine(false);
   zoomed = null;
   setVB([0, 0, ...VIEW]);
   svg.classList.remove("zoomed");
   $$(".states path.on", svg).forEach((p) => p.classList.remove("on"));
   $(".cities", svg).innerHTML = "";
-  $("#cityline").textContent = "";
+  rest();
 }
 svg.addEventListener("click", (e) => {
   if (lifting) return; // still loading: a second tap must not cancel it

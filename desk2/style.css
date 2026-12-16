@@ -103,7 +103,6 @@ h3.small { font-size: 22px; margin: 48px 0 14px; }
 .where svg { width: 20px; height: 20px; flex: none; }
 
 /* ---------- tour: the US cut out of paper, Montana inked ---------- */
-.lede { margin: -12px 0 22px; color: var(--cream-dim); font-size: 14px; }
 .map svg { display: block; width: 100%; height: auto; overflow: visible; }
 .states path { fill: var(--cream); stroke: #b8a684; stroke-width: calc(.8px / var(--z, 1)); stroke-linejoin: round; transition: fill .3s, opacity .4s; }
 .states path.open { fill: var(--accent); stroke: var(--ink); stroke-width: calc(1.4px / var(--z, 1)); cursor: pointer; outline: none; animation: beckon 2.4s ease-in-out infinite; }
@@ -117,7 +116,12 @@ svg.zoomed .states path.on { animation: none; fill: #e8b67a; }
 .city text { font: 7px "UglyDave", cursive; fill: var(--ink); paint-order: stroke; stroke: #e8b67a; stroke-width: 1.6px; }
 .city { animation: pop .45s cubic-bezier(.3, 1.6, .5, 1) both; animation-delay: calc(.35s + var(--i) * .07s); transform-box: fill-box; }
 @keyframes pop { from { opacity: 0; } to { opacity: 1; } }
-.cityline { min-height: 1.4em; font-size: 22px; text-align: center; margin: 22px 0 0; }
+.cityline { min-height: 1.4em; font-size: 22px; text-align: center; margin: 22px 0 0; transition: opacity .3s; }
+.cityline.swap { opacity: 0; }
+/* over the 3D view: on the top layer, near the bottom */
+.cityline.float { position: fixed; left: 50%; bottom: 26px; z-index: 27; margin: 0; translate: -50% 0; width: max-content; max-width: calc(100vw - 260px);
+  padding: 6px 18px 4px; border-radius: 999px; background: rgba(28, 18, 12, .78); pointer-events: none; }
+@media (max-width: 760px) { .cityline.float { bottom: 136px; max-width: calc(100vw - 40px); font-size: 20px; } }
 
 /* ---------- store ---------- */
 #store:not([hidden]) { display: grid; place-items: center; padding: 0 22px; }

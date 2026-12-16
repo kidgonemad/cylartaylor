@@ -129,7 +129,8 @@ export async function openMontana({ svgEl, onPick, onRequestClose }) {
     if (cutImg) pg.drawImage(cutImg, 0, 0, PV[0], PV[1]);
     pg.save();
     pg.translate(CUT, CUT);
-    for (const s of STATES) {
+    // Montana last, so its line is whole on every side
+    for (const s of [...STATES].sort((x, y) => (x.name === "Montana") - (y.name === "Montana"))) {
       const p = new Path2D(s.d), mt = s.name === "Montana";
       pg.fillStyle = mt ? "#e09a4f" : "#ece3cb";
       pg.fill(p);
