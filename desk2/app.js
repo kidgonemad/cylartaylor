@@ -311,6 +311,10 @@ function show(name) {
   else if (bgLoaded) import("./bg.js").then((m) => m.stop());
   if (name === "bg") bgLoaded = true;
   $$(".pill[data-open]").forEach((b) => b.classList.toggle("active", b.dataset.open === name));
+  // the phone's menu button says where you are: that page's icon and name
+  const here_ = $(`.pill[data-open="${name}"]`);
+  menuBtn.innerHTML = here_.innerHTML;
+  menuBtn.setAttribute("aria-label", `Menu, now on ${here_.textContent.trim()}`);
   closeMenu();
   history.replaceState(null, "", name === "music" ? location.pathname : "#" + name);
 }
