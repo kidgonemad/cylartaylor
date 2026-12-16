@@ -1,5 +1,5 @@
-// Cylar Taylor, desk 2: the songs with their covers (tap a cover for where
-// to listen), a tour map, the store and about. A brown page.
+// Cylar Taylor, desk 2: the songs with their covers (tap a cover and it
+// turns over to where to listen), a tour map, the store and about. A brown page.
 import { TRACKS } from "./tracks.js";
 import { PLATFORMS } from "../shared/platforms.js";
 import { VIEW, STATES, BOUNDS, CITIES } from "./map.js";
@@ -64,19 +64,25 @@ $("#nextBtn").innerHTML = ICON.next;
 $("#playBtn").onclick = () => (playing() ? audio.pause() : play());
 $("#nextBtn").onclick = () => play(current + 1);
 
-// the covers
+// the UnitedMasters letters take the colour behind the icon, so they show
+const ink = (p, bg) => p.svg.replace("#b3202c", bg);
+const LISTEN = ["Apple Music", "Spotify", "YouTube", "UnitedMasters", "Shazam"];
+// the covers. Tap one and it turns over: where to listen is written on the back
 const year = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" });
 $("#covers").innerHTML = TRACKS.map((t, i) => `<li class="song">
-  <div class="art"><button class="cover" data-i="${i}" aria-label="Where to listen to ${esc(t.title)}" aria-expanded="false"><img src="${t.cover.replace("covers/", "covers/cut/")}" alt="" loading="lazy" width="660" height="660"></button>
-  <button class="play" data-i="${i}"></button></div>
+  <div class="art"><div class="card">
+    <button class="cover" data-i="${i}" aria-label="Where to listen to ${esc(t.title)}" aria-expanded="false"><img src="${t.cover.replace("covers/", "covers/cut/")}" alt="" loading="lazy" width="660" height="660"></button>
+    <div class="back" inert><img src="${t.cover.replace("covers/", "covers/back/")}" alt="" loading="lazy" width="660" height="660">
+      <div class="note"><p class="hand">Listen on</p><ul>${backLinks(t)}</ul></div></div>
+  </div><button class="play" data-i="${i}"></button></div>
   <span class="t hand">${esc(t.title)}</span><span class="d">${year(t.out)}</span>
 </li>`).join("");
 $$("#covers .play").forEach((b) => (b.onclick = () => (+b.dataset.i === current && playing() ? audio.pause() : play(+b.dataset.i))));
-$$("#covers .cover").forEach((b) => (b.onclick = () => toggleListen(+b.dataset.i)));
+$$("#covers .cover").forEach((b) => (b.onclick = (e) => turn(+b.dataset.i, e.detail === 0)));
+// a tap on the back, anywhere but a link, turns it face up again
+$$("#covers .back").forEach((b) => (b.onclick = (e) => { if (!e.target.closest("a")) turn(-1); }));
 
 // all the places, artist pages, at the foot of the songs
-// the UnitedMasters letters take the colour behind the icon, so they show
-const ink = (p, bg) => p.svg.replace("#b3202c", bg);
 // a band of names that keeps moving (pauses under the pointer). The second
 // copy only closes the loop, so screen readers and tabbing skip it.
 {
@@ -92,54 +98,28 @@ const ink = (p, bg) => p.svg.replace("#b3202c", bg);
     `<span class="dots" aria-hidden="true"><b>.</b><b>.</b><b>.</b></span>`;
 }
 
-// where to listen to one song: a strip that opens right under its row of
-// covers, on the page. Its own page on Apple Music, the artist on the rest.
-const LISTEN = ["Apple Music", "Spotify", "YouTube", "UnitedMasters", "Shazam"];
-const coversEl = $("#covers");
-let strip = null, openI = -1;
-const songLis = () => $$("li.song", coversEl);
-function stripHTML(i) {
-  const t = TRACKS[i];
-  return `<div class="in"><p class="lbl">Listen to <span class="hand">${esc(t.title)}</span></p><div class="links">${
-    LISTEN.map((n) => PLATFORMS.find((p) => p.name === n)).filter(Boolean).map((p) =>
-      `<a href="${p.name === "Apple Music" ? t.apple : p.url}" target="_blank" rel="noopener">${ink(p, "#5b3f2c")}<span>${p.name}</span></a>`).join("")
-  }</div></div>`;
+// where to listen to one song: its own page on Apple Music, the artist on the rest
+function backLinks(t) {
+  return LISTEN.map((n) => PLATFORMS.find((p) => p.name === n)).filter(Boolean).map((p) =>
+    `<li><a href="${p.name === "Apple Music" ? t.apple : p.url}" target="_blank" rel="noopener" class="hand">${ink(p, "#f2ecde")}${p.name}</a></li>`).join("");
 }
-function rowEnd(li) {
-  // the last cover on the same row as this one
-  let end = li;
-  for (const o of songLis()) if (Math.abs(o.offsetTop - li.offsetTop) < 4) end = o;
-  return end;
+// one cover turned over at a time; -1 turns them all face up
+let openI = -1;
+function turn(i, keys) {
+  if (i === openI) i = -1;
+  // (focus on a back that turns away goes back to its cover)
+  const f = document.activeElement?.closest?.("#covers .back");
+  if (f && i !== openI) f.closest(".card").querySelector(".cover").focus({ preventScroll: true });
+  openI = i;
+  $$("#covers li.song").forEach((li, k) => {
+    const on = k === i;
+    li.classList.toggle("open", on);
+    $(".cover", li).setAttribute("aria-expanded", String(on));
+    $(".back", li).inert = !on;
+  });
+  if (i >= 0 && keys) $$("#covers li.song")[i].querySelector(".back a").focus({ preventScroll: true });
 }
-function mark(i) {
-  songLis().forEach((li, k) => { li.classList.toggle("open", k === i); $(".cover", li).setAttribute("aria-expanded", String(k === i)); });
-}
-function closeListen(instant) {
-  if (!strip) return;
-  const s = strip; strip = null; openI = -1; mark(-1);
-  if (instant || reduced) return s.remove();
-  s.classList.remove("show");
-  setTimeout(() => s.remove(), 380);
-}
-function toggleListen(i) {
-  if (i === openI) return closeListen();
-  const li = songLis()[i];
-  // the same row: change what it says, in place
-  if (strip && strip.previousElementSibling === rowEnd(li)) {
-    strip.innerHTML = stripHTML(i); openI = i; mark(i); return;
-  }
-  closeListen(true);
-  const s = document.createElement("li");
-  s.className = "listen";
-  s.innerHTML = stripHTML(i);
-  rowEnd(li).after(s);
-  strip = s; openI = i; mark(i);
-  requestAnimationFrame(() => requestAnimationFrame(() => s.classList.add("show")));
-  // (if it opened out of sight, bring it in once it has grown)
-  setTimeout(() => s.isConnected && s.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" }), 400);
-}
-// the row can change with the window
-addEventListener("resize", () => { if (strip && openI >= 0) { const i = openI; closeListen(true); toggleListen(i); } });
+document.addEventListener("pointerdown", (e) => { if (openI >= 0 && !e.target.closest("#covers .art")) turn(-1); });
 load(0); render();
 
 // ---------------------------------------------------------------- tour map
@@ -302,7 +282,7 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
-  if (strip) closeListen();
+  if (openI >= 0) turn(-1);
   else if (zoomed) closeState();
   else show("music");
 });

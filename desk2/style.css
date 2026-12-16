@@ -92,19 +92,25 @@ h3.small { font-size: 22px; margin: 48px 0 14px; }
 .platforms a:hover, .platforms a:focus-visible { color: var(--accent); }
 .platforms svg { width: 28px; height: 28px; flex: none; }
 
-/* where to listen: a strip that opens under the row */
-.covers li.listen { grid-column: 1 / -1; display: grid; grid-template-rows: 0fr; opacity: 0; margin: -14px 0 -10px;
-  transition: grid-template-rows .38s cubic-bezier(.2, .8, .2, 1), opacity .3s, margin .38s; }
-.covers li.listen.show { grid-template-rows: 1fr; opacity: 1; margin: 0; }
-.listen .in { min-height: 0; overflow: hidden; }
-.listen .lbl { margin: 2px 0 12px; font-size: 13px; color: var(--cream-dim); }
-.listen .lbl .hand { font-size: 22px; color: var(--cream); margin-left: 4px; }
-.listen .links { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 6px; }
-.listen a { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px 0 10px; border-radius: 999px; color: var(--cream); text-decoration: none;
-  font: 500 14px "Outfit", sans-serif; border: 1.5px solid rgba(236, 227, 203, .35); transition: background .2s, color .2s, border-color .2s; }
-.listen a:hover, .listen a:focus-visible { background: var(--cream); color: var(--ink); border-color: var(--cream); }
-.listen a svg { width: 18px; height: 18px; flex: none; }
-.covers li.open .cover { transform: translateY(-4px); }
+/* where to listen: the cover turns over, and it's written on the back */
+.covers .art { container-type: inline-size; -webkit-tap-highlight-color: transparent; }
+.card { position: relative; aspect-ratio: 1; transform-style: preserve-3d; transform: perspective(1100px) rotateY(0);
+  transition: transform .7s cubic-bezier(.3, 1.25, .45, 1); }
+.covers li.open .card { transform: perspective(1100px) rotateY(180deg); }
+.card .cover, .card .back { -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.back { position: absolute; inset: 0; transform: rotateY(180deg); cursor: pointer; }
+.back > img { position: absolute; left: -5%; top: -5%; width: 110%; height: 110%; display: block; pointer-events: none; }
+.note { position: absolute; inset: 0; padding: 7cqw 9cqw; color: #5b3f2c; display: flex; flex-direction: column; }
+.note p { margin: 0 0 3cqw; font-size: 8cqw; color: #9a7d62; }
+.note ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; justify-content: space-between; flex: 1; }
+.note a { display: inline-flex; align-items: center; gap: 3.5cqw; color: inherit; text-decoration: none; font-size: 9.5cqw; line-height: 1.15; white-space: nowrap;
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1.5px no-repeat; transition: background-size .25s, color .2s; }
+.note a:hover, .note a:focus-visible { background-size: 100% 1.5px; color: #b0662a; outline: none; }
+.note a svg { width: 8cqw; height: 8cqw; flex: none; }
+/* the play button belongs to the front */
+.covers .play { transition: transform .15s, opacity .25s; }
+.covers li.open .play { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .card { transition: none; } }
 
 /* ---------- tour: the US cut out of paper, Montana inked ---------- */
 .map svg { display: block; width: 100%; height: auto; overflow: visible; }
