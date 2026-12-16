@@ -78,7 +78,20 @@ export async function openMontana({ svgEl, onPick, onRequestClose }) {
     return d;
   };
   const TAPER = 0.035;
-  const taper = (u, v) => { const k = Math.min(1, edgeDist(u, v) / TAPER); return k * k * (3 - 2 * k); };
+  // (worked out on a coarse grid and read between its points: exact
+  //  distances for every vertex cost a phone a long stall)
+  const TG = [128, Math.round(128 * aspect * 1.6) + 2];
+  const tgrid = new Float32Array(TG[0] * TG[1]);
+  for (let j = 0; j < TG[1]; j++)
+    for (let i = 0; i < TG[0]; i++) {
+      const k = Math.min(1, edgeDist(i / (TG[0] - 1), j / (TG[1] - 1)) / TAPER);
+      tgrid[j * TG[0] + i] = k * k * (3 - 2 * k);
+    }
+  const taper = (u, v) => {
+    const x = Math.min(TG[0] - 1.001, Math.max(0, u * (TG[0] - 1))), y = Math.min(TG[1] - 1.001, Math.max(0, v * (TG[1] - 1)));
+    const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, q = (a, b) => tgrid[b * TG[0] + a];
+    return (q(i, j) * (1 - fx) + q(i + 1, j) * fx) * (1 - fy) + (q(i, j + 1) * (1 - fx) + q(i + 1, j + 1) * fx) * fy;
+  };
   const yAt = (u, v) => FLOOR + height01(u, v) * hm * taper(u, v);
   const [mcx, mcz] = toWorld((bx0 + bx1) / 2, (by0 + by1) / 2);
 
@@ -89,7 +102,7 @@ export async function openMontana({ svgEl, onPick, onRequestClose }) {
   document.body.appendChild(host);
   const canvas = host.querySelector("canvas"), labels = host.querySelector(".m3d-labels");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, small() ? 2 : 1.75));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, small() ? 1.5 : 1.75));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -98,8 +111,11 @@ export async function openMontana({ svgEl, onPick, onRequestClose }) {
 
   // ---- the paper map: the same drawing as the flat one ----
   const PX = small() ? 2.2 : 4.2; // texture pixels per map unit
+  const CUT = 24; // the paper the US is cut from reaches this far past the map
+  const cutImg = await new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = here("paper/us-cut.webp"); });
+  const PV = [VIEW[0] + CUT * 2, VIEW[1] + CUT * 2];
   const pc = document.createElement("canvas");
-  pc.width = Math.round(VIEW[0] * PX); pc.height = Math.round(VIEW[1] * PX);
+  pc.width = Math.round(PV[0] * PX); pc.height = Math.round(PV[1] * PX);
   const pg = pc.getContext("2d");
   pg.scale(PX, PX);
   pg.lineJoin = "round";
@@ -109,7 +125,10 @@ export async function openMontana({ svgEl, onPick, onRequestClose }) {
   const drawPaper = (ink) => {
     if (inked === ink) return;
     inked = ink;
-    pg.clearRect(0, 0, VIEW[0], VIEW[1]);
+    pg.clearRect(0, 0, PV[0], PV[1]);
+    if (cutImg) pg.drawImage(cutImg, 0, 0, PV[0], PV[1]);
+    pg.save();
+    pg.translate(CUT, CUT);
     for (const s of STATES) {
       const p = new Path2D(s.d), mt = s.name === "Montana";
       pg.fillStyle = mt ? "#e09a4f" : "#ece3cb";
@@ -118,13 +137,14 @@ export async function openMontana({ svgEl, onPick, onRequestClose }) {
       pg.lineWidth = mt && ink ? 1.4 : 0.8;
       pg.stroke(p);
     }
+    pg.restore();
     if (paperTex) paperTex.needsUpdate = true;
   };
   drawPaper(true);
   paperTex = new THREE.CanvasTexture(pc);
   paperTex.colorSpace = THREE.SRGBColorSpace;
   paperTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  const paper = new THREE.Mesh(new THREE.PlaneGeometry(VIEW[0] * K, VIEW[1] * K), new THREE.MeshBasicMaterial({ map: paperTex, transparent: true, toneMapped: false }));
+  const paper = new THREE.Mesh(new THREE.PlaneGeometry(PV[0] * K, PV[1] * K), new THREE.MeshBasicMaterial({ map: paperTex, transparent: true, toneMapped: false }));
   paper.rotation.x = -Math.PI / 2;
   scene.add(paper);
 
@@ -142,17 +162,16 @@ export async function openMontana({ svgEl, onPick, onRequestClose }) {
   g.closePath(); g.fill();
   const mask = new THREE.CanvasTexture(mc);
 
-  const geo = new THREE.PlaneGeometry(PW, PD, gw - 1, gh - 1);
+  const st = small() ? 2 : 1; // phones: every other height
+  const GW = Math.round((gw - 1) / st) + 1, GH = Math.round((gh - 1) / st) + 1;
+  const geo = new THREE.PlaneGeometry(PW, PD, GW - 1, GH - 1);
   geo.rotateX(-Math.PI / 2);
   {
     const p = geo.attributes.position;
-    // (the taper, worked out only near the border: inside the box of
-    //  the outline less the taper, it is 1)
-    for (let j = 0; j < gh; j++)
-      for (let i = 0; i < gw; i++) {
-        const u = i / (gw - 1), vv = j / (gh - 1);
-        const far = u > u0 + TAPER * 1.5 && u < u1 - TAPER * 1.5 && vv > v0 + TAPER * 1.5 / aspect && vv < v1 - TAPER * 1.5 / aspect;
-        p.setY(j * gw + i, FLOOR + (h[j * gw + i] / 65535) * hm * (far && edgeDist(u, vv) > TAPER ? 1 : taper(u, vv)));
+    for (let j = 0; j < GH; j++)
+      for (let i = 0; i < GW; i++) {
+        const u = i / (GW - 1), vv = j / (GH - 1);
+        p.setY(j * GW + i, FLOOR + (st === 1 ? h[j * gw + i] / 65535 : height01(u, vv)) * hm * taper(u, vv));
       }
     geo.computeVertexNormals();
   }

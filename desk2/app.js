@@ -67,7 +67,7 @@ $("#nextBtn").onclick = () => play(current + 1);
 // the covers
 const year = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" });
 $("#covers").innerHTML = TRACKS.map((t, i) => `<li>
-  <div class="art"><button class="cover" data-i="${i}" aria-label="Where to listen to ${esc(t.title)}"><img src="${t.cover}" alt="" loading="lazy" width="600" height="600"></button>
+  <div class="art"><button class="cover" data-i="${i}" aria-label="Where to listen to ${esc(t.title)}"><img src="${t.cover.replace("covers/", "covers/cut/")}" alt="" loading="lazy" width="652" height="652"></button>
   <button class="play" data-i="${i}"></button></div>
   <span class="t hand">${esc(t.title)}</span><span class="d">${year(t.out)}</span>
 </li>`).join("");
@@ -113,6 +113,7 @@ const NS = "http://www.w3.org/2000/svg";
 const map = $("#map");
 const open = new Set(Object.keys(CITIES));
 map.innerHTML = `<svg viewBox="0 0 ${VIEW[0]} ${VIEW[1]}" role="img" aria-label="Map of the United States. Montana can be opened.">
+  <image class="paper" href="paper/us-cut.webp" x="-24" y="-24" width="1023" height="658" preserveAspectRatio="none"/>
   <g class="states">${STATES.map((s) => `<path d="${s.d}" data-name="${s.name}" class="${open.has(s.name) ? "open" : ""}"${open.has(s.name) ? ` tabindex="0" role="button" aria-label="${s.name}: show cities"` : ""}/>`).join("")}</g>
   <g class="cities"></g>
 </svg>`;
