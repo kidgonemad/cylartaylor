@@ -144,9 +144,43 @@ function openState(name) {
   g.innerHTML = CITIES[name].map((c, i) => `<g class="city" style="--i:${i}" transform="translate(${c.x} ${c.y})">
     <circle r="${c.capital ? 2.6 : 2}"/>${c.capital ? '<circle class="ring" r="4.4"/>' : ""}<text x="4.5" y="-3.5">${c.n}</text></g>`).join("");
   $("#cityline").textContent = CITIES[name].map((c) => c.n).join(" · ");
+  // then the state lifts off the paper into its real land (3D), once the
+  // zoom has settled; where it can't, the paper zoom is the map
+  if (name === "Montana" && !reduced) {
+    lifting = true;
+    setTimeout(async () => {
+      try {
+        const mod = await import("./montana3d.js");
+        if (zoomed !== name || !mod.canLift()) return;
+        $(".cities", svg).style.opacity = "0";
+        $("#cityline").style.visibility = "hidden";
+        lifted = await mod.openMontana({
+          pathEl: $(`.states path[data-name="${name}"]`, svg),
+          onRequestClose: closeState,
+          onPick: (n) => ($("#cityline").textContent = n),
+        });
+      } catch (err) {
+        console.warn("3D map unavailable", err);
+        $(".cities", svg).style.opacity = "";
+        $("#cityline").style.visibility = "";
+      } finally {
+        lifting = false;
+        if (closeWanted) { closeWanted = false; closeState(); }
+      }
+    }, 700);
+  }
 }
-function closeState() {
+let lifted = null, lifting = false, closeWanted = false;
+async function closeState() {
   if (!zoomed) return;
+  if (lifting) { closeWanted = true; return; }
+  if (lifted) {
+    const l = lifted;
+    lifted = null;
+    await l.close();
+    $(".cities", svg).style.opacity = "";
+    $("#cityline").style.visibility = "";
+  }
   zoomed = null;
   setVB([0, 0, ...VIEW]);
   svg.classList.remove("zoomed");
