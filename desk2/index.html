@@ -24,6 +24,7 @@
     <button class="pill" data-open="music"><img src="../kern/assets/ink/star.webp" alt="">Music</button>
     <button class="pill" data-open="tour"><img src="../kern/assets/ink/heart.webp" alt="">Tour</button>
     <button class="pill" data-open="store"><img src="../kern/assets/ink/sheet.webp" alt="">Store</button>
+    <button class="pill" data-open="bg"><img src="../kern/assets/ink/back.png" alt="">BG</button>
     <button class="pill" data-open="about"><span class="eyes"><img src="../kern/assets/ink/eyes-out.webp" alt=""><img src="../kern/assets/ink/eyes-in.webp" alt=""></span>About</button>
   </nav>
   <button class="pill menu" id="menuBtn" aria-expanded="false" aria-controls="pills"><img src="../kern/assets/ink/asterisk.webp" alt="">Menu</button>
@@ -45,6 +46,13 @@
     <div class="map" id="map"></div>
     <p class="cityline hand" id="cityline" aria-live="polite"></p>
   </div>
+</section>
+
+<section class="panel bgp" id="bg" aria-label="Photos" hidden>
+  <div class="bg-stage"></div>
+  <button class="bg-prev" type="button" aria-label="Previous photo"><img src="../kern/assets/ink/back.png" alt=""></button>
+  <button class="bg-next" type="button" aria-label="Next photo"><img src="../kern/assets/ink/back.png" alt=""></button>
+  <div class="bg-dots"></div>
 </section>
 
 <section class="panel" id="store" aria-label="Store" hidden>

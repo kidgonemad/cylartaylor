@@ -239,8 +239,8 @@ svg.addEventListener("keydown", (e) => {
 });
 
 // ---------------------------------------------------------------- panels
-const panels = ["music", "tour", "store", "about"];
-let shown = null;
+const panels = ["music", "tour", "bg", "store", "about"];
+let shown = null, bgLoaded = false;
 function show(name) {
   if (!panels.includes(name)) name = "music";
   if (name === shown) { closeMenu(); return; }
@@ -252,6 +252,10 @@ function show(name) {
   shown = name;
   if (name !== "tour") closeState();
   else if (!reduced) import("./montana3d.js").then((m) => m.preload()).catch(() => {});
+  // BG: the moving photos run only while their page is open
+  if (name === "bg") import("./bg.js").then((m) => m.start($("#bg"))).catch((e) => console.warn("BG unavailable", e));
+  else if (bgLoaded) import("./bg.js").then((m) => m.stop());
+  if (name === "bg") bgLoaded = true;
   $$(".pill[data-open]").forEach((b) => b.classList.toggle("active", b.dataset.open === name));
   closeMenu();
   history.replaceState(null, "", name === "music" ? location.pathname : "#" + name);

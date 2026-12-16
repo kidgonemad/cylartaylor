@@ -151,6 +151,27 @@ svg.zoomed .states path.on { animation: none; fill: #e8b67a; }
   .covers .play { width: 38px; height: 38px; right: 8px; bottom: 8px; }
   .city text { font-size: 8px; }
 }
+/* ---------- BG: the photos in layers ---------- */
+#bg { padding: 0; overflow: hidden; background: #1b120c; }
+.bg-stage { position: absolute; inset: 0; touch-action: none; }
+.bg-scene { position: absolute; inset: 0; opacity: 0; transition: opacity .6s; }
+.bg-scene.on { opacity: 1; }
+/* oversized by more than the layers ever move, so no edge shows */
+.bg-scene img { position: absolute; inset: -34px; width: calc(100% + 68px); height: calc(100% + 68px); object-fit: cover; object-position: var(--fx, 50%) 50%;
+  will-change: transform; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.bg-prev, .bg-next { position: absolute; top: 50%; translate: 0 -50%; width: 52px; height: 52px; border-radius: 50%; background: var(--cream); display: grid; place-items: center; z-index: 2; box-shadow: 0 3px 10px rgba(0,0,0,.3); }
+.bg-prev { left: 18px; } .bg-next { right: 18px; }
+.bg-prev img, .bg-next img { width: 18px; } .bg-prev img { transform: scaleX(-1); }
+/* the logo over a bright sky */
+body:has(#bg.show) .logo { text-shadow: 0 1px 4px rgba(12, 9, 8, .55); }
+.bg-dots { position: absolute; left: 50%; bottom: 28px; translate: -50% 0; display: flex; gap: 10px; z-index: 2; }
+.bg-dots button { width: 10px; height: 10px; border-radius: 50%; background: rgba(236, 227, 203, .45); }
+.bg-dots button[aria-current="true"] { background: var(--cream); }
+@media (max-width: 760px) {
+  .bg-prev, .bg-next { top: auto; bottom: 84px; translate: none; width: 46px; height: 46px; }
+  .bg-dots { bottom: 102px; }
+}
+
 /* touch screens: the grain is baked into the page, not blended over it
    every frame (that blend is what made phones stutter) */
 @media (pointer: coarse) {
