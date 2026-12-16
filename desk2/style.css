@@ -103,7 +103,7 @@ h3.small { font-size: 22px; margin: 48px 0 14px; }
 
 /* ---------- tour: the US cut out of paper, Montana inked ---------- */
 .lede { margin: -12px 0 22px; color: var(--cream-dim); font-size: 14px; }
-.map svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(3px 6px 0 rgba(20, 10, 4, .35)); transform: rotate(-1deg); }
+.map svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(3px 6px 0 rgba(20, 10, 4, .35)); }
 .states path { fill: var(--cream); stroke: #b8a684; stroke-width: calc(.8px / var(--z, 1)); stroke-linejoin: round; transition: fill .3s, opacity .4s; }
 .states path.open { fill: var(--accent); stroke: var(--ink); stroke-width: calc(1.4px / var(--z, 1)); cursor: pointer; outline: none; animation: beckon 2.4s ease-in-out infinite; }
 .states path.open:hover, .states path.open:focus-visible { fill: #eaa95e; }
@@ -165,7 +165,7 @@ svg.zoomed .states path.on { animation: none; fill: #e8b67a; }
 /* ---------- tour in 3D: Montana lifted off the page ---------- */
 .m3d { position: fixed; inset: 0; z-index: 25; opacity: 0; transition: opacity .2s; }
 .m3d.show { opacity: 1; }
-.m3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.m3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; filter: drop-shadow(3px 6px 0 rgba(20, 10, 4, .35)); }
 .m3d canvas:active { cursor: grabbing; }
 .m3d-labels { position: absolute; inset: 0; pointer-events: none; transition: opacity .3s; }
 .m3d-label { position: absolute; left: 0; top: 0; margin: 0; padding: 2px 9px 3px; border-radius: 999px; background: rgba(236, 227, 203, .92); color: var(--ink);
