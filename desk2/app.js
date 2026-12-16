@@ -1,5 +1,5 @@
 // Cylar Taylor, desk 2: the songs with their covers (tap a cover for where
-// to listen), a tour map, the store, about and contact. A brown page.
+// to listen), a tour map, the store and about. A brown page.
 import { TRACKS } from "./tracks.js";
 import { PLATFORMS } from "../shared/platforms.js";
 import { VIEW, STATES, BOUNDS, CITIES } from "./map.js";
@@ -200,7 +200,7 @@ svg.addEventListener("keydown", (e) => {
 });
 
 // ---------------------------------------------------------------- panels
-const panels = ["music", "tour", "store", "about", "contact"];
+const panels = ["music", "tour", "store", "about"];
 let shown = null;
 function show(name) {
   if (!panels.includes(name)) name = "music";
@@ -237,12 +237,6 @@ menuBtn.onclick = () => {
   menuBtn.classList.remove("squish"); void menuBtn.offsetWidth; menuBtn.classList.add("squish");
 };
 $("#noteDate").textContent = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
-$("#mail").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const msg = $("#msg").value.trim();
-  if (msg && navigator.clipboard) navigator.clipboard.writeText(msg).catch(() => {});
-  window.open("https://ig.me/m/cylartaylor", "_blank", "noopener");
-});
 
 // ---------------------------------------------------------------- loader
 const flower = $(".flower");

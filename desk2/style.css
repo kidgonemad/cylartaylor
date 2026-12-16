@@ -118,18 +118,10 @@ svg.zoomed .states path.on { animation: none; fill: #e8b67a; }
 .cityline { min-height: 1.4em; font-size: 22px; text-align: center; margin: 22px 0 0; }
 
 /* ---------- store ---------- */
-.store { max-width: 980px; display: grid; grid-template-columns: 1.1fr 1fr; gap: 40px; align-items: start; }
-.frame { position: relative; aspect-ratio: 4 / 3; background: var(--brown-dark); border-radius: 4px; display: grid; place-items: center; }
-.frame img { width: 52%; transform: rotate(-4deg); filter: drop-shadow(3px 4px 3px rgba(0,0,0,.3)); }
-.frame .van { position: absolute; width: 38%; right: 6%; bottom: 8%; transform: rotate(3deg); }
-.side p { font-size: 14px; line-height: 1.6; }
-.faq { margin-top: 26px; border-top: 1.5px solid var(--cream); }
-.faq details { border-bottom: 1.5px solid var(--brown-line); padding: 12px 0; }
-.faq summary { font-size: 20px; cursor: pointer; list-style: none; display: flex; justify-content: space-between; }
-.faq summary::after { content: "+"; font-family: "Outfit"; } .faq details[open] summary::after { content: "–"; }
-.faq p { margin: 8px 0 0; font-size: 13px; }
+#store { display: grid; place-items: center; padding: 0 22px; }
+.soon { margin: 0; font-size: clamp(40px, 9vw, 84px); color: var(--cream); text-align: center; }
 
-/* phone (about + contact) */
+/* phone (about) */
 .phone { position: relative; width: min(340px, 66vw, 40vh); aspect-ratio: 540 / 1000; transform: rotate(-2deg); }
 .phone .body, .phone .screen { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .phone .body { z-index: 3; } .phone .screen { z-index: 2; opacity: .8; }
@@ -138,14 +130,8 @@ svg.zoomed .states path.on { animation: none; fill: #e8b67a; }
 .phone .bar { display: flex; justify-content: space-between; align-items: center; font-size: 11px; padding-bottom: 10px; color: #6b6b6b; }
 .notes p { margin: 0 0 10px; } .notes .date { text-align: center; font-size: 10px; color: #9a9a9a; }
 .notes a { color: #c47a2c; }
-.mail .bar { color: #1d1d1f; position: relative; z-index: 4; }
-.mail .blue { color: #2f7cf6; cursor: pointer; font-size: 12px; }
-.mail label { display: block; border-bottom: 1px solid #dedede; padding: 6px 0; color: #8a8a8a; } .mail label span { color: #1d1d1f; }
-.mail textarea { width: 100%; border: 0; background: none; resize: none; font: inherit; padding: 8px 0; outline: none; }
-.mail .note { font-size: 10px; color: #9a9a9a; margin: 0; }
 .panel.dim .phone .app { pointer-events: auto; }
 .panel.dim .phone { z-index: 1; }
-.mail .bar, .mail label, .mail textarea { position: relative; z-index: 5; }
 
 @media (max-width: 760px) {
   .menu { display: inline-flex; }
@@ -157,7 +143,6 @@ svg.zoomed .states path.on { animation: none; fill: #e8b67a; }
   .covers .t { font-size: 19px; }
   .covers .d { grid-column: 1 / -1; justify-self: start; }
   .covers .play { width: 38px; height: 38px; right: 8px; bottom: 8px; }
-  .store { grid-template-columns: 1fr; }
   .city text { font-size: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .pill.squish, .states path.open, .city { animation: none; } }
