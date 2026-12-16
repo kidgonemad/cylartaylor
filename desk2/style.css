@@ -108,6 +108,7 @@ h3.small { font-size: 22px; margin: 48px 0 14px; }
 .states path.open { fill: var(--accent); stroke: var(--ink); stroke-width: calc(1.4px / var(--z, 1)); cursor: pointer; outline: none; animation: beckon 2.4s ease-in-out infinite; }
 .states path.open:hover, .states path.open:focus-visible { fill: #eaa95e; }
 @keyframes beckon { 50% { fill: #eaa95e; } }
+.states path.open.wait { animation: beckon .5s ease-in-out infinite; cursor: progress; }
 svg.zoomed .states path:not(.on) { opacity: .8; fill: #d9cdb2; }
 svg.zoomed .states path.on { animation: none; fill: #e8b67a; }
 .city circle { fill: var(--ink); }
@@ -118,7 +119,7 @@ svg.zoomed .states path.on { animation: none; fill: #e8b67a; }
 .cityline { min-height: 1.4em; font-size: 22px; text-align: center; margin: 22px 0 0; }
 
 /* ---------- store ---------- */
-#store { display: grid; place-items: center; padding: 0 22px; }
+#store:not([hidden]) { display: grid; place-items: center; padding: 0 22px; }
 .soon { margin: 0; font-size: clamp(40px, 9vw, 84px); color: var(--cream); text-align: center; }
 
 /* phone (about) */

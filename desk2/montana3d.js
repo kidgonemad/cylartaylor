@@ -26,6 +26,13 @@ async function loadData() {
   return data;
 }
 
+/** Start the downloads early (when the tour page opens), so a tap on
+ *  Montana has little or nothing left to wait for. */
+export function preload() {
+  loadData().catch(() => {});
+  for (const f of [small() ? "montana/sat-1k.jpg" : "montana/sat.jpg", "montana/normal.jpg"]) new Image().src = here(f);
+}
+
 /** Can this device draw it? */
 export function canLift() {
   try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch { return false; }

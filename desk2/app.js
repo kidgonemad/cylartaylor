@@ -135,6 +135,10 @@ function openState(name) {
   // Montana in 3D: the map stays put, the camera comes down over it
   if (name === "Montana" && !reduced) {
     lifting = true;
+    // show the tap landed while the land loads
+    const pth = $(`.states path[data-name="${name}"]`, svg);
+    pth.classList.add("wait");
+    $("#cityline").textContent = "Opening Montana...";
     (async () => {
       try {
         const mod = await import("./montana3d.js");
@@ -150,6 +154,8 @@ function openState(name) {
         if (zoomed === name) zoom2D(name);
       } finally {
         lifting = false;
+        pth.classList.remove("wait");
+        if ($("#cityline").textContent === "Opening Montana...") $("#cityline").textContent = "";
         if (closeWanted) { closeWanted = false; closeState(); }
       }
     })();
@@ -191,6 +197,7 @@ async function closeState() {
   $("#cityline").textContent = "";
 }
 svg.addEventListener("click", (e) => {
+  if (lifting) return; // still loading: a second tap must not cancel it
   const p = e.target.closest(".states path.open");
   if (p && zoomed !== p.dataset.name) openState(p.dataset.name); else closeState();
 });
@@ -212,6 +219,7 @@ function show(name) {
   }
   shown = name;
   if (name !== "tour") closeState();
+  else if (!reduced) import("./montana3d.js").then((m) => m.preload()).catch(() => {});
   $$(".pill[data-open]").forEach((b) => b.classList.toggle("active", b.dataset.open === name));
   closeMenu();
   history.replaceState(null, "", name === "music" ? location.pathname : "#" + name);
