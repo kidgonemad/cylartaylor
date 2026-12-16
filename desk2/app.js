@@ -256,12 +256,48 @@ svg.addEventListener("keydown", (e) => {
 // ---------------------------------------------------------------- panels
 const panels = ["music", "tour", "bg", "store", "about"];
 let shown = null, bgLoaded = false;
+// leaving a page: it crumples into a ball of paper and gets tossed,
+// and the next page is there underneath
+function crumple(el, done) {
+  const W = innerWidth, H = innerHeight, cx = W / 2, cy = H / 2, N = 56, R = Math.min(W, H) * 0.16;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const ang = Array.from({ length: N }, (_, k) => (k / N) * Math.PI * 2);
+  // where a ray from the middle leaves the screen (a little past it)
+  const edge = (a) => { const c = Math.cos(a), s = Math.sin(a), t = Math.min(Math.abs(cx / (c || 1e-6)), Math.abs(cy / (s || 1e-6))) * 1.06; return [cx + c * t, cy + s * t]; };
+  const poly = (pts) => `polygon(${pts.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(",")})`;
+  const sq = [1, .8, .5]; // the page shrinks as it's balled up
+  const flat = ang.map(edge);
+  // lumpy, not spiky: a few slow waves round the edge and a little jitter
+  const ph = Array.from({ length: 4 }, () => rnd(0, 6.28));
+  const lump = (a, amp) => 1 + amp * (Math.sin(2 * a + ph[0]) * .5 + Math.sin(3 * a + ph[1]) * .35 + Math.sin(5 * a + ph[2]) * .2) + rnd(-amp, amp) * .35;
+  const crinkle = ang.map((a) => { const [x, y] = edge(a), f = Math.min(.6 * lump(a, .16) / sq[1], 1.06); return [cx + (x - cx) * f, cy + (y - cy) * f]; });
+  const ball = ang.map((a) => { const r = R * lump(a, .22) / sq[2]; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; });
+  const toss = `translate(${(W * rnd(.18, .3)).toFixed(0)}px, ${(H / 2 + R * 2).toFixed(0)}px) rotate(${rnd(150, 230).toFixed(0)}deg) scale(${(sq[2] * .85).toFixed(2)})`;
+  const frames = [
+    { offset: 0, clipPath: poly(flat), transform: "none", easing: "cubic-bezier(.4, 0, .6, 1)" },
+    { offset: .3, clipPath: poly(crinkle), transform: `rotate(-5deg) scale(${sq[1]})`, easing: "cubic-bezier(.3, 0, .2, 1)" },
+    { offset: .56, clipPath: poly(ball), transform: `rotate(12deg) scale(${sq[2]})`, easing: "ease-out" },
+    { offset: .68, clipPath: poly(ball), transform: `translate(8px, -22px) rotate(40deg) scale(${sq[2]})`, easing: "cubic-bezier(.55, 0, .9, .5)" },
+    { offset: 1, clipPath: poly(ball), transform: toss },
+  ];
+  const opt = { duration: 1000, fill: "forwards" };
+  const sheet = document.createElement("div");
+  sheet.className = "crease";
+  document.body.append(sheet);
+  el.classList.add("crumpling");
+  const a = el.animate(frames, opt);
+  sheet.animate(frames.map((f, i) => ({ ...f, opacity: [0, .8, 1, 1, 1][i] })), opt);
+  const end = () => { sheet.remove(); el.classList.remove("crumpling"); el._crumple = null; };
+  el._crumple = a;
+  a.finished.then(() => { done(); end(); a.cancel(); }, end);
+}
 function show(name) {
   if (!panels.includes(name)) name = "music";
   if (name === shown) { closeMenu(); return; }
   for (const p of panels) {
     const el = $("#" + p);
-    if (p === name) { el.hidden = false; requestAnimationFrame(() => el.classList.add("show")); }
+    if (p === name) { el._crumple?.cancel(); el.hidden = false; requestAnimationFrame(() => el.classList.add("show")); }
+    else if (!el.hidden && p === shown && !reduced) crumple(el, () => { if (shown !== p) { el.classList.remove("show"); el.hidden = true; } });
     else if (!el.hidden) { el.classList.remove("show"); setTimeout(() => { if (shown !== p) el.hidden = true; }, 350); }
   }
   shown = name;
