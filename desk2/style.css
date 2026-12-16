@@ -132,6 +132,19 @@ h3.small { font-size: 22px; margin: 48px 0 14px; }
 
 /* ---------- tour: the US cut out of paper, Montana inked ---------- */
 .map svg { display: block; width: 100%; height: auto; overflow: visible; }
+/* left alone for a few seconds, the camera drifts over the paper map and
+   settles over Montana, like b-roll */
+.map { perspective: 1100px; }
+.map svg { transform-origin: 29% 16%; transition: transform .9s cubic-bezier(.3, .7, .3, 1); }
+.map.broll svg { animation: broll 9s ease-in-out infinite alternate; }
+#tour:has(.map.broll) { overflow: hidden; }
+.map + .cityline { position: relative; z-index: 1; }
+@keyframes broll {
+  0% { transform: none; }
+  30% { transform: rotateX(40deg) rotateZ(-4deg) translateX(-6%) scale(1.1); }
+  65% { transform: rotateX(48deg) rotateZ(3deg) translateX(5%) scale(1.3); }
+  100% { transform: rotateX(34deg) rotateZ(-2deg) translateY(6%) scale(1.5); }
+}
 .states path { fill: var(--cream); stroke: #b8a684; stroke-width: calc(.8px / var(--z, 1)); stroke-linejoin: round; transition: fill .3s, opacity .4s; }
 .states path.open { fill: var(--accent); stroke: var(--ink); stroke-width: calc(1.4px / var(--z, 1)); cursor: pointer; outline: none; animation: beckon 2.4s ease-in-out infinite; }
 .states path.open:hover, .states path.open:focus-visible { fill: #eaa95e; }
@@ -241,7 +254,7 @@ body:has(#bg.show) .player svg { filter: drop-shadow(0 1px 3px rgba(12, 9, 8, .6
   html, body, .panel, .loader, .player { background-image: url(paper/brown.webp); background-size: 275px 275px; }
   .panel.dim { background-image: none; }
 }
-@media (prefers-reduced-motion: reduce) { .menu .face { transition: opacity .3s; transform: none !important; } .menu.hinting .hint img, .menu[aria-expanded="true"] .hint img { animation: none; } .pills .pill, .pills.open .pill { transition: opacity .15s; transform: none; } .pill.squish, .states path.open, .city, .soon span, .soon .dots b, .platforms .run { animation: none; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .menu .face { transition: opacity .3s; transform: none !important; } .menu.hinting .hint img, .menu[aria-expanded="true"] .hint img { animation: none; } .pills .pill, .pills.open .pill { transition: opacity .15s; transform: none; } .map.broll svg, .pill.squish, .states path.open, .city, .soon span, .soon .dots b, .platforms .run { animation: none; opacity: 1; }
   .platforms .run { width: auto; flex-wrap: wrap; } .platforms .run > div { flex-wrap: wrap; } .platforms .run > div[aria-hidden] { display: none; } }
 
 /* ---------- tour in 3D: Montana lifted off the page ---------- */

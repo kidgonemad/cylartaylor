@@ -242,7 +242,32 @@ async function closeState() {
   $$(".states path.on", svg).forEach((p) => p.classList.remove("on"));
   $(".cities", svg).innerHTML = "";
   rest();
+  brollArm();
 }
+// b-roll: after 5s with no touch the camera drifts over the map (CSS);
+// a touch brings it back flat, and a tap on Montana snaps it flat at once,
+// so the zoom and the 3D lift measure the map where it lies
+let brollT = 0;
+function brollStop(instant) {
+  clearTimeout(brollT);
+  if (!map.classList.contains("broll")) return;
+  const cur = getComputedStyle(svg).transform;
+  map.classList.remove("broll");
+  svg.style.transition = "none";
+  svg.style.transform = instant ? "" : cur;
+  svg.getBoundingClientRect();
+  svg.style.transition = svg.style.transform = "";
+}
+function brollArm() {
+  clearTimeout(brollT);
+  if (reduced) return;
+  brollT = setTimeout(() => { if (shown === "tour" && !zoomed && !lifting && !document.hidden) map.classList.add("broll"); }, 5000);
+}
+const tourPanel = $("#tour");
+tourPanel.addEventListener("pointerdown", (e) => { brollStop(!!e.target.closest(".states path.open")); brollArm(); }, true);
+tourPanel.addEventListener("keydown", () => { brollStop(true); brollArm(); }, true);
+tourPanel.addEventListener("wheel", () => { brollStop(false); brollArm(); }, { passive: true });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && shown === "tour" && !zoomed) brollArm(); });
 svg.addEventListener("click", (e) => {
   if (lifting) return; // still loading: a second tap must not cancel it
   const p = e.target.closest(".states path.open");
@@ -304,8 +329,8 @@ function show(name) {
     else if (!el.hidden) { el.classList.remove("show"); setTimeout(() => { if (shown !== p) el.hidden = true; }, 350); }
   }
   shown = name;
-  if (name !== "tour") closeState();
-  else if (!reduced) import("./montana3d.js").then((m) => m.preload()).catch(() => {});
+  if (name !== "tour") { closeState(); brollStop(true); }
+  else { brollArm(); if (!reduced) import("./montana3d.js").then((m) => m.preload()).catch(() => {}); }
   // BG: the moving photos run only while their page is open
   if (name === "bg") import("./bg.js").then((m) => m.start($("#bg"))).catch((e) => console.warn("BG unavailable", e));
   else if (bgLoaded) import("./bg.js").then((m) => m.stop());
