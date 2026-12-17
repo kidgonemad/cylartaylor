@@ -176,32 +176,51 @@ document.addEventListener("pointerdown", (e) => { if (openI >= 0 && !e.target.cl
   views.addEventListener("keydown", (e) => { if (e.key === "Escape") { fold(false); $('#views [aria-pressed="true"]').focus(); } });
   // stack: drag the top cover sideways; let go past a little way and it's
   // tossed under the pile, otherwise it springs back. A drag isn't a tap.
+  // Fingers go through touch events: the first move decides, sideways is
+  // the card's (the page mustn't scroll), up or down is the page's.
   let drag = null, swiped = false;
-  ol.addEventListener("pointerdown", (e) => {
-    if (view !== "stack" || openI >= 0 || !e.target.closest("li.lead")) return;
-    drag = { x: e.clientX, y: e.clientY, id: e.pointerId, li: lis[top], dx: 0, on: false };
-  });
-  addEventListener("pointermove", (e) => {
-    if (!drag || e.pointerId !== drag.id) return;
-    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-    if (!drag.on) {
-      if (Math.abs(dx) < 8) return;
-      if (Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
-      drag.on = true; drag.li.classList.add("dragging");
-    }
+  const grab = (x, y, t) => {
+    if (view !== "stack" || openI >= 0 || !t.closest("li.lead")) return;
+    drag = { x, y, li: lis[top], dx: 0, on: false };
+  };
+  const pull = (x, y) => {
+    const dx = x - drag.x;
+    if (!drag.on) { drag.on = true; drag.li.classList.add("dragging"); }
     drag.dx = dx;
     drag.li.style.transform = `translate(${dx}px, ${-Math.abs(dx) * 0.05}px) rotate(${dx / 18}deg)`;
-  });
-  const release = (e) => {
-    if (!drag || e.pointerId !== drag.id) return;
+  };
+  const drop = (commit) => {
     const d = drag; drag = null;
-    if (!d.on) return;
+    if (!d || !d.on) return;
     swiped = true; setTimeout(() => (swiped = false), 0);
-    if (e.type === "pointerup" && Math.abs(d.dx) > 70) toss(d.dx < 0 ? -1 : 1);
+    if (commit && Math.abs(d.dx) > 60) toss(d.dx < 0 ? -1 : 1);
     else { d.li.classList.remove("dragging"); d.li.style.transform = ""; }
   };
-  addEventListener("pointerup", release);
-  addEventListener("pointercancel", release);
+  // mouse and pen
+  ol.addEventListener("pointerdown", (e) => { if (e.pointerType !== "touch") grab(e.clientX, e.clientY, e.target); });
+  addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerType === "touch") return;
+    if (!drag.on && Math.abs(e.clientX - drag.x) < 6) return;
+    pull(e.clientX, e.clientY);
+  });
+  addEventListener("pointerup", (e) => { if (e.pointerType !== "touch") drop(true); });
+  // touch
+  let lock = null;
+  ol.addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 1) { drop(false); return; }
+    lock = null;
+    grab(e.touches[0].clientX, e.touches[0].clientY, e.target);
+  }, { passive: true });
+  ol.addEventListener("touchmove", (e) => {
+    if (!drag) return;
+    const t = e.touches[0], dx = t.clientX - drag.x, dy = t.clientY - drag.y;
+    if (!lock) lock = Math.abs(dx) >= Math.abs(dy) ? "x" : "y";
+    if (lock === "y") { drag = null; return; }
+    e.preventDefault();
+    pull(t.clientX, t.clientY);
+  }, { passive: false });
+  ol.addEventListener("touchend", () => drop(true));
+  ol.addEventListener("touchcancel", () => drop(false));
   ol.addEventListener("click", (e) => { if (swiped) { e.stopPropagation(); e.preventDefault(); } }, true);
   ol.addEventListener("keydown", (e) => {
     if (view !== "stack" || openI >= 0 || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
