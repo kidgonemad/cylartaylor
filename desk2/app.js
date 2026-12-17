@@ -131,7 +131,7 @@ document.addEventListener("pointerdown", (e) => { if (openI >= 0 && !e.target.cl
     lis.forEach((li, k) => {
       const d = (k - top + n) % n;
       li.style.setProperty("--k", d);
-      li.classList.toggle("top", d === 0);
+      li.classList.toggle("lead", d === 0);
       li.inert = view === "stack" && d !== 0;
     });
     $("#stCount").textContent = `${top + 1} / ${n}`;
@@ -178,7 +178,7 @@ document.addEventListener("pointerdown", (e) => { if (openI >= 0 && !e.target.cl
   // tossed under the pile, otherwise it springs back. A drag isn't a tap.
   let drag = null, swiped = false;
   ol.addEventListener("pointerdown", (e) => {
-    if (view !== "stack" || openI >= 0 || !e.target.closest("li.top")) return;
+    if (view !== "stack" || openI >= 0 || !e.target.closest("li.lead")) return;
     drag = { x: e.clientX, y: e.clientY, id: e.pointerId, li: lis[top], dx: 0, on: false };
   });
   addEventListener("pointermove", (e) => {

@@ -116,9 +116,9 @@ h3.small { font-size: 22px; margin: 48px 0 14px; }
 .covers.stack { grid-template-columns: min(380px, 74vw); justify-content: center; gap: 0; padding-top: 14px; touch-action: pan-y; }
 .covers.stack li { grid-area: 1 / 1; z-index: calc(20 - var(--k)); transform: translate(calc(var(--k) * 8px), calc(var(--k) * -7px)) rotate(calc(var(--k) * 2deg));
   transition: transform .5s cubic-bezier(.3, 1.2, .45, 1); touch-action: pan-y; }
-.covers.stack li:not(.top) { pointer-events: none; }
-.covers.stack li:not(.top) .t, .covers.stack li:not(.top) .d, .covers.stack li:not(.top) .play { opacity: 0; }
-.covers.stack li.top { cursor: grab; }
+.covers.stack li:not(.lead) { pointer-events: none; }
+.covers.stack li:not(.lead) .t, .covers.stack li:not(.lead) .d, .covers.stack li:not(.lead) .play { opacity: 0; }
+.covers.stack li.lead { cursor: grab; }
 .covers.stack li.dragging { z-index: 30; transition: none; cursor: grabbing; }
 .covers.stack li.leaving { z-index: 30; transition: transform .3s cubic-bezier(.5, 0, .8, .5); }
 .covers.stack .t { font-size: 30px; }
