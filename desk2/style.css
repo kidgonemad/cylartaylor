@@ -70,11 +70,10 @@ img { -webkit-user-drag: none; user-select: none; }
 /* ---------- panels ---------- */
 .panel { position: fixed; inset: 0; z-index: 20; overflow-y: auto; background: var(--brown); padding: 96px 22px 96px; opacity: 0; transition: opacity .35s; }
 .panel.show { opacity: 1; }
-.panel.dim { background: rgba(12, 9, 8, .25); display: grid; place-items: center; padding-top: 80px; }
+.panel.dim { display: grid; place-items: center; padding-top: 80px; }
 .panel[hidden] { display: none; }
 /* a page being balled up: over the next one; the creases ride on it */
 .panel.crumpling { z-index: 22; pointer-events: none; overflow: hidden; transition: none; }
-.panel.dim.crumpling { background-color: #442f21; }
 .crease { position: fixed; inset: 0; z-index: 23; pointer-events: none; background: url(paper/crease.webp) center / cover; opacity: 0; }
 .wrap { max-width: 760px; margin: 0 auto; }
 .wrap.wide { max-width: 980px; }
@@ -294,7 +293,6 @@ body:has(#bg.show) .player svg { filter: drop-shadow(0 1px 3px rgba(12, 9, 8, .6
 @media (pointer: coarse) {
   .noise { display: none; }
   html, body, .panel, .loader, .player { background-image: url(paper/brown.webp); background-size: 275px 275px; }
-  .panel.dim { background-image: none; }
 }
 @media (prefers-reduced-motion: reduce) { .menu .face { transition: opacity .3s; transform: none !important; } .menu.hinting .hint img, .menu[aria-expanded="true"] .hint img { animation: none; } .pills .pill, .pills.open .pill { transition: opacity .15s; transform: none; } .map.broll svg, .pill.squish, .states path.open, .city, .soon span, .soon .dots b, .platforms .run { animation: none; opacity: 1; }
   .platforms .run { width: auto; flex-wrap: wrap; } .platforms .run > div { flex-wrap: wrap; } .platforms .run > div[aria-hidden] { display: none; } }
