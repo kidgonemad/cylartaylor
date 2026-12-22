@@ -6,7 +6,6 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { guitarParts } from "./guitar.js";
 import { solid } from "./kit.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), H = Math.PI / 2;
@@ -320,23 +319,6 @@ function furnish(art) {
   put(bx(0.9, 0.1, 0.03, 1.02 + 0.0, 1.85, -2.57 + 0.0), 0x6e4526, { ph: PH.wood });
 }
 
-/** His guitars: one on a stand by the amp, one hung on the wall. */
-function guitars() {
-  const looks = [
-    { top: 0xc98a45, back: 0x5a2c16 },
-    { top: 0xe0b878, back: 0x6e3a1e },
-  ];
-  [[-3.45, 0.16, -7.15, H + 0.35, 0.14], [-3.98, 1.25, -7.0, H, 0.02]].forEach(([x, y, z, ry, lean], i) => {
-    const m = new THREE.Matrix4().makeRotationY(ry).multiply(new THREE.Matrix4().makeRotationX(-lean)).setPosition(x, y, z);
-    const c = { ...looks[i], binding: 0xe2d5b4, dark: 0x080605, guard: 0x1c0e0a, board: 0x24150d, neck: 0x5c3218, fret: 0xc8c4bc, string: 0xd8b878 };
-    const o = { top: { ph: PH.wood, axis: 1, gloss: 0.55 }, back: { ph: PH.wood, axis: 1, gloss: 0.5 }, neck: { gloss: 0.4 }, fret: { gloss: 0.8 }, string: { gloss: 0.8 }, guard: { gloss: 0.7 } };
-    for (const [name, g] of guitarParts()) put(g.applyMatrix4(m), c[name], { jitter: 0, ...o[name] });
-    // the stand's legs, or the peg it hangs from
-    if (i === 0) for (const a of [-0.9, 0.9, 3.14]) put(rodI(V(x, 0.3, z), V(x + Math.sin(a + ry) * 0.2, 0.06, z + Math.cos(a + ry) * 0.2), 0.009, 6), 0x15120f, { gloss: 0.4 });
-    else put(rodI(V(-4.06, 2.13, z), V(-3.9, 2.15, z), 0.012, 8), 0x15120f, { gloss: 0.4 });
-  });
-}
-
 /** Light at every corner: lamps with soft shadows, a bounce, dim corners. */
 function bake(g) {
   const p = g.attributes.position, n = g.attributes.normal, N = p.count, out = new Uint8Array(N * 4), v = V(0, 0, 0);
@@ -434,12 +416,11 @@ export async function buildHouse({ scene, uniforms }) {
   const [tWood, tBoards, tRock, ...pics] = await Promise.all([tex("./textures/photo/wood.jpg"), tex("./textures/photo/boards.jpg"), tex("./textures/photo/rock.jpg"), ...covers.map((c) => fetch(new URL(`./art/${c}.webp`, import.meta.url)).then((r) => r.blob()).then(createImageBitmap))]);
   const cv = document.createElement("canvas"); cv.width = 1280; cv.height = 256; pics.forEach((b, i) => cv.getContext("2d").drawImage(b, i * 256, 0, 256, 256));
   const tArt = new THREE.CanvasTexture(cv); tArt.colorSpace = THREE.SRGBColorSpace; tArt.anisotropy = 8;
-  shell(); for (const [w, list] of Object.entries(WINDOWS)) for (const o of list) windowIn(w, ...o); hearth(); furnish(); guitars();
+  shell(); for (const [w, list] of Object.entries(WINDOWS)) for (const o of list) windowIn(w, ...o); hearth(); furnish();
   const g = mergeGeometries(parts); bake(g);
   const mat = (map) => new THREE.ShaderMaterial({ uniforms: { tWood: { value: tWood }, tBoards: { value: tBoards }, tRock: { value: tRock }, tArt: { value: map ?? tArt }, uTime: uniforms.uTime, uGain: { value: 17.0 }, uMapped: { value: !!map } }, vertexShader: VERT, fragmentShader: FRAG, side: map ? THREE.DoubleSide : THREE.FrontSide });
   const add = (geo, m, name) => { const o = new THREE.Mesh(geo, m); o.name = name; o.userData.indoor = true; scene.add(o); return o; };
   add(g, mat(), "house inside");
-  solids.push(solid(-3.5, -7.15, 0.25, 0.25));
   // the glass
   const pg = mergeGeometries(PANES.map(({ alongX, u, y, w, h, at, s }) => { const q = new THREE.PlaneGeometry(w, h); if (alongX) { if (s < 0) q.rotateY(Math.PI); q.translate(u, y, at); } else { q.rotateY(s * H); q.translate(at, y, u); } return q; }));
   const glass = add(pg, new THREE.ShaderMaterial({ uniforms: { uTime: uniforms.uTime, uGain: { value: 17.0 } }, vertexShader: "varying vec3 vW, vN; varying vec2 vQ; void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; vN = normal; vQ = vec2(abs(normal.z)>.5?w.x:w.z, w.y); gl_Position = projectionMatrix*viewMatrix*w; }", fragmentShader: GLASS, transparent: true, premultipliedAlpha: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), "house glass");
