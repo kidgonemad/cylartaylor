@@ -72,6 +72,7 @@ export function emit(scene, P, mats) {
   for (const [name, g] of P.merged()) {
     const mat = mats[name], lit = !!mat.userData.lit;
     const m = (out[name] = new THREE.Mesh(g, mat));
+    m.name = name;
     m.castShadow = m.receiveShadow = !lit;
     scene.add(m);
     if (lit && scene.userData.glow) addGlow(scene.userData.glow, litParts(g), mat.userData, m);

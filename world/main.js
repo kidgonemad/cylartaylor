@@ -30,7 +30,7 @@ const params = new URLSearchParams(location.search);
 // rain and noise hide what a visitor at one metre will still find);
 // ?dbg=time logs each step of the load; any value exposes window.__fv
 const DEBUG = params.get("dbg");
-let mirrorHide = null; // grass, weeds and what is indoors: never seen in the lake
+let mirrorHide = null; // small things and what is indoors: never seen in the lake
 const BARE = DEBUG === "raw" || DEBUG === "day";
 // the line sketch only: ?lines=1 builds the place and stops there, with no
 // bake, light, weather or frame, and hands it to scripts/sketch.mjs, which
@@ -936,7 +936,7 @@ function render(t, dt, draws) {
     uniforms.uLitPatches.value = 0;
     uniforms.uFoot.value = 1;
     uniforms.uBias.value = 0;
-    world.mirror.render(scene, camera, (mirrorHide ??= [world.ground, ...scene.children.filter((o) => o.userData.passable || o.userData.indoor)]));
+    world.mirror.render(scene, camera, (mirrorHide ??= [world.ground, ...scene.children.filter((o) => o.userData.passable || o.userData.indoor || /^(stone|pebble|wetstone|rosette|clover|thatch|stalk|yarrow|mullein|dryleaf|twig|cone|chrome|dark|binding|fret|string|gtop|gback|guard|board|neck|split|endgrain|chink|planks|sleeper|tyre|truck)/.test(o.name))]));
   }
   uniforms.uTarget.value.set(size.sw, size.sh);
   uniforms.uLitGain.value = 1;
@@ -989,12 +989,14 @@ function render(t, dt, draws) {
 }
 
 build()
-  .then((w) => {
+  .then(async (w) => {
     if (w.lines) {
       window.__SKILLBAY__.lines = { scene, place: w.place, LAMPS, BLOCKERS, PATH, SHOTS, PLACE, BRIEF, BODY, WEATHER, WORLD, DAY, createPlayer, walkThroughs };
       loader.hidden = true;
       return stage.markReady();
     }
+    // (a capture or a held frame shows everything from its first picture)
+    if (fixedSize) await w.place.more?.();
     world = w;
     if (DEBUG) window.__fv = { world, camera, scene, drops, renderer, uniforms };
     // what the automated checks read: the walker, the place and the camera body
@@ -1107,6 +1109,12 @@ build()
     stage.markReady();
     stage.play();
     settle();
+    if (!fixedSize) Promise.resolve(w.place.more?.()).then(async () => {
+      mirrorHide = null;
+      await renderer.compileAsync(scene, camera).catch(() => {});
+      renderer.shadowMap.needsUpdate = true;
+      if (!stage.playing) stage.render();
+    }, () => {}); // (without them there is still a place)
   })
   .catch((err) => {
     console.error(err);

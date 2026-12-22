@@ -15,6 +15,7 @@ import { box, rbox, cyl, rod, beam, extrude, lathe, at, flat, vnoise, Parts, sol
 import { paintMaterial, lampMaterial, decalMaterial, sign, emit, KIND } from "./materials.js";
 import { buildTrain, headlightLamp, TRAIN } from "./train.js";
 import { buildHouse, HOUSE, DOOR, WINDOWS, HEARTH_FIRE, courses, gable, stones } from "./house.js";
+import { buildTruck, buildFence, plantNear, ROAD } from "./yard.js";
 import { guitarParts } from "./guitar.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
@@ -61,6 +62,7 @@ const SHORE_Z = 25.2;
 const LAKE = { x0: -70, x1: 70, z0: SHORE_Z, z1: 50 };
 // Pines: tall, narrow, standing back from the walk (round: x, z, radius at the foot of the crown).
 let STANDS = []; // where the card trees stand (plantTrees): [x, z, height]
+const PHONE = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 const TREECARDS = !new URLSearchParams(location.search).has("oldtrees");
 const PINES = [
   [-9.5, -3.5, 2.2, 17], [-12.5, 5.5, 2.6, 19], [9.5, -5.5, 2.4, 18], [12.5, 3.5, 2.8, 21],
@@ -149,6 +151,7 @@ function GROUND_GLSL() {
   const trees = PINES.map(([x, z, r]) => `vec3(${x.toFixed(2)}, ${z.toFixed(2)}, ${r.toFixed(2)})`).join(", ");
   return /* glsl */ `
 const vec3 FVTREES[${PINES.length}] = vec3[${PINES.length}](${trees});
+const vec2 FVROAD[${ROAD.length}] = vec2[${ROAD.length}](${ROAD.map(([x, z]) => `vec2(${x.toFixed(2)}, ${z.toFixed(2)})`).join(", ")});
 const vec2 FVPATH[${TRAIL.length}] = vec2[${TRAIL.length}](${pts});
 float fv_segd(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
 // the ground's lumps and hollows as a slope: tussocks and hummocks a metre
@@ -200,6 +203,10 @@ vec4 fv_base(vec2 p, float grain, float fine) {
   wear = max(wear, 1.0 - smoothstep(1.7, 2.9 + n1, length(p - vec2(${FIRE_AT.x.toFixed(2)}, ${FIRE_AT.z.toFixed(2)}))));
   wear = max(wear, 1.0 - smoothstep(1.0, 2.2 + n1, length((p - vec2(0.0, -0.8)) * vec2(0.75, 1.0))));
   wear = max(wear, 1.0 - smoothstep(0.7, 1.5 + n2, length(p - vec2(${CHOPPING.x.toFixed(2)}, ${CHOPPING.z.toFixed(2)}))));
+  // the road in: two wheel tracks, grass standing between them
+  float dr = 1e3;
+  for (int i = 0; i < ${ROAD.length - 1}; i++) dr = min(dr, fv_segd(p, FVROAD[i], FVROAD[i + 1]));
+  wear = max(wear, (1.0 - smoothstep(0.2, 0.42 + n2 * 0.25, abs(dr - 0.74))) * 0.95);
   wear *= smoothstep(0.1, 0.4, n3 + wear * 0.6);
   // the path: trodden earth in the middle, tufts and bare patches at its edges
   vec3 dirt = mix(fv_td(2.0, p, 2.0), fv_td(3.0, p, 1.8), smoothstep(0.55, 0.95, wear)) * 0.6;
@@ -293,7 +300,7 @@ const COURSE = 0.285; // one course of logs to the next
 /** A field stone: a sphere pushed about by smooth noise, flattened, its
  *  facets broken, so no two are alike (w, h, d its size). */
 function fieldStone(w, h, d, seed) {
-  const g = new THREE.IcosahedronGeometry(0.5, 3), q = g.attributes.position, v = new THREE.Vector3();
+  const g = new THREE.IcosahedronGeometry(0.5, Math.max(w, h, d) < 0.16 ? 1 : 2), q = g.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < q.count; i++) {
     v.fromBufferAttribute(q, i);
     const n = vnoise(v.x * 2.2 + seed, v.y * 2.2 + v.z * 1.7, seed) * 0.28 + vnoise(v.x * 6 + v.z * 4, v.y * 6 - seed, seed + 3) * 0.08;
@@ -316,7 +323,7 @@ function barkLog(len, r, seed, around = 56, along = 30) {
   const col = new Float32Array(q.count * 3);
   for (let i = 0; i < q.count; i++) {
     const x = q.getX(i), y = q.getY(i), z = q.getZ(i), a = Math.atan2(z, x);
-    const fis = Math.abs(Math.sin(a * 11 + vnoise(y * 3, a, seed) * 4 + vnoise(y * 11, a * 3, seed + 5) * 1.2));
+    const fis = Math.abs(Math.sin(a * 6 + vnoise(y * 3, a, seed) * 4 + vnoise(y * 11, a * 3, seed + 5) * 1.2));
     const ridge = Math.pow(fis, 0.4) * 0.16;
     const plate = vnoise(a * 5 + seed, y * 12, seed + 1) * 0.09 + vnoise(a * 14, y * 30, seed + 2) * 0.03;
     const knob = vnoise(a * 1.3 + seed * 2, y * 1.6, seed + 7) * 0.12 - 0.06;
@@ -384,8 +391,8 @@ function buildCabin(P) {
   wall("z", x1 - LOG_R, z0 - over, z1 + over, LOG_R + COURSE / 2, WINDOWS.right);
   for (const x of [x0 + LOG_R, x1 - LOG_R]) gable((p, q, y) => { P.add(T("logs"), rod(V(x, y, p), V(x, y, q), LOG_R, 12)); P.add(T("chink"), box(0.18, 0.06, q - p, x, y + COURSE / 2, (p + q) / 2)); });
   // a footing of field stone all round
-  for (const z of [z0 + 0.02, z1 - 0.02]) for (let x = x0; x < x1; ) { const w = 0.3 + toneRand() * 0.35; if (Math.abs(x + w / 2) > 0.8 || z < cz) P.add(T("stone"), rbox(w - 0.02, 0.2, 0.32, 0.05, x + w / 2, 0.06, z)); x += w; }
-  for (const x of [x0 + 0.02, x1 - 0.02]) for (let z = z0; z < z1; ) { const w = 0.3 + toneRand() * 0.35; P.add(T("stone"), rbox(0.32, 0.34, w - 0.02, 0.05, x, 0.1, z + w / 2)); z += w; }
+  for (const z of [z0 + 0.02, z1 - 0.02]) for (let x = x0; x < x1; ) { const w = 0.3 + toneRand() * 0.35; if (Math.abs(x + w / 2) > 0.8 || z < cz) P.add(T("stone"), rbox(w - 0.02, 0.2, 0.32, 0.05, x + w / 2, 0.06, z, 0, 0, 0, 1)); x += w; }
+  for (const x of [x0 + 0.02, x1 - 0.02]) for (let z = z0; z < z1; ) { const w = 0.3 + toneRand() * 0.35; P.add(T("stone"), rbox(0.32, 0.34, w - 0.02, 0.05, x, 0.1, z + w / 2, 0, 0, 0, 1)); z += w; }
   // the roof: standing-seam steel, its ridge cap, rafter tails under the eaves
   const pitch = Math.atan2(h - eave, (z1 - z0) / 2), run = (z1 - z0) / 2 + 0.55, len = run / Math.cos(pitch), W = x1 - x0 + 1.1;
   for (const s of [1, -1]) {
@@ -394,7 +401,7 @@ function buildCabin(P) {
     for (let x = -W / 2 + 0.02; x <= W / 2; x += 0.42) P.add("roof", at(box(0.028, 0.05, len, 0, 0.05, 0), x, yc, zc, 0, s * pitch));
     const ze = cz + s * run, ye = h + 0.1 - run * Math.tan(pitch);
     P.add("trim", box(W + 0.02, 0.22, 0.04, 0, ye - 0.08, ze));
-    for (let x = x0 - 0.3; x <= x1 + 0.31; x += 0.68) P.add(T("logs"), rod(V(x, ye - 0.06, ze - s * 0.03), V(x, ye - 0.06 + 0.62 * Math.tan(pitch), ze - s * 0.65), 0.055, 8));
+    if (s < 0) for (let x = x0 - 0.3; x <= x1 + 0.31; x += 0.68) P.add(T("logs"), rod(V(x, ye - 0.15, ze - s * 0.03), V(x, ye - 0.15 + 0.62 * Math.tan(pitch), ze - s * 0.65), 0.055, 8));
     for (const sx of [-1, 1]) P.add("trim", beam(V(sx * W / 2, ye - 0.09, ze), V(sx * W / 2, h + 0.04, cz), 0.04, 0.22));
   }
   P.add("roof", at(box(W + 0.02, 0.05, 0.4, 0, 0, 0), 0, h + 0.15, cz));
@@ -596,7 +603,7 @@ function buildShore(P, rand) {
   P.add("water", box(800, 0.02, 170, 0, -0.01, z1 + 85)); // past the ground's end, out to the far shore
   for (let k = 0; k < 150; k++) {
     const x = -24 + rand() * 48, z = z0 - 1.4 + rand() * 1.6, s = 0.06 + rand() * 0.14;
-    P.add(T("stone"), rbox(s * 1.4, s * 0.6, s, s * 0.3, x, s * 0.2, z, rand() * 6));
+    P.add(T("stone"), rbox(s * 1.4, s * 0.6, s, s * 0.3, x, s * 0.2, z, rand() * 6, 0, 0, 1));
   }
   const out = [solid(0, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2)];
   for (const [x, z, s] of [[-3.2, 24.6, 0.7], [7.8, 25.0, 0.9], [-9.5, 25.4, 1.1], [13, 24.8, 0.6]]) {
@@ -624,8 +631,12 @@ function buildFar(P, rand) {
     r.push([w, 0]);
     P.add(bucket, at(extrude(r, 30), 0, 0, z));
   };
+  // (they stand between him and the moon: every face he sees is its dark
+  //  side. Lit, the cut-out's own edges showed as white slivers)
+  const dark = (g) => { const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0, -1); return g; };
   range(430, 1200, 6, 45, 30, 1.3, "farTrees");
   range(1100, 2600, 14, 150, 120, 4.1, "far");
+  for (const b of ["far", "farTrees"]) P.buckets.get(b).forEach(dark);
 }
 
 /** How worn the ground is at (x, z), 0 grass to 1 bare: the same places the
@@ -638,6 +649,10 @@ function wornAt(x, z) {
     d = Math.min(d, Math.hypot(x - ax - vx * h, z - az - vz * h));
   }
   if (d < 0.75) return 1;
+  for (let i = 0; i < ROAD.length - 1; i++) {
+    const [ax, az] = ROAD[i], [bx, bz] = ROAD[i + 1], vx = bx - ax, vz = bz - az, h = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
+    if (Math.hypot(x - ax - vx * h, z - az - vz * h) < 1.15) return 1;
+  }
   if (Math.hypot(x - FIRE_AT.x, z - FIRE_AT.z) < 2.6) return 1;
   if (Math.hypot((x - 0) * 0.75, z + 0.8) < 2.0) return 1;
   if (Math.hypot(x - CHOPPING.x, z - CHOPPING.z) < 1.3) return 1;
@@ -731,7 +746,7 @@ function buildLitter(P) {
       } else twig(x, z, 0.2 + R() * 0.5, 0.006 + R() * 0.008);
     }
   // along the walk: twigs, pebbles and a few loose stones on and beside the path
-  for (let k = 0; k < 1400; k++) {
+  for (let k = 0; k < (PHONE ? 600 : 1400); k++) {
     const i = Math.floor(R() * (TRAIL.length - 1)), f = R(), side = (R() - 0.5) * 2;
     const x = TRAIL[i][0] + (TRAIL[i + 1][0] - TRAIL[i][0]) * f + side * (0.3 + R() * 4), z = TRAIL[i][1] + (TRAIL[i + 1][1] - TRAIL[i][1]) * f + (R() - 0.5) * 2;
     if (!clearOf(x, z)) continue;
@@ -844,7 +859,7 @@ function buildCover(P) {
   const clear = (x, z) => !wornAt(x, z) && z < SHORE_Z - 1.7 && Math.abs(z - RAIL.z) > 2;
   const pick = (n) => Math.floor(R() * n);
   // matted dead grass: thin blades lying nearly flat in swirls, thousands of them
-  for (let k = 0; k < 26000; k++) {
+  for (let k = 0; k < (PHONE ? 9000 : 26000); k++) {
     const [cx, cz] = nearWalk(), side = R() < 0.5 ? -1 : 1, d = 0.7 + Math.pow(R(), 1.8) * 7;
     const x = cx + side * d, z = cz + (R() - 0.5) * 2.5;
     if (!clear(x, z)) continue;
@@ -854,7 +869,7 @@ function buildCover(P) {
     put("thatch" + pick(4), [x - sa * w, y, z + ca * w, x + sa * w, y, z - ca * w, x + ca * len, y + 0.01 + R() * 0.03, z + sa * len]);
   }
   // rosettes: four to eight leaves round a centre, pressed to the ground
-  for (let k = 0; k < 2600; k++) {
+  for (let k = 0; k < (PHONE ? 1100 : 2600); k++) {
     const [cx, cz] = nearWalk(), side = R() < 0.5 ? -1 : 1, d = 0.75 + Math.pow(R(), 2) * 6;
     const x = cx + side * d, z = cz + (R() - 0.5) * 2.5;
     if (!clear(x, z)) continue;
@@ -876,7 +891,7 @@ function buildCover(P) {
     }
   }
   // fallen leaves: a few, curled, from the aspens by the shore and the willow scrub
-  for (let k = 0; k < 1800; k++) {
+  for (let k = 0; k < (PHONE ? 900 : 1800); k++) {
     const [cx, cz] = nearWalk(), x = cx + (R() - 0.5) * 6, z = cz + (R() - 0.5) * 3;
     if (Math.abs(z - RAIL.z) < 1.6 || z > SHORE_Z - 0.1 || Math.hypot(x - FIRE_AT.x, z - FIRE_AT.z) < FIRE_AT.r + 0.1) continue;
     if (x > CABIN.x0 - 0.2 && x < CABIN.x1 + 0.2 && z > CABIN.z0 - 0.2 && z < PORCH.z1) continue;
@@ -967,10 +982,10 @@ async function plantTrees(scene) {
     stands.push([x, z, 15 + R() * 10]);
   }
   STANDS = stands;
-  const n = stands.length;
+  const cards = stands.slice(PINES.length), n = cards.length; // (the ones by the walk are whole trees: yard.js)
   const g = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
   const aTree = new Float32Array(n * 4);
-  stands.forEach(([x, z, h], i) => {
+  cards.forEach(([x, z, h], i) => {
     const t = h >= 19 ? 0 : i % 3 === 2 ? 2 : 1, tr = info.trees[t];
     const k = h / tr.H; // the scan's height to this tree's
     aTree.set([t, R() * 6.283, tr.halfH * 2 * k, tr.halfH * k], i * 4);
@@ -1038,7 +1053,7 @@ vNormalMapUv.y = 1.0 - vNormalMapUv.y;
   const M = new THREE.Matrix4();
   // (sunk by the flare of the scan's foot, which on a card stands as a flat
   //  grey wedge: the trunk goes into the ground as a trunk does)
-  stands.forEach(([x, z, h], i) => mesh.setMatrixAt(i, M.makeTranslation(x, -0.45 * (h / 18), z)));
+  cards.forEach(([x, z, h], i) => mesh.setMatrixAt(i, M.makeTranslation(x, -0.45 * (h / 18), z)));
   mesh.frustumCulled = false; // (the cards turn in the shader: their box is not where three thinks)
   mesh.receiveShadow = true;
   scene.add(mesh);
@@ -1187,9 +1202,8 @@ async function scatterScans(scene) {
   const drift = (x, z) => 0.5 + 0.5 * Math.sin(x * 0.7 + Math.sin(z * 0.45) * 2.2) * Math.sin(z * 0.9 + x * 0.2);
   // (in tussocks: each spot throws a few clumps around it, so the grass
   //  stands thick in patches with bare ground between, the way it grows)
-  const phone = matchMedia("(pointer: coarse)").matches;
   const tufts = [];
-  for (const [x, z] of alongWalk(phone ? 420 : 850, 0.55, 6, (x, z) => clear(x, z) && !underTree(x, z) && R() < 0.3 + drift(x, z) * 0.7)) {
+  for (const [x, z] of alongWalk(PHONE ? 300 : 850, 0.55, 6, (x, z) => clear(x, z) && !underTree(x, z) && R() < 0.3 + drift(x, z) * 0.7)) {
     const n = 3 + Math.floor(R() * 5);
     for (let k = 0; k < n; k++) {
       const a = R() * 6.283, d = R() * 0.45, tx = x + Math.cos(a) * d, tz = z + Math.sin(a) * d;
@@ -1217,6 +1231,37 @@ async function scatterScans(scene) {
   plant(rocks, alongWalk(10, 4.5, 12, clear), { scale: [0.22, 0.45], sink: 0.08, shadow: true });
 }
 
+/** Every shade of one stuff (logs0 ... logs3) as one mesh, each piece's
+ *  shade carried on its corners: a quarter of the draws, the same picture. */
+function joinTones(P, mats, paint) {
+  const out = {}, families = {};
+  for (const [name, m] of Object.entries(mats)) {
+    const f = /^([a-z]+)\d$/i.exec(name)?.[1];
+    if (f) (families[f] ??= []).push([name, m]);
+    else out[name] = m;
+  }
+  for (const [f, list] of Object.entries(families)) {
+    const all = [];
+    for (const [name, m] of list) {
+      const c = [m.color.r, m.color.g, m.color.b].map((v) => Math.round(v * 65535));
+      for (const g of P.buckets.get(name) ?? []) {
+        const n = g.attributes.position.count, col = new Uint16Array(n * 3);
+        for (let i = 0; i < n; i++) col.set(c, i * 3);
+        g.setAttribute("color", new THREE.BufferAttribute(col, 3, true));
+        g.setAttribute("aFar", new THREE.BufferAttribute(new Uint8Array(n * 4), 4, true));
+        g.setAttribute("aLayer", new THREE.BufferAttribute(new Uint8Array(n), 1, true));
+        all.push(g);
+      }
+      P.buckets.delete(name);
+    }
+    if (!all.length) continue;
+    P.buckets.set(f, all);
+    const m0 = list[0][1], m = (out[f] = paint(0xffffff, m0.roughness, m0.metalness, 0, m0.userData.kind));
+    m.vertexColors = true;
+  }
+  return out;
+}
+
 export async function buildPlace({ scene, uniforms, env, rand }) {
   const moon = new THREE.DirectionalLight(new THREE.Color(0.62, 0.74, 1.0), 0.8);
   moon.position.set(-35, 36, 60); scene.add(moon, moon.target);
@@ -1233,6 +1278,8 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   const house = await buildHouse({ scene, uniforms });
   const solids = [
     ...house.solids,
+    ...buildTruck(P),
+    ...buildFence(P),
     ...buildCabin(P),
     ...buildWoodpile(P, rand),
     ...buildStump(P, rand),
@@ -1248,13 +1295,19 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   ];
   buildFar(P, rand);
   buildSeat(P);
-  if (TREECARDS) await plantTrees(scene);
-  if (!new URLSearchParams(location.search).has("noscan")) await scatterScans(scene);
+  if (TREECARDS) {
+    plantNear(scene, P, PINES, { light: PHONE });
+    await plantTrees(scene);
+  }
   if (!new URLSearchParams(location.search).has("nograss")) buildGrass(P, rand); // last, so the random draws above stay as they were drawn
   buildLitter(P);
   if (!new URLSearchParams(location.search).has("nograss")) buildCover(P); // after the litter: its draws come last
   // plain stand-in finishes: the look is settled in lookdev, not here
-  const paint = (color, rough, metal = 0, rust = 0, kind = KIND.paint) => paintMaterial({ env, uniforms, color, rough, metal, rust, kind });
+  const paint = (color, rough, metal = 0, rust = 0, kind = KIND.paint) => {
+    const m = paintMaterial({ env, uniforms, color, rough, metal, rust, kind });
+    m.userData.kind = kind;
+    return m;
+  };
   // a bucket per tone: the colour moved a little in lightness and hue each way
   const tones = (name, hex, rough, kind, spread = 0.18, metal = 0, rust = 0) => {
     const out = {};
@@ -1267,7 +1320,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     }
     return out;
   };
-  const meshes = emit(scene, P, {
+  const meshes = emit(scene, P, joinTones(P, {
     ...tones("logs", 0x5a432f, 0.8, KIND.wood, 0.22),
     ...tones("bark", 0x3b2f27, 0.92, KIND.wood, 0.25),
     ...tones("split", 0x9a7a55, 0.85, KIND.wood, 0.2),
@@ -1320,15 +1373,22 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     sign: paint(0xd8d4c8, 0.6, 0, 0.3),
     decal: decalMaterial(env, uniforms),
     logbark: (() => {
-      const m = paint(0x8c8078, 0.95, 0, 0, KIND.wood);
+      const m = paint(0xb48f6c, 0.95, 0, 0, KIND.wood);
       m.vertexColors = true;
       return m;
     })(),
     ballast: paint(0x55524d, 0.95, 0, 0, KIND.stone),
-    gtop: paint(0x7a4c1c, 0.3, 0, 0, KIND.wood), // the spruce top, amber under lacquer
+    gtop: paint(0x8f5204, 0.62, 0, 0, KIND.wood), // the spruce top, amber under lacquer
     gburst: paint(0x3a1a0c, 0.45, 0, 0, KIND.wood),
-    gback: paint(0x40200f, 0.45, 0, 0, KIND.wood),
-    binding: paint(0xb8ad92, 0.5, 0, 0, KIND.plastic),
+    gback: paint(0x351608, 0.6, 0, 0, KIND.wood),
+    binding: paint(0x9a8560, 0.6, 0, 0, KIND.plastic),
+    truck: paint(0x54180c, 0.42, 0.15, 0.55, KIND.paint), // barn red, gone chalky
+    truckband: paint(0xb8a784, 0.45, 0.1, 0.5, KIND.paint),
+    truckglass: paint(0x0a0d10, 0.06, 0, 0, KIND.glass),
+    trucklamp: paint(0xb9b6a6, 0.15, 0, 0, KIND.glass),
+    trucktail: paint(0x5a0d08, 0.25, 0, 0, KIND.plastic),
+    chrome: paint(0x9a9a98, 0.28, 0.85, 0.35, KIND.metal),
+    tyre: paint(0x121212, 0.92, 0, 0, KIND.rubber),
     guard: paint(0x24120c, 0.2, 0, 0, KIND.plastic),
     board: paint(0x1e130d, 0.5, 0, 0, KIND.wood),
     fret: paint(0xb8b0a0, 0.3, 0.9, 0, KIND.metal),
@@ -1339,7 +1399,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     far: paint(0x0d0f13, 1.0),
     farTrees: paint(0x040506, 1.0, 0, 0, KIND.cloth),
     bulb: lampMaterial(uniforms, new THREE.Color(...BULB), 4000),
-  });
+  }, paint));
   // Photographs on the made things (Poly Haven scans, CC0): the kit's parts
   // carry no uv, so each is laid on in the world from the three sides and
   // blended by the surface's facing. The photo moves the paint's colour by
@@ -1394,9 +1454,9 @@ uniform float uWet;`,
     for (const [name, mesh] of Object.entries(meshes)) {
       const m = mesh.material;
       if (!m || Array.isArray(m)) continue;
-      if (/^(logs|split|chink)\d/.test(name) || /^(trim|planks|handle|gtop|gback)$/.test(name)) photo(m, "wood", { size: 0.9, k: name.startsWith("g") ? 0.7 : name.startsWith("chink") ? 0.8 : 1.8 });
-      else if (/^(bark|twig)\d/.test(name)) photo(m, "bark", { size: 1.4, axis: 1 });
-      else if (/^(stone|pebble|wetstone)\d/.test(name)) photo(m, "rock", { size: 0.9, k: 1.3, axis: 1 });
+      if (/^(logs|split|chink)$/.test(name) || /^(trim|planks|handle|gtop|gback)$/.test(name)) photo(m, "wood", { size: 0.9, k: name.startsWith("g") ? 0.7 : name.startsWith("chink") ? 0.8 : 1.8 });
+      else if (/^(bark|twig|logbark)$/.test(name)) photo(m, "bark", name === "logbark" ? { size: 0.75, k: 1.5 } : { size: 1.4, axis: 1 });
+      else if (/^(stone|pebble|wetstone)$/.test(name)) photo(m, "rock", { size: 0.9, k: 1.3, axis: 1 });
       else if (name === "door" || name === "floor") photo(m, "boards", { size: 1.6, axis: 1 });
       else if (name === "sleeper") photo(m, "boards", { size: 1.2, axis: 2 });
       else if (name === "roof") photo(m, "roof", { size: 1.6, k: 0.9, axis: 2 });
@@ -1409,10 +1469,13 @@ uniform float uWet;`,
     if (!m.material || m.material.metalness > 0.35) continue;
     m.material.envMapIntensity = /^far/.test(name) ? 0 : name === "water" ? 0.6 : 0.025;
   }
-  for (let i = 0; i < 4; i++) if (meshes["grass" + i]) meshes["grass" + i].userData.passable = true; // a walker goes through grass
+  if (meshes.grass) meshes.grass.userData.passable = true; // a walker goes through grass
   for (const n of Object.keys(meshes)) if (/^(stalk|yarrow|mullein|thatch|rosette|clover|dryleaf)/.test(n)) meshes[n].userData.passable = true; // and through weeds
   return {
     solids,
+    // the scanned plants, stumps and stones: fetched once the house is up,
+    // so he is not kept waiting for grass
+    more: () => (new URLSearchParams(location.search).has("noscan") ? null : scatterScans(scene)),
     // the fire: flames over the bed, sparks going up on its draught
     fires: [{ x: FIRE_AT.x, y: 0.06, z: FIRE_AT.z, r: 0.3, h: 0.62 }, HEARTH_FIRE],
     embers: [{ at: [FIRE_AT.x, 0.45, FIRE_AT.z], size: [0.18, 0.12, 0.18], count: 30, rise: 1.2, life: 2.2, hot: 1 }],
