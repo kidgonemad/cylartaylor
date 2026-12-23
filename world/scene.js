@@ -26,7 +26,7 @@ import { leafy } from "./foliage.js";
 import { WIND, WIND_GLSL, setWind, washAt, swayAt, gustAt, POP } from "./wind.js";
 import { buildEmbers, buildCandles, buildSmoke, buildFireflies, buildMoths } from "./fire.js";
 import { SHORE_Z, SHORE_GLSL, edgeAt, buildLake } from "./lake.js";
-import { YARD, loadYard, lightYard } from "./yardlight.js";
+import { YARD, loadYard, lightYard, photographYard } from "./yardlight.js";
 import { buildTufts, CONTACT, CONTACT_GLSL } from "./tufts.js";
 import { meadowMap, buildMeadow, buildPrints, MEADOW, MEADOW_GLSL, AREA as MEADOW_AREA } from "./grass.js";
 import { buildFlora } from "./flora.js";
@@ -175,7 +175,7 @@ float fv_segd(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = c
 float fv_hgt(vec2 p) {
   return FV_F(p * 0.38 + 2.0).r * 0.22 + FV_F(p * 1.4 + 5.0).a * 0.07 + FV_N(p * 4.5).g * 0.02 + FV_N(p * 13.0).b * 0.006;
 }
-vec2 fv_tslope = vec2(0.0); // the photographs' own relief, set by fv_base
+float fv_wetr = 0.0; vec2 fv_tslope = vec2(0.0); // the photographs' own relief, set by fv_base
 vec2 fv_relief(vec2 p) {
   const float e = 0.03;
   return vec2(fv_hgt(p + vec2(e, 0.0)) - fv_hgt(p - vec2(e, 0.0)), fv_hgt(p + vec2(0.0, e)) - fv_hgt(p - vec2(0.0, e))) / (2.0 * e) * 1.4 + fv_tslope;
@@ -297,6 +297,15 @@ vec4 fv_base(vec2 p, float grain, float fine) {
   // between the blades: dead stems and shade; and close to whatever stands
   // on it, the ground sees less of the sky
   col *= mix(vec3(1.0), vec3(0.5, 0.52, 0.42), field.r * (1.0 - shore)) * mix(0.3, 1.0, field.a);
+  // the ground after rain, which is how most nights find it (Rainy Worlds):
+  // damp and dark in the hollows and where he has trodden it, and water still
+  // standing in the lowest of them; how low a place lies is one slow noise
+  if (uWet < 0.5) {
+    float low = FV_F(p * 0.31 + 41.0).r * 0.62 + FV_F(p * 0.92 + 5.0).a * 0.38, dry = smoothstep(1.7, 4.2, length(p - vec2(${FIRE_AT.x.toFixed(2)}, ${FIRE_AT.z.toFixed(2)}))), soil = wear * (1.0 - bal) * (1.0 - shore) * dry; // (the fire has dried what lies round it)
+    float damp = smoothstep(0.42, 0.62, low + 0.05 * wear) * (0.45 + 0.55 * wear) * (1.0 - bal) * (1.0 - shore) * dry;
+    fv_pool = smoothstep(0.532, 0.568, low - (fv_th(3.0, p, 1.8) - 0.5) * 0.05) * smoothstep(0.35, 0.8, soil) * (1.0 - uWet);
+    col *= mix(vec3(1.0), vec3(0.56, 0.54, 0.5), damp) * mix(1.0, 0.2, fv_pool); fv_wetr = max(damp * 0.55, fv_pool);
+  }
   // the soft dark under each thing that grows there (tufts.js)
   col *= 1.0 - 0.641 * fvContact(p);
   // (the fire's lamp is a point; the flames it stands for are as wide as this
@@ -308,7 +317,7 @@ vec4 fv_base(vec2 p, float grain, float fine) {
     + fv_tn(3.0, p, 1.8) * wear * 0.92 * (1.0 - bal) * (1.0 - shore) * 1.2
     + fv_tn(5.0, p, 1.4) * bal * (1.0 - shore)
     + fv_tn(6.0, p, 1.5) * shore * 1.1) * (1.0 - water);
-  float r = mix(0.97, 0.92, wear);
+  float r = mix(0.97, 0.92, wear); r = mix(r, 0.42, fv_wetr); r = mix(r, 0.045, fv_pool);
 ${DAY ? `  r = mix(r, 0.55, smoothstep(edge - 0.5, edge, p.y));
   col = mix(col, vec3(0.004, 0.005, 0.006), water);` : `  r = mix(r, mix(0.5, 0.2, film), soak); if (deep > 0.0) r = 0.9;
   fv_bgloss = 0.35 * film * step(deep, 0.0);`}
@@ -1447,7 +1456,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   PLACE.surface.textures = { tGd, tGn };
   PLACE.surface.uniforms = CONTACT;
   PLACE.surface.lie = (area) => hillSheet(THREE, area, PHONE ? 2 : 1.2);
-  let hemi = null, spots = null, range = null, nextHiss = 0, clock = 0, lastHorn = -1e3, lastPop = -1e3, lastCreak = 0;
+  let hemi = null, spots = null, range = null, shows = null, nextHiss = 0, clock = 0, lastHorn = -1e3, lastPop = -1e3, lastCreak = 0;
   // the shutter on the left window has lost its catch: a windy night swings it
   // out and knocks it back on the logs
   const loose = { a: 0, w: 0, t: null, last: 0, parts: null };
@@ -1871,6 +1880,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
       }
       FLORA?.update(camera, inside);
       TUFTS?.update(camera, inside, FLORA?.each);
+      if (shows && !inside && TUFTS) { NIGHT.uDisc.value = 0; shows(camera, NIGHT.uSkyM.value.x + NIGHT.uMoonGain.value); NIGHT.uDisc.value = 1; } // (without the moon's own disc: its light does that)
       meadow?.update(time, camera, inside);
       prints(time, camera);
       train.update(time);
@@ -1879,7 +1889,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     },
     openness: (pos) => (pos.z < -2.2 && pos.z > -9.4 && Math.abs(pos.x) < 4.4 ? 0.08 : pos.z < -0.2 && Math.abs(pos.x) < 4.4 ? 0.5 : 1), // under the porch roof the wind drops
     lean: (k) => meadow?.lean(k),
-    mirror: (renderer) => { house.mirror(renderer, PHONE ? 128 : 256); if (!new URLSearchParams(location.search).has("nograss")) buildTufts(scene, renderer, { light: PHONE }).then((t) => { TUFTS = t; lightYard(scene); }); },
+    mirror: (renderer) => { house.mirror(renderer, PHONE ? 128 : 256); shows = photographYard(renderer, scene); if (!new URLSearchParams(location.search).has("nograss")) buildTufts(scene, renderer, { light: PHONE }).then((t) => { TUFTS = t; lightYard(scene); }); },
     // the freight goes by: the ground shakes under his boots, and he does not
     // stand on the track in front of it
     tremble: ({ x, z }) => washAt(x, z) * 1.6 + Math.exp(-Math.hypot(train.gap(clock, x), z - RAIL.z) / 14),

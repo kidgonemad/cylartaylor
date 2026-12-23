@@ -70,7 +70,7 @@ export const BODY = {
   grain: 0.2, // sensor noise (1: a small sensor at night)
   sharpen: 0.45, // in-camera sharpening
   shadows: [0.9, 1.03, 1.05], // what the white balance does to the shadows
-  saturation: 1.02,
+  saturation: 0.92,
   // the print: how steep, and how bright its lights (a night is mostly dark, and
   // what is lit in it is bright; [1, 1]: as the sensor gave it)
   contrast: [1.3, 2.45],

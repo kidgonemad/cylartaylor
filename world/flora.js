@@ -41,7 +41,8 @@ export async function buildFlora(scene, { light, place }) {
   mvPosition = viewMatrix * vec4(q, 1.0); gl_Position = projectionMatrix * mvPosition; }`]],
     });
     slopes(m);
-    if (leaf) cutout(m, map.image.width);
+    // (one grade over every scan of grass, so none stands out of the field in a colour of its own)
+    if (leaf) { const b = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { b(sh, r); sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), diffuseColor.rgb, 0.58);"); }; cutout(m, map.image.width); }
     return m;
   };
   const kinds = []; // every piece that is drawn: near and far geometry, stuff, where the copies stand
@@ -163,7 +164,7 @@ export async function buildFlora(scene, { light, place }) {
   const F = light ? 0.6 : 1; // how far things are drawn
   const need = ["turf", "blade", "fern", "dock", "nettle", "willow", "rockA", "rockB", "trunk", "stump", "stumpB", "branch", "bark", "rootball"];
   const [turf, green, blade, fern, dock, nettle, willow, rockA, rockB, trunk, stump, stumpB, branch, bark, ball, rA, rB, cA, cB] = await Promise.all([
-    stuff("turf", { leaf: true, far: 17 * F, tint: [0.62, 0.56, 0.44] }), stuff(light ? "turf" : "turfg", { leaf: true, normal: "turf", far: 22 * F, tint: [0.5, 0.56, 0.42] }), stuff("blade", { leaf: true, far: 17 * F, tint: [0.5, 0.52, 0.47] }),
+    stuff("turf", { leaf: true, far: 17 * F, tint: [0.56, 0.56, 0.52] }), stuff(light ? "turf" : "turfg", { leaf: true, normal: "turf", far: 22 * F, tint: [0.5, 0.56, 0.42] }), stuff("blade", { leaf: true, far: 17 * F, tint: [0.5, 0.52, 0.47] }),
     stuff("fern", { leaf: true, far: 42 * F, tint: [0.62, 0.68, 0.5], limp: 0.6 }), light ? null : stuff("dock", { leaf: true, far: 15 * F, tint: [0.62, 0.62, 0.5], limp: 0.4 }), light ? null : stuff("nettle", { leaf: true, far: 20 * F, tint: [0.42, 0.46, 0.34] }), stuff("willow", { leaf: true, far: 48 * F, tint: [0.62, 0.66, 0.56], limp: 0.35 }),
     stuff("rockA", { far: 60 * F, tint: [0.5, 0.63, 0.82] }), stuff("rockB", { far: 50 * F, tint: [0.58, 0.68, 0.82] }), stuff("trunk", { far: 60 * F, tint: [0.42, 0.52, 0.6] }), stuff("stump", { far: 50 * F }), stuff("stumpB", { far: 50 * F }), stuff("branch", { far: 26 * F }), stuff("bark", { far: 13 * F }), stuff("rootball", { far: 60 * F, tint: [0.42, 0.48, 0.52] }),
     stuff("roots-0", { far: 34 * F }), stuff("roots-1", { far: 34 * F }), stuff("cliffA", { far: 90, tint: [0.42, 0.5, 0.62] }), light ? null : stuff("cliffB", { far: 90, tint: [0.4, 0.48, 0.62] }),

@@ -286,7 +286,7 @@ ${NOISE}
 ${RIPPLES}
 ${LINE}
 ${look.markings}
-float fv_bgloss = 0.0;
+float fv_bgloss = 0.0, fv_pool = 0.0; // (fv_pool: standing water of the scene's own, level and still)
 ${Object.entries(look.textures ?? {}).map(([k, t]) => `uniform ${t.isDataArrayTexture || t.isCompressedArrayTexture ? "sampler2DArray" : "sampler2D"} ${k};`).join("\n")}
 ${look.base ?? ""}
 float fv_rough; vec3 fv_nofs; float fv_puddle; vec2 fv_hit;`,
@@ -383,7 +383,7 @@ float fv_rough; vec3 fv_nofs; float fv_puddle; vec2 fv_hit;`,
   vec2 flowP = vec2(p.x * 1.3 + FV_N(p * 0.7).g * 2.0, p.y * 3.5 - uTime * 1.4);
   vec2 flow = FV_N(flowP).gb - 0.5;
   vec2 n2 = mix(bump * 0.12 + (rip * 0.3 + flow * 0.18) * film * damp, rip * 1.2 + wind * 0.06, fv_puddle);
-  ${look.base ? "n2 += fv_relief(p) * (1.0 - fv_bgloss);" : ""} // (surface.base: the scene's own ground has its own lumps and hollows)
+  ${look.base ? "n2 = (n2 + fv_relief(p) * (1.0 - fv_bgloss)) * (1.0 - 0.98 * smoothstep(0.0, 0.45, fv_pool));" : ""} // (surface.base: the scene's own ground has its own lumps and hollows)
   // impacts: a 3 cm patch throws up a crown of droplets for a frame now and
   // then, which glints wherever a lamp catches it; faded out where the
   // patches get smaller than a pixel
@@ -405,6 +405,7 @@ float fv_rough; vec3 fv_nofs; float fv_puddle; vec2 fv_hit;`,
 }`,
       )
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = fv_rough;")
+      .replace("#include <lights_physical_fragment>", `#include <lights_physical_fragment>${look.base ? "\nmaterial.specularColorBlended = mix(material.specularColorBlended, vec3(0.1) + 0.14 * fv_pool, max(fv_pool, fv_puddle));" : ""}`)
       .replace(
         "#include <normal_fragment_maps>",
         "#include <normal_fragment_maps>\n normal = normalize(normal + (viewMatrix * vec4(fv_nofs, 0.0)).xyz);",
@@ -414,7 +415,12 @@ float fv_rough; vec3 fv_nofs; float fv_puddle; vec2 fv_hit;`,
         `#include <lights_fragment_maps>
 // (dry earth gives back no shine: under a lamp far off and low it went white as snow)
 reflectedLight.directSpecular *= mix(1.0, 0.3, smoothstep(0.6, 0.88, fv_rough));
-{
+${look.base
+    // (a scene's own ground shows the place as photographed all round, by
+    // yardlight.js: no flat mirror of it, for a picture less. What is only damp
+    // keeps its shine in its pores, or it looked frosted round every pool)
+    ? "reflectedLight.indirectSpecular *= mix(0.4, 1.0, max(max(fv_pool, fv_puddle), 0.8 * uWet));"
+    : `{
   // the mirror: offset by the surface normal, blurred and stretched
   // vertically as roughness rises, like lights on wet tarmac
   vec2 uv = vMirror.xy / vMirror.w;
@@ -449,7 +455,7 @@ reflectedLight.directSpecular *= mix(1.0, 0.3, smoothstep(0.6, 0.88, fv_rough));
   refl = max(refl, vec3(0.0));
   float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
   radiance = mix(radiance, refl, inside * max(fv_bgloss, mix(${look.gloss.toFixed(3)}, 1.0, uWet * (1.0 - fv_roofed(vWp.xz)))));
-}`,
+}`}`,
       );
   };
   { const ob = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { ob(s, r); withHeightShadow(s, uniforms, { ground: true }); withHeadset(s, uniforms); }; }

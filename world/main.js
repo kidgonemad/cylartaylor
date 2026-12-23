@@ -1042,8 +1042,9 @@ function render(t, dt, draws) {
   // (a lake with dry land before it can show nothing that stands on this side:
   // the sky, the range and the far trees are its whole mirror, and with none
   // of it before the lens there is nothing to draw)
-  // (on wet ground it is the whole place; a phone keeps to the lake's)
-  const lake = uniforms.uWet.value > 0.01 && quality !== "low" ? null : world.place.lake;
+  // (on wet ground it is the whole place; a phone keeps to the lake's, and so
+  // does a ground of the scene's own, which looks into yardlight.js's photographs)
+  const lake = uniforms.uWet.value > 0.01 && quality !== "low" && !PLACE.surface?.base ? null : world.place.lake;
   if (!SNOWY && !TERRAIN && (!lake || lake.seenBy(camera))) {
     uniforms.uTarget.value.set(world.mirror.rt.width, world.mirror.rt.height);
     uniforms.uLitGain.value = LIT_MIRROR;

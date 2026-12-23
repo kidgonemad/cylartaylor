@@ -11,6 +11,7 @@ import { WIND, WIND_GLSL } from "./wind.js";
 import { leafy, cutout } from "./foliage.js";
 import { MEADOW, MEADOW_GLSL } from "./grass.js";
 import { photo, FINE } from "./tex.js";
+import { bits } from "./bits.js";
 
 const HALF = 8, SIZE = FINE ? 384 : 256; // metres each way, and points across
 export const CONTACT = { tContact: { value: null }, uPivot: { value: new THREE.Vector3(1e6, 1e6, 0.5 / HALF) } };
@@ -31,7 +32,7 @@ void fvTuft(vec2 c, out vec2 root, out vec2 size, out float id, out vec4 dice, o
   dice = vec4(fvH(c + 5.7), fvH(c + 61.3), fvH(c.yx + 17.1), fvH(c * 1.37 + 8.8)); field = fvMeadow(root);
   float wood = smoothstep(8.5, 14.0, length((root - vec2(0.0, 6.0)) * vec2(1.0, 0.85))), n1 = fvN(root * 0.34 + 74.0), n2 = fvN(root * 0.21 + 35.0), n3 = fvN(root * 0.62 + 23.0) * 0.6 + fvN(root * 1.7 + 63.0) * 0.4;
   // out in the clearing the meadow's own blades do most of it; in the wood the tufts do
-  float grows = max(field.r, 0.55 * wood * field.b * step(0.05, field.r)) * mix(0.34, 0.95, wood) * smoothstep(0.12, 0.42, n3 + 0.25 * wood);
+  float grows = max(field.r, 0.55 * wood * field.b * step(0.05, field.r)) * mix(0.34, 0.95, wood) * smoothstep(0.12, 0.42, n3 + 0.25 * wood) * (1.0 - 0.93 * smoothstep(21.4, 22.9, root.y + (n1 - 0.5) * 1.6)); // (the beach stays open)
   // which: green, grey and gold tufts in drifts, seed heads and ferns here and there
   float d = n3 * 0.83 + dice.z * 0.33, p = dice.w; id = d < 0.38 ? 10.0 : d < 0.68 ? 8.0 : d < 0.82 ? 9.0 : 14.0;
   if (p < 0.052 + smoothstep(0.5, 0.8, n2) * 0.1) id = dice.y < 0.55 ? 11.0 : 15.0;
@@ -92,6 +93,7 @@ void main() { vec2 c = vU; float a = dot(vU, vU), s = max(0.0, 1.0 - 3.69 * dot(
 export async function buildTufts(scene, renderer, { light }) {
   const map = await photo("flora/spray" + (FINE ? "" : "1")), rings = light ? [ring(map, { n: 60, step: 0.38, near: 0, far: 17, cards: 2 })]
     : [ring(map, { n: 104, step: 0.3, near: 0, far: 24, cards: 2 }), ring(map, { n: 96, step: 0.62, near: 20, far: 46, cards: 1 })];
+  if (!new URLSearchParams(location.search).has("nobits")) rings.push(bits({ light }));
   for (const r of rings) scene.add(r.mesh);
   // the map of what stands on the ground round him, drawn again as he moves
   const buffer = new THREE.WebGLRenderTarget(SIZE, SIZE, { format: THREE.RedFormat, depthBuffer: false, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false });

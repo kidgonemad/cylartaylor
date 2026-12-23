@@ -11,20 +11,24 @@ import { HILL_GLSL } from "./hill.js";
 import { FINE } from "./tex.js";
 
 const off = new URLSearchParams(location.search).get("yard") === "0"; // (lookdev: ?yard=0, without it)
+const SHARP = FINE ? "9.0" : "7.5", SIDE = FINE ? 256 : 96;
 const N = FINE ? [256, 192] : [128, 96];
 export const YARD = {
   tYard: { value: null },
   uYSky: { value: new THREE.Vector3() }, // the open sky's light on level ground
   uYFire: { value: new THREE.Vector3() }, // the campfire, in candela, as it flickers
   uYHouse: { value: new THREE.Vector3() }, // the porch bulb's colour
+  tShine: { value: null }, uShineAt: { value: new THREE.Vector4(0, 0, 0, 0) }, // the place photographed all round, and from where (w: whether it is there yet)
 };
 
 const GLSL = /* glsl */ `
-uniform highp sampler3D tYard; uniform vec3 uYSky, uYFire, uYHouse;
+uniform highp sampler3D tYard; uniform vec3 uYSky, uYFire, uYHouse; uniform samplerCube tShine; uniform vec4 uShineAt;
 ${HILL_GLSL.replaceAll("fvHill", "fvYHill")}
 // one of the four volumes, which lie one above the other in a single texture
 vec4 fvProbe(vec3 q, float which) { return textureLod(tYard, vec3(q.xy, (which * 8.0 + q.z + 0.5) / 32.0), 0.0); }
-vec3 fvYard(vec3 p, vec3 n, float T) {
+// (and of the sky's dull shine: Squall's sheen, which finds what a
+// rough or wet face gives back at the eye from the same probe)
+vec3 fvYard(vec3 p, vec3 n, float T, vec3 eye, float rough, vec3 f0, out vec3 shine) {
   // the floors stand 0.16 to 7.2 m over the ground, closer together the lower
   float h = max(0.0, p.y - (p.z > 25.3 ? 0.0 : fvYHill(p.xz)));
   vec3 a = p + n * 0.16, uv = vec3((a.x + 40.0) / 80.0, (a.z + 32.0) / 60.0, clamp(1.93 * log2(1.0 + 2.2 * h) - 0.86, 0.0, 7.0));
@@ -34,7 +38,21 @@ vec3 fvYard(vec3 p, vec3 n, float T) {
   // thin leaf lets a share T of it through from behind
   vec3 m = d.rgb / 0.516, q = vec3(s.x, -s.x - s.y, s.y), r = vec3(s.z, s.w, d.a / 0.928);
   float l1 = 2.0 * dot(m, n), l2 = dot(q, n * n) + 2.0 * dot(r, n * n.yzx);
-  float face = clamp((1.0 + l1 * (1.0 - 2.0 * T) + 1.875 * l2) / max(0.36, 1.0 + 2.0 * m.y + 1.875 * q.y), 0.032, 1.72);
+  float even = 1.0 / max(0.36, 1.0 + 2.0 * m.y + 1.875 * q.y), face = clamp((1.0 + l1 * (1.0 - 2.0 * T) + 1.875 * l2) * even, 0.032, 1.72);
+  vec3 nf = T > 0.0 && dot(eye, n) < 0.0 ? -n : n, back = reflect(-eye, nf); float along = dot(eye, nf), nov = clamp(along, 0.0, 1.0), slant = 1.0 - nov, a2 = rough * rough;
+  float open = clamp((1.0 + 2.0 * dot(m, back) + 1.875 * (dot(q, back * back) + 2.0 * dot(r, back * back.yzx))) * even, 0.035, 1.37);
+  float pale = max(0.0, dot(back, vec3(-0.319, 0.328, 0.89))); pale *= pale; // (the sky is brighter round the moon)
+  shine = uYSky * 0.318 * E * open * mix(0.16, 1.0, smoothstep(-0.05 - 0.45 * rough, 0.14 + 0.32 * rough, back.y)) * (1.0 + 2.2 * pale * pale);
+  // what is wet or polished shows the place itself: photographed all round from
+  // close by (photographYard), found where the line off the face meets a ring
+  // of trees and house ten metres off (the way Tokyo's and Afterlight's do it)
+  if (uShineAt.w > 0.5 && T < 0.01 && rough < 0.6) {
+    vec3 o = p - uShineAt.xyz; float b = dot(o, back), s2 = b * b - dot(o, o) + 100.0; vec3 to = s2 > 0.0 && dot(o, o) < 100.0 ? o + back * (sqrt(s2) - b) : back;
+    vec3 seen = min(textureLod(tShine, to, rough * ${SHARP}).rgb, vec3(6.0));
+    shine = mix(seen * clamp(1.6 * open * E.g, 0.12, 1.0), shine, smoothstep(0.3, 0.6, rough));
+  }
+  shine *= 1.0
+    * (f0 + max(vec3(0.98 - 0.735 * rough) - f0, vec3(0.0)) * slant * slant * slant * slant * slant) * clamp((nov + 0.031) / (0.031 + nov * (1.0 - a2) + a2), 0.0, 1.0) * smoothstep(0.0, 0.122, along);
   vec3 sum = uYSky * E * face;
   // the campfire past the reach of its own lamp, which only shines down on the
   // ground close by; and what the ground round it throws back
@@ -59,6 +77,7 @@ export async function loadYard() {
 }
 
 const OWN = /irradiance \*= fvSky( \* fvSky \* fvSky)?;/; // (what shadows.js gives the ground and the painted things)
+const SHINE = (Number(new URLSearchParams(location.search).get("shine") ?? 1)).toFixed(2); // (lookdev: ?shine=0)
 const swap = (src, a, b) => { if (!src.includes(a)) throw new Error("yardlight: no " + a); return src.replace(a, () => b); };
 /** Light a material by it. Leaves are lit at their corners, solid things at
  *  every point, by their relief. */
@@ -68,19 +87,46 @@ function lit(m, leaf) {
     before?.call(this, sh, r);
     Object.assign(sh.uniforms, YARD);
     if (leaf) {
-      sh.vertexShader = swap(sh.vertexShader, "#include <common>", `#include <common>\n${GLSL}\nvarying vec3 vYard;`);
+      sh.vertexShader = swap(sh.vertexShader, "#include <common>", `#include <common>\n${GLSL}\nvarying vec3 vYard, vYardS;`);
       const at = sh.vertexShader.lastIndexOf("}");
       sh.vertexShader = `${sh.vertexShader.slice(0, at)}
-  vYard = fvYard((mvPosition.xyz - viewMatrix[3].xyz) * mat3(viewMatrix), normalize(vNormal * mat3(viewMatrix)), 0.318);
+  vec3 fvW = (mvPosition.xyz - viewMatrix[3].xyz) * mat3(viewMatrix), fvE = normalize(cameraPosition - fvW), fvN_ = normalize(vNormal * mat3(viewMatrix));
+  vYard = fvYard(fvW, fvN_, 0.318, fvE, 0.62, vec3(0.03), vYardS);
 }`;
     }
-    let f = swap(sh.fragmentShader, "#include <common>", `#include <common>\n${leaf ? "varying vec3 vYard;" : GLSL}`);
-    const mine = leaf ? "irradiance = vYard;" : "irradiance = fvYard(((vec4(geometryPosition, 1.0) - viewMatrix[3]) * viewMatrix).xyz, normalize((vec4(geometryNormal, 0.0) * viewMatrix).xyz), 0.0);";
+    let f = swap(sh.fragmentShader, "#include <common>", `#include <common>\n${leaf ? "varying vec3 vYard, vYardS;" : GLSL}`);
+    const mine = leaf ? `irradiance = vYard; reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.25) * diffuseColor.rgb + 0.015); reflectedLight.indirectSpecular += vYardS * ${SHINE};` : `{ vec3 fvS; irradiance = fvYard(((vec4(geometryPosition, 1.0) - viewMatrix[3]) * viewMatrix).xyz, normalize((vec4(geometryNormal, 0.0) * viewMatrix).xyz), 0.0, normalize((vec4(geometryViewDir, 0.0) * viewMatrix).xyz), material.roughness, material.specularColorBlended, fvS); reflectedLight.indirectSpecular += fvS * ${SHINE}; }`;
     f = OWN.test(f) ? f.replace(OWN, () => mine) : swap(f, "#include <lights_fragment_begin>", `#include <lights_fragment_begin>\n#if defined( RE_IndirectDiffuse )\n${mine}\n#endif`);
     sh.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => key + "|yard" + (leaf ? 1 : 0);
+  m.customProgramCacheKey = () => key + "|yard" + (leaf ? 1 : 0) + SHINE;
   m.needsUpdate = true;
+}
+
+/** The finished place photographed all round from a few spots, a side at a
+ *  time as the visitor nears it, for what is wet or polished. Returns what to
+ *  call each frame: true when it drew one. */
+const SPOTS = [[0.4, 1.2, 4.6], [2.0, 1.2, 16.2], [6.2, 1.2, 2.6]];
+export function photographYard(renderer, scene) {
+  if (!YARD.tYard.value || new URLSearchParams(location.search).get("cube") === "0") return () => false;
+  const spots = SPOTS.slice(0, FINE ? 3 : 2).map((at) => ({ at, side: 0, rt: null })), rig = new THREE.CubeCamera(0.1, 220, new THREE.WebGLCubeRenderTarget(1));
+  if (rig.coordinateSystem !== renderer.coordinateSystem) { rig.coordinateSystem = renderer.coordinateSystem; rig.updateCoordinateSystem(); }
+  let taken = null, last = null;
+  return (camera, sky = 0) => {
+    // (another sky, once it has settled: all of it again, a side a frame)
+    if (taken === null || (Math.abs(sky - taken) > 0.12 && Math.abs(sky - last) < 1e-3)) { taken = sky; for (const s of spots) s.side = 0; }
+    last = sky;
+    const p = camera.position, near = spots.reduce((a, b) => (Math.hypot(b.at[0] - p.x, b.at[2] - p.z) + (YARD.tShine.value === b.rt?.texture ? -1.5 : 0) < Math.hypot(a.at[0] - p.x, a.at[2] - p.z) + (YARD.tShine.value === a.rt?.texture ? -1.5 : 0) ? b : a));
+    if (near.side === 6) { if (YARD.tShine.value !== near.rt.texture) { YARD.tShine.value = near.rt.texture; YARD.uShineAt.value.set(...near.at, 1); } return false; }
+    near.rt ??= new THREE.WebGLCubeRenderTarget(SIDE, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    const was = [renderer.getRenderTarget(), renderer.autoClear, renderer.toneMapping, YARD.uShineAt.value.w, YARD.tShine.value], tex = near.rt.texture;
+    YARD.uShineAt.value.w = 0; if (YARD.tShine.value === tex) YARD.tShine.value = null;
+    rig.position.set(...near.at); rig.updateMatrixWorld(true);
+    tex.generateMipmaps = near.side === 5; renderer.autoClear = true; renderer.toneMapping = THREE.NoToneMapping;
+    renderer.setRenderTarget(near.rt, near.side); renderer.render(scene, rig.children[near.side]); near.side++;
+    renderer.setRenderTarget(was[0]); renderer.autoClear = was[1]; renderer.toneMapping = was[2]; YARD.uShineAt.value.w = was[3]; YARD.tShine.value = was[4];
+    return true;
+  };
 }
 
 /** Everything that stands in the scene now and is not lit so yet. */
@@ -91,6 +137,7 @@ export function lightYard(scene) {
     for (const m of [].concat(o.material)) {
       if (!m?.isMeshStandardMaterial || m.userData.yard) continue;
       m.userData.yard = true;
+      if (m.envMapIntensity < 0.2) m.envMap = null; // (hardly there; and the fewer pictures in a shader the better)
       lit(m, m.side === THREE.DoubleSide && (m.alphaTest > 0 || o.name === "meadow"));
     }
   });
