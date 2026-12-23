@@ -481,7 +481,10 @@ function buildHeadlamp(lights) {
   return {
     light,
     // (the lamp is off under the tube unless asked for: ?nvg=1&lamp=1)
-    lamp: params.has("lamp") ? params.get("lamp") !== "0" : !tube,
+    // (unlit to begin with: his eyes are used to the dark, and what lights the
+    // place is the moon, the porch and the fire. A lamp beside the lens lies
+    // flat on all of it, as a flash does)
+    lamp: params.has("lamp") ? params.get("lamp") !== "0" : false,
     nvg: tube,
     // the lamp as it was when the tube came down, to put back when it goes up
     lampBefore: !tube,
@@ -495,6 +498,13 @@ function buildHeadlamp(lights) {
 // the headlamp follows the head: where the camera looks, a little down,
 // turning a beat behind the chest
 const hlFwd = new THREE.Vector3(), hlUp = new THREE.Vector3(0, 1, 0), hlRight = new THREE.Vector3();
+/** How much of the eyes' own opening a spot asks for: 1 where only the moon
+ *  shines, next to none by a lamp or the fire (PLACE.lit: [x, z, how far]). */
+const unlit = (p) => {
+  let k = 1;
+  for (const [x, z, r] of PLACE.lit ?? []) { const d = Math.max(0, Math.min(1, (Math.hypot(p.x - x, p.z - z) / r - 0.55) / 0.45)); k = Math.min(k, d * d * (3 - 2 * d)); }
+  return 0.12 + 0.88 * k;
+};
 function aimHeadlamp(hl, dt, T, steady) {
   const H = BODY.headlamp, N = BODY.nvg;
   camera.getWorldDirection(hlFwd);
@@ -515,7 +525,7 @@ function aimHeadlamp(hl, dt, T, steady) {
   const ir = tube && !hl.lamp;
   hl.light.map = ir ? hl.irMap : hl.lampMap;
   hl.light.angle = ir ? N.irAngle : H.angle;
-  hl.light.intensity = ir ? IR_CD : tube ? H.cd * (N.white ?? 0.5) + IR_CD : hl.lamp ? H.cd : 0;
+  hl.light.intensity = ir ? IR_CD : tube ? H.cd * (N.white ?? 0.5) + IR_CD : hl.lamp ? H.cd : (H.eyes ?? 0) * unlit(camera.position);
   uniforms.uFvNvg.value = tube ? 1 : 0;
   world.post.setNvg?.(tube ? 1 : 0, tube ? warm * (0.85 + 0.15 * Math.sin(T * 63) * (1 - warm)) : 0);
   // the light in the air needs it too
@@ -991,7 +1001,7 @@ function render(t, dt, draws) {
     lensWet += ((under ? 0.12 : 1) * WEATHER.lensWater - lensWet) * (captureMode || shotParam !== null ? 1 : 1 - Math.exp(-dt / 5));
     world.post.final.uniforms.uWetLens.value = lensWet;
     // (indoors by lamplight the lens is opened a little more than its meter asks)
-    const roomy = c.z < -2.3 && under ? 0.42 : 0, ev = world.post.final.uniforms.uEV;
+    const roomy = c.z < -2.3 && under ? BODY.room.open : BODY.dark * (quality === "low" ? 0.35 : 1) * (unlit(c) - 0.12) / 0.88, ev = world.post.final.uniforms.uEV;
     ev.value += (roomy - ev.value) * (captureMode || shotParam !== null ? 1 : 1 - Math.exp(-dt / 0.9));
   }
   // the hot air over the fire, for the lens (post.js uHeat)

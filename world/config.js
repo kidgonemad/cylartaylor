@@ -70,7 +70,11 @@ export const BODY = {
   // the print: how steep, and how bright its lights (a night is mostly dark, and
   // what is lit in it is bright; [1, 1]: as the sensor gave it)
   contrast: [1.27, 1.74],
-  contrastSmall: [1.17, 1.44], // a phone's: read out of doors, in the hand
+  contrastSmall: [1.22, 1.57], // a phone's: read out of doors, in the hand
+  // indoors by lamplight: opened that many stops, a softer print, and the
+  // lamps' orange held back as a camera's white balance would
+  dark: -0.45, // where only the moon shines the lens stays closed that many stops more: a night, not a grey day
+  room: { open: 0.5, contrast: [1.2, 1.68], saturation: 0.9, tint: [0.985, 1.005, 0.95] },
   black: 0.011, // the sensor's black level
   corners: 0.85, // how much light the corners keep
   shutter: 1, // motion blur, in frames of travel
@@ -78,7 +82,7 @@ export const BODY = {
   // a headlamp on the forehead (L switches it): what shows the ground's
   // detail at one to five metres, as in the forest scene. A 300 lumen lamp,
   // warm white, a hot spot inside a wide flood, aimed a little down
-  headlamp: typeof location !== "undefined" && new URLSearchParams(location.search).get("time") === "sunset" ? null : { cd: 65, color: [1.0, 0.93, 0.82], angle: 0.95, spot: 0.22, flood: 0.2, penumbra: 0.8, tilt: 0.3, mount: [0.3, 0.06], reach: 40 },
+  headlamp: typeof location !== "undefined" && new URLSearchParams(location.search).get("time") === "sunset" ? null : { cd: 65, eyes: 11, color: [1.0, 0.93, 0.82], angle: 0.95, spot: 0.22, flood: 0.2, penumbra: 0.8, tilt: 0.3, mount: [0.3, 0.06], reach: 40 },
 };
 
 // The weather and the air.

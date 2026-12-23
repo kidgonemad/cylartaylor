@@ -302,9 +302,12 @@ ${DAY ? `  r = mix(r, 0.55, smoothstep(edge - 0.5, edge, p.y));
 }
 
 /** How the place looks where the kit has to know. */
+/** How much brighter the moon itself is than the sky it stands in (ambient): the shadows it throws are as deep as that. */
+const MOONLIGHT = 2.5;
 export const PLACE = {
   duration: 23, // the walk is about 25 m at 1.45 m/s
   still: 12,
+  lit: [[0, -1.2, 14], [FIRE_AT.x, FIRE_AT.z, 9]], // where a lamp or the fire gives light enough: his eyes open less (main.js unlit)
   // a clear Montana night far from any town: stars, the Milky Way, and a
   // waxing gibbous moon low over the lake, a little to the walker's right
   sky: {
@@ -319,7 +322,7 @@ export const PLACE = {
     // rogland_clear_night, CC0), its Milky Way over the lake
     ...(new URLSearchParams(location.search).has("madesky") ? {} : { photo: { url: new URL("./textures/sky.jpg", import.meta.url).href, yaw: 0.6, gain: 2.2, floor: 24, air: [0.0021, 0.0036, 0.0076] } }),
   },
-  ambient: { sky: [0.32, 0.4, 0.62], ground: [0.02, 0.02, 0.018], strength: 0.6 }, // moonlight: a few hundredths of a lux
+  ambient: { sky: [0.32, 0.4, 0.62], ground: [0.02, 0.02, 0.018], strength: 0.33 }, // moonlight: a few hundredths of a lux
   flames: DAY ? 1400 : 13,
   // the air: a clear, dry night's thin haze, low over the lake, and none of
   // the glowing ball the kit puts round every lamp head for damp air (a
@@ -1257,15 +1260,17 @@ vNormalMapUv.y = 1.0 - vNormalMapUv.y;
   // the far shore: the same trees across the water, two and three deep, thick
   // in some places and thin in others
   const over = [];
-  for (const [z, step, lift] of [[207, 2.5, 0.8], [213, 1.9, 1], [221, 2.1, 1.25]])
-    for (let x = -330; x < 330; x += step * (0.5 + R())) { const thick = 0.62 + 0.55 * Math.sin(x * 0.021 + 1) ** 2 + 0.25 * Math.sin(x * 0.067 + z); if (R() < thick) over.push([x, z + R() * 4, (5 + 5.5 * R() + (R() < 0.12 ? 4 : 0)) * lift * (0.7 + 0.35 * thick)]); }
+  for (const [z, step, lift] of [[207, 2.2, 0.72], [213, 1.6, 0.98], [220, 1.5, 1.2], [230, 1.7, 1.42]])
+    for (let x = -330; x < 330; x += step * (0.5 + R())) { const thick = 0.62 + 0.55 * Math.sin(x * 0.021 + 1) ** 2 + 0.25 * Math.sin(x * 0.067 + z); if (R() < thick) over.push([x, z + R() * 4, (4.6 + 5.2 * R() ** 1.6 + (R() < 0.07 ? 3.4 : 0)) * lift * (0.72 + 0.34 * thick)]); }
   for (const s of [-1, 1]) for (let z = 2; z < 214; z += 2.2 * (0.5 + R())) over.push([s * (222 + R() * 10), z, 7 + 6 * R()]);
   const fg = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), fa = new Float32Array(over.length * 4);
-  over.forEach(([, , h], i) => fa.set([R() < 0.9 ? spires[Math.floor(R() * spires.length)] : grown[Math.floor(R() * grown.length)], R() * 6.283, h, ((h * TW) / TH) * (0.8 + R() * 0.35) * (R() < 0.5 ? -1 : 1)], i * 4));
+  over.forEach(([, , h], i) => fa.set([R() < 0.9 ? spires[Math.floor(R() * spires.length)] : grown[Math.floor(R() * grown.length)], R() * 6.283, h, ((h * TW) / TH) * (0.95 + R() * 0.45) * (R() < 0.5 ? -1 : 1)], i * 4));
   fg.setAttribute("aTree", new THREE.InstancedBufferAttribute(fa, 4));
   // (across the water they stand against the moon, and nothing of it comes through a wood)
   const fm = m.clone(); fm.color.multiplyScalar(0.35); fm.envMapIntensity = 0.01;
-  fm.onBeforeCompile = (sh, r) => { plain(sh, r); sh.fragmentShader = sh.fragmentShader.replace("1.0 + 0.28*max", "1.0 + 0.12*max"); };
+  fm.onBeforeCompile = (sh, r) => { plain(sh, r); sh.uniforms.uSkyLit = { value: 1.4 };
+    sh.fragmentShader = sh.fragmentShader.replace("1.0 + 0.28*max", "1.0 + 0.12*max")
+      .replace("#include <emissivemap_fragment>\n", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(0.0011, 0.0016, 0.0027) * (1.15 - 0.6 * vFvUp); // (two hundred metres of night air, thicker over the water)\n"); };
   fm.customProgramCacheKey = () => "fv-far-shore";
   const far = new THREE.InstancedMesh(fg, fm, over.length);
   over.forEach(([x, z, h], i) => far.setMatrixAt(i, M.makeTranslation(x, -0.012 * h, z)));
@@ -1507,7 +1512,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     shutteriron: paint(0x1c1a18, 0.6, 0.4, 0.5, KIND.metal),
     ...tones("sleeper", 0x4a4036, 0.92, KIND.wood, 0.3),
     ...tones("crush", 0x5c5851, 0.92, KIND.stone, 0.4),
-    roof: paint(0x2f3b34, 0.45, 0.4, 0.4, KIND.metal),
+    roof: paint(0x393e3b, 0.45, 0.4, 0.4, KIND.metal),
     rail: paint(0x3a2a20, 0.82, 0.25, 0.35, KIND.metal),
     dark: paint(0x1c1a18, 0.6, 0.4, 0.5, KIND.metal),
     sign: paint(0x89867c, 0.75, 0, 0.5),
@@ -1584,7 +1589,18 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
       else if (/^shutter(hung)?$/.test(name)) surface(m, "log", { size: 0.5, k: 1, axis: 1, sl: 1.1, deep: 0.004 });
       else if (name === "door" || name === "floor") surface(m, "log", { size: 0.5, axis: 1, sl: 1.1, deep: 0.004 });
       else if (name === "sleeper") surface(m, "log", { size: 0.7, k: 1, deep: 0.012, sl: 1.4, rough: [0.8, 1.1] }); // (dry: by the moon they shone like wet tin)
-      else if (name === "roof") surface(m, "roof", { size: 1.3, k: 1, axis: 2, sl: 1.2 });
+      else if (name === "roof") surface(m, "roof", { size: 1.3, k: 1, axis: 2, sl: 1.2, key: "roof", code: `
+{ // thirty winters: each sheet faded its own way, run with rain, rust along the foot and the seams, moss where the trees drip, needles lying in it
+  float sheet = floor((vWp2.x + 20.0) / 0.42), own = fract(sin(sheet * 12.9898) * 43758.5453), foot = 1.0 - smoothstep(2.6, 3.5, vWp2.y), up = smoothstep(0.2, 0.7, normalize(vNw).y);
+  float n1 = fv_noise(vWp2.xz * 0.9 + 3.0), n2 = fv_noise(vWp2.xz * vec2(11.0, 1.3)), n3 = fv_noise(vWp2.xz * 17.0), seam = 1.0 - smoothstep(0.02, 0.075, abs(fract((vWp2.x + 20.0 + 0.19) / 0.42) - 0.5) * 0.42);
+  diffuseColor.rgb *= (0.82 + 0.36 * own) * (0.78 + 0.44 * n2);
+  float rust = smoothstep(0.56, 0.86, n2 * 0.55 + n1 * 0.4 + 0.22 * foot + 0.12 * seam), moss = smoothstep(0.6, 0.82, n1 * 0.62 + n3 * 0.3 + 0.16 * foot) * up;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.042, 0.022) * (0.6 + 0.8 * n3), 0.75 * rust);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.034, 0.042, 0.016) * (0.5 + n3), 0.85 * moss);
+  vec2 q = vWp2.xz * 13.0, c = floor(q); float h = fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453), a = h * 6.283; vec2 e = fract(q) - 0.5; e = vec2(dot(e, vec2(cos(a), sin(a))), dot(e, vec2(-sin(a), cos(a))));
+  float px = fwidth(q.x) + fwidth(q.y), ndl = step(0.55, fract(h * 7.3) + 0.5 * n1 * up - 0.12) * (1.0 - smoothstep(0.035, 0.05 + px, abs(e.y))) * step(abs(e.x), 0.42) * up;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.12, 0.075, 0.035), ndl * 0.8 * (1.0 - smoothstep(0.35, 0.8, px)));
+  fvSr = mix(fvSr * 0.85, 0.95, max(rust, moss)); }` });
       else if (name === "rail" || name === "dark") surface(m, "rust", { size: 0.5, k: 0.6, axis: 0 });
     }
   // The house's age, by rule: its logs damp and dark and mossy near the
@@ -1737,10 +1753,10 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
       if (meshes.bulb) { const [sx, sz] = swayAt(time); meshes.bulb.position.set(sx * 0.09, 0, sz * 0.09); }
       shutter(time, sound, steady);
       // the storm's own sounds: rain on the coals, off the eaves, and the last of it dripping
-      { const m = MOOD.now, wet = uniforms.uWet.value;
+      { const m = MOOD.now, wet = WIND.uDrench.value = uniforms.uWet.value;
         if (sound?.started) { sound.bed("eaves", Math.min(1, m.rain * 1.2)); sound.bed("drips", Math.min(1, wet * 2.5) * (1 - Math.min(1, m.rain * 2))); }
         if (m.rain > 0.25 && time > nextHiss) { if (nextHiss > 0) sound?.callAt?.("hiss", [FIRE_AT.x, 0.4, FIRE_AT.z]); nextHiss = time + 2.5 + 7 * Math.abs(Math.sin(time * 12.9)); } }
-      moon.intensity = 0.8 * NIGHT.uDirect.value;
+      moon.intensity = MOONLIGHT * NIGHT.uDirect.value;
       // (the far range by that moon too: almost gone when the sky shuts, but for the lightning)
       if (!DAY) (range ??= scene.getObjectByName("range"))?.material.color.setScalar(Math.min(1.5, 0.12 + 0.88 * NIGHT.uDirect.value + 5 * uniforms.uFlash.value));
       hemi ??= scene.getObjectByProperty("isHemisphereLight", true);

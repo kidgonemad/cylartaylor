@@ -1567,11 +1567,13 @@ ${
   // white balance under mixed lamps: the shadows drift (teal-green here)
   float l2 = luma(tm);
   tm = mix(tm, tm * vec3(${BODY.shadows.map(f).join(", ")}), 1.0 - smoothstep(0.0, 0.35, l2));
-  tm = mix(vec3(l2), tm, ${f(BODY.saturation)} * uSat);
+  float fvIn = ${DAY ? "0.0" : `clamp(uEV / ${f(BODY.room.open)}, 0.0, 1.0)`}; // (in the house: config.js BODY.room)
+  tm = mix(vec3(l2), tm, ${f(BODY.saturation)} * uSat * mix(1.0, ${f(BODY.room.saturation)}, fvIn)) * mix(vec3(1.0), vec3(${BODY.room.tint.map(f).join(", ")}), fvIn);
   // the print (config.js BODY.contrast): the middle greys go down, what is lit
   // comes up, and near white it eases off, so a lampshade keeps its weave
   {
-    float fvL = max(luma(tm), 1e-5), fvT = uPrint.y * pow(fvL, uPrint.x);
+    vec2 fvP = mix(uPrint, vec2(${f(BODY.room.contrast[0])}, ${f(BODY.room.contrast[1])}), fvIn);
+    float fvL = max(luma(tm), 1e-5), fvT = fvP.y * pow(fvL, fvP.x);
     tm *= fvT / (1.0 + 0.6 * max(fvT - 0.5, 0.0)) / fvL;
   }
   // the sensor's black level: deep shadows crush to black instead of

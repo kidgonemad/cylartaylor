@@ -12,6 +12,8 @@ export const WIND = {
   /** downwind (x, z), how hard now 0..1, metres the gusts have come */
   uWindG: { value: new THREE.Vector4(DIR.x, DIR.y, 0.2, 0) },
   uWTime: { value: 0 },
+  /** how wet everything stands, 0..1 (moods.js: the storm) */
+  uDrench: { value: 0 },
   /** what it does by the campfire: the flames' lean, and the sparks' way (metres a second) */
   uLean: { value: new THREE.Vector2() },
   uBlow: { value: new THREE.Vector3() },

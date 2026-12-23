@@ -516,7 +516,7 @@ const GAIN = DAY ? 60 : 22; // (by day the lamps are drawn brighter: the camera 
 const FILL = DAY ? 2.8 : 1.4; // the room against the view: a camera could not hold both, so the room is lifted as a film crew would light it
 const glv = (a) => `vec3(${[...a].map((v) => Number(v).toFixed(5)).join(",")})`;
 // what shines in from over the lake: by night the moon that stands in the sky there (scene.js PLACE.sky.moon)
-const KEY = SUN ?? { dir: [-0.35, 0.36, 1].map((v) => v / Math.hypot(0.35, 0.36, 1)), color: [0.3, 0.55, 1.0], lux: 0.72 * GAIN };
+const KEY = SUN ?? { dir: [-0.35, 0.36, 1].map((v) => v / Math.hypot(0.35, 0.36, 1)), color: [0.52, 0.72, 1.0], lux: 0.26 * GAIN }; // (beside lamps the moon is a thin thing: stronger, it lay on the boards as purple)
 const HAZE = SUN ? 1 : 2.4; // how thick the lit air in the room is drawn
 const SUNGL = { dir: glv(KEY.dir), e: glv(KEY.color.map((c) => (c * KEY.lux) / GAIN)), sky: SUN ? glv(DAY_SKY.map((c, i) => (c * [1.5, 1.15, 0.95][i]) / GAIN / 0.36)) : glv([0.0016, 0.0024, 0.0045]) };
 const RECTS = [...WINDOWS.front.map((w) => [...w, Math.max(2, Math.round((w[1] - w[0]) / 0.62))]), [DOOR[0], DOOR[1], 0, DOOR[3], 0]];

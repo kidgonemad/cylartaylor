@@ -1,6 +1,7 @@
 // What leaves need that a plain card does not have: pictures whose gaps stay
 // open however far off they are, and light that comes through from behind.
 import * as THREE from "three";
+import { WIND } from "./wind.js";
 
 /** A cut-out picture of leaves as a texture: n by n tiles, each tile's empty
  *  parts filled with its leaves' own mean colour, and every smaller size of it
@@ -72,7 +73,9 @@ export function leafy(m, { key, uniforms = {}, vertex = [], fragment = [], throu
   const before = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     before?.(sh, r);
-    Object.assign(sh.uniforms, uniforms);
+    Object.assign(sh.uniforms, uniforms, { uDrench: WIND.uDrench });
+    // (rain: leaves and stones go dark and take a shine)
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uDrench;").replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\ndiffuseColor.rgb *= 1.0 - 0.38 * uDrench; roughnessFactor *= 1.0 - 0.52 * uDrench;");
     for (const [a, b] of vertex) sh.vertexShader = sh.vertexShader.replace(a, b);
     for (const [a, b] of fragment) sh.fragmentShader = sh.fragmentShader.replace(a, b);
     if (through) {
