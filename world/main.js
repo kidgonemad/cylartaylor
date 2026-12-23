@@ -998,8 +998,10 @@ function render(t, dt, draws) {
   if (uniforms.uHot) {
     const u = world.post.final.uniforms, h = uniforms.uHot.value, a = HEAT[0].set(h.x, h.y + 0.75, h.z), d = a.distanceTo(camera.position);
     camera.updateMatrixWorld();
-    a.project(camera); const b = HEAT[1].set(h.x, h.y + 1.75, h.z).project(camera), on = a.z < 1 && d < 24 && !uniforms.uFvLite?.value;
-    u.uHeat.value.set(a.x * 0.5 + 0.5, a.y * 0.5 + 0.5, Math.max(1e-3, Math.hypot((b.x - a.x) * camera.aspect, b.y - a.y) * 0.5), on ? Math.min(1, MOOD.now.fire) * (1 - 0.7 * MOOD.now.rain) : 0);
+    // (a metre there, by its depth: a second point higher up would pass behind
+    // an eye that stands close and looks down, and be nowhere at all)
+    const deep = -HEAT[1].copy(a).applyMatrix4(camera.matrixWorldInverse).z; a.project(camera); const on = deep > 0.3 && a.z < 1 && d < 24 && !uniforms.uFvLite?.value;
+    u.uHeat.value.set(a.x * 0.5 + 0.5, a.y * 0.5 + 0.5, Math.min(0.9, (camera.projectionMatrix.elements[5] * 0.5) / Math.max(0.3, deep)), on ? Math.min(1, MOOD.now.fire) * (1 - 0.7 * MOOD.now.rain) * Math.min(1, Math.max(0.12, (d - 0.8) / 3.5)) : 0);
     u.uHeatD.value = a.z * 0.5 + 0.5;
   }
   record?.update(dt, camera);
