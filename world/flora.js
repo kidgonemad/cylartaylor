@@ -162,11 +162,11 @@ export async function buildFlora(scene, { light, place }) {
     k.spots.push({ x, z, m: M.toArray(), c: col ? [col[0] * v, col[1] * v, col[2] * v] : [v, v, v * (0.96 + R() * 0.08)] });
   };
   const F = light ? 0.6 : 1; // how far things are drawn
-  const need = ["turf", "blade", "fern", "dock", "nettle", "willow", "rockA", "rockB", "trunk", "stump", "stumpB", "branch", "bark", "rootball"];
-  const [turf, green, blade, fern, dock, nettle, willow, rockA, rockB, trunk, stump, stumpB, branch, bark, ball, rA, rB, cA, cB] = await Promise.all([
+  const need = ["turf", "blade", "fern", "dock", "nettle", "willow", "rockA", "rockB", "trunk", "stump", "stumpB", "logA", "logB", "branch", "bark", "rootball"];
+  const [turf, green, blade, fern, dock, nettle, willow, rockA, rockB, trunk, stump, stumpB, logA, logB, branch, bark, ball, rA, rB, cA, cB] = await Promise.all([
     stuff("turf", { leaf: true, far: 17 * F, tint: [0.56, 0.56, 0.52] }), stuff(light ? "turf" : "turfg", { leaf: true, normal: "turf", far: 22 * F, tint: [0.5, 0.56, 0.42] }), stuff("blade", { leaf: true, far: 17 * F, tint: [0.5, 0.52, 0.47] }),
     stuff("fern", { leaf: true, far: 42 * F, tint: [0.62, 0.68, 0.5], limp: 0.6 }), light ? null : stuff("dock", { leaf: true, far: 15 * F, tint: [0.62, 0.62, 0.5], limp: 0.4 }), light ? null : stuff("nettle", { leaf: true, far: 20 * F, tint: [0.42, 0.46, 0.34] }), stuff("willow", { leaf: true, far: 48 * F, tint: [0.62, 0.66, 0.56], limp: 0.35 }),
-    stuff("rockA", { far: 60 * F, tint: [0.5, 0.63, 0.82] }), stuff("rockB", { far: 50 * F, tint: [0.58, 0.68, 0.82] }), stuff("trunk", { far: 60 * F, tint: [0.42, 0.52, 0.6] }), stuff("stump", { far: 50 * F }), stuff("stumpB", { far: 50 * F }), stuff("branch", { far: 26 * F }), stuff("bark", { far: 13 * F }), stuff("rootball", { far: 60 * F, tint: [0.42, 0.48, 0.52] }),
+    stuff("rockA", { far: 60 * F, tint: [0.5, 0.63, 0.82] }), stuff("rockB", { far: 50 * F, tint: [0.58, 0.68, 0.82] }), stuff("trunk", { far: 60 * F, tint: [0.42, 0.52, 0.6] }), stuff("stump", { far: 50 * F, tint: [0.62, 0.64, 0.62] }), stuff("stumpB", { far: 50 * F, tint: [0.8, 0.82, 0.8] }), stuff("logA", { far: 60 * F }), stuff("logB", { far: 60 * F, tint: [0.75, 0.78, 0.76] }), stuff("branch", { far: 26 * F }), stuff("bark", { far: 13 * F }), stuff("rootball", { far: 60 * F, tint: [0.42, 0.48, 0.52] }),
     stuff("roots-0", { far: 34 * F }), stuff("roots-1", { far: 34 * F }), stuff("cliffA", { far: 90, tint: [0.42, 0.5, 0.62] }), light ? null : stuff("cliffB", { far: 90, tint: [0.4, 0.48, 0.62] }),
   ]);
   const [G, BROAD] = await Promise.all([thicket(), broadleaves()]);
@@ -175,7 +175,7 @@ export async function buildFlora(scene, { light, place }) {
     gtall: pieces("tall", green, { near: 5 }, light ? (i) => i === 0 : undefined), gmid: pieces("mid", green, { near: 4.5 }, light ? (i) => i === 0 : undefined),
     fern: pieces("fern", fern, { near: 9 }), dock: light ? G.dock : pieces("dock", dock, { near: 5 }), nettle: light ? G.nettle : pieces("nettle", nettle, { near: 6 }) /* (a phone has the grown ones only) */, willow: pieces("willow", willow, { near: 10 }, light ? (i) => i < 2 : undefined),
     rockA: pieces("rockA", rockA, { near: 12, shadow: true }), rockB: pieces("rockB", rockB, { near: 9, shadow: true }, light ? (i) => i < 4 : undefined),
-    trunk: pieces("trunk", trunk, { near: 16, shadow: true }), stump: pieces("stump", stump, { near: 14, shadow: true }), stumpB: pieces("stumpB", stumpB, { near: 14, shadow: true }), branch: pieces("branch", branch, { near: 7 }), bark: pieces("bark", bark, { near: 5 }), ball: pieces("rootball", ball, { near: 18, shadow: true }),
+    trunk: pieces("trunk", trunk, { near: 16, shadow: true }), stump: pieces("stump", stump, { near: 14, shadow: true }), stumpB: pieces("stumpB", stumpB, { near: 14, shadow: true }), logs: [...pieces("logA", logA, { near: 14, shadow: true }), ...pieces("logB", logB, { near: 14, shadow: true })], branch: pieces("branch", branch, { near: 7 }), bark: pieces("bark", bark, { near: 5 }), ball: pieces("rootball", ball, { near: 18, shadow: true }),
     roots: pieces("roots", [rA, rB], { near: 9 }), cliff: [...pieces("cliffA", cA, { near: 26, shadow: true }), ...(light ? [] : pieces("cliffB", cB, { near: 22, shadow: true }))],
   };
   const { trees, x0, x1, z0, z1, clearAt, pathAt, field, view, big } = place;
@@ -248,6 +248,7 @@ export async function buildFlora(scene, { light, place }) {
   }
   for (const [x, z, s, ry] of big.trunks) stand(K.trunk[0], x, z, s, { ry, sink: 0.1, lean: 0.015, tone: 0.05 }), hold(x, z, 0.5 * s, 0.7);
   for (const [x, z, s, i] of big.stumps) stand((i ? K.stumpB : K.stump)[0], x, z, s, { sink: 0.08, lean: 0.03, tone: 0.05 }), hold(x, z, 0.42 * s, 0.4);
+  for (const [x, z, s, i, ry] of big.logs) { stand(K.logs[i], x, z, s, { ry, sink: 0.12, lean: 0.02, tone: 0.05 }); for (let j = -1; j < 2; j++) hold(x + (i ? Math.cos(ry) : Math.sin(ry)) * j * (i ? 0.6 : 1) * s, z + (i ? -Math.sin(ry) : Math.cos(ry)) * j * (i ? 0.6 : 1) * s, 0.42 * s, 0.5); }
   for (const [x, z, s, ry] of big.balls) stand(K.ball[0], x, z, s, { ry, sink: 0.05, lean: 0, tone: 0.05 }), hold(x, z, 1.2 * s, 1.4);
 
   // thickets: shrubs grown together where the woods begin and in the lee of
@@ -308,7 +309,7 @@ export async function buildFlora(scene, { light, place }) {
   let warm = 4;
   const reach = new Map(kinds.map((k) => [k, ({ turf: 17, tall: k.mat === green ? 22 : 17, mid: k.mat === green ? 22 : 17, blade: 17, fern: 42, dock: 15, nettle: 20, willow: 48, branch: 26, bark: 13, roots: 34 }[k.name] ?? (k.name.startsWith("thicket") ? k.far / F : 60)) * F]));
   // how dark each kind makes the ground it stands on (tufts.js)
-  const DARK = (k) => (/^(rock|cliff|trunk|stump|rootball)/.test(k.name) ? [0.62, 0.95] : k.name === "thicket shrub" ? [0.5, 0.8] : k.name === "willow" ? [0.42, 0.7] : /fern/.test(k.name) ? [0.5, 0.6] : /^thicket tree/.test(k.name) ? (k.part === "wood" ? [0.13, 1] : null) : [0.45, 0.5]);
+  const DARK = (k) => (/^(rock|cliff|trunk|stump|log|rootball)/.test(k.name) ? [0.62, 0.95] : k.name === "thicket shrub" ? [0.5, 0.8] : k.name === "willow" ? [0.42, 0.7] : /fern/.test(k.name) ? [0.5, 0.6] : /^thicket tree/.test(k.name) ? (k.part === "wood" ? [0.13, 1] : null) : [0.45, 0.5]);
   return {
     solids,
     /** Calls put(x, z, reach, how dark) for each thing within r of (x, z). */

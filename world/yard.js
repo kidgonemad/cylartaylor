@@ -255,19 +255,21 @@ export function buildFence(P, cap, fine) {
 }
 
 /** The spruces near the walk, grown from the twigs of a real tree (Poly Haven's scanned fir, CC0),
- *  set in whorls as a spruce sets them. The needles, five million corners of them,
- *  are photographed shape by shape (seven there are) and every one of the
- *  three thousand twigs is a bent card of its own, in the wind with the bough
+ *  set in whorls as a spruce sets them. Its needled twigs are photographed, laid together
+ *  to whole boughs of some forty shoots (bake/bough.py: four of them), and every one of the
+ *  three thousand boughs is a bent card of its own, in the wind with the limb
  *  it is on. [x, z, spread, height] each; bark: the material of the wood. */
 export async function plantNear(scene, P, pines, { light = false, bark, young = [], mid = [], dense = light ? 1 : 1.15 } = {}) {
   const at = (f) => new URL(f, import.meta.url).href, tag = light ? "1" : "";
-  const [map, normalMap, frames] = await Promise.all([photo("trees/fir" + tag), photo("trees/fir" + tag + "-n"), fetch(at(`./models/fir${tag}.json`)).then((r) => r.json())]);
+  const [map, normalMap] = await Promise.all([photo("trees/fir" + tag), photo("trees/fir" + tag + "-n")]);
+  // a bough: a metre by 0.625, hanging a little toward its tip and to either side
+  const frames = [0, 1, 2, 3].map((k) => ({ R: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], w: [1, 0.625], m: [0, 0], net: [0, 1, 2, 3, 4].map((b) => [0, 1, 2, 3, 4].map((a) => 0.05 - 0.007 * a * a - (0.018 + 0.006 * (k % 2)) * (b - 2) ** 2 + 0.012 * Math.sin(a * 2.1 + b * 1.7 + k * 2))) }));
   // one bent card to a shape: a net over its flat side, sagging as the twig does
   const card = (N) => ({ R, w, m, net }, s) => {
     const pos = [], uv = [], idx = [], out = (x, y, z) => [R[0][0] * x + R[1][0] * y + R[2][0] * z, R[0][1] * x + R[1][1] * y + R[2][1] * z, R[0][2] * x + R[1][2] * y + R[2][2] * z];
     for (let b = 0; b <= N; b++) for (let a = 0; a <= N; a++) {
       pos.push(...out(m[0] + w[0] * (a / N - 0.5), m[1] + w[1] * (b / N - 0.5), net[(b * 4) / N][(a * 4) / N]));
-      uv.push(((s % 3) + a / N) / 3, (Math.floor(s / 3) + 1 - b / N) / 3);
+      uv.push(((s % 2) + a / N) / 2, (Math.floor(s / 2) + 1 - b / N) / 2);
       if (a < N && b < N) { const p = b * (N + 1) + a; idx.push(p, p + 1, p + N + 2, p, p + N + 2, p + N + 1); }
     }
     const g = new THREE.BufferGeometry();
@@ -288,12 +290,12 @@ export async function plantNear(scene, P, pines, { light = false, bark, young = 
       let c = 5;
       const twig = (px, py, pz, az, dr, s, roll, f) => {
         s *= big;
-        const kind = D(c++) < 0.62 ? 2 : 1;
+        const kind = Math.floor(D(c++) * 3.999);
         X.set(Math.cos(az) * Math.cos(dr), Math.sin(dr), Math.sin(az) * Math.cos(dr)); Y.set(-Math.sin(az), roll, Math.cos(az)).normalize(); Z.crossVectors(X, Y).normalize(); if (Z.y < 0) { Y.negate(); Z.negate(); } Y.crossVectors(Z, X);
         const L = frames[kind].w[0] * 0.47 * s;
         B.makeBasis(X, Y, Z).multiply(F[kind]).scale(V3(s, s, s)).setPosition(px + X.x * L, py + X.y * L, pz + X.z * L);
         const d = Math.hypot(B.elements[12] - x, B.elements[14] - z), v = (0.5 + 0.5 * f) * (0.85 + 0.3 * D(c++));
-        lists[kind + (close && B.elements[13] < 5 ? 0 : 7)].push([B.clone(), [x, z, beat, Math.min(1, d / 2.4)], big > 1 ? 0.3 * D(c++) : D(c++), v]);
+        lists[kind + (close && B.elements[13] < 5 ? 0 : 4)].push([B.clone(), [x, z, beat, Math.min(1, d / 2.4)], big > 1 ? 0.3 * D(c++) : D(c++), v]);
         return L * 2;
       };
       for (let i = 0; i < many; i++) {
@@ -335,7 +337,10 @@ export async function plantNear(scene, P, pines, { light = false, bark, young = 
   m.envMapIntensity = 0.025;
   m.color.setRGB(0.5, 0.55, 0.62); // (needles by moonlight: hardly green, and dark)
   leafy(m, { key: "fir", uniforms: wind, through: 0.6, tame: 0.9, sheen: 0.6, silver: 0.1, vertex: [pars, place] }); // (needles before the moon came out as white straw)
-  slopes(m); cutout(m, map.image.width, light ? 0.1 : 0.2); // (more than this and the needles of a twig run together into a leaf)
+  slopes(m);
+  cutout(m, map.image.width, light ? 0.06 : 0.1); // (more than this and the needles of a twig run together into a leaf)
+  // (and looked at in a size finer than the screen asks for, for the same reason)
+  { const b = m.onBeforeCompile, c = THREE.ShaderChunk.map_fragment, fine = c.replace("texture2D( map, vMapUv )", "texture2D( map, vMapUv, -0.8 )"); if (fine === c) console.warn("yard.js: three's picture chunk has changed"); m.onBeforeCompile = (sh, r) => { b(sh, r); sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", fine); }; }
   const shade = leafy(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.35, side: THREE.DoubleSide }), { key: "fir-shade", uniforms: wind, vertex: [pars, place] });
   const C = new THREE.Color();
   // (grown on the level, then stood on the ground as it lies)
