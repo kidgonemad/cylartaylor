@@ -4,6 +4,7 @@
 // baked shadows and air, the weather, the camera body, the walker) and runs
 // them on the host site's shared stage clock. A new scene should not need to
 // change this file; what it does need is listed in references/kit.md.
+import { scansReady } from "./surface.js";
 import * as THREE from "three";
 import { WIND } from "./wind.js";
 import { NIGHT } from "./night.js";
@@ -12,6 +13,7 @@ import { marks } from "./kit.js";
 import { createStage, captureMode, reducedMotion, seeded, hashSeed, fontsReady } from "./_shared/stage.js";
 import { BRIEF, BODY, WEATHER, WORLD, DAY, SOUNDSCAPE, ASKED } from "./config.js";
 import { LAMPS, BLOCKERS, PLACE, PATH, SHOTS, buildPlace } from "./scene.js";
+import { packedFor } from "./tex.js";
 import { createMirror, buildGround, buildSnowGround } from "./ground.js";
 import { updateBands } from "./bands.js";
 import { lightList, buildLights, lightUniforms, buildGlare, buildFlames, MAX_VOL_LIGHTS } from "./lights.js";
@@ -92,6 +94,7 @@ try {
   fail();
   throw new Error("WebGL unavailable");
 }
+packedFor(renderer);
 const gl = renderer.getContext();
 // lookdev only: ?cold=<anything> makes every shader's text new to the
 // browser, so nothing comes out of its shader cache: how a first visit runs
@@ -270,6 +273,7 @@ const drops = new THREE.Scene(); // rain and anything else thin and fast: drawn 
 // for every small lit part: a soft spot, drawn into the glow; a patch of light, drawn on the picture; and a point that watches how much of it shows
 const glow = (scene.userData.glow = { spots: new THREE.Scene(), cores: new THREE.Scene(), watch: new THREE.Scene(), parts: 0 });
 const camera = new THREE.PerspectiveCamera(BODY.fov, 16 / 9, 0.06, 1500); // the lens, before its distortion
+const fixedFov = Number(new URLSearchParams(location.search).get("fov")) > 0;
 
 // The renderer and the checks drive the page from outside: a tool opens it,
 // waits for it to load, then looks for window.__SKILLBAY__, often with a time
@@ -304,6 +308,7 @@ async function build() {
   const lightU = lightUniforms(list, uniforms, PLACE.pattern);
   // the place itself: its models, and what a body can't walk through
   const place = await buildPlace({ scene, drops, renderer, uniforms, lightU, env, rand, quality, step: setStep });
+  await scansReady();
   // a river that glows (config.js WORLD.river): its water, and its channel kept clear of walkers
   if (RIVER) {
     buildRiver({ scene, uniforms, env, withHeightShadow, withHeadset });
@@ -785,6 +790,8 @@ function resize() {
   if (w !== size.w || h !== size.h) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
+    // (a tall picture sees farther up and down, or it would look through a letterbox stood on end)
+    if (!fixedFov) camera.fov = BODY.fov + 22 * Math.min(1, Math.max(0, (1.25 - w / h) / 0.75));
     camera.updateProjectionMatrix();
     uniforms.uOut.value.set(w, h);
   }
@@ -983,6 +990,9 @@ function render(t, dt, draws) {
     // (a lookdev frame or a capture takes the dome as it would be after a while there)
     lensWet += ((under ? 0.12 : 1) * WEATHER.lensWater - lensWet) * (captureMode || shotParam !== null ? 1 : 1 - Math.exp(-dt / 5));
     world.post.final.uniforms.uWetLens.value = lensWet;
+    // (indoors by lamplight the lens is opened a little more than its meter asks)
+    const roomy = c.z < -2.3 && under ? 0.42 : 0, ev = world.post.final.uniforms.uEV;
+    ev.value += (roomy - ev.value) * (captureMode || shotParam !== null ? 1 : 1 - Math.exp(-dt / 0.9));
   }
   // the hot air over the fire, for the lens (post.js uHeat)
   if (uniforms.uHot) {

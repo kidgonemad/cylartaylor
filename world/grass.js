@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { WIND, WIND_GLSL } from "./wind.js";
 import { leafy } from "./foliage.js";
 
-const AREA = { x: -40, z: -34, w: 80, d: 61, n: [320, 244] }; // metres, and cells of a quarter metre
+export const AREA = { x: -40, z: -34, w: 80, d: 61, n: [320, 244] }; // metres, and cells of a quarter metre
 const TREADS = 14;
 export const MEADOW = { tMeadow: { value: null }, uTread: { value: Array.from({ length: TREADS }, () => new THREE.Vector4(0, 0, 0, 0)) } };
 export const MEADOW_GLSL = `vec4 fvMeadow(vec2 p) { return texture2D(tMeadow, (p - vec2(${AREA.x.toFixed(1)}, ${AREA.z.toFixed(1)})) / vec2(${AREA.w.toFixed(1)}, ${AREA.d.toFixed(1)})); }`;

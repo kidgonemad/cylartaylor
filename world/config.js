@@ -44,8 +44,8 @@ export const ASKED = {
 // signature, so change it only for what a different device would change
 // (references/camera-body.md lists what each number does on screen).
 export const BODY = {
-  fov: 104, // degrees, top to bottom, of the scene behind the lens
-  lens: 0.85, // barrel distortion (0: a rectilinear lens)
+  fov: 68, // degrees, top to bottom, of the scene behind the lens (a wide picture; main.js opens it on a tall one)
+  lens: 0.05, // barrel distortion (0: a rectilinear lens)
   eye: 1.42, // metres: a chest strap on a 1.80 m person
   pitch: [-1.0, 0.55], // how far it tips down and back, radians
   lag: 0.09, // seconds the torso takes to follow a turn
@@ -60,15 +60,15 @@ export const BODY = {
   lift: 1.6, // gain ahead of the tone curve
   bloom: 0.015, // (here: a dry, clean dome on a clear night) // the share of the picture that is its own glow
   stars: 0, // six-point stars from an aperture's blades: none. A chest camera has no iris to draw them, and six rays round a porch lamp read at once as fake
-  fringe: 0.0025, // colour fringing toward the corners
-  grain: 0.35, // sensor noise (1: a small sensor at night)
-  sharpen: 0.8, // in-camera sharpening
+  fringe: 0.0007, // colour fringing toward the corners
+  grain: 0.2, // sensor noise (1: a small sensor at night)
+  sharpen: 0.45, // in-camera sharpening
   shadows: [0.9, 1.03, 1.05], // what the white balance does to the shadows
-  saturation: 1.1,
+  saturation: 1.02,
   black: 0.011, // the sensor's black level
-  corners: 0.7, // how much light the corners keep
+  corners: 0.85, // how much light the corners keep
   shutter: 1, // motion blur, in frames of travel
-  rolling: 0.8, // rolling-shutter skew (0: a global shutter)
+  rolling: 0, // rolling-shutter skew (0: a global shutter)
   // a headlamp on the forehead (L switches it): what shows the ground's
   // detail at one to five metres, as in the forest scene. A 300 lumen lamp,
   // warm white, a hot spot inside a wide flood, aimed a little down

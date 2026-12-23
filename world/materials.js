@@ -61,8 +61,8 @@ export function decalMaterial(env, uniforms) {
   // (snow slides off a sign's smooth enamel more than off paint)
   const m = paintMaterial({ env, uniforms, color: 0xffffff, rough: 0.6, metal: 0, snow: 0.6 });
   m.vertexColors = true;
-  m.polygonOffset = true;
-  m.polygonOffsetFactor = -2;
+  // (no polygonOffset: its slope term differs from one thin triangle to the
+  // next, and tore the letters out of their plate)
   return m;
 }
 /** One mesh per bucket of P. Lit lamp glass neither casts nor takes shadow,
@@ -184,7 +184,7 @@ export const KIND = { paint: 0, metal: 1, rubber: 2, cloth: 3, wood: 4, glass: 5
 // bump does: from how it changes between neighbouring pixels, so it costs one
 // evaluation); fv_res(wl) fades a detail out before its wavelength wl is
 // finer than a few pixels, so nothing shimmers as the camera moves.
-const FINISH = /* glsl */ `
+export const FINISH = /* glsl */ `
 {
   vec3 an = abs(vNw);
   vec2 p = an.y > 0.6 ? vWp2.xz : (an.x > an.z ? vWp2.zy : vWp2.xy);
@@ -396,7 +396,7 @@ const FAR = [0.55, 1.3];
 // apart by rounding alone. In metres, with the lens's near plane at 6 cm,
 // this is under a millimetre at ten metres and about three at twenty: thin
 // enough that a mark never shows through what stands in front of its plate.
-const LAYER = 1e-6;
+const LAYER = 6e-6;
 
 /** Night vision (main.js uFvNvg, config.js BODY.nvg): what a surface hands
  *  back in the near infrared, 0..1, in place of its colour while the tube is

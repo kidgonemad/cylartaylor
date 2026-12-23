@@ -283,7 +283,7 @@ ${RIPPLES}
 ${LINE}
 ${look.markings}
 float fv_bgloss = 0.0;
-${Object.entries(look.textures ?? {}).map(([k, t]) => `uniform ${t.isDataArrayTexture ? "sampler2DArray" : "sampler2D"} ${k};`).join("\n")}
+${Object.entries(look.textures ?? {}).map(([k, t]) => `uniform ${t.isDataArrayTexture || t.isCompressedArrayTexture ? "sampler2DArray" : "sampler2D"} ${k};`).join("\n")}
 ${look.base ?? ""}
 float fv_rough; vec3 fv_nofs; float fv_puddle; vec2 fv_hit;`,
       )

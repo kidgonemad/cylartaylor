@@ -12,19 +12,22 @@ import * as THREE from "three";
 import { BODY } from "./config.js";
 import { candelaFor } from "./engine.js";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
-import { box, rbox, cyl, rod, beam, extrude, lathe, at, flat, vnoise, Parts, solid, solidLocal, roundSolid, runSolid } from "./kit.js";
+import { box, rbox, cyl, rod, timber, beam, extrude, lathe, at, flat, vnoise, Parts, solid, solidLocal, roundSolid, runSolid } from "./kit.js";
 import { paintMaterial, lampMaterial, decalMaterial, sign, emit, KIND } from "./materials.js";
+import { surface } from "./surface.js";
+import { photo, slopes, FINE } from "./tex.js";
 import { band } from "./bands.js";
 import { buildTrain, headlightLamp, noseAt, trainLength, TRAIN } from "./train.js";
 import { DAY } from "./config.js";
 import { buildHouse, HOUSE, DOOR, WINDOWS, HEARTH_FIRE, courses, gable, stones } from "./house.js";
-import { carSolid, porchSolids, placeScans, buildFence, plantNear, ROAD, LANTERN_FLAME, GLOW_AT } from "./yard.js";
+import { carSolid, porchSolids, placeScans, buildFence, plantNear, ROAD, LANTERN_FLAME, GLOW_AT, TRUCK } from "./yard.js";
 import { guitarParts } from "./guitar.js";
 import { leafy } from "./foliage.js";
 import { WIND, WIND_GLSL, setWind, washAt, swayAt, gustAt, POP } from "./wind.js";
 import { buildEmbers, buildCandles, buildSmoke, buildFireflies, buildMoths } from "./fire.js";
 import { SHORE_Z, SHORE_GLSL, edgeAt, buildLake } from "./lake.js";
-import { meadowMap, buildMeadow, buildPrints, MEADOW_GLSL } from "./grass.js";
+import { meadowMap, buildMeadow, buildPrints, MEADOW, MEADOW_GLSL, AREA as MEADOW_AREA } from "./grass.js";
+import { buildFlora } from "./flora.js";
 import { NIGHT, MOON_DIR, MIST_GLSL, setNight, buildRange } from "./night.js";
 import { MOOD } from "./moods.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -57,7 +60,7 @@ const CABIN = HOUSE; // ridge height
 const SHUTTER = { x: 3.47, z: -2.16 }; // the hinge of each front shutter (x either side)
 const PORCH = { x0: -4.4, x1: 4.4, z0: -2.2, z1: -0.4, y0: 2.45, h: 2.65 }; // a roof on two posts, open underneath
 const STEP = { x0: -0.7, x1: 0.7, z0: -0.4, z1: 0.05, h: 0.18 }; // a flat stone at the door
-const WOODPILE = { x0: -6.6, x1: -5.2, z0: -7.6, z1: -3.6, h: 1.3 }; // on the walker's right, against the cabin's side
+const WOODPILE = { x0: -6.6, x1: -5.2, z0: -9.6, z1: -5.6, h: 1.3 }; // against the cabin's side, clear of the window over his desk
 const CHOPPING = { x: -5.6, z: -1.8, r: 0.32, h: 0.5 }; // a stump with an axe in it
 // The railway: one track crossing the place from side to side, on a low bed,
 // with planks laid between the rails where the path crosses it.
@@ -186,9 +189,11 @@ vec3 fv_td(float L, vec2 p, float s) {
 }
 // its relief from the normal map, as a slope
 vec2 fv_tn(float L, vec2 p, float s) {
-  vec3 n = texture(tGn, vec3(p / s, L)).rgb * 2.0 - 1.0;
-  return vec2(-n.x, n.y) / max(n.z, 0.35);
+  vec2 n = texture(tGn, vec3(p / s, L)).ra * 2.0 - 1.0;
+  return vec2(-n.x, n.y) / sqrt(max(1.0 - dot(n, n), 0.12));
 }
+// and how high it stands there, 0 to 1
+float fv_th(float L, vec2 p, float s) { return texture(tGd, vec3(p / s, L)).a; }
 ${MEADOW_GLSL}
 ${WIND_GLSL}
 ${SHORE_GLSL}
@@ -198,7 +203,7 @@ vec4 fv_base(vec2 p, float grain, float fine) {
   // grass: late summer, mostly cured to straw, greener in swathes where the
   // ground holds water (two photographs of grass, sparse green and withered)
   float dry = smoothstep(0.5, 0.85, n1) * 0.45 + smoothstep(0.65, 0.9, n2) * 0.2;
-  vec3 grass = mix(fv_td(0.0, p, 2.1) * 0.85, fv_td(1.0, p, 2.3) * 0.42, dry);
+  vec3 grass = mix(fv_td(0.0, p, 1.9) * 0.8, fv_td(1.0, p, 2.3) * 0.5, dry);
   // at the scale of a few metres: drier and greener swathes, so no two
   // stretches of the meadow are the same colour
   float n5 = FV_F(p * 0.045 + 7.0).a, n6 = FV_F(p * 0.11 + 19.0).r;
@@ -217,7 +222,15 @@ vec4 fv_base(vec2 p, float grain, float fine) {
     float dt = length(p - FVTREES[i].xy);
     duff = max(duff, 1.0 - smoothstep(FVTREES[i].z * 0.55, FVTREES[i].z + 0.9 + n2 * 0.8, dt));
   }
-  grass = mix(grass, fv_td(4.0, p, 1.9) * ${TREECARDS ? "1.05" : "0.6"}, duff * ${TREECARDS ? "0.8" : "1.0"});
+  // the woods' own floor: moss and needles and rotted sticks, in patches,
+  // needles alone close round the trunks; what stands highest shows through
+  float wood = max(smoothstep(13.0, 20.0, length(p - vec2(0.0, 6.0)) + (n1 - 0.5) * 7.0), smoothstep(0.0, 0.35, duff)) * (1.0 - smoothstep(0.55, 0.9, field.r) * 0.5);
+  float hg = fv_th(0.0, p, 1.9), hw = fv_th(7.0, p, 2.6), hd = fv_th(4.0, p, 1.9);
+  wood = smoothstep(0.3, 0.7, wood + (hw - hg) * 0.7 * wood * (1.0 - wood) * 2.0);
+  duff = smoothstep(0.25, 0.75, duff + (hd - hw) * 0.5 * min(1.0, 4.0 * duff * (1.0 - duff)));
+  vec3 floor_ = fv_td(7.0, p, 2.6); floor_ = mix(vec3(dot(floor_, vec3(0.34, 0.5, 0.16))) * vec3(1.05, 1.0, 0.8), floor_, 0.55) * mix(0.55, 0.85, n6);
+  grass = mix(grass, floor_, wood);
+  grass = mix(grass, fv_td(4.0, p, 1.9) * vec3(0.8, 0.68, 0.56), duff * 0.92);
   // worn earth
   float d = 1e3;
   for (int i = 0; i < ${TRAIL.length - 1}; i++) d = min(d, fv_segd(p, FVPATH[i], FVPATH[i + 1]));
@@ -232,7 +245,8 @@ vec4 fv_base(vec2 p, float grain, float fine) {
   wear = max(wear, (1.0 - smoothstep(0.2, 0.42 + n2 * 0.25, abs(dr - 0.74))) * 0.95);
   wear *= smoothstep(0.1, 0.4, n3 + wear * 0.6);
   // the path: trodden earth in the middle, tufts and bare patches at its edges
-  vec3 dirt = mix(fv_td(2.0, p, 2.0), fv_td(3.0, p, 1.8), smoothstep(0.55, 0.95, wear)) * 0.6;
+  vec3 dirt = mix(fv_td(2.0, p, 2.0) * 1.7, fv_td(3.0, p, 1.8) * 0.62, smoothstep(0.45, 0.9, wear + (fv_th(3.0, p, 1.8) - 0.5) * 0.5));
+  { float ht = fv_th(3.0, p, 1.8), k = min(1.0, 4.0 * wear * (1.0 - wear)); wear = clamp(wear + (ht - mix(hg, hw, wood)) * 0.7 * k, 0.0, 1.0); wear = mix(wear, smoothstep(0.25, 0.75, wear), 0.8); }
   // up close the earth has grit and crumbs of its own, finer than the photograph holds
   float crumb = 1.0 - smoothstep(0.004, 0.016, fwidth(p.x) + fwidth(p.y));
   if (crumb > 0.0) dirt *= mix(1.0, clamp(texture(tGd, vec3(FV_TURN * p / 0.43, 3.0)).g / max(textureLod(tGd, vec3(0.5, 0.5, 3.0), 9.0).g, 0.02), 0.45, 1.9), 0.75 * crumb);
@@ -241,12 +255,12 @@ vec4 fv_base(vec2 p, float grain, float fine) {
   dirt = mix(dirt, vec3(0.05, 0.047, 0.043), ash * 0.7);
   // the railway's stone, spilled off its bed
   float bal = 1.0 - smoothstep(1.55, 2.0 + n2 * 0.7, abs(p.y - ${RAIL.z.toFixed(2)}));
-  vec3 gravel = fv_td(5.0, p, 1.4) * 0.7;
+  vec3 gravel = fv_td(5.0, p, 1.4) * 1.3;
   // shingle along the shore, wet and dark at the water's edge
   // the water's edge wanders: small bays and points of shingle
   float edge = fvEdge(p.x);
   float shore = smoothstep(edge - 1.9 - n1, edge - 0.9, p.y);
-  vec3 shingle = fv_td(6.0, p, 1.5) * 0.5;
+  vec3 shingle = fv_td(6.0, p, 1.5) * 0.62;
   // (a stone lies in the turf or it does not: they come up through it, the
   //  tallest first, until there is nothing but stones)
   { float st = clamp(dot(shingle, vec3(0.3, 0.5, 0.2)) / max(dot(textureLod(tGd, vec3(0.5, 0.5, 6.0), 9.0).rgb, vec3(0.15, 0.25, 0.1)), 0.01), 0.2, 1.9) - 1.0; shore = smoothstep(0.36, 0.64, shore + st * 0.55 * smoothstep(0.0, 0.25, shore) * (1.0 - smoothstep(0.75, 1.0, shore))); }
@@ -273,10 +287,10 @@ vec4 fv_base(vec2 p, float grain, float fine) {
   col *= mix(0.06, 1.0, smoothstep(0.5, 2.5, length(p - vec2(${FIRE_AT.x.toFixed(2)}, ${FIRE_AT.z.toFixed(2)}))));
   // each photograph's relief, weighted as its colour is
   float wGrass = (1.0 - wear * 0.92) * (1.0 - bal) * (1.0 - shore);
-  fv_tslope = (fv_tn(mix(1.0, 4.0, step(0.5, duff)), p, 2.2) * wGrass * 0.35
-    + fv_tn(3.0, p, 1.8) * wear * 0.92 * (1.0 - bal) * (1.0 - shore) * 0.95
-    + fv_tn(5.0, p, 1.4) * bal * (1.0 - shore) * 0.6
-    + fv_tn(6.0, p, 1.5) * shore * 0.6) * (1.0 - water);
+  fv_tslope = (mix(mix(fv_tn(0.0, p, 1.9), fv_tn(7.0, p, 2.6), wood), fv_tn(4.0, p, 1.9), duff) * wGrass * 0.9
+    + fv_tn(3.0, p, 1.8) * wear * 0.92 * (1.0 - bal) * (1.0 - shore) * 1.2
+    + fv_tn(5.0, p, 1.4) * bal * (1.0 - shore)
+    + fv_tn(6.0, p, 1.5) * shore * 1.1) * (1.0 - water);
   float r = mix(0.97, 0.92, wear);
 ${DAY ? `  r = mix(r, 0.55, smoothstep(edge - 0.5, edge, p.y));
   col = mix(col, vec3(0.004, 0.005, 0.006), water);` : `  r = mix(r, mix(0.5, 0.2, film), soak); if (deep > 0.0) r = 0.9;
@@ -351,6 +365,7 @@ export const CLOSEUPS = [
 // Each builder adds its parts to P by material and returns what stops a walker.
 
 const LOG_R = 0.15; // the cabin's wall logs
+const CUT = FINE ? { around: 26, step: 0.13 } : { around: 14, step: 0.5 }; // how finely they are cut
 const COURSE = 0.285; // one course of logs to the next
 
 /** A boulder the ice left: broken along a few planes, its edges worn round,
@@ -423,6 +438,9 @@ function barkLog(len, r, seed, around = 56, along = 30) {
   return g.rotateZ(H);
 }
 
+/** A roof's seam: its sides and its foot look up too, or the lamp under the
+ *  roof lights them through it. */
+const upward = (g) => { const n = g.attributes.normal; for (let i = 0; i < n.count; i++) { const v = V(n.getX(i) * 0.8, 1, 0).normalize(); n.setXYZ(i, v.x, v.y, v.z); } return g; };
 /** A log's sawn end, r across, facing along x (sg: which way): rings round an
  *  off-centre heart, drying cracks run in from the edge, a rim of bark, all
  *  gone grey brown in the weather. */
@@ -447,14 +465,14 @@ const SAWN = `
   float ring = mix(smoothstep(0.0, 0.7, f) * (1.0 - smoothstep(0.88, 1.0, f)), 0.4, smoothstep(0.25, 0.7, w));
   vec3 c = mix(vec3(0.2, 0.15, 0.1), vec3(0.09, 0.058, 0.034), ring * 0.8);
   c = mix(c * vec3(0.86, 0.72, 0.6), c, smoothstep(0.25, 0.6, e + 0.12 * fv_noise(vec2(an * 3.0, s)))); // the heartwood, redder
-  c = mix(c, vec3(dot(c, vec3(0.35, 0.45, 0.2))) * vec3(1.04, 1.0, 0.93), 0.18 + 0.36 * fv_noise(q * 1.7 + s * 3.0)); // gone grey
+  c = mix(c, vec3(dot(c, vec3(0.35, 0.45, 0.2))) * vec3(1.08, 1.0, 0.88), 0.08 + 0.3 * fv_noise(q * 1.7 + s * 3.0)); // gone grey
   c *= 0.86 + 0.2 * fv_noise(vec2(dot(q, vec2(cos(s), sin(s))) * 46.0, s)) + 0.12 * fv_noise(q * 40.0); // the saw's marks
   for (int i = 0; i < 4; i++) {
     float a0 = s * 1.7 + float(i) * 1.73 + 0.5 * fract(s * float(i + 3)), from = 0.12 + 0.5 * fract(s * 0.29 * float(i + 2)), da = abs(mod(an - a0 + 0.22 * (fv_noise(vec2(d * 7.0, s + float(i))) - 0.5) + 3.14159, 6.28318) - 3.14159) * d;
     c *= 1.0 - 0.85 * (1.0 - smoothstep(0.35, 1.0, da / (0.004 + 0.026 * smoothstep(from, 1.0, d) + w * 0.03))) * smoothstep(from, from + 0.12, d);
   }
   c = mix(c, vec3(0.03, 0.022, 0.017), smoothstep(0.93, 0.965, d + 0.03 * (fv_noise(vec2(an * 9.0, s)) - 0.5)));
-  diffuseColor.rgb = c * (0.75 + 0.5 * fract(s * 0.913));
+  diffuseColor.rgb = c * vec3(0.7, 0.55, 0.42) * (0.7 + 0.5 * fract(s * 0.913));
 }
 `;
 
@@ -488,7 +506,9 @@ function buildCabin(P) {
   const { x0, x1, z0, z1, h, eave } = CABIN, cz = (z0 + z1) / 2, over = 0.28;
   const wall = (along, fixed, a0, a1, y0, holes) => courses(a0, a1, y0, eave + 0.1, holes, (p, q, y) => {
     const X = along === "x";
-    P.add(T("logs"), rod(X ? V(p, y, fixed) : V(fixed, y, p), X ? V(q, y, fixed) : V(fixed, y, q), LOG_R, 12));
+    // (the top log stops at the corner: run on, it came up through the porch's roof)
+    if (!X && y + LOG_R > 3.05) { if (p === a0) a0 = p = z0 - 0.03; if (q === a1) a1 = q = z1 - 0.012; }
+    P.add(T("logs"), timber(X ? V(p, y, fixed) : V(fixed, y, p), X ? V(q, y, fixed) : V(fixed, y, q), LOG_R, CUT));
     P.add(T("chink"), X ? box(q - p, 0.06, 0.18, (p + q) / 2, y + COURSE / 2, fixed) : box(0.18, 0.06, q - p, fixed, y + COURSE / 2, (p + q) / 2));
     for (const [e, sg] of [[p, -1], [q, 1]]) if (e === a0 || e === a1) P.add("sawn", X ? at(sawnEnd(LOG_R, sg, e + y * 3.7 + fixed), e + sg * 0.004, y, fixed) : at(sawnEnd(LOG_R, sg, e + y * 3.7 + fixed), fixed, y, e + sg * 0.004, -H));
   });
@@ -496,7 +516,7 @@ function buildCabin(P) {
   wall("x", z0 + LOG_R, x0 - over, x1 + over, LOG_R, WINDOWS.back);
   wall("z", x0 + LOG_R, z0 - over, z1 + over, LOG_R + COURSE / 2, WINDOWS.left);
   wall("z", x1 - LOG_R, z0 - over, z1 + over, LOG_R + COURSE / 2, WINDOWS.right);
-  for (const x of [x0 + LOG_R, x1 - LOG_R]) gable((p, q, y) => { P.add(T("logs"), rod(V(x, y, p), V(x, y, q), LOG_R, 12)); P.add(T("chink"), box(0.18, 0.06, q - p, x, y + COURSE / 2, (p + q) / 2)); });
+  for (const x of [x0 + LOG_R, x1 - LOG_R]) gable((p, q, y) => { P.add(T("logs"), timber(V(x, y, p), V(x, y, q), LOG_R, CUT)); P.add(T("chink"), box(0.18, 0.06, q - p, x, y + COURSE / 2, (p + q) / 2)); });
   // a footing of field stone all round
   for (const z of [z0 + 0.02, z1 - 0.02]) for (let x = x0; x < x1; ) { const w = 0.3 + toneRand() * 0.35; if (Math.abs(x + w / 2) > 0.8 || z < cz) P.add(T("stone"), at(boulder(w * 1.16, 0.3, 0.42, x * 5.3 + z, z > cz ? 5 : 2), x + w / 2, 0.05, z)); x += w; }
   for (const x of [x0 + 0.02, x1 - 0.02]) for (let z = z0; z < z1; ) { const w = 0.3 + toneRand() * 0.35; P.add(T("stone"), at(boulder(0.42, 0.42, w * 1.16, z * 5.3 + x, 2), x, 0.08, z + w / 2)); z += w; }
@@ -505,7 +525,7 @@ function buildCabin(P) {
   for (const s of [1, -1]) {
     const zc = cz + (s * run) / 2, yc = h + 0.1 - (run / 2) * Math.tan(pitch);
     P.add("roof", at(box(W, 0.06, len, 0, 0, 0), 0, yc, zc, 0, s * pitch));
-    for (let x = -W / 2 + 0.02; x <= W / 2; x += 0.42) P.add("roof", at(box(0.028, 0.05, len, 0, 0.05, 0), x, yc, zc, 0, s * pitch));
+    for (let x = -W / 2 + 0.02; x <= W / 2; x += 0.42) P.add("roof", at(upward(box(0.028, 0.05, len, 0, 0.05, 0)), x, yc, zc, 0, s * pitch));
     const ze = cz + s * run, ye = h + 0.1 - run * Math.tan(pitch);
     P.add("trim", box(W + 0.02, 0.22, 0.04, 0, ye - 0.08, ze));
     if (s < 0) for (let x = x0 - 0.3; x <= x1 + 0.31; x += 0.68) P.add(T("logs"), rod(V(x, ye - 0.15, ze - s * 0.03), V(x, ye - 0.15 + 0.62 * Math.tan(pitch), ze - s * 0.65), 0.055, 8));
@@ -513,7 +533,7 @@ function buildCabin(P) {
   }
   // (its cap, folded over both slopes: laid flat, its edge caught every light as a pale bar)
   for (const s of [1, -1]) P.add("roof", at(box(W + 0.02, 0.012, 0.26, 0, 0, 0), 0, h + 0.175 - 0.11 * Math.tan(pitch), cz + s * 0.11, 0, s * pitch));
-  for (const [y, z] of [[h - 0.12, cz], [eave + 0.05, z0 + 0.15], [eave + 0.05, z1 - 0.15]]) P.add(T("logs"), rod(V(-W / 2 + 0.06, y, z), V(W / 2 - 0.06, y, z), 0.14, 12));
+  for (const [y, z] of [[h - 0.12, cz], [eave + 0.05, z0 + 0.15], [eave + 0.05, z1 - 0.15]]) P.add(T("logs"), timber(V(-W / 2 + 0.06, y, z), V(W / 2 - 0.06, y, z), 0.14, CUT));
   // the chimney: field stone up through the back slope, a slab on top, two pots
   P.add(T("stone"), box(0.96, 5.0, 0.44, 0, 5.95, -9.0));
   stones(-0.55, 0.55, 4.15, 8.45, -9.25, -8.55, (g) => P.add(T("stone"), g));
@@ -547,14 +567,14 @@ function buildCabin(P) {
   for (let x = px0; x < px1; x += 0.15) P.add("planks", box(0.144, 0.04, pz1 - pz0 + 0.02, x + 0.075, 0.03, (pz0 + pz1) / 2));
   const ptop = 3.05, pl = Math.hypot(pz1 - pz0 + 0.25, ptop - py0), pp = Math.atan2(ptop - py0, pz1 - pz0 + 0.25);
   P.add("roof", at(box(px1 - px0 + 0.5, 0.05, pl, 0, 0, 0), 0, (ptop + py0) / 2 + 0.05, (pz0 + pz1 + 0.25) / 2, 0, pp));
-  for (let x = px0 - 0.2; x <= px1 + 0.25; x += 0.42) P.add("roof", at(box(0.028, 0.045, pl, 0, 0.045, 0), x, (ptop + py0) / 2 + 0.05, (pz0 + pz1 + 0.25) / 2, 0, pp));
+  for (let x = px0 - 0.2; x <= px1 + 0.25; x += 0.42) P.add("roof", at(upward(box(0.028, 0.045, pl, 0, 0.045, 0)), x, (ptop + py0) / 2 + 0.05, (pz0 + pz1 + 0.25) / 2, 0, pp));
   P.add("trim", box(px1 - px0 + 0.52, 0.12, 0.035, 0, py0, pz1 + 0.24));
   // (boards under the steel, seen from the deck, on three purlins)
   for (let x = px0 - 0.13; x < px1 + 0.2; x += 0.182) P.add("planks", at(box(0.176, 0.018, pl - 0.07, 0, 0, 0), x, (ptop + py0) / 2 + 0.012, (pz0 + pz1 + 0.25) / 2, 0, pp));
   const zp = pz1 - 0.12, stops = [];
-  P.add(T("logs"), rod(V(px0 - 0.1, py0 - 0.1, zp), V(px1 + 0.1, py0 - 0.1, zp), 0.11, 12));
+  P.add(T("logs"), timber(V(px0 - 0.1, py0 - 0.1, zp), V(px1 + 0.1, py0 - 0.1, zp), 0.11, CUT));
   for (const x of [px0 + 0.15, -1.25, 1.25, px1 - 0.15]) {
-    P.add(T("logs"), rod(V(x, 0, zp), V(x, py0 - 0.15, zp), 0.11, 14, 0.1));
+    P.add(T("logs"), timber(V(x, 0, zp), V(x, py0 - 0.15, zp), 0.11, { ...CUT, r1: 0.1 }));
     P.add(T("stone"), rbox(0.36, 0.14, 0.36, 0.04, x, 0.06, zp));
     for (const s of [-1, 1]) if (Math.abs(x + s * 0.5) < px1) P.add(T("logs"), rod(V(x, py0 - 0.6, zp), V(x + s * 0.42, py0 - 0.16, zp), 0.045, 8));
     stops.push(solid(x, zp, 0.12, 0.12));
@@ -605,8 +625,9 @@ function buildWoodpile(P, rand) {
     for (let layer = 0; layer < 8; layer++) {
       const y = 0.17 + layer * 0.135;
       for (let z = z0 + 0.12 + (layer % 2) * 0.07; z < z1 - 0.08; z += 0.15) {
-        const r = 0.055 + rand() * 0.03, l = 0.27 + rand() * 0.05, dz = (rand() - 0.5) * 0.03;
-        P.add(T("split"), at(flat(rod(V(-l, 0, 0), V(l, 0, 0), r, 5)), rx + (rand() - 0.5) * 0.06, y, z + dz, (rand() - 0.5) * 0.12, rand() * 6));
+        const r = 0.055 + rand() * 0.03, l = 0.27 + rand() * 0.05, dz = (rand() - 0.5) * 0.03, sides = [3, 4, 3, 5, 4][Math.floor(r * 9973) % 5];
+        // (split with an axe: wedges and quarters, hardly a round among them)
+        P.add(T("split"), at(flat(rod(V(-l, 0, 0), V(l, 0, 0), r * (sides === 3 ? 1.24 : sides === 4 ? 1.12 : 1), sides)), rx + (rand() - 0.5) * 0.06, y, z + dz, (rand() - 0.5) * 0.12, rand() * 6));
       }
     }
   for (const x of [x0 + 0.33, x1 - 0.33]) for (const z of [z0 + 0.3, z1 - 0.3]) P.add(T("logs"), box(0.62, 0.1, 0.1, x, 0.05, z));
@@ -639,12 +660,12 @@ function buildRailway(P) {
   const rnd = (i) => { const s = Math.sin(i * 78.233 + 4.1) * 43758.5453; return s - Math.floor(s); }, { x0, x1 } = CROSSING;
   const over = (x) => x > x0 - 0.12 && x < x1 + 0.12, TOP = 0.148;
   {
-    const zs = [-1.72, -1.48, -1.3, -0.95, -0.6, -0.2, 0.2, 0.6, 0.95, 1.3, 1.48, 1.72], xs = [];
+    const zs = [-2.35, -1.72, -1.48, -1.3, -0.95, -0.6, -0.2, 0.2, 0.6, 0.95, 1.3, 1.48, 1.72, 2.35], xs = [];
     for (let x = -60; x < 60.01; x += Math.abs(x) < 15.9 ? 0.2 : 1) xs.push(x);
     const p = [], id = [];
     xs.forEach((x, i) => zs.forEach((z, j) => {
       const e = Math.abs(z), n = vnoise(x * 2.3, z * 3.1, 11) - 0.5, wide = 0.22 * (vnoise(x * 0.9, Math.sign(z) * 9, 5) - 0.5);
-      p.push(x, e > 1.7 ? -0.01 : e > 1.4 ? 0.085 + n * 0.05 : TOP + n * 0.035, zc + z + (e > 1.4 ? Math.sign(z) * wide : 0));
+      p.push(x, e > 2 ? 0.006 : e > 1.7 ? 0.022 + n * 0.02 : e > 1.4 ? 0.085 + n * 0.05 : TOP + n * 0.035, zc + z + (e > 1.4 ? Math.sign(z) * wide : 0));
       if (i && j) { const a = (i - 1) * zs.length + j - 1, b = a + 1, c = a + zs.length, d = c + 1; id.push(a, b, c, b, d, c); }
     }));
     const g = new THREE.BufferGeometry();
@@ -653,7 +674,7 @@ function buildRailway(P) {
   }
   // the loose stones on it, thick where the walk comes close and thinning away
   for (let k = 0, n = PHONE ? 1300 : 3400; k < n; k++) {
-    const side = k % 2 ? 1 : -1, x = side > 0 ? x1 + 0.1 + rnd(k) ** 1.7 * 13 : x0 - 0.1 - rnd(k) ** 1.7 * 13, z = (rnd(k + 0.3) * 2 - 1) * 1.66;
+    const side = k % 2 ? 1 : -1, x = side > 0 ? x1 + 0.1 + rnd(k) ** 1.7 * 13 : x0 - 0.1 - rnd(k) ** 1.7 * 13, z = (rnd(k + 0.3) * 2 - 1) * (rnd(k + 0.9) < 0.16 ? 2.45 : 1.66);
     const tie = Math.abs(((x + 59.7) / 0.62 + 0.5) % 1 - 0.5) * 0.62 < 0.125 && Math.abs(z) < 1.3;
     if (tie && rnd(k + 0.7) > 0.07) continue;
     if (Math.abs(Math.abs(z) - half) < 0.09) continue; // (under the rails)
@@ -663,7 +684,7 @@ function buildRailway(P) {
       q.setXYZ(i, q.getX(i) * m * 1.2, q.getY(i) * m * 0.85, q.getZ(i) * m);
     }
     g.computeVertexNormals();
-    const e = Math.abs(z), y = tie ? 0.18 : e < 1.3 ? TOP : TOP * Math.max(0, 1 - (e - 1.3) / 0.42);
+    const e = Math.abs(z), y = tie ? 0.18 : e < 1.3 ? TOP : TOP * Math.max(0.06, 1 - (e - 1.3) / 0.42);
     P.add("crush" + (k % TONES), at(g, x, y + s * 0.3, zc + z, rnd(k + 0.5) * 6.28, rnd(k + 0.6) * 1.2, 0));
   }
   // the sleepers: hewn timber, no two quite alike or quite square to the rails
@@ -709,8 +730,11 @@ function buildRailway(P) {
   // walker sees: RAILROAD rising to the right, CROSSING falling)
   for (const [word, r, zb] of [["RAILROAD", -0.6, bz - 0.085], ["CROSSING", 0.6, bz - 0.06]]) {
     P.add("sign", at(box(1.2, 0.22, 0.02, 0, 0, 0), bx, 2.45, zb, 0, 0, r));
-    const g = sign(1.2, 0.22, "#bdbbb3", "#0c0c0c", [[word, 0.68]], null).rotateY(Math.PI).rotateZ(r);
-    P.add("decal", at(g, bx, 2.45, zb - 0.013));
+    // (the word on the board behind is parted, clear of the one in front)
+    for (const [t, w, x] of word === "CROSSING" ? [["CROSS", 0.44, -0.38], ["ING", 0.4, 0.4]] : [[word, 1.2, 0]]) P.add("decal", at(sign(w, 0.22, "#89867c", "#0c0c0c", [[t, 0.74]], null).translate(x, 0, 0).rotateY(Math.PI).rotateZ(r), bx, 2.45, zb - 0.014));
+  }
+  for (const [dx, dy] of [[0.035, 0.03], [-0.035, -0.03]]) {
+    P.add("dark", at(cyl(0.012, 0.012, 0.012, 0, 0, 0, 8), bx + dx, 2.45 + dy, bz - 0.1, 0, H)); // its bolts
   }
   return [
     runSolid([-60, zc], [x0 - 0.9, zc], 0.9),
@@ -921,7 +945,7 @@ function buildLitter(P) {
     const d = near(x, z), u = R();
     if (u < 0.55) pebble("pebble", x, z, 0.008 + R() * R() * (d < 0.6 ? 0.03 : 0.05));
     else if (u < 0.85) twig(x, z, 0.08 + R() * 0.35, 0.003 + R() * 0.006);
-    else if (d > 0.5) pebble("stone", x, z, 0.04 + R() * 0.09);
+    else if (d > 0.5 && R() < 0.35) pebble("stone", x, z, 0.025 + R() * 0.04); // (larger ones are scans: flora.js)
   }
   // round the stump and the woodpile: chips and curls of bark
   for (let k = 0; k < 420; k++) {
@@ -1098,48 +1122,17 @@ function buildSeat(P) {
   GUITAR_IN.copy(m).invert();
   for (const [n, g] of guitarParts()) P.add(names[n], g.applyMatrix4(m));
 }
-
-/** The ground's photographs (Poly Haven, CC0): seven layers, colour at 1024
- *  and relief at 512, each set one array (one texture unit for the lot). */
-async function loadLayers(prefix, n, size, srgb) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  const g = canvas.getContext("2d", { willReadFrequently: true });
-  const data = new Uint8Array(size * size * 4 * n);
-  await Promise.all(
-    Array.from({ length: n }, async (_, i) => {
-      const blob = await (await fetch(new URL(`./textures/${prefix}${i}.jpg`, import.meta.url))).blob();
-      const img = await createImageBitmap(blob);
-      return { i, img };
-    }),
-  ).then((all) => {
-    for (const { i, img } of all) {
-      g.drawImage(img, 0, 0, size, size);
-      data.set(g.getImageData(0, 0, size, size).data, i * size * size * 4);
-    }
-  });
-  const t = new THREE.DataArrayTexture(data, size, size, n);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.magFilter = THREE.LinearFilter;
-  t.generateMipmaps = true;
-  t.anisotropy = 8;
-  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  t.needsUpdate = true;
-  return t;
-}
-
 /** The forest behind: sixteen spruces grown by the same rule as the ones by
- *  the walk, each photographed once (bake/spruces.mjs) into one sheet, colour
+ *  the walk, each photographed once (bake/firs.mjs) into one sheet, colour
  *  and the way every needle faces. A tree is one card that turns about its
  *  trunk to face the walker, some the other way round; the needles' facings
  *  light it by the lamps, the fire and the train as a real crown would be. */
 async function plantTrees(scene) {
   const base = new URL("./textures/trees/", import.meta.url).href;
   const [info, albedo, normal] = await Promise.all([
-    fetch(base + "forest.json").then((r) => r.json()),
-    new THREE.TextureLoader().loadAsync(base + "forest.webp"),
-    new THREE.TextureLoader().loadAsync(base + "forest-n.webp"),
+    fetch(base + "forest" + (FINE ? "" : "1") + ".json").then((r) => r.json()),
+    photo("trees/forest" + (FINE ? "" : "1")),
+    photo("trees/forest" + (FINE ? "" : "1") + "-n"),
   ]);
   albedo.colorSpace = THREE.SRGBColorSpace;
   for (const t of [albedo, normal]) t.anisotropy = 8;
@@ -1167,7 +1160,7 @@ async function plantTrees(scene) {
   });
   g.setAttribute("aTree", new THREE.InstancedBufferAttribute(aTree, 4));
   const m = new THREE.MeshStandardMaterial({ map: albedo, normalMap: normal, alphaTest: 0.42, roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
-  m.color.setRGB(0.29, 0.31, 0.34);
+  m.color.setRGB(0.25, 0.28, 0.27);
   m.envMapIntensity = 0.025;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash });
@@ -1226,6 +1219,7 @@ vNormalMapUv.y = 1.0 - vNormalMapUv.y;
       );
     };
   }
+  slopes(m);
   leafy(m, { key: "tree-card", through: 0.35, tame: 0.12, sheen: 0 }); // (by the rails the headlight turned the young ones to white paper)
   const mesh = new THREE.InstancedMesh(g, m, n);
   const M = new THREE.Matrix4();
@@ -1235,161 +1229,54 @@ vNormalMapUv.y = 1.0 - vNormalMapUv.y;
   scene.add(mesh);
 }
 
-/** Scanned plants and rocks (Poly Haven, CC0) scattered where the walk sees
- *  them up close: clumps of grass thick beside the path and thinning out,
- *  ferns and dry fallen branches under the spruces, dandelions in the
- *  meadow, a few mossy rocks at its edges. Each scanned piece is drawn as
- *  one instanced mesh, every copy turned and sized its own way. */
-const THIN = []; // plants by 7 m cell: fewer of each drawn as the walker gets further off
-function thinPlants(camera) {
-  for (const { mesh, n, c } of THIN) {
-    const d = Math.max(0, Math.hypot(camera.position.x - c.x, camera.position.z - c.z) - 5);
-    mesh.count = d > 34 ? 0 : Math.max(1, Math.ceil(n * Math.min(1, Math.max(0.08, 1 / (1 + (d / 4.5) ** 2)))));
-    mesh.visible = mesh.count > 0;
+/** How far (x, z) is from the walk. */
+function walkAt(x, z) {
+  let d = 1e3;
+  for (let i = 0; i < TRAIL.length - 1; i++) {
+    const [ax, az] = TRAIL[i], [bx, bz] = TRAIL[i + 1], vx = bx - ax, vz = bz - az, h = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
+    d = Math.min(d, Math.hypot(x - ax - vx * h, z - az - vz * h));
   }
+  return d;
 }
-async function scatterScans(scene) {
-  let seed = 90210;
-  const R = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-  const load = (f) => new GLTFLoader().loadAsync(new URL(`./models/ph/${f}.glb`, import.meta.url).href);
-  // every mesh of a file, its geometry in the file's own frame, by name
-  const pieces = async (f, keep = () => true, alpha = true) => {
-    const [g, cut] = await Promise.all([load(f), alpha ? new THREE.TextureLoader().loadAsync(new URL(`./models/ph/alpha/${f}.jpg`, import.meta.url).href) : null]);
-    if (cut) cut.flipY = false;
-    g.scene.updateMatrixWorld(true);
-    const out = [];
-    g.scene.traverse((o) => {
-      if (!o.isMesh || !keep(o.name)) return;
-      // (each piece sits at its own spot in the file: take it back to the origin)
-      const geo = o.geometry.clone();
-      const m = o.material;
-      m.envMapIntensity = 0.025;
-      // (the scans keep their cut-out in a map of its own)
-      if (cut) {
-        m.alphaMap = cut;
-        m.alphaTest = 0.3;
-        m.color.multiplyScalar(0.72);
-      }
-      m.transparent = false;
-      m.depthWrite = true;
-      m.side = THREE.DoubleSide;
-      out.push({ geo, mat: m, name: o.name });
-    });
-    return out;
-  };
-  const near = (x, z) => {
-    let d = 1e3;
-    for (let i = 0; i < TRAIL.length - 1; i++) {
-      const [ax, az] = TRAIL[i], [bx, bz] = TRAIL[i + 1], vx = bx - ax, vz = bz - az;
-      const h = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
-      d = Math.min(d, Math.hypot(x - ax - vx * h, z - az - vz * h));
-    }
-    return d;
-  };
-  const underTree = (x, z) => PINES.some(([px, pz, r]) => Math.hypot(x - px, z - pz) < r + 0.6);
-  const inTree = (x, z) => PINES.some(([px, pz]) => Math.hypot(x - px, z - pz) < 0.5);
-  const clear = (x, z) => !wornAt(x, z) && z < SHORE_Z - 1.8 && !inTree(x, z);
-  // a set of instances, spread over the kinds of piece in it
-  const plant = (kinds, spots, { scale = [0.8, 1.3], sink = 0.005, shadow = false, thin = !shadow } = {}) => {
-    const per = kinds.map(() => []);
-    for (const [x, z] of spots) per[Math.floor(R() * kinds.length)].push([x, z, R() * 6.283, scale[0] + R() * (scale[1] - scale[0]), (R() - 0.5) * 0.12, (R() - 0.5) * 0.12]);
-    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), T3 = new THREE.Vector3();
-    // (each kind cut by 7 m cells, so what is behind the walker is not drawn)
-    const cells = [];
-    kinds.forEach((k, i) => {
-      const by = new Map();
-      for (const it of per[i]) {
-        const key = `${Math.floor(it[0] / 7)},${Math.floor(it[1] / 7)}`;
-        if (!by.has(key)) by.set(key, []);
-        by.get(key).push(it);
-      }
-      for (const list of by.values()) cells.push([k, list]);
-    });
-    cells.forEach(([k, list]) => {
-      const mesh = new THREE.InstancedMesh(k.geo, k.mat, list.length);
-      list.forEach(([x, z, ry, sc, rx, rz], j) => {
-        E.set(rx, ry, rz);
-        Q.setFromEuler(E);
-        S.set(sc, sc, sc);
-        T3.set(x, -sink, z);
-        mesh.setMatrixAt(j, M.compose(T3, Q, S));
-      });
-      mesh.castShadow = shadow;
-      mesh.receiveShadow = true;
-      mesh.userData.passable = true;
-      mesh.computeBoundingSphere();
-      if (thin) THIN.push({ mesh, n: list.length, c: mesh.boundingSphere.center });
-      scene.add(mesh);
-    });
-  };
-  // spots: along the walk, more of them close to it
-  const alongWalk = (n, from, to, test) => {
-    const out = [];
-    for (let k = 0; k < n * 4 && out.length < n; k++) {
-      const i = Math.floor(R() * (TRAIL.length - 1)), f = R();
-      const side = R() < 0.5 ? -1 : 1, d = from + Math.pow(R(), 1.7) * (to - from);
-      const x = TRAIL[i][0] + (TRAIL[i + 1][0] - TRAIL[i][0]) * f + side * d, z = TRAIL[i][1] + (TRAIL[i + 1][1] - TRAIL[i][1]) * f + (R() - 0.5) * 3.5;
-      if (test(x, z)) out.push([x, z]);
-    }
-    return out;
-  };
-  const [fern, dand, branches, rocks] = await Promise.all([
-    pieces("fern_02"),
-    pieces("dandelion_01", (n) => /_c_|_d_|_e_/.test(n)),
-    pieces("dry_branches_medium_01", undefined, false),
-    pieces("rock_moss_set_01", undefined, false),
-  ]);
-  // (young firs from the scanned sapling: thinned enough to draw, they lost
-  //  their needles and read as sticks; left out until they can be cards)
-  const saplings = [];
-  // under the trees: old stumps, a fallen dead trunk or two, mossy stones
-  if (TREECARDS && STANDS.length) {
-    const [stump, dead, mossy] = await Promise.all([
-      pieces("tree_stump_02", undefined, false),
-      pieces("dead_tree_trunk", undefined, false),
-      pieces("rock_moss_set_02", undefined, false),
-    ]);
-    const by = (n, lo, hi, test = () => true) => {
-      const out = [];
-      for (let k = 0; k < n * 30 && out.length < n; k++) {
-        const [px, pz, r] = PINES[Math.floor(R() * PINES.length)];
-        const a = R() * 6.283, d = lo + R() * (hi + r * 0.5 - lo), x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d;
-        if (clear(x, z) && near(x, z) > 1.4 && test(x, z)) out.push([x, z]);
-      }
-      return out;
-    };
-    plant(stump, by(4, 2, 4), { scale: [0.55, 0.8], sink: 0.04, shadow: true });
-    plant(dead, by(3, 2.5, 4.5), { scale: [1.3, 1.9], sink: 0.03, shadow: true });
-    plant(mossy, by(10, 1.5, 4), { scale: [0.3, 0.6], sink: 0.1, shadow: true });
+/** Where nothing taller than his knee may stand: before the house, and
+ *  between the fire and the lake. */
+const openView = (x, z) => (Math.abs(x) < 8.5 && z > -2 && z < 12) || (Math.abs(x) < 9 && z >= 12);
+/** Whether a plant or a stone may stand at (x, z), r metres round it free. */
+function growsAt(x, z, r = 0) {
+  if (wornAt(x, z) || z > SHORE_Z - 1.8 - r || Math.abs(z - RAIL.z) < 2.1 + r) return false;
+  if (x > CABIN.x0 - 0.35 - r && x < CABIN.x1 + 0.35 + r && z > CABIN.z0 - 0.35 - r && z < PORCH.z1 + r) return false;
+  { const ca = Math.cos(TRUCK.ry), sa = Math.sin(TRUCK.ry), dx = x - TRUCK.x, dz = z - TRUCK.z; if (Math.abs(ca * dx - sa * dz) < 2.45 + r && Math.abs(sa * dx + ca * dz) < 0.95 + r) return false; }
+  return !PINES.some(([px, pz]) => Math.hypot(x - px, z - pz) < 0.42 + r);
+}
+/** What is not where it may be, for a look from the console. */
+export const misplaced = () => Object.entries(BIG).flatMap(([n, l]) => l.map(([x, z, s]) => [n, x, z, growsAt(x, z, 0.4 * s), +walkAt(x, z).toFixed(1), openView(x, z)])).filter((a) => !a[3] || a[4] < 2.4);
+/** The young firs: round the old ones and along the edge of the woods. [x, z, height, whether he comes near it] */
+function youngFirs() {
+  let s = 5171;
+  const R = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646, out = [], most = PHONE ? 34 : 78;
+  for (let k = 0; k < 4000 && out.length < most; k++) {
+    const near = R() < 0.42, p = PINES[Math.floor(R() * PINES.length)], a = R() * 6.283, d = near ? 1.4 + R() * 4 : 13 + 27 * R(), x = near ? p[0] + Math.cos(a) * d : Math.cos(a) * d, z = near ? p[1] + Math.sin(a) * d : 5 + Math.sin(a) * d, h = near ? 0.7 + 2.9 * R() * R() : 1.2 + 4.6 * R();
+    if (openView(x, z) || !growsAt(x, z, 0.3 + h * 0.2) || walkAt(x, z) < 2.2 + h * 0.35 || out.some(([ox, oz, oh]) => Math.hypot(ox - x, oz - z) < 0.6 + (oh + h) * 0.17)) continue;
+    if (ROAD.some(([ax, az], i) => { const [bx, bz] = ROAD[i + 1] ?? ROAD[i], vx = bx - ax, vz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1))); return Math.hypot(x - ax - vx * t, z - az - vz * t) < 1.8 + h * 0.3; })) continue;
+    out.push([x, z, h, walkAt(x, z) < 8]);
   }
-  // young firs coming up round the old ones
-  if (saplings.length) {
-    const spots = [];
-    for (const [px, pz, r] of PINES) for (let k = 0; k < 2; k++) {
-      const a = R() * 6.283, d = 1.2 + R() * (r + 1.5), x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d;
-      if (clear(x, z) && near(x, z) > 1.6) spots.push([x, z]);
-    }
-    for (const k of saplings) k.mat.color.multiplyScalar(0.5);
-    plant(saplings, spots, { scale: [1.4, 3.2], shadow: true });
-  }
-  // ferns under and beside the spruces
-  const fernSpots = [];
-  for (const [px, pz, r] of PINES) for (let k = 0; k < 16; k++) {
-    const a = R() * 6.283, d = r * (0.5 + R() * 0.9), x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d;
-    if (clear(x, z)) fernSpots.push([x, z]);
-  }
-  plant(fern, fernSpots, { scale: [0.7, 1.3] });
-  // dandelions in the meadow
-  plant(dand, alongWalk(160, 0.7, 7, (x, z) => clear(x, z) && !underTree(x, z)), { scale: [1, 1.6] });
-  // dry branches fallen under the spruces
-  const branchSpots = [];
-  for (const [px, pz, r] of PINES) for (let k = 0; k < 4; k++) {
-    const a = R() * 6.283, d = 0.7 + R() * r, x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d;
-    if (clear(x, z)) branchSpots.push([x, z]);
-  }
-  plant(branches, branchSpots, { scale: [0.8, 1.4], sink: 0.02 });
-  // a few mossy rocks, sunk well in, at the meadow's edges
-  plant(rocks, alongWalk(10, 4.5, 12, clear), { scale: [0.22, 0.45], sink: 0.08, shadow: true });
+  return out;
+}
+/** What is too big to step over: [x, z, scale, ...]. (Kept off the walk.) */
+const BIG = {
+  rocks: [[-6.6, 6.2, 0.62, 0, 0.4], [6.9, 7.2, 0.5, 2, 2.1], [-7.4, 14.0, 0.8, 1, 1.2], [6.3, 17.6, 0.7, 4, 0.2], [-5.6, 19.6, 0.55, 5, 2.6], [13.4, 6.6, 0.9, 3, 1.0], [-13.5, 1.0, 1.0, 2, 0.6], [15.5, -7.5, 1.1, 0, 2.0], [-11.0, -9.0, 0.9, 4, 1.7]],
+  trunks: [[-11.6, 5.0, 1.15, 0.55], [12.6, 18.4, 1.2, 2.5], [14.6, -2.6, 1.1, 1.2], [-15.5, -4.5, 1.25, 2.0]],
+  stumps: [[-7.6, 3.9, 0.8, 0], [8.4, 14.6, 0.85, 1], [-12.0, 18.0, 0.95, 0], [9.4, -9.6, 0.9, 1]],
+  balls: [[-14.8, 5.6, 0.85, 0.8], [17.6, 5.2, 0.9, 2.4]],
+};
+const bigSolids = () => [...BIG.rocks.map(([x, z, s]) => solid(x, z, 0.75 * s, 0.75 * s)), ...BIG.trunks.map(([x, z, s, ry]) => solid(x, z, 2.0 * s, 0.32 * s, ry)), ...BIG.stumps.map(([x, z, s]) => solid(x, z, 0.45 * s, 0.45 * s)), ...BIG.balls.map(([x, z, s]) => solid(x, z, 1.3 * s, 1.0 * s))];
+let FLORA = null;
+async function growFlora(scene) {
+  const px = MEADOW.tMeadow.value.image, F = MEADOW_AREA;
+  FLORA = await buildFlora(scene, { light: PHONE, place: {
+    trees: PINES, x0: -34, x1: 34, z0: -26, z1: SHORE_Z, pathAt: walkAt, clearAt: growsAt, view: openView, big: BIG,
+    field: (x, z) => { const i = Math.floor(((x - F.x) / F.w) * px.width), j = Math.floor(((z - F.z) / F.d) * px.height); return i < 0 || j < 0 || i >= px.width || j >= px.height ? 0 : px.data[(j * px.width + i) * 4] / 255; },
+  } });
 }
 
 /** Every shade of one stuff (logs0 ... logs3) as one mesh, each piece's
@@ -1433,7 +1320,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   Object.assign(moon.shadow.camera, { left: -20, right: 20, top: 22, bottom: -14, near: 10, far: 130 }); moon.shadow.camera.updateProjectionMatrix();
   // a dry, clear night: no damp air round the lamps (lookdev.md, the soft glow)
   if (!new URLSearchParams(location.search).has("glow")) uniforms.uGlow.value.x = 0;
-  const [tGd, tGn] = await Promise.all([loadLayers("g", 7, 1024, true), loadLayers("n", 7, 512, false)]);
+  const [tGd, tGn] = await Promise.all([photo(FINE ? "ground/g" : "ground/g1", { wrap: true, anisotropy: 8 }), photo(FINE ? "ground/n" : "ground/n1", { wrap: true, anisotropy: 4 })]);
   PLACE.surface.textures = { tGd, tGn };
   let hemi = null, range = null, nextHiss = 0, clock = 0, lastHorn = -1e3, lastPop = -1e3, lastCreak = 0;
   // the shutter on the left window has lost its catch: a windy night swings it
@@ -1459,6 +1346,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   const house = await buildHouse({ scene, uniforms });
   const solids = [
     ...house.solids,
+    ...bigSolids(),
     carSolid(),
     ...porchSolids(),
     ...buildFence(P),
@@ -1494,7 +1382,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     buildCandles({ scene, uniforms, at: [LANTERN_FLAME] });
   }
   if (TREECARDS) {
-    await plantNear(scene, P, PINES, { light: PHONE });
+    await plantNear(scene, P, PINES, { light: PHONE, young: youngFirs(), bark: () => { const m = paintMaterial({ env, uniforms, color: 0x4a3d33, rough: 0.92, metal: 0, rust: 0, kind: KIND.wood }); m.envMapIntensity = 0.025; surface(m, "bark", { size: 1.3, axis: 1, deep: 0.02, sl: 1.4 }); return m; } });
     await plantTrees(scene);
   }
   const box4 = (b, h, k) => ({ x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, h, k });
@@ -1533,8 +1421,8 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     barrel: paint(0x7d4a20, 0.72, 0, 0, KIND.wood),
     hoop: paint(0x3c3732, 0.5, 0.75, 0.65, KIND.metal),
     ringstone: paint(0x6e6860, 0.92, 0, 0, KIND.stone),
-    ...tones("stone", 0x6a6761, 0.9, KIND.stone, 0.35),
-    ...tones("pebble", 0x58544e, 0.85, KIND.stone, 0.45),
+    ...tones("stone", 0x4b4945, 0.9, KIND.stone, 0.35),
+    ...tones("pebble", 0x45413c, 0.85, KIND.stone, 0.45),
     ...tones("wetstone", 0x37322c, 0.55, KIND.stone, 0.12),
     ...tones("needles", 0x1b281d, 0.9, KIND.cloth, 0.3),
     ...tones("twig", 0x4a3b2e, 0.9, KIND.wood, 0.35),
@@ -1572,11 +1460,11 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     shutterhung: paint(0x36423a, 0.85, 0, 0, KIND.wood),
     shutteriron: paint(0x1c1a18, 0.6, 0.4, 0.5, KIND.metal),
     ...tones("sleeper", 0x4a4036, 0.92, KIND.wood, 0.3),
-    ...tones("crush", 0x66615a, 0.92, KIND.stone, 0.4),
+    ...tones("crush", 0x5c5851, 0.92, KIND.stone, 0.4),
     roof: paint(0x2f3b34, 0.45, 0.4, 0.4, KIND.metal),
     rail: paint(0x3a2a20, 0.82, 0.25, 0.35, KIND.metal),
     dark: paint(0x1c1a18, 0.6, 0.4, 0.5, KIND.metal),
-    sign: paint(0xd8d4c8, 0.6, 0, 0.3),
+    sign: paint(0x89867c, 0.75, 0, 0.5),
     decal: decalMaterial(env, uniforms),
     sawn: (() => {
       const m = paint(0xffffff, 0.95, 0, 0, KIND.wood), ob = m.onBeforeCompile;
@@ -1624,67 +1512,29 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   // blended by the surface's facing. The photo moves the paint's colour by
   // its own light and dark about its mean, so the tuned colour stays the
   // colour and the photo brings the grain, the checks, the rust.
-  const photo = (() => {
-    const cache = {};
-    const tex = (f) =>
-      (cache[f] ??= (() => {
-        const t = new THREE.TextureLoader().load(new URL(`./textures/photo/${f}.jpg`, import.meta.url).href);
-        t.colorSpace = THREE.SRGBColorSpace;
-        t.wrapS = t.wrapT = THREE.RepeatWrapping;
-        t.anisotropy = 8;
-        return t;
-      })());
-    // axis: which way the grain runs in the world (0 x, 1 y, 2 z; -1: along
-    // each piece, whichever way that lies)
-    return (m, f, { size = 1, k = 1, axis = -1 } = {}) => {
-      const u = { tPhoto: { value: tex(f) }, uPhoto: { value: new THREE.Vector3(1 / size, k, axis) } };
-      const ob = m.onBeforeCompile;
-      m.onBeforeCompile = (sh, r) => {
-        ob(sh, r);
-        Object.assign(sh.uniforms, u);
-        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aPiece; varying vec4 vPiece;").replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvPiece = aPiece;");
-        sh.fragmentShader = sh.fragmentShader
-          .replace(
-            "uniform float uWet;",
-            `uniform sampler2D tPhoto; uniform vec3 uPhoto; varying vec4 vPiece; // (which way the piece lies, and its own cut of the photo: kit.js)
-// the grain's run, in v: g the world axis it follows
-vec2 fv_puv(vec2 a, vec2 b, int ia, int ib, int g) { return g == ia ? vec2(b.x, a.x) : vec2(a.x, b.x); }
-vec3 fv_photo(vec3 p, vec3 n) {
-  vec3 w = pow(abs(n), vec3(4.0)); w /= dot(w, vec3(1.0));
-  int g = int(uPhoto.z);
-  if (g < 0) g = int(vPiece.x * 255.0 + 0.5);
-  p = p * uPhoto.x + vPiece.yzw * 5.0;
-  // (each side's two axes, the grain's along v where it lies in that side)
-  vec2 ux = g == 2 ? vec2(p.y, p.z) : vec2(p.z, p.y);
-  vec2 uy = g == 0 ? vec2(p.z, p.x) : vec2(p.x, p.z);
-  vec2 uz = g == 0 ? vec2(p.y, p.x) : vec2(p.x, p.y);
-  vec3 c = texture2D(tPhoto, ux).rgb * w.x + texture2D(tPhoto, uy + 0.37).rgb * w.y + texture2D(tPhoto, uz + 0.71).rgb * w.z;
-  vec3 mean = max(textureLod(tPhoto, vec2(0.5), 12.0).rgb, vec3(0.02));
-  return mix(vec3(1.0), c / mean, uPhoto.y);
-}
-uniform float uWet;`,
-          )
-          .replace("fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));", "diffuseColor.rgb *= fv_photo(vWp2, normalize(vNw));\nfv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));");
-      };
-      m.customProgramCacheKey = () => "fv-paint-photo";
-      m.needsUpdate = true;
-    };
-  })();
+  // a split log's end: its rings, near straight across a wedge this small, the
+  // checks it dried into along them, some ends greyer than others
+  const ENDS = `
+{ int g = int(vPiece.x * 255.0 + 0.5); vec2 q = g == 0 ? vWp2.yz : g == 1 ? vWp2.xz : vWp2.xy; float a = vPiece.y * 6.283, u = dot(q, vec2(cos(a), sin(a))), v = dot(q, vec2(-sin(a), cos(a))), px = fwidth(u) + fwidth(v);
+  float en = smoothstep(0.62, 0.8, abs(normalize(vNw)[g])), bow = u + 0.9 * (v - 0.4 * sin(v * 5.0 + a)) * 0.03 + 0.004 * sin(v * 60.0 + a * 5.0);
+  float ring = mix(0.5, smoothstep(0.1, 0.9, fract(bow / 0.0062)), 1.0 - smoothstep(0.0012, 0.0035, px)), crack = 1.0 - smoothstep(0.0, 0.05, abs(fv_noise(vec2(v * 85.0 + a * 9.0, u * 6.0)) - 0.5));
+  vec3 e = mix(vec3(0.4, 0.27, 0.14), vec3(0.24, 0.2, 0.155), vPiece.z) * (0.62 + 0.5 * ring) * (1.0 - 0.65 * crack * (1.0 - smoothstep(0.002, 0.008, px))) * (0.8 + 0.4 * vPiece.w);
+  diffuseColor.rgb = mix(diffuseColor.rgb, e, en); }`;
   if (!new URLSearchParams(location.search).has("nophoto"))
     for (const [name, mesh] of Object.entries(meshes)) {
       const m = mesh.material;
       if (!m || Array.isArray(m)) continue;
-      if (/^(logs|split|chink)$/.test(name) || /^(trim|planks|handle)$/.test(name)) photo(m, "wood", { size: 0.9, k: name.startsWith("chink") ? 0.8 : 1.8 });
-      else if (/^(bark|twig|logbark)$/.test(name)) photo(m, "bark", name === "logbark" ? { size: 0.75, k: 1.5 } : { size: 1.4, axis: 1 });
-      else if (name === "barrel") photo(m, "wood", { size: 0.8, k: 1.25 });
-      else if (name === "hoop") photo(m, "rust", { size: 0.35, k: 0.7, axis: 0 });
-      else if (name === "ringstone") photo(m, "stone", { size: 0.55, k: 1.35, axis: 1 });
-      else if (/^(stone|pebble|wetstone|crush)$/.test(name)) photo(m, "stone", { size: 0.9, k: 1.3, axis: 1 });
-      else if (/^shutter(hung)?$/.test(name)) photo(m, "wood", { size: 0.7, k: 1.5, axis: 1 });
-      else if (name === "door" || name === "floor") photo(m, "boards", { size: 1.6, axis: 1 });
-      else if (name === "sleeper") photo(m, "wood", { size: 0.9, k: 1.3 });
-      else if (name === "roof") photo(m, "roof", { size: 1.6, k: 0.9, axis: 2 });
-      else if (name === "rail" || name === "dark") photo(m, "rust", { size: 0.3, k: 0.45, axis: 0 });
+      if (/^(logs|split|chink)$/.test(name) || /^(trim|planks|handle)$/.test(name)) { if (name === "chink") surface(m, "stone", { size: 0.6, k: 0.35, axis: 0, sl: 0.6 }); else surface(m, "log", { size: name === "logs" ? 0.62 : 0.5, k: 1, deep: name === "logs" ? 0.012 : 0.006, sl: 1.3, rough: [0.45, 1.05], code: name === "split" ? ENDS : "", key: name === "split" ? "ends" : "" }); }
+      else if (/^(bark|twig|logbark)$/.test(name)) surface(m, "bark", name === "logbark" ? { size: 1.1, k: 1, deep: 0.014, sl: 1.3 } : { size: 1.6, axis: 1, deep: 0.02, sl: 1.3 });
+      else if (name === "barrel") surface(m, "log", { size: 0.5, k: 1, deep: 0.004, sl: 1.1 });
+      else if (name === "hoop") surface(m, "rust", { size: 0.5, k: 0.8, axis: 0 });
+      else if (name === "ringstone") surface(m, "stone", { size: 0.7, k: 1.1, axis: 1, sl: 1.5, deep: 0.01 });
+      else if (/^(stone|pebble|wetstone|crush)$/.test(name)) surface(m, "stone", { size: 1.1, k: 1.1, axis: 1, sl: 1.5, deep: name === "stone" ? 0.015 : 0 });
+      else if (/^shutter(hung)?$/.test(name)) surface(m, "log", { size: 0.5, k: 1, axis: 1, sl: 1.1, deep: 0.004 });
+      else if (name === "door" || name === "floor") surface(m, "log", { size: 0.5, axis: 1, sl: 1.1, deep: 0.004 });
+      else if (name === "sleeper") surface(m, "log", { size: 0.7, k: 1, deep: 0.012, sl: 1.4 });
+      else if (name === "roof") surface(m, "roof", { size: 1.3, k: 1, axis: 2, sl: 1.2 });
+      else if (name === "rail" || name === "dark") surface(m, "rust", { size: 0.5, k: 0.6, axis: 0 });
     }
   // The house's age, by rule: its logs damp and dark and mossy near the
   // ground, grey and dry under the eaves, streaked below the sills; the porch
@@ -1765,10 +1615,13 @@ uniform float uWet;`,
         sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform mediump sampler2DArray tGd, tGn; vec2 fvBn = vec2(0.0);").replace("fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));", `fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));
 { // (two cuts of it, turned, whichever stone stands higher on top: no tile shows)
   vec2 p = vec2(vWp2.x, vWp2.z + vWp2.y * 0.9), q = mat2(0.8, 0.6, -0.6, 0.8) * p / 0.83 + 0.31;
-  vec3 a = texture(tGd, vec3(p / 0.71, 6.0)).rgb, b = texture(tGd, vec3(q, 6.0)).rgb, na = texture(tGn, vec3(p / 0.71, 6.0)).rgb * 2.0 - 1.0, nb = texture(tGn, vec3(q, 6.0)).rgb * 2.0 - 1.0;
+  vec3 a = texture(tGd, vec3(p / 0.71, 6.0)).rgb, b = texture(tGd, vec3(q, 6.0)).rgb, na = vec3(texture(tGn, vec3(p / 0.71, 6.0)).ra * 2.0 - 1.0, 1.0), nb = vec3(texture(tGn, vec3(q, 6.0)).ra * 2.0 - 1.0, 1.0);
   float w = smoothstep(-0.12, 0.12, (fv_noise(p * 2.3) - 0.5) * 0.9 + dot(a - b, vec3(0.5)));
   vec3 c = mix(b, a, w); nb.xy = mat2(0.8, -0.6, 0.6, 0.8) * nb.xy; fvBn = mix(nb.xy, na.xy, w);
   float l = dot(c, vec3(0.3, 0.55, 0.15)), dz = abs(abs(vWp2.z - ${RAIL.z.toFixed(2)}) - ${(RAIL.gauge / 2 + 0.036).toFixed(3)});
+  // (its edge: fewer and fewer stones, the pale ones last, on the bare earth)
+  float edge = smoothstep(1.55, 2.3, abs(vWp2.z - ${RAIL.z.toFixed(2)}) + 0.5 * (fv_noise(p * 0.9) - 0.5));
+  if (edge > 0.02 && l * 1.7 + 0.35 * (fv_noise(p * 6.0) - 0.5) < edge * 1.1) discard;
   c = mix(vec3(l), c, 0.3) * 0.36;
   c = mix(c, c * vec3(1.05, 0.72, 0.52), 0.65 * exp(-dz * dz / 0.03)); // rust
   float pile = fract((vWp2.x + 59.7) / 0.62 + 0.5) - 0.5; // against a sleeper the stone is dark and packed
@@ -1817,7 +1670,7 @@ uniform float uWet;`,
     lake,
     // the scanned plants, stumps and stones: fetched once the house is up,
     // so he is not kept waiting for grass
-    more: () => (new URLSearchParams(location.search).has("noscan") ? null : Promise.all([scatterScans(scene), placeScans(scene)])),
+    more: () => (new URLSearchParams(location.search).has("noscan") ? null : Promise.all([growFlora(scene), placeScans(scene)])),
     // the fire: flames over the bed, sparks going up on its draught
     fires: [{ x: FIRE_AT.x, y: 0.06, z: FIRE_AT.z, r: 0.3, h: 0.62 }, HEARTH_FIRE],
     embers: [{ at: [FIRE_AT.x, 0.45, FIRE_AT.z], size: [0.18, 0.12, 0.18], count: 26, rise: 1.2, life: 2.2, hot: 1 }, { at: [FIRE_AT.x, 0.3, FIRE_AT.z], size: [0.16, 0.08, 0.16], count: PHONE ? 26 : 60, rise: 2.3, life: 2.6, hot: 1.3, burst: true }],
@@ -1857,7 +1710,7 @@ uniform float uWet;`,
         if (pop < 1 && time - lastPop > 5) { lastPop = time; if (MOOD.now.rain < 0.2) sound.callAt("logs", [FIRE_AT.x, 0.3, FIRE_AT.z]); }
         if (inside && g > 0.3 && time - lastCreak > 24) { lastCreak = time + 14 * Math.abs(Math.sin(time * 3.7)); sound.callAt("beam", [3.6 * Math.sin(time * 5.1), 2.6, -5.7 + 3 * Math.cos(time * 7.3)]); }
       }
-      thinPlants(camera);
+      FLORA?.update(camera, inside);
       meadow?.update(time, camera, inside);
       prints(time, camera);
       train.update(time);

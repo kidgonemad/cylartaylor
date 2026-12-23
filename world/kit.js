@@ -110,6 +110,31 @@ export function rod(a, b, r, seg = 8, r1 = r) {
   const q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), dir.normalize());
   return g.applyMatrix4(new THREE.Matrix4().compose(a, q, V(1, 1, 1)));
 }
+/** A log as it grew, from a to b: never quite round or straight, thicker in
+ *  places, a swelling where a branch was. Its two ends stay round and true, so
+ *  a sawn face fits them. around: sides; step: metres between rings. */
+export function timber(a, b, r, { around = 24, step = 0.14, r1 = r, wild = 1, seed = a.x * 3.1 + a.y * 7.7 + a.z * 5.3 } = {}) {
+  const dir = new THREE.Vector3().subVectors(b, a), len = dir.length(), n = Math.max(1, Math.round(len / step)), pos = [], idx = [];
+  const h = (k) => { const s = Math.sin(seed * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); }, S = (x, k) => Math.sin(x + h(k) * 6.283);
+  const knots = Array.from({ length: Math.round(len * 1.1 * wild) }, (_, i) => [h(20 + i) * len, h(60 + i) * 6.283, 0.05 + 0.07 * h(100 + i)]);
+  for (let i = 0; i <= n; i++) {
+    const y = (i / n) * len, free = Math.min(1, Math.min(y, len - y) / 0.22), R = r + (r1 - r) * (i / n), w = wild * free;
+    const ox = R * 0.07 * w * S(y * 0.9, 1), oz = R * 0.07 * w * S(y * 1.1, 2);
+    for (let j = 0; j < around; j++) {
+      const t = (j / around) * Math.PI * 2;
+      let k = 1 + w * (0.035 * S(t * 2 + y * 0.35, 3) + 0.022 * S(t * 3 - y * 0.8, 4) + 0.03 * S(y * 2.3, 5) + 0.014 * S(t * 5 + y * 3.1, 6) + 0.012 * S(y * 9 + t, 7));
+      for (const [ky, kt, ks] of knots) { let dt = Math.abs(t - kt); dt = Math.min(dt, 6.283 - dt) * R; const d = Math.hypot(dt, (y - ky) * 0.7); if (d < ks) k += w * 0.13 * (1 - (d / ks) ** 2) ** 2; }
+      pos.push(ox + Math.cos(t) * R * k, y, oz + Math.sin(t) * R * k);
+      if (i < n) { const p = i * around + j, q = i * around + ((j + 1) % around); idx.push(p, p + around, q, q, p + around, q + around); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g.applyMatrix4(new THREE.Matrix4().compose(a, new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), dir.normalize()), V(1, 1, 1)));
+}
 /** A rectangular beam from a to b, w across and d deep. */
 export function beam(a, b, w, d = w) {
   const dir = new THREE.Vector3().subVectors(b, a);
@@ -507,7 +532,7 @@ function trace(a, w, h, tol) {
 }
 // One glyph's outlines at a size of 1 (y up, the baseline at 0, x from the
 // pen), traced once from the page's font and kept.
-const GLYPH = 144, FONT = '800 1px "Archivo Variable"', glyphs = new Map(), types = new Map();
+const GLYPH = 144, FONT = 'bold 1px "Helvetica Neue", Arial, sans-serif', glyphs = new Map(), types = new Map();
 // how far an outline may stray from the letter (metres: a third of a pixel
 // with the camera a forearm from the plate), and the steps its tracing is
 // thinned in (pixels of the ruler)

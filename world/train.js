@@ -94,18 +94,46 @@ function buildLoco(P) {
   P.add("loco", rbox(3.7, 3.0, 3.05, 0.1, 4.75, deckY + 1.5, 0));
   P.add("loco", rbox(L - 7.3, 2.95, 2.55, 0.08, 6.6 + (L - 7.3) / 2, deckY + 1.475, 0));
   P.add("roof", box(3.8, 0.12, 3.1, 4.75, deckY + 3.06, 0));
-  // cab windows, dark, and the number board over them
-  P.add("glass", box(0.04, 0.9, 2.5, 2.88, deckY + 2.2, 0));
-  for (const s of [-1, 1]) P.add("glass", box(1.3, 0.75, 0.04, 4.6, deckY + 2.1, s * 1.535));
-  P.add("number", box(0.05, 0.3, 1.1, 2.87, deckY + 2.85, 0));
+  // the cab's windows, a dim lamp on over the desk, in frames; the number board
+  for (const s of [-1, 1]) {
+    P.add("cab", box(0.03, 0.62, 0.95, 2.885, deckY + 2.36, s * 0.72));
+    P.add("loco", box(0.05, 0.05, 1.07, 2.87, deckY + 2.7, s * 0.72), box(0.05, 0.05, 1.07, 2.87, deckY + 2.03, s * 0.72), box(0.05, 0.72, 0.05, 2.87, deckY + 2.36, s * 1.22), box(0.05, 0.72, 0.05, 2.87, deckY + 2.36, s * 0.22));
+    P.add("cab", box(1.3, 0.62, 0.03, 4.6, deckY + 2.12, s * 1.522));
+    P.add("loco", box(1.44, 0.05, 0.05, 4.6, deckY + 2.455, s * 1.535), box(1.44, 0.05, 0.05, 4.6, deckY + 1.785, s * 1.535), box(0.04, 0.66, 0.05, 4.6, deckY + 2.12, s * 1.535));
+    P.add("loco", box(1.6, 0.03, 0.3, 4.6, deckY + 2.56, s * 1.66)); // (its sunshade)
+    P.add("rail", rod(V(3.1, deckY + 0.3, s * 1.58), V(3.1, deckY + 1.6, s * 1.58), 0.016, 6), rod(V(6.35, deckY + 0.3, s * 1.58), V(6.35, deckY + 1.6, s * 1.58), 0.016, 6));
+  }
+  // the nose: its door, grab irons, a sand box lid
+  P.add("loco", box(0.03, 1.3, 0.62, 0.29, deckY + 0.72, 0.62)); P.add("rail", box(0.03, 0.04, 0.16, 0.27, deckY + 0.75, 0.42));
+  for (let k = 0; k < 4; k++) P.add("rail", rod(V(0.27, deckY + 0.3 + k * 0.34, -0.95), V(0.27, deckY + 0.3 + k * 0.34, -0.5), 0.013, 5));
+  // stripes on the pilot, its steps, the hoses
+  for (let k = -3; k <= 3; k++) P.add("stripe", at(box(0.02, 1.02, 0.17, 0, 0, 0), -0.105, deckY - 0.75, k * 0.44, 0, k < 0 ? -0.55 : k > 0 ? 0.55 : 0, 0));
+  for (const e of [0.9, L - 0.9]) for (const s of [-1, 1]) for (let k = 0; k < 3; k++) P.add("under", box(0.6, 0.03, 0.22, e, deckY - 0.5 - k * 0.3, s * (1.42 - k * 0.02)));
+  for (const s of [-1, 1]) for (const d of [0.42, 0.55]) P.add("under", rod(V(-0.12, deckY - 0.55, s * d), V(-0.2, deckY - 1.0, s * d * 0.8), 0.025, 6));
+  // the long hood: door after door, latched; the radiators' slats behind
+  for (const s of [-1, 1]) {
+    for (let x = 7.05; x < 16.2; x += 0.93) {
+      P.add("loco", box(0.86, 1.95, 0.035, x + 0.43, deckY + 1.12, s * 1.288));
+      P.add("rail", box(0.03, 0.14, 0.03, x + 0.78, deckY + 1.15, s * 1.315));
+      for (let k = 0; k < 4; k++) P.add("under", box(0.6, 0.02, 0.03, x + 0.43, deckY + 1.72 + k * 0.07, s * 1.306));
+    }
+    P.add("under", box(4.6, 1.15, 0.02, 18.9, deckY + 2.1, s * 1.282));
+    for (let k = 0; k < 11; k++) P.add("loco", at(box(4.6, 0.012, 0.09, 0, 0, 0), 18.9, deckY + 1.58 + k * 0.105, s * 1.31, 0, s * 0.6, 0));
+    P.add("loco", box(0.07, 1.25, 0.09, 16.55, deckY + 2.1, s * 1.31), box(0.07, 1.25, 0.09, 21.25, deckY + 2.1, s * 1.31), box(4.7, 0.07, 0.09, 18.9, deckY + 2.71, s * 1.31), box(4.7, 0.07, 0.09, 18.9, deckY + 1.49, s * 1.31));
+    P.add("under", at(cyl(0.21, 0.21, 3.6, 0, 0, 0, 14), L / 2 - 1.4, y0 + 1.36, s * 1.36, 0, 0, H)); // air
+  }
+  // on the roofs: the dynamic brake's blister, a bell, the horn's three trumpets
+  P.add("loco", rbox(3.4, 0.4, 2.9, 0.12, 13.2, deckY + 3.0, 0));
+  for (const [z, l] of [[-0.16, 0.42], [0, 0.52], [0.16, 0.36]]) P.add("under", at(cyl(0.035, 0.085, l, 0, 0, 0, 12), 5.4, deckY + 3.3, z, 0, 0, H));
+  P.add("under", cyl(0.03, 0.03, 0.2, 5.4, deckY + 3.1, 0, 8), cyl(0.12, 0.16, 0.16, 7.4, deckY + 2.95, 0.7, 12), cyl(0.14, 0.14, 0.1, 3.9, deckY + 3.12, -0.8, 14));
+  P.add("cab", box(0.05, 0.3, 1.1, 2.87, deckY + 2.85, 0));
   // radiator grilles and fans at the long hood's end, the exhaust stack
-  for (let k = 0; k < 3; k++) P.add("under", cyl(0.6, 0.6, 0.08, L - 2.2 - k * 1.5, deckY + 2.95, 0, 20));
+  for (let k = 0; k < 3; k++) P.add("under", cyl(0.6, 0.6, 0.16, L - 2.2 - k * 1.5, deckY + 2.95, 0, 20));
   P.add("under", box(0.9, 0.3, 0.5, 10.5, deckY + 3.05, 0));
-  for (let x = 7.2; x < L - 1.0; x += 1.9) for (const s of [-1, 1]) P.add("under", box(0.03, 2.6, 0.02, x, deckY + 1.45, s * 1.285));
   // handrails along the walkway
   for (const s of [-1, 1]) {
     P.add("rail", rod(V(0.5, deckY + 1.05, s * 1.45), V(L - 0.5, deckY + 1.05, s * 1.45), 0.025, 6));
-    for (let x = 0.6; x < L; x += 2.6) P.add("rail", rod(V(x, deckY, s * 1.45), V(x, deckY + 1.05, s * 1.45), 0.022, 6));
+    for (let x = 0.6; x < L; x += 1.42) P.add("rail", rod(V(x, deckY, s * 1.45), V(x, deckY + 1.05, s * 1.45), 0.022, 6));
   }
   // the fuel tank between the trucks
   P.add("under", rbox(7.5, 1.2, 2.7, 0.25, L / 2 + 0.4, y0 + 0.85, 0));
@@ -116,7 +144,7 @@ function buildLoco(P) {
   for (const s of [-1, 1]) P.add("head", at(cyl(0.11, 0.11, 0.04, 0, 0, 0, 16), 0.24, deckY + 1.55, s * 0.22, 0, 0, H));
   for (const s of [-1, 1]) {
     P.add("under", box(0.16, 0.3, 0.3, 0.0, deckY - 0.5, s * 1.25));
-    P.add("ditch", at(cyl(0.09, 0.09, 0.03, 0, 0, 0, 14), -0.09, deckY - 0.5, s * 1.25, 0, 0, H));
+    P.add("head", at(cyl(0.09, 0.09, 0.03, 0, 0, 0, 14), -0.09, deckY - 0.5, s * 1.25, 0, 0, H));
   }
   // the coupler at the back
   P.add("under", box(0.9, 0.25, 0.3, L + 0.2, deckY - 0.6, 0));
@@ -138,7 +166,13 @@ function buildHopper(P, x0) {
   // ends: the end sheet, the ladder, the coupler
   for (const e of [0, L]) {
     P.add("under", box(0.9, 0.25, 0.3, x0 + e + (e ? 0.3 : -0.3), y0 + 0.85, 0));
-    for (let y = 0.4; y < 3.4; y += 0.38) P.add("rail", rod(V(x0 + e + (e ? 0.06 : -0.06), by + y, -1.2), V(x0 + e + (e ? 0.06 : -0.06), by + y, -0.7), 0.012, 5));
+    const q = x0 + e + (e ? 0.07 : -0.07);
+    for (let y = 0.4; y < 3.4; y += 0.38) P.add("rail", rod(V(q, by + y, -1.2), V(q, by + y, -0.7), 0.012, 5));
+    for (const z of [-1.2, -0.7]) P.add("rail", rod(V(q, by + 0.2, z), V(q, by + 3.75, z), 0.014, 5));
+    // and rungs up its side, by the corner; the hand brake's wheel at one end
+    for (const s of [-1, 1]) for (let y = -0.1; y < 3.3; y += 0.4) P.add("rail", rod(V(x0 + (e ? e - 0.62 : 0.12), by + y, s * 1.62), V(x0 + (e ? e - 0.12 : 0.62), by + y, s * 1.62), 0.013, 5));
+    P.add("under", box(0.5, 0.05, 2.6, x0 + e + (e ? 0.2 : -0.2), by + 0.02, 0)); // the platform over the coupler
+    if (e) P.add("rail", at(new THREE.TorusGeometry(0.27, 0.018, 6, 18), q + 0.1, by + 1.9, 0.5, H)), P.add("rail", at(box(0.52, 0.02, 0.02, 0, 0, 0), q + 0.1, by + 1.9, 0.5, H), box(0.02, 0.52, 0.02, q + 0.1, by + 1.9, 0.5));
   }
   P.add("under", box(L - 1, 0.3, 0.5, x0 + L / 2, y0 + 1.05, 0)); // the centre sill
   truck(P, x0 + 1.9, 0.46, [-0.89, 0.89], g);
@@ -150,6 +184,9 @@ export function buildTrain({ scene, env, uniforms }) {
   const P = new Parts();
   buildLoco(P);
   for (let k = 0; k < TRAIN.cars; k++) buildHopper(P, TRAIN.loco + 0.9 + k * TRAIN.car);
+  // on the last coupler, the box that blinks red behind a freight
+  const tail = trainLength() + 0.55;
+  P.add("under", box(0.18, 0.42, 0.3, tail - 0.12, TRAIN.top + 1.2, 0)); P.add("tail", at(cyl(0.075, 0.075, 0.03, 0, 0, 0, 14), tail - 0.02, TRAIN.top + 1.3, 0, 0, 0, H));
   // Its paint rides with it: the finish is worked out in the train's own
   // metres (in the world's, the rust stood still and the cars slid past
   // under it). `more`: a part's own wear, over the finish.
@@ -175,7 +212,7 @@ export function buildTrain({ scene, env, uniforms }) {
   // edge and the seams of the bays, the road's dirt thrown up its lower half,
   // and a patch where the numbers were painted over
   const WORN = /* glsl */ `{
-  float x = vWp2.x - ${(TRAIN.loco + 0.9).toFixed(2)}, car = floor(x / ${TRAIN.car.toFixed(2)}), at = x - car * ${TRAIN.car.toFixed(2)}, y = vWp2.y - ${(TRAIN.top + 1.25).toFixed(3)};
+  float x = vWp2.x - ${(TRAIN.loco + 0.9).toFixed(2)}, car = floor(x / ${TRAIN.car.toFixed(2)} + 0.002), at = x - car * ${TRAIN.car.toFixed(2)}, y = vWp2.y - ${(TRAIN.top + 1.25).toFixed(3)};
   float side = 1.0 - step(0.85, vNw.y), flat_ = step(0.8, abs(vNw.z)), pick = fract(sin(car * 12.9898 + 4.1) * 43758.5453);
   vec3 coat = pick < 0.34 ? vec3(0.2, 0.185, 0.16) : pick < 0.56 ? vec3(0.1, 0.036, 0.024) : pick < 0.8 ? vec3(0.06, 0.08, 0.083) : vec3(0.19, 0.145, 0.072);
   float bay = at / 1.35 - 0.667, seam = abs(fract(bay + 0.5) - 0.5) * 1.35 + 9.0 * (1.0 - flat_);
@@ -196,8 +233,9 @@ export function buildTrain({ scene, env, uniforms }) {
   fv_r = mix(fv_r, 0.62 + 0.3 * max(rust, dirt), side);
 }`;
   const holder = new THREE.Scene();
+  holder.userData.glow = scene.userData.glow; // (its lamps are among the place's: materials.js addGlow)
   const meshes = emit(holder, P, {
-    loco: paint(0x2b2e31, 0.55, 0.3, 1.2), // faded black-grey, grimy
+    loco: paint(0x39403f, 0.5, 0.2, 0.9), // faded black-grey, grimy
     stripe: paint(0xb08a1c, 0.6, 0.2, 1.0),
     roof: paint(0x3a3c3d, 0.6, 0.3, 1.4),
     car: paint(0x8f8a80, 0.6, 0.1, 1.2, KIND.paint, WORN), // weathered hoppers
@@ -205,9 +243,9 @@ export function buildTrain({ scene, env, uniforms }) {
     wheel: paint(0x2b211b, 0.85, 0.15, 1),
     rail: paint(0xb6a560, 0.5, 0.3, 1.0),
     glass: paint(0x0c0e10, 0.12, 0.1, 0, KIND.glass),
-    number: lampMaterial(uniforms, new THREE.Color(1.0, 0.9, 0.7), 40),
     head: lampMaterial(uniforms, new THREE.Color(1.0, 0.86, 0.66), 60000),
-    ditch: lampMaterial(uniforms, new THREE.Color(1.0, 0.86, 0.66), 30000),
+    cab: lampMaterial(uniforms, new THREE.Color(1.0, 0.56, 0.24), 0.3),
+    tail: lampMaterial(uniforms, new THREE.Color(1.0, 0.025, 0.012), 260),
   });
   const group = new THREE.Group();
   group.userData.moves = true;
@@ -225,6 +263,7 @@ export function buildTrain({ scene, env, uniforms }) {
       const x = noseAt(time);
       group.position.x = x;
       group.visible = x < 260 && x + trainLength() > -260;
+      meshes.tail.visible = (((time % 1.3) + 1.3) % 1.3) < 0.22;
     },
     /** Metres from x = px along the track to the nearest part of the train at `time`. */
     gap(time, px) {

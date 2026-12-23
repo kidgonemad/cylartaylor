@@ -88,3 +88,17 @@ ${c.slice(end)}`);
   m.customProgramCacheKey = () => "fv-leaf-" + key;
   return m;
 }
+
+/** A cut-out picture keeps its leaves far off without its small sizes being
+ *  made by hand: where the picture is drawn smaller than it is, the cut-off
+ *  comes down with it. size: the picture's width. */
+export function cutout(m, size, k = 0.28) {
+  const before = m.onBeforeCompile, key = m.customProgramCacheKey();
+  m.onBeforeCompile = (sh, r) => {
+    before?.(sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+{ vec2 fvD = max(abs(dFdx(vMapUv)), abs(dFdy(vMapUv))) * ${size.toFixed(1)}; diffuseColor.a *= 1.0 + ${k.toFixed(2)} * max(0.0, log2(max(max(fvD.x, fvD.y), 1e-4))); }`);
+  };
+  m.customProgramCacheKey = () => key + "-cut" + size;
+  return m;
+}
