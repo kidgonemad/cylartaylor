@@ -229,10 +229,24 @@ export function wheel(R, width, { rimR = R * 0.56, nuts = 10, dish = width * 0.2
   return { rubber: [tyre], rim, dark };
 }
 
+let pieceN = 0;
+function piece(g) {
+  g.computeBoundingBox();
+  const b = g.boundingBox, l = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z], m = Math.max(...l), n = g.attributes.position.count, a = new Uint8Array(n * 4);
+  const h = (k) => { const s = Math.sin(pieceN * 12.9898 + k * 78.233) * 43758.5453; return Math.floor((s - Math.floor(s)) * 256); }, v = [l.indexOf(m), h(1), h(2), h(3)];
+  for (let i = 0; i < n; i++) a.set(v, i * 4);
+  pieceN++;
+  g.setAttribute("aPiece", new THREE.BufferAttribute(a, 4, true));
+}
+
 /** Named buckets of geometry, one per material. */
 export class Parts {
-  constructor() {
+  /** pieces: which buckets' things keep, on their corners, the way each lies
+   *  (its longest side) and a number of its own (aPiece): a photograph laid on
+   *  them follows each one's grain, and no two are cut from the same place. */
+  constructor({ pieces = null } = {}) {
     this.buckets = new Map();
+    this.pieces = pieces;
   }
   /** Add geometries (or arrays of them) to a bucket. */
   add(name, ...items) {
@@ -275,7 +289,8 @@ export class Parts {
           if (!g.attributes.color) paints(g, "#ffffff");
           for (const [k, n] of [["aFar", 4], ["aLayer", 1]]) if (!g.attributes[k]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * n), n));
         }
-        for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal" && !(decals && (k === "color" || k === "aFar" || k === "aLayer"))) g.deleteAttribute(k);
+        for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal" && k !== "aSaw" && !(decals && (k === "color" || k === "aFar" || k === "aLayer"))) g.deleteAttribute(k);
+        if (this.pieces?.test(name)) piece(g);
         if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i));
       }
       out.set(name, mergeGeometries(list, true));

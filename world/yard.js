@@ -22,7 +22,8 @@ const YARD = [
   ["wooden_lantern_01", 0.85, 3.95, 0.88, -1.72, 0.9],
 ];
 /** The candle in the lantern on the barrel. */
-export const LANTERN_FLAME = { x: 3.95, y: 1.035, z: -1.72, r: 0.017, h: 0.075, gain: 0.9 };
+export const LANTERN_FLAME = [3.945, 1.056, -1.724, 0.042, 9]; // (fire.js buildCandles)
+const GLOW_AT = V3(LANTERN_FLAME[0], LANTERN_FLAME[1] + 0.03, LANTERN_FLAME[2]);
 export const carSolid = () => solidLocal(TRUCK.x, TRUCK.z, TRUCK.ry, -2.5, 2.5, -1.02, 1.02);
 export const porchSolids = () => [solidLocal(-2.35, -1.5, 0.35, -0.36, 0.36, -0.4, 0.4), solidLocal(3.95, -1.72, 0, -0.33, 0.33, -0.33, 0.33)];
 export async function placeScans(scene) {
@@ -35,12 +36,10 @@ export async function placeScans(scene) {
     hold.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material.envMapIntensity = 0.025; o.userData.passable = true; if (o.material.map) o.material.map.anisotropy = 4; } });
     if (f === "stone_fire_pit") hold.traverse((o) => o.isMesh && soot(o.material, x, z));
     if (f === "wooden_lantern_01") {
-      // the candle, and its light on the frame, the glass and the wood round it
-      const wax = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.032, 0.115, 16).translate(0, 0.108, 0), new THREE.MeshStandardMaterial({ color: 0xcdbb94, roughness: 0.6, emissive: 0xff8a3a, emissiveIntensity: 1.1 }));
-      wax.name = "wax"; wax.material.envMapIntensity = 0.025; wax.userData.passable = true; hold.add(wax);
-      hold.traverse((o) => { if (!o.isMesh || o === wax) return; if (o.material.name.includes("glass")) o.visible = false; else glow(o.material, new THREE.Vector3(x, 1.06, z)); }); // (its panes were scanned black)
+      // the candle's light on itself, on the frame and on the wood round it
+      hold.traverse((o) => { if (!o.isMesh) return; if (o.material.name.includes("glass")) o.visible = false; else glow(o.material, GLOW_AT); }); // (its panes were scanned black)
     }
-    if (f === "wine_barrel_01") hold.traverse((o) => { if (o.isMesh) glow(o.material, new THREE.Vector3(LANTERN_FLAME.x, 1.06, LANTERN_FLAME.z)); });
+    if (f === "wine_barrel_01") hold.traverse((o) => { if (o.isMesh) glow(o.material, GLOW_AT); });
     hold.updateMatrixWorld(true);
     scene.add(hold);
   }));
@@ -54,7 +53,7 @@ function glow(m, at) {
     s.uniforms.uWTime = WIND.uWTime;
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vGlow;").replace("#include <project_vertex>", "#include <project_vertex>\nvGlow = (modelMatrix * vec4(transformed, 1.0)).xyz;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vGlow; uniform float uWTime;").replace("#include <opaque_fragment>", `{ vec3 to = vec3(${at.toArray().map((v) => v.toFixed(3))}) - vGlow, gn = normalize(cross(dFdx(vGlow), dFdy(vGlow))); if (dot(gn, cameraPosition - vGlow) < 0.0) gn = -gn;
-  float d2 = dot(to, to) + 0.004; outgoingLight += diffuseColor.rgb * vec3(1.0, 0.52, 0.2) * (0.011 * (0.25 + 0.75 * max(dot(gn, to) / sqrt(d2), 0.0)) / d2 * (0.9 + 0.1 * sin(uWTime * 9.0) * sin(uWTime * 5.3))); }
+  float d2 = dot(to, to) + 0.009; outgoingLight += diffuseColor.rgb * vec3(1.0, 0.52, 0.2) * (0.011 * (0.25 + 0.75 * max(dot(gn, to) / sqrt(d2), 0.0)) / d2 * (0.9 + 0.1 * sin(uWTime * 9.0) * sin(uWTime * 5.3))); }
 #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => "fv-glow";

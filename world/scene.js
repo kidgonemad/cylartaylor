@@ -11,6 +11,7 @@
 import * as THREE from "three";
 import { BODY } from "./config.js";
 import { candelaFor } from "./engine.js";
+import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { box, rbox, cyl, rod, beam, extrude, lathe, at, flat, vnoise, Parts, solid, solidLocal, roundSolid, runSolid } from "./kit.js";
 import { paintMaterial, lampMaterial, decalMaterial, sign, emit, KIND } from "./materials.js";
 import { band } from "./bands.js";
@@ -21,7 +22,7 @@ import { carSolid, porchSolids, placeScans, buildFence, plantNear, ROAD, LANTERN
 import { guitarParts } from "./guitar.js";
 import { leafy } from "./foliage.js";
 import { WIND, WIND_GLSL, setWind, washAt, swayAt, gustAt, POP } from "./wind.js";
-import { buildEmbers, buildSmoke, buildFireflies, buildMoths } from "./fire.js";
+import { buildEmbers, buildCandles, buildSmoke, buildFireflies, buildMoths } from "./fire.js";
 import { SHORE_Z, SHORE_GLSL, edgeAt, buildLake } from "./lake.js";
 import { meadowMap, buildMeadow, buildPrints, MEADOW_GLSL } from "./grass.js";
 import { NIGHT, MOON_DIR, MIST_GLSL, setNight, buildRange } from "./night.js";
@@ -202,6 +203,14 @@ vec4 fv_base(vec2 p, float grain, float fine) {
   // stretches of the meadow are the same colour
   float n5 = FV_F(p * 0.045 + 7.0).a, n6 = FV_F(p * 0.11 + 19.0).r;
   grass *= mix(vec3(1.08, 1.04, 0.94), vec3(0.88, 0.97, 0.9), smoothstep(0.3, 0.7, n5)) * mix(0.8, 1.12, n6);
+  // near by: stems and thatch finer than the photographs hold; and cured turf
+  // is the colour of straw and earth, not of moss
+  float nearby = 1.0 - smoothstep(0.004, 0.018, fwidth(p.x) + fwidth(p.y));
+  if (nearby > 0.0) {
+    float th = texture(tGd, vec3(FV_TURN * p / 1.25, 1.0)).g / max(textureLod(tGd, vec3(0.5, 0.5, 1.0), 9.0).g, 0.02), tk = texture(tGd, vec3(p.yx / 0.83 + 0.2, 4.0)).g / max(textureLod(tGd, vec3(0.5, 0.5, 4.0), 9.0).g, 0.02);
+    grass *= mix(1.0, clamp(pow(th * 0.6 + tk * 0.4, 1.4), 0.25, 2.4), 0.9 * nearby);
+  }
+  grass = mix(grass, vec3(dot(grass, vec3(0.38, 0.5, 0.12))) * vec3(1.16, 1.0, 0.74), 0.45);
   // under each spruce: fallen needles and dark earth, with no grass
   float duff = 0.0;
   for (int i = 0; i < ${PINES.length}; i++) {
@@ -238,6 +247,9 @@ vec4 fv_base(vec2 p, float grain, float fine) {
   float edge = fvEdge(p.x);
   float shore = smoothstep(edge - 1.9 - n1, edge - 0.9, p.y);
   vec3 shingle = fv_td(6.0, p, 1.5) * 0.5;
+  // (a stone lies in the turf or it does not: they come up through it, the
+  //  tallest first, until there is nothing but stones)
+  { float st = clamp(dot(shingle, vec3(0.3, 0.5, 0.2)) / max(dot(textureLod(tGd, vec3(0.5, 0.5, 6.0), 9.0).rgb, vec3(0.15, 0.25, 0.1)), 0.01), 0.2, 1.9) - 1.0; shore = smoothstep(0.36, 0.64, shore + st * 0.55 * smoothstep(0.0, 0.25, shore) * (1.0 - smoothstep(0.75, 1.0, shore))); }
  ${DAY ? `  shingle *= 1.0 - smoothstep(edge - 0.6, edge, p.y) * 0.5;
   float water = smoothstep(edge - 0.02, edge + 0.08, p.y);` : `  // this country's stones, brick red and sage and slate blue, which show
   // their colours only where they are wet
@@ -341,6 +353,22 @@ export const CLOSEUPS = [
 const LOG_R = 0.15; // the cabin's wall logs
 const COURSE = 0.285; // one course of logs to the next
 
+/** A boulder the ice left: broken along a few planes, its edges worn round,
+ *  its faces dented. */
+function boulder(w, h, d, seed) {
+  const g = mergeVertices(new THREE.IcosahedronGeometry(0.5, 14).deleteAttribute("uv").deleteAttribute("normal"), 1e-4), p = g.attributes.position, v = new THREE.Vector3(), rnd = (k) => { const s = Math.sin(seed * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); }, cuts = [];
+  for (let k = 0; k < 15; k++) { const y = 1 - (2 * (k + 0.5)) / 15, a = k * 2.39996 + rnd(k) * 1.1, r = Math.sqrt(1 - y * y); cuts.push([new THREE.Vector3(Math.cos(a) * r, y + (rnd(k + 20) - 0.5) * 0.4, Math.sin(a) * r).normalize(), 0.36 + 0.11 * rnd(k + 40)]); }
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).normalize();
+    // how far out along v before the first plane; near an edge the two are blended, which rounds it
+    let s = 0; for (const [n, o] of cuts) { const c = v.dot(n); if (c > 0.05) s += (c / o) ** 22; }
+    const r = s ** (-1 / 22), e = seed * 7.3, dent = 0.035 * (vnoise(v.x * 4 + e, v.z * 4 + v.y * 2.7, 3) - 0.5) + 0.014 * (vnoise(v.x * 13 + e, v.y * 13 + v.z * 9, 5) - 0.5);
+    v.multiplyScalar(r + dent); p.setXYZ(i, v.x * w, v.y * h, v.z * d);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 /** A field stone: a sphere pushed about by smooth noise, flattened, its
  *  facets broken, so no two are alike (w, h, d its size). */
 function fieldStone(w, h, d, seed) {
@@ -398,24 +426,37 @@ function barkLog(len, r, seed, around = 56, along = 30) {
 /** A log's sawn end, r across, facing along x (sg: which way): rings round an
  *  off-centre heart, drying cracks run in from the edge, a rim of bark, all
  *  gone grey brown in the weather. */
-function sawnEnd(r, sg, seed, around = 16, rings = 6) {
-  const g = new THREE.RingGeometry(0.001, r, around, rings), q = g.attributes.position, n = q.count, col = new Float32Array(n * 3), far = new Float32Array(n * 4);
-  const cx = (vnoise(seed, 1.7, 3) - 0.5) * 0.3, cy = (vnoise(seed, 5.1, 4) - 0.5) * 0.3, age = 0.7 + 0.6 * vnoise(seed * 1.3, 2.2, 8);
-  for (let i = 0; i < n; i++) {
-    const x = q.getX(i) / r, y = q.getY(i) / r, d = Math.hypot(x, y), a = Math.atan2(y, x), e = Math.hypot(x - cx * (1 - d), y - cy * (1 - d));
-    let k = (0.72 + 0.34 * Math.sin(e * 21 + seed)) * (0.7 + 0.5 * vnoise(x * 3 + seed, y * 3, 6)) * (0.55 + 0.45 * Math.min(1, e * 2.5));
-    for (let c = 0; c < 3; c++) {
-      const w = Math.abs(Math.sin((a - c * 2.2 - seed * 3.1) / 2)); // (radial checks, wider at the rim)
-      if (w < 0.1 && d > 0.25 + 0.2 * c) k *= 0.3;
-    }
-    const c = d > 0.97 ? [0.03, 0.022, 0.017] : [0.165 * k * age, 0.122 * k * age, 0.082 * k * age + 0.004];
-    col.set(c, i * 3); far.set([...c, 0], i * 4);
-  }
-  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+function sawnEnd(r, sg, seed, around = 24) {
+  const g = new THREE.RingGeometry(0.001, r, around, 1), q = g.attributes.position, n = q.count, saw = new Float32Array(n * 3), far = new Float32Array(n * 4), sd = ((seed * 0.731) % 1 + 1) % 1;
+  for (let i = 0; i < n; i++) saw.set([q.getX(i) / r, q.getY(i) / r, sd], i * 3), far.set([0.13, 0.1, 0.07, 0], i * 4);
+  g.setAttribute("aSaw", new THREE.BufferAttribute(saw, 3));
+  g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
   g.setAttribute("aFar", new THREE.BufferAttribute(far, 4));
   g.setAttribute("aLayer", new THREE.BufferAttribute(new Float32Array(n), 1));
   return g.rotateY(sg * H);
 }
+/** The end of a sawn log, worked out at every point: its years' rings about a
+ *  heart that is never in the middle, the cracks it dried in, the saw's marks,
+ *  the bark's dark line round it. */
+const SAWN = `
+{
+  vec2 q = vSaw.xy; float s = vSaw.z * 61.0, d = length(q), an = atan(q.y, q.x);
+  vec2 hc = (vec2(fract(s * 0.37), fract(s * 0.71)) - 0.5) * 0.42;
+  float e = length(q - hc * (1.0 - d)) + 0.07 * (fv_noise(q * 2.3 + s) - 0.5) + 0.018 * (fv_noise(q * 8.0 + s) - 0.5);
+  float ph = e * 23.0 + 2.2 * fv_noise(vec2(e * 6.0 + s, 3.0)), w = fwidth(e * 23.0), f = fract(ph);
+  float ring = mix(smoothstep(0.0, 0.7, f) * (1.0 - smoothstep(0.88, 1.0, f)), 0.4, smoothstep(0.25, 0.7, w));
+  vec3 c = mix(vec3(0.2, 0.15, 0.1), vec3(0.09, 0.058, 0.034), ring * 0.8);
+  c = mix(c * vec3(0.86, 0.72, 0.6), c, smoothstep(0.25, 0.6, e + 0.12 * fv_noise(vec2(an * 3.0, s)))); // the heartwood, redder
+  c = mix(c, vec3(dot(c, vec3(0.35, 0.45, 0.2))) * vec3(1.04, 1.0, 0.93), 0.18 + 0.36 * fv_noise(q * 1.7 + s * 3.0)); // gone grey
+  c *= 0.86 + 0.2 * fv_noise(vec2(dot(q, vec2(cos(s), sin(s))) * 46.0, s)) + 0.12 * fv_noise(q * 40.0); // the saw's marks
+  for (int i = 0; i < 4; i++) {
+    float a0 = s * 1.7 + float(i) * 1.73 + 0.5 * fract(s * float(i + 3)), from = 0.12 + 0.5 * fract(s * 0.29 * float(i + 2)), da = abs(mod(an - a0 + 0.22 * (fv_noise(vec2(d * 7.0, s + float(i))) - 0.5) + 3.14159, 6.28318) - 3.14159) * d;
+    c *= 1.0 - 0.85 * (1.0 - smoothstep(0.35, 1.0, da / (0.004 + 0.026 * smoothstep(from, 1.0, d) + w * 0.03))) * smoothstep(from, from + 0.12, d);
+  }
+  c = mix(c, vec3(0.03, 0.022, 0.017), smoothstep(0.93, 0.965, d + 0.03 * (fv_noise(vec2(an * 9.0, s)) - 0.5)));
+  diffuseColor.rgb = c * (0.75 + 0.5 * fract(s * 0.913));
+}
+`;
 
 /** One wall of stacked logs along x (z fixed) or along z (x fixed), cut round
  *  its openings ([a0, a1, y0, y1] along the wall). */
@@ -508,6 +549,8 @@ function buildCabin(P) {
   P.add("roof", at(box(px1 - px0 + 0.5, 0.05, pl, 0, 0, 0), 0, (ptop + py0) / 2 + 0.05, (pz0 + pz1 + 0.25) / 2, 0, pp));
   for (let x = px0 - 0.2; x <= px1 + 0.25; x += 0.42) P.add("roof", at(box(0.028, 0.045, pl, 0, 0.045, 0), x, (ptop + py0) / 2 + 0.05, (pz0 + pz1 + 0.25) / 2, 0, pp));
   P.add("trim", box(px1 - px0 + 0.52, 0.12, 0.035, 0, py0, pz1 + 0.24));
+  // (boards under the steel, seen from the deck, on three purlins)
+  for (let x = px0 - 0.13; x < px1 + 0.2; x += 0.182) P.add("planks", at(box(0.176, 0.018, pl - 0.07, 0, 0, 0), x, (ptop + py0) / 2 + 0.012, (pz0 + pz1 + 0.25) / 2, 0, pp));
   const zp = pz1 - 0.12, stops = [];
   P.add(T("logs"), rod(V(px0 - 0.1, py0 - 0.1, zp), V(px1 + 0.1, py0 - 0.1, zp), 0.11, 12));
   for (const x of [px0 + 0.15, -1.25, 1.25, px1 - 0.15]) {
@@ -612,7 +655,7 @@ function buildLog(P, L) {
     for (const s of [-1, 1]) {
       // the sawn ends: pale wood in rings, a dark rim of bark
       // (an old seat log: its ends weathered grey, checked in radial cracks)
-      p.add("sawn", at(sawnEnd(rr * 0.97, s, L.x + s * 3.3, 40, 14), (s * L.w) / 2 + s * 0.004, rr, 0));
+      p.add("sawn", at(sawnEnd(rr * 0.97, s, L.x + s * 3.3, 40), (s * L.w) / 2 + s * 0.004, rr, 0));
     }
     p.add(T("bark"), rod(V(0.4, rr + 0.12, 0.05), V(0.5, rr + 0.3, 0.12), 0.03, 6)); // a sawn-off branch
   });
@@ -672,7 +715,7 @@ function buildShore(P, rand) {
   const out = [solid(0, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2)];
   for (const [x, z, s] of [[-3.2, 24.6, 0.7], [7.8, 25.0, 0.9], [-9.5, 25.4, 1.1], [13, 24.8, 0.6]]) {
     const ry = rand() * 3;
-    P.add(T("stone"), flat(rbox(s * 1.5, s * 0.8, s, s * 0.25, x, s * 0.3, z, ry)));
+    P.add(T("stone"), at(boulder(s * 1.6, s * 1.05, s * 1.15, x * 3.1 + z), x, s * 0.13, z, ry));
     out.push(solid(x, z, s * 0.8, s * 0.55, ry));
   }
   return out;
@@ -957,7 +1000,7 @@ function buildSeat(P) {
       const len = LOG.w - 0.08 - ((i * 0.37) % 1) * 0.16, dx = (((i * 0.61) % 1) - 0.5) * 0.1;
       p.add("logbark", at(barkLog(len, r, i * 5.3 + 2, 40, 16), dx, y, z));
       for (const s of [-1, 1]) {
-        p.add("sawn", at(sawnEnd(r * 1.02, s, i * 5.3 + s, 32, 12), dx + (s * len) / 2 + s * 0.006, y, z));
+        p.add("sawn", at(sawnEnd(r * 1.02, s, i * 5.3 + s, 32), dx + (s * len) / 2 + s * 0.006, y, z));
       }
     });
   });
@@ -1322,7 +1365,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     const c = Math.cos(loose.a), s = Math.sin(loose.a), x = -SHUTTER.x, z = SHUTTER.z;
     for (const m of loose.parts) { m.rotation.y = loose.a; m.position.set(x - (x * c + z * s), 0, z - (-x * s + z * c)); }
   };
-  const P = new Parts();
+  const P = new Parts({ pieces: /^(logs|split|chink|trim|planks|handle|stone)$/ });
   const train = buildTrain({ scene, env, uniforms });
   const house = await buildHouse({ scene, uniforms });
   const solids = [
@@ -1359,6 +1402,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     }
     buildFireflies({ scene, uniforms, at });
     buildMoths({ scene, uniforms, at: [0, 2.2, -1.9] });
+    buildCandles({ scene, uniforms, at: [LANTERN_FLAME] });
   }
   if (TREECARDS) {
     await plantNear(scene, P, PINES, { light: PHONE });
@@ -1442,8 +1486,15 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     sign: paint(0xd8d4c8, 0.6, 0, 0.3),
     decal: decalMaterial(env, uniforms),
     sawn: (() => {
-      const m = paint(0xffffff, 0.95, 0, 0, KIND.wood);
+      const m = paint(0xffffff, 0.95, 0, 0, KIND.wood), ob = m.onBeforeCompile;
       m.vertexColors = true;
+      m.onBeforeCompile = (sh, r) => {
+        ob(sh, r);
+        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 aSaw; varying vec3 vSaw;").replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvSaw = aSaw;");
+        const at0 = "fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));";
+        sh.fragmentShader = sh.fragmentShader.replace("uniform float uWet;", "varying vec3 vSaw; uniform float uWet;").replace(at0, SAWN + at0);
+      };
+      m.customProgramCacheKey = () => "fv-paint-sawn";
       return m;
     })(),
     logbark: (() => {
@@ -1490,25 +1541,26 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
         t.anisotropy = 8;
         return t;
       })());
-    // axis: which way the grain runs in the world (0 x, 1 y, 2 z; -1: the
-    // horizontal one along the part, as on a log lying either way)
+    // axis: which way the grain runs in the world (0 x, 1 y, 2 z; -1: along
+    // each piece, whichever way that lies)
     return (m, f, { size = 1, k = 1, axis = -1 } = {}) => {
       const u = { tPhoto: { value: tex(f) }, uPhoto: { value: new THREE.Vector3(1 / size, k, axis) } };
       const ob = m.onBeforeCompile;
       m.onBeforeCompile = (sh, r) => {
         ob(sh, r);
         Object.assign(sh.uniforms, u);
+        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aPiece; varying vec4 vPiece;").replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvPiece = aPiece;");
         sh.fragmentShader = sh.fragmentShader
           .replace(
             "uniform float uWet;",
-            `uniform sampler2D tPhoto; uniform vec3 uPhoto;
+            `uniform sampler2D tPhoto; uniform vec3 uPhoto; varying vec4 vPiece; // (which way the piece lies, and its own cut of the photo: kit.js)
 // the grain's run, in v: g the world axis it follows
 vec2 fv_puv(vec2 a, vec2 b, int ia, int ib, int g) { return g == ia ? vec2(b.x, a.x) : vec2(a.x, b.x); }
 vec3 fv_photo(vec3 p, vec3 n) {
   vec3 w = pow(abs(n), vec3(4.0)); w /= dot(w, vec3(1.0));
   int g = int(uPhoto.z);
-  if (g < 0) g = abs(n.x) < abs(n.z) ? 0 : 2;
-  p *= uPhoto.x;
+  if (g < 0) g = int(vPiece.x * 255.0 + 0.5);
+  p = p * uPhoto.x + vPiece.yzw * 5.0;
   // (each side's two axes, the grain's along v where it lies in that side)
   vec2 ux = g == 2 ? vec2(p.y, p.z) : vec2(p.z, p.y);
   vec2 uy = g == 0 ? vec2(p.z, p.x) : vec2(p.x, p.z);
@@ -1626,7 +1678,7 @@ uniform float uWet;`,
     // so he is not kept waiting for grass
     more: () => (new URLSearchParams(location.search).has("noscan") ? null : Promise.all([scatterScans(scene), placeScans(scene)])),
     // the fire: flames over the bed, sparks going up on its draught
-    fires: [{ x: FIRE_AT.x, y: 0.06, z: FIRE_AT.z, r: 0.3, h: 0.62 }, HEARTH_FIRE, LANTERN_FLAME],
+    fires: [{ x: FIRE_AT.x, y: 0.06, z: FIRE_AT.z, r: 0.3, h: 0.62 }, HEARTH_FIRE],
     embers: [{ at: [FIRE_AT.x, 0.45, FIRE_AT.z], size: [0.18, 0.12, 0.18], count: 26, rise: 1.2, life: 2.2, hot: 1 }, { at: [FIRE_AT.x, 0.3, FIRE_AT.z], size: [0.16, 0.08, 0.16], count: PHONE ? 26 : 60, rise: 2.3, life: 2.6, hot: 1.3, burst: true }],
     // the boot's ground: boards in the house and on the porch, ballast, shingle, earth, litter
     groundAt: ({ x, z }) => (z < -0.4 && z > -9.4 && Math.abs(x) < 4.4 ? "boards" : Math.abs(z - RAIL.z) < 1.6 && !(x > CROSSING.x0 && x < CROSSING.x1) ? "stones" : z > SHORE_Z - 2 ? "stones" : uniforms.uWet.value > 0.35 && (wornAt(x, z) || z < 0.6) ? "mud" : wornAt(x, z) ? "earth" : z > 0.2 && z < SHORE_Z - 2 && Math.abs(x) < 13 ? "grass" : "litter"),

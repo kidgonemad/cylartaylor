@@ -143,12 +143,33 @@ void fv_after(vec3 ro, vec3 rd, float tMax, float jitter, inout vec3 sum, inout 
 export async function buildRange(scene) {
   const b = await (await fetch(new URL("./textures/range.bin", import.meta.url).href)).arrayBuffer(), [n, m] = new Uint32Array(b, 0, 2);
   const at = 8 + n * 6, g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), col = new Float32Array(n * 3), p = new Int16Array(b, 8, n * 3), c = new Uint8Array(b, at + m * 2, n * 3);
-  for (let i = 0; i < n * 3; i++) { pos[i] = p[i] / 20; col[i] = (c[i] / 255) ** 2 * 0.06 * 1.7; }
+  for (let i = 0; i < n * 3; i++) { pos[i] = p[i] / 20; col[i] = (c[i] / 255) ** 2 * 0.16 * 1.7; }
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   g.setAttribute("color", new THREE.BufferAttribute(col, 3));
   g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, at, m), 1));
-  const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false }));
+  const stuff = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false });
+  // (finer than the survey: gullies and bare rock through the snow, the
+  // stands and clearings of the forest below it; fixed to the land)
+  stuff.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vLand;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLand = position;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
+varying vec3 vLand;
+float lh(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float ln(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(lh(i), lh(i + vec2(1, 0)), f.x), mix(lh(i + vec2(0, 1)), lh(i + 1.), f.x), f.y); }
+float lr(vec2 p) { return 1. - abs(2. * ln(p) - 1.); }`).replace("#include <color_fragment>", `#include <color_fragment>
+{
+  float r = length(vLand.xz); vec2 q = vec2(atan(vLand.x, vLand.z), vLand.y / r) * 57.3; // degrees
+  float px = fwidth(q.x) + fwidth(q.y), snow = smoothstep(.018, .07, diffuseColor.b), k = 1. + step(600., r);
+  vec2 w = q + (vec2(ln(q * 1.1), ln(q * 1.1 + 9.)) - .5) * .9;
+  float gully = lr(vec2(w.x * 1.5 + w.y * .55, w.y * .5)) * .55 + lr(vec2(w.x * 3.4 - w.y * 1.1, w.y * 1.2 + 4.)) * .3 + ln(w * vec2(7., 4.)) * .25 * smoothstep(.5, .15, px);
+  float stand = ln(w * vec2(1.6, 3.) * k) * .6 + ln(w * vec2(5., 8.)) * .4;
+  diffuseColor.rgb *= mix(.62 + .76 * stand, mix(.2, 1.25, smoothstep(.42, .74, gully)), snow);
+}`);
+  };
+  const mesh = new THREE.Mesh(g, stuff);
   mesh.name = "range";
+  // (a brighter moon finds the snow on them)
+  mesh.onBeforeRender = () => mesh.material.color.setScalar(NIGHT.moon ** 1.8 * (1 - 0.8 * NIGHT.uSkyM.value.x));
   mesh.userData.passable = true;
   scene.add(mesh);
   const lamp = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.65), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.25, 0.4), side: THREE.DoubleSide, fog: false }));

@@ -4,7 +4,7 @@
 // the furniture and the dimness of corners, so drawing it costs next to
 // nothing. The hearth's share is kept apart, so it can flicker.
 import * as THREE from "three";
-import { buildEmbers } from "./fire.js";
+import { buildEmbers, buildCandles } from "./fire.js";
 import { WIND, WIND_GLSL } from "./wind.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -40,6 +40,9 @@ const LAMPS = [
 ];
 const HEARTH = { p: [0, 0.72, -8.35], k: 0.85, r: 0.2 };
 export const HEARTH_FIRE = { x: 0, y: 0.35, z: -8.84, r: 0.26, h: 0.56, gain: DAY ? 1 : 3.4 };
+
+/** The candles on the mantel: where each stands and how tall. */
+const CANDLES = [[-0.75, 0.2], [-0.62, 0.13], [0.66, 0.17]].map(([x, h]) => ({ x, z: -8.43, h, y: 1.565 + h }));
 
 /** How far the record has turned (record.js turns it while a song plays). */
 export const SPIN = { value: 0 };
@@ -155,7 +158,8 @@ function windowIn(wall, a0, a1, y0, y1) {
   const b = (du, dy, dd, u, y, d, color, o = {}) => put(alongX ? bx(du, dy, dd, u, y, face + s * d, 0, 0.2) : bx(dd, dy, du, face + s * d, y, u, 0, 0.2), color, o);
   const wood = { ph: PH.wood, axis: 1, gloss: 0.15 }, flatw = { ph: PH.wood, axis: alongX ? 0 : 2, gloss: 0.2 };
   for (const e of [a0, a1]) b(0.05, hh, 0.44, e, m, 0.19, TRIMC, wood);
-  for (const e of [y0, y1]) b(w + 0.05, 0.05, 0.44, c, e, 0.19, TRIMC, flatw);
+  // (thick enough to bury the chinking of the course they cut)
+  for (const e of [y0 + 0.008, y1 - 0.012]) b(w + 0.05, 0.07, 0.44, c, e, 0.19, TRIMC, flatw);
   for (const e of [a0 - 0.05, a1 + 0.05]) b(0.13, hh + 0.24, 0.03, e, m, 0.375, TRIMC, wood);
   b(w + 0.3, 0.14, 0.035, c, y1 + 0.07, 0.378, TRIMC, flatw);
   b(w + 0.34, 0.045, 0.2, c, y0 - 0.02, 0.43, TRIMC, flatw);
@@ -163,24 +167,31 @@ function windowIn(wall, a0, a1, y0, y1) {
   for (let i = 1; i < nu; i++) b(i * 2 === nu ? 0.06 : 0.028, hh, 0.035, a0 + (w * i) / nu, m, 0.15, 0x5a3820, wood);
   b(w, 0.028, 0.035, c, m + hh * 0.16, 0.15, 0x5a3820, flatw);
   for (const e of [a0 + 0.04, a1 - 0.04]) b(0.05, hh, 0.05, e, m, 0.15, 0x5a3820, wood);
-  for (const e of [y0 + 0.04, y1 - 0.04]) b(w, 0.05, 0.05, c, e, 0.15, 0x5a3820, flatw);
+  for (const e of [y0 + 0.055, y1 - 0.055]) b(w, 0.05, 0.05, c, e, 0.15, 0x5a3820, flatw);
   PANES.push({ alongX, u: c, y: m, w: w - 0.06, h: hh - 0.06, at: face + s * 0.15, s });
   // curtains: folds of cloth on a rod, drawn back
   if (wall === "right") return;
   const rod = (p, q) => put(rodI(p, q, 0.014, 8), 0x1a1614, { gloss: 0.4 });
   const at = (u, y, d) => (alongX ? V(u, y, face + s * d) : V(face + s * d, y, u));
-  rod(at(a0 - 0.32, y1 + 0.2, 0.5), at(a1 + 0.32, y1 + 0.2, 0.5));
+  // (each pleat its own width and depth, tight under the rod, open at the hem;
+  //  the cloth's own measure along the folds goes with it, so the checks turn
+  //  in with them, and how deep in a fold it lies, for the shade there)
+  rod(at(a0 - 0.34, y1 + 0.2, 0.55), at(a1 + 0.34, y1 + 0.2, 0.55));
   for (const sd of [-1, 1]) {
-    const cw = 0.36, g = new THREE.PlaneGeometry(cw, hh + 0.42, 28, 10), q = g.attributes.position;
+    const cw = 0.38, nx = 44, k0 = sd + a0, g = new THREE.PlaneGeometry(cw, hh + 0.42, nx, 9), q = g.attributes.position, U = g.attributes.uv, k = a0 * 3 + sd * 1.7;
+    let run = 0, lu = 0, ld = 0;
     for (let i = 0; i < q.count; i++) {
-      const u = q.getX(i), y = q.getY(i), p = at((sd < 0 ? a0 - 0.14 : a1 + 0.14) + u, m + y - 0.02, 0.5 + Math.sin((u / cw) * 31 + sd) * 0.028 * (1 + 0.3 * Math.sin(y * 3)));
-      q.setXYZ(i, p.x, p.y, p.z);
+      const u = q.getX(i), y = q.getY(i), f = 0.5 - y / (hh + 0.42), a = (u / cw) * 34 + 1.6 * Math.sin((u / cw) * 5 + k) + 0.5 * f * Math.sin(u * 23 + k), s = Math.sin(a);
+      const d = (s + 0.28 * Math.sin(2 * a + k)) * (0.024 + 0.02 * f) * (0.75 + 0.35 * Math.sin(u * 17 + k)), v = u * (0.9 + 0.12 * f);
+      run = i % (nx + 1) ? run + Math.hypot(v - lu, d - ld) : 0; lu = v; ld = d;
+      const p = at((sd < 0 ? a0 - 0.15 : a1 + 0.15) + v, m + y - 0.02 + 0.008 * s * f, 0.55 + d);
+      q.setXYZ(i, p.x, p.y, p.z); U.setXY(i, run, 0.5 + 0.5 * s);
     }
     g.computeVertexNormals();
     const back = g.clone(), idx = Array.from(back.index.array);
     for (let i = 0; i < idx.length; i += 3) [idx[i], idx[i + 1]] = [idx[i + 1], idx[i]];
     back.setIndex(idx); back.computeVertexNormals();
-    for (const k of [g, back]) put(k, 0x7c2f22, { ph: PH.plaid, jitter: 0 });
+    for (const k of [g, back]) put(k, 0x7c2f22, { ph: PH.plaid, axis: 2, uv: [k0 * 0.2, 0, 1, 1], jitter: 0 });
   }
 }
 
@@ -251,7 +262,7 @@ function hearth() {
   for (const s of [-1, 1]) put(cy(0.018, 0.018, 0.3, s * 0.3, 0.31, zf - 0.06, 8), 0x141210, { gloss: 0.4 });
   put(bx(0.8, 0.02, 0.4, 0, 0.325, -8.86), 0x1c1512, {}); // (the ash bed; the coals on it are fire.js)
   // on the mantel: a clock, candles, a jar, two books
-  for (const [x, h] of [[-0.75, 0.2], [-0.62, 0.13], [0.66, 0.17]]) { put(cy(0.03, 0.03, h, x, 1.565, zf + 0.12, 14), 0xd8c8a4, {}); put(new THREE.SphereGeometry(0.014, 8, 8).scale(1, 2, 1).translate(x, 1.6 + h, zf + 0.12), 0xffa040, { emit: 7 }); }
+  for (const { x, z, h } of CANDLES) { put(new THREE.LatheGeometry([[0, 0], [0.032, 0], [0.03, 0.01], [0.029, h * 0.5], [0.03, h - 0.004], [0.028, h], [0.022, h - 0.005], [0, h - 0.008]].map((p) => new THREE.Vector2(...p)), 18).translate(x, 1.565, z), 0xd8c8a4, { gloss: 0.12 }); put(cy(0.0016, 0.0012, 0.02, x, 1.557 + h, z, 5), 0x120c08, {}); }
   put(cy(0.05, 0.06, 0.16, 0.86, 1.565, zf + 0.1, 16), 0x4d6a70, { gloss: 0.7 });
   // firewood stacked by the hearth
   for (let k = 0; k < 11; k++) put(rodI(V(1.32 + (k % 4) * 0.12, 0.13 + Math.floor(k / 4) * 0.11, -9.0), V(1.32 + (k % 4) * 0.12 + (R() - 0.5) * 0.03, 0.13 + Math.floor(k / 4) * 0.11, -8.62), 0.053, 7), [0x7a5a3a, 0x9a7a52, 0x5a4230][k % 3], { ph: PH.wood, axis: 2 });
@@ -336,7 +347,7 @@ function furnish(art) {
 /** Photo-scanned furniture (public domain): its file, size, place, turn, and the
  *  boxes [x0, x1, y0, y1, z0, z1] it shades with, in its own frame. */
 const SCANS = [
-  { f: "sofa_03", s: 0.88, at: [3.42, 0.06, -6.75], ry: -H, box: [[-1.32, 1.32, 0.1, 0.46, -0.45, 0.45], [-1.32, 1.32, 0.46, 0.95, -0.45, -0.18]], stop: [-1.2, 1.2, -0.41, 0.41] },
+  { f: "sofa_03", lift: [0.78, 1.75], s: 0.88, at: [3.42, 0.06, -6.75], ry: -H, box: [[-1.32, 1.32, 0.1, 0.46, -0.45, 0.45], [-1.32, 1.32, 0.46, 0.95, -0.45, -0.18]], stop: [-1.2, 1.2, -0.41, 0.41] },
   { f: "WoodenTable_01", s: 0.74, at: [2.12, 0.075, -6.75], ry: H, box: [[-0.88, 0.88, 0.46, 0.54, -0.31, 0.31]], stop: [-0.67, 0.67, -0.25, 0.25] },
   { f: "Rockingchair_01", s: 1.05, at: [-1.55, 0.06, -6.95], ry: 2.45, box: [[-0.28, 0.28, 0.38, 0.45, -0.25, 0.28]], stop: [-0.36, 0.36, -0.4, 0.4] },
   { f: "modern_arm_chair_01", s: 0.95, at: [-3.28, 0.06, -7.2], ry: 1.95, box: [[-0.34, 0.34, 0.32, 0.46, -0.32, 0.36], [-0.32, 0.32, 0.46, 0.98, -0.42, -0.26]], stop: [-0.4, 0.4, -0.45, 0.45] },
@@ -365,7 +376,7 @@ async function furniture() {
       geo.setAttribute("position", new THREE.BufferAttribute(p, 3)); geo.setAttribute("normal", new THREE.BufferAttribute(q, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
       geo.setIndex(s.index);
       const m = o.material, tf = m.map; // (the packer keeps the maps' own offset and scale)
-      out.push({ name: d.f, geo, map: m.map, nor: m.normalMap, arm: m.roughnessMap, rep: tf ? [tf.repeat.x, tf.repeat.y, tf.offset.x, tf.offset.y] : [1, 1, 0, 0] });
+      out.push({ name: d.f, lift: d.lift, geo, map: m.map, nor: m.normalMap, arm: m.roughnessMap, rep: tf ? [tf.repeat.x, tf.repeat.y, tf.offset.x, tf.offset.y] : [1, 1, 0, 0] });
     });
     // what it shades, as boxes along the room's axes
     for (const [x0, x1, y0, y1, z0, z1] of d.box ?? []) {
@@ -471,7 +482,7 @@ vec3 fvBeam(vec3 p){
   // only the part of the line inside the room
   vec3 lo = (vec3(-4.2,0.,-9.2) - o)/v, hi = (vec3(4.2,6.,-2.05) - o)/v, a3 = min(lo,hi), b3 = max(lo,hi); float a = max(max(a3.x,a3.y),max(a3.z,0.)), b = min(min(b3.x,b3.y),min(b3.z,l)); if (b <= a) return vec3(0.);
   float j = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715)))), dt = (b-a)/uSteps, sum = 0.;
-  for (float i = 0.; i < uSteps; i++) { vec3 q = o + v*(a + (i + j)*dt); sum += fvSun(q, .05)*(.75 + .25*sin(q.x*3.1 + q.y*2.3 + sin(q.z*2.7))); }
+  for (float i = 0.; i < uSteps; i++) { vec3 q = o + v*(a + (i + j)*dt); sum += fvSun(q, .13)*(.75 + .25*sin(q.x*3.1 + q.y*2.3 + sin(q.z*2.7))); }
   float g = max(dot(v, SD), 0.); return SE*${SUN ? "vec3(1.,.93,.8)*" : ""}sum*dt*(.0007 + .0042*pow(g, 4.))*${HAZE.toFixed(1)}; }
 `;
 // ---- the room in what shines: the finished room is photographed once, all
@@ -498,6 +509,7 @@ const lampGLSL = [...LAMPS.map((L) => ({ ...L })), { ...HEARTH, c: [1, 0.5, 0.18
 const FRAG = `uniform sampler2D tWood, tBoards, tRock, tArt; uniform float uTime, uGain, uSpin, uSong[5]; uniform bool uMapped;
 ${MIRROR}
 varying vec3 vW, vN, vC; varying vec4 vM; varying vec2 vU; varying vec3 vB; varying float vS;
+const vec3 CN[3] = vec3[3](${CANDLES.map((c) => `vec3(${c.x.toFixed(3)}, ${(c.y + 0.022).toFixed(3)}, ${c.z.toFixed(3)})`)});
 const vec3 LP[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.p.map((v) => v.toFixed(3))})`)});
 const vec3 LC[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.c.map((v) => (v * L.k).toFixed(3))})`)});
 ${RELIEF}
@@ -516,8 +528,9 @@ void main(){
   else if (id == 3.0) { vec3 t = tri(tRock, q*1.3, w, 1); alb *= pow(t, vec3(gloss < .001 ? .7 : 1.35)); lum = t.g*t.g; }
   else if (id == 4.0) { vec3 s = sin(vW*620.0); float f = 1.0 - smoothstep(.002,.006,fwidth(vW.x)+fwidth(vW.y)+fwidth(vW.z)); alb *= 1.0 + .12*f*(s.x*s.y + s.y*s.z + s.x*s.z); }
   else if (id == 5.0) alb = texture2D(tArt, vU).rgb;
-  else if (id == 6.0) { vec3 rugK = texture2D(tRock, vW.xz*.55).rgb*1.9; vec2 c = ax == 1 ? vW.xz*2.6 + (texture2D(tRock, vW.xz*4.1).rg - .5)*.05 : vec2(vW.x+vW.z, vW.y)*5.0; vec2 k = abs(fract(c)-.5), t = smoothstep(.27,.29,k); vec2 l = smoothstep(.03,.045,k);
+  else if (id == 6.0) { vec3 rugK = texture2D(tRock, vW.xz*.55).rgb*1.9; vec2 c = ax == 1 ? vW.xz*2.6 + (texture2D(tRock, vW.xz*4.1).rg - .5)*.05 : vec2(vU.x, vW.y)*5.0; vec2 k = abs(fract(c)-.5), t = smoothstep(.27,.29,k); vec2 l = smoothstep(.03,.045,k);
     alb *= mix(1.0,.42,t.x*.6+t.y*.6); alb = mix(vec3(.62,.5,.3), alb, clamp(l.x*l.y+.35,0.,1.));
+    if (ax == 2) { lum = 1. + (1. - smoothstep(.0012, .0045, fwidth(vW.y)))*.3*sin((vU.x + vW.y)*900.); alb *= mix(.3, 1.12, smoothstep(0., .8, vU.y))*mix(.85, 1.1, rugK.g)*mix(1., lum, .5); }
     // (the rug is wool: ribs of its weave near by, worn thin and grey in places)
     if (ax == 1) { float close = 1. - smoothstep(.0012, .0045, fwidth(vW.x) + fwidth(vW.z)); lum = 1. + close*(.42*sin((vW.x + vW.z)*620.) + .22*sin((vW.x - vW.z)*1500.)); alb *= mix(1., lum, .45)*(.62 + .5*rugK.g + .25*rugK.r); alb = mix(alb, vec3(dot(alb, vec3(.35,.5,.15))), .16); } }
   else if (id == 7.0) { vec2 d = vW.xz - vec2(-3.15, -8.86); float r = length(d), a = atan(d.y, d.x) + (vU.y > .5 ? 0. : uSpin);
@@ -546,6 +559,8 @@ ${[[[0, -2.3], [0.15, -4.4]], [[0.15, -4.4], [-0.3, -7.9]], [[-0.3, -7.9], [-2.9
   vec2 rl = relief(n0, n);
   vec3 E = (warm*vB.x*rl.x + fire*vB.y*rl.y)*mix(.7, 1.0, vB.z);
   E += (fvLobe(tStill, vW, n) + fvLobe(tFire, vW, n)*fs*red)*${DAY ? "5.4" : "7.0"}*mix(.35, 1.0, vB.z); { float c = max(dot(n, SD), 0.); if (c > 0.) E += SE*c*fvSun(vW + n0*.02, .006 + (-2.05 - vW.z)*.003)*smoothstep(.25, .75, vS); }
+  // the candles on the mantel, on what is near them; and their own wax, which the flame shines down into
+  if (vW.z < -7.6 && vW.y > 1.4) for (int i = 0; i < 3; i++) { vec3 to = CN[i] - vW; float d2 = dot(to, to), own = step(dot(to.xz, to.xz), .0012)*step(0., to.y); E += vec3(1.,.55,.24)*(.9 + .1*sin(uTime*(8.3 + float(i)) + float(i)*2.))*mix(.011*max(dot(n, to)/sqrt(d2), 0.)/(d2 + .006), 1.9*exp(-max(to.y, 0.)*26.), own); }
   vec3 s = vec3(0.0); float pw = mix(12.0, 260.0, gloss), kg = gloss * clamp(lum, .5, 1.5);
   if (gloss > .01) { vec3 r = reflect(-v, n); float fr = .04 + .96*pow(1.0 - max(dot(n,v),0.0), 5.0);
     for (int i=0;i<${NL};i++){ vec3 d = LP[i]-vW; float l2 = dot(d,d); float sp = pow(max(dot(r, d/sqrt(l2)),0.0), pw)*(pw+2.0)/8.0; s += (i==${NL - 1}?fl:1.0)*LC[i]*sp*fr/(l2+.3); }
@@ -563,14 +578,14 @@ ${[[[0, -2.3], [0.15, -4.4]], [[0.15, -4.4], [-0.3, -7.9]], [[-0.3, -7.9], [-2.9
 // the scans: their own colour, relief and roughness, in the same baked light
 const SVERT = `attribute vec4 aBake; uniform vec4 uRep; varying vec3 vW, vN; varying vec2 vU; varying vec3 vB; varying float vS;
 void main(){ vS = aBake.w; vW = position; vN = normal; vU = uv*uRep.xy + uRep.zw; vB = vec3(aBake.x*aBake.x, aBake.y*aBake.y, aBake.z)*vec3(1.6,1.6,1.0); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
-const SFRAG = `uniform sampler2D tMap, tNor, tArm; uniform float uTime, uGain; ${MIRROR}
+const SFRAG = `uniform sampler2D tMap, tNor, tArm; uniform float uTime, uGain; uniform vec2 uLift; ${MIRROR}
 varying vec3 vW, vN; varying vec2 vU; varying vec3 vB; varying float vS;
 const vec3 LP[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.p.map((v) => v.toFixed(3))})`)});
 const vec3 LC[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.c.map((v) => (v * L.k).toFixed(3))})`)});
 ${RELIEF}
 ${LIGHT}
 void main(){
-  vec3 n0 = normalize(vN), v = normalize(cameraPosition - vW), alb = texture2D(tMap, vU).rgb; if (!gl_FrontFacing) n0 = -n0;
+  vec3 n0 = normalize(vN), v = normalize(cameraPosition - vW), alb = pow(texture2D(tMap, vU).rgb, vec3(uLift.x))*uLift.y; if (!gl_FrontFacing) n0 = -n0;
   vec3 px = dFdx(vW), py = dFdy(vW); vec2 ux = dFdx(vU), uy = dFdy(vU); vec3 a = cross(py, n0), b = cross(n0, px), T = a*ux.x + b*uy.x, B = a*ux.y + b*uy.y;
   float k = inversesqrt(max(max(dot(T,T), dot(B,B)), 1e-20)); vec3 t = texture2D(tNor, vU).xyz*2.0 - 1.0; vec3 n = normalize(T*k*t.x + B*k*t.y + n0*t.z);
   vec4 arm = texture2D(tArm, vU); float ro = clamp(arm.g, .12, 1.0), me = arm.b;
@@ -779,10 +794,11 @@ export async function buildHouse({ scene, uniforms }) {
   const add = (geo, m, name) => { const o = new THREE.Mesh(geo, m); o.name = name; o.userData.indoor = true; scene.add(o); return o; };
   band(add(g, mat(), "house inside"), { step: 0.9 });
   for (const s of scans) { bake(s.geo); for (const t of [s.map, s.nor, s.arm]) if (t) t.anisotropy = 4;
-    add(s.geo, new THREE.ShaderMaterial({ uniforms: { tMap: { value: s.map }, tNor: { value: s.nor }, tArm: { value: s.arm }, uRep: { value: new THREE.Vector4(...s.rep) }, uTime: uniforms.uTime, ...vol, uGain: { value: GAIN * FILL } }, vertexShader: SVERT, fragmentShader: SFRAG, side: THREE.DoubleSide }), "scan " + s.name); }
+    add(s.geo, new THREE.ShaderMaterial({ uniforms: { tMap: { value: s.map }, tNor: { value: s.nor }, tArm: { value: s.arm }, uRep: { value: new THREE.Vector4(...s.rep) }, uLift: { value: new THREE.Vector2(...(s.lift ?? [1, 1])) }, uTime: uniforms.uTime, ...vol, uGain: { value: GAIN * FILL } }, vertexShader: SVERT, fragmentShader: SFRAG, side: THREE.DoubleSide }), "scan " + s.name); }
   // (?dump: the room as the baker wants it, bake/bake.mjs)
   if (new URLSearchParams(location.search).has("dump")) window.__room = dumpRoom([{ geo: g }, ...scans]);
   { const e = buildEmbers({ scene, uniforms, at: { x: 0, y: 0.32, z: -8.86 }, k: 0.82, gain: 2.6 }); e.userData.indoor = true; }
+  buildCandles({ scene, uniforms, at: CANDLES.map(({ x, y, z }, i) => [x, y + 0.004, z, 0.036 + 0.004 * i, 46]) }).userData.indoor = true;
   // the glass
   const pg = mergeGeometries(PANES.map(({ alongX, u, y, w, h, at, s }) => { const q = new THREE.PlaneGeometry(w, h); if (alongX) { if (s < 0) q.rotateY(Math.PI); q.translate(u, y, at); } else { q.rotateY(s * H); q.translate(at, y, u); } return q; }));
   const glass = add(pg, new THREE.ShaderMaterial({ uniforms: { uTime: uniforms.uTime, tRoom: vol.tRoom, uRoom: vol.uRoom, uGain: { value: GAIN * FILL } }, vertexShader: "varying vec3 vW, vN; varying vec2 vQ; void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; vN = normal; vQ = vec2(abs(normal.z)>.5?w.x:w.z, w.y); gl_Position = projectionMatrix*viewMatrix*w; }", fragmentShader: GLASS, transparent: true, premultipliedAlpha: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), "house glass");
@@ -800,7 +816,7 @@ export async function buildHouse({ scene, uniforms }) {
   for (const s of [-1, 1]) solids.push(solid(s * (d + (4.7 - d) / 2), z1 - 0.17, (4.7 - d) / 2, half), solid(s * (x1 - 0.17), cz, half, (z1 - z0) / 2 + 0.28));
   solids.push(solid(0, z0 + 0.17, 4.7, half));
   // the room photographed all round, once it stands and is lit
-  const seen = scene.children.filter((o) => o.userData.indoor && o.isMesh && !/glass|ember/.test(o.name));
+  const seen = scene.children.filter((o) => o.userData.indoor && o.isMesh && !/glass|ember|candle/.test(o.name));
   const mirror = (renderer, size = 256) => {
     const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     const cam = new THREE.CubeCamera(0.05, 40, rt), room = new THREE.Scene(), was = [renderer.autoClear, renderer.toneMapping, renderer.getRenderTarget()];

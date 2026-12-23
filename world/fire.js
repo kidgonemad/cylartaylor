@@ -18,6 +18,47 @@ const add = (scene, geo, mat, name, order = 0) => {
   return m;
 };
 
+/** Candle flames: small, steady, each a tear drawn out off a black wick, blue
+ *  at its foot, with a little light in the air round it.
+ *  at: [x, y (the wick's foot), z, its height, how bright]. */
+export function buildCandles({ scene, uniforms, at }) {
+  const g = new THREE.BufferGeometry(), p = [], c = [], ix = [];
+  at.forEach(([x, y, z, h, b], i) => { for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) p.push(x, y, z), c.push(u, v, h, b); ix.push(...[0, 1, 2, 0, 2, 3].map((q) => q + i * 4)); });
+  g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("aC", new THREE.Float32BufferAttribute(c, 4)); g.setIndex(ix);
+  const mat = new THREE.ShaderMaterial({
+    uniforms: air(uniforms),
+    vertexShader: /* glsl */ `
+${VR_VERT}
+attribute vec4 aC; varying vec3 vC; varying float vS;
+void main() {
+  vec3 to = cameraPosition - position, s = normalize(vec3(to.z, 0.0, -to.x)); vec2 q = vec2(aC.x * 2.2, aC.y * 2.2 + 0.5);
+  vC = vec3(q, aC.w); vS = position.x * 31.0 + position.z * 17.0;
+  gl_Position = projectionMatrix * viewMatrix * vec4(position + (s * q.x + vec3(0.0, q.y, 0.0)) * aC.z, 1.0); ${VR_VERT_END}
+}`,
+    fragmentShader: /* glsl */ `
+${VR_FRAG}
+${NOISE}
+uniform float uTime; varying vec3 vC; varying float vS;
+void main() {
+  float b = fv_noise(vec2(uTime * 2.3 + vS, vS)), f = fv_noise(vec2(uTime * 9.0 + vS, 3.0 + vS)), hgt = 0.86 + 0.2 * b + 0.05 * f;
+  vec2 q = vC.xy; float y = q.y / hgt; q.x -= (0.16 * (fv_noise(vec2(uTime * 1.7 + vS, 9.0)) - 0.5) + 0.05 * (f - 0.5)) * y * y;
+  float yy = clamp(y, 0.0, 1.0), w = 0.36 * pow(yy + 0.03, 0.5) * pow(1.0 - yy, 0.72) + 1e-3, e = abs(q.x) / w, px = fwidth(q.x) / w;
+  float in_ = (1.0 - smoothstep(0.72 - px, 1.0 + px, e)) * smoothstep(-0.03, 0.03, y) * step(y, 1.0) / (1.0 + 0.7 * min(px, 6.0)); // (smaller than a pixel: no brighter for it)
+  // round the wick it is clear and dim; above, the soot glows; its foot burns blue
+  float core = smoothstep(0.08, 0.42, y) * (1.0 - 0.35 * smoothstep(0.7, 1.0, y));
+  vec3 c = mix(vec3(1.0, 0.42, 0.08), vec3(1.0, 0.76, 0.36), 1.0 - e * e * 0.8) * (0.1 + 0.95 * core) * in_;
+  c += vec3(0.05, 0.11, 0.4) * in_ * smoothstep(0.2, 0.9, e) * (1.0 - smoothstep(0.05, 0.34, y));
+  c *= 1.0 - 0.9 * (1.0 - smoothstep(0.03, 0.05 + px * 0.05, abs(q.x))) * (1.0 - smoothstep(0.17, 0.21, y)); // the wick
+  float d = length(q - vec2(0.0, 0.5)); c += vec3(1.0, 0.5, 0.18) * 0.02 * (0.9 + 0.2 * b) * pow(max(1.0 - d / 2.1, 0.0), 2.0) / (0.3 + d * d);
+  gl_FragColor = vec4(c * vC.z, 1.0);
+  ${VR_ADD}
+  #include <colorspace_fragment>
+}`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+  });
+  return add(scene, g, mat, "candles", 4);
+}
+
 /** The wood and the bed: burnt logs leaned together, checked into scales and
  *  lit in the cracks, over coals that breathe with the wind. */
 export function buildEmbers({ scene, uniforms, at: { x, y = 0, z }, k: S = 1, gain = 1 }) {
