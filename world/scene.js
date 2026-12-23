@@ -14,8 +14,9 @@ import { candelaFor } from "./engine.js";
 import { box, rbox, cyl, rod, beam, extrude, lathe, at, flat, vnoise, Parts, solid, solidLocal, roundSolid, runSolid } from "./kit.js";
 import { paintMaterial, lampMaterial, decalMaterial, sign, emit, KIND } from "./materials.js";
 import { buildTrain, headlightLamp, TRAIN } from "./train.js";
+import { DAY } from "./config.js";
 import { buildHouse, HOUSE, DOOR, WINDOWS, HEARTH_FIRE, courses, gable, stones } from "./house.js";
-import { buildTruck, buildFence, plantNear, ROAD } from "./yard.js";
+import { carSolid, porchSolids, placeScans, buildFence, plantNear, ROAD } from "./yard.js";
 import { guitarParts } from "./guitar.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
@@ -260,7 +261,7 @@ export const PLACE = {
     ...(new URLSearchParams(location.search).has("madesky") ? {} : { photo: { url: new URL("./textures/sky.jpg", import.meta.url).href, yaw: 0.6, gain: 2.2 } }),
   },
   ambient: { sky: [0.32, 0.4, 0.62], ground: [0.02, 0.02, 0.018], strength: 0.6 }, // moonlight: a few hundredths of a lux
-  flames: 35,
+  flames: DAY ? 1400 : 35,
   // the air: a clear, dry night's thin haze, low over the lake, and none of
   // the glowing ball the kit puts round every lamp head for damp air (a
   // halo three metres across round the fire, frame 4, rounds 1 to 4)
@@ -525,11 +526,7 @@ function buildFire(P, rand) {
     rand(), rand(), rand(), rand();
   }
   P.add("ash", cyl(r - 0.18, r - 0.22, 0.04, x, 0, z, 18));
-  // sooted field stones, no two alike, and the wood leaned together over the bed
-  for (let k = 0; k < n; k++) {
-    const a = (k / n) * 6.283 + 0.12 * Math.sin(k * 5.1), w = 0.3 + 0.06 * Math.sin(k * 3.7), h = 0.27 + 0.07 * Math.sin(k * 2.3);
-    P.add(T("wetstone"), at(fieldStone(0.26, h, w * 1.15, k * 2.9 + 1), x + Math.cos(a) * (r - 0.02), 0.05, z + Math.sin(a) * (r - 0.02), -a));
-  }
+  // (the ring of stones is a scan: yard.js) the wood leaned together over the bed
   for (let k = 0; k < 6; k++) {
     const a = k * 1.047 + 0.3, d = 0.3 + 0.05 * Math.sin(k * 4.1), e = 0.05;
     P.add(k % 2 ? "char" : T("charcoal"), rod(V(x + Math.cos(a) * d, 0.05, z + Math.sin(a) * d), V(x - Math.cos(a) * e, 0.33 + 0.04 * Math.sin(k), z - Math.sin(a) * e), 0.042, 9, 0.03));
@@ -1264,7 +1261,7 @@ function joinTones(P, mats, paint) {
 
 export async function buildPlace({ scene, uniforms, env, rand }) {
   const moon = new THREE.DirectionalLight(new THREE.Color(0.62, 0.74, 1.0), 0.8);
-  moon.position.set(-35, 36, 60); scene.add(moon, moon.target);
+  moon.position.set(-35, 36, 60); if (!DAY) scene.add(moon, moon.target); // (by day the sun is the engine's: sky.js)
   // its shadow is still: drawn once, when the page starts
   moon.castShadow = true; moon.shadow.autoUpdate = false; moon.shadow.needsUpdate = true;
   moon.shadow.mapSize.set(2048, 2048); moon.shadow.bias = -0.0008; moon.shadow.normalBias = 0.05;
@@ -1278,7 +1275,8 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   const house = await buildHouse({ scene, uniforms });
   const solids = [
     ...house.solids,
-    ...buildTruck(P),
+    carSolid(),
+    ...porchSolids(),
     ...buildFence(P),
     ...buildCabin(P),
     ...buildWoodpile(P, rand),
@@ -1296,7 +1294,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   buildFar(P, rand);
   buildSeat(P);
   if (TREECARDS) {
-    plantNear(scene, P, PINES, { light: PHONE });
+    await plantNear(scene, P, PINES, { light: PHONE });
     await plantTrees(scene);
   }
   if (!new URLSearchParams(location.search).has("nograss")) buildGrass(P, rand); // last, so the random draws above stay as they were drawn
@@ -1396,8 +1394,8 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     tuner: paint(0xc9c6c0, 0.25, 0.9, 0, KIND.metal),
     neck: paint(0x3a2417, 0.4, 0, 0, KIND.wood),
     water: paint(0x0a1216, 0.08, 0, 0, KIND.glass),
-    far: paint(0x0d0f13, 1.0),
-    farTrees: paint(0x040506, 1.0, 0, 0, KIND.cloth),
+    far: paint(DAY ? 0xc0a0a0 : 0x0d0f13, 1.0),
+    farTrees: paint(DAY ? 0x6a5a58 : 0x040506, 1.0, 0, 0, KIND.cloth),
     bulb: lampMaterial(uniforms, new THREE.Color(...BULB), 4000),
   }, paint));
   // Photographs on the made things (Poly Haven scans, CC0): the kit's parts
@@ -1475,11 +1473,16 @@ uniform float uWet;`,
     solids,
     // the scanned plants, stumps and stones: fetched once the house is up,
     // so he is not kept waiting for grass
-    more: () => (new URLSearchParams(location.search).has("noscan") ? null : scatterScans(scene)),
+    more: () => (new URLSearchParams(location.search).has("noscan") ? null : Promise.all([scatterScans(scene), placeScans(scene)])),
     // the fire: flames over the bed, sparks going up on its draught
     fires: [{ x: FIRE_AT.x, y: 0.06, z: FIRE_AT.z, r: 0.3, h: 0.62 }, HEARTH_FIRE],
     embers: [{ at: [FIRE_AT.x, 0.45, FIRE_AT.z], size: [0.18, 0.12, 0.18], count: 30, rise: 1.2, life: 2.2, hot: 1 }],
-    update({ time, camera }) {
+    // the boot's ground: boards in the house and on the porch, ballast, shingle, earth, litter
+    groundAt: ({ x, z }) => (z < -0.4 && z > -9.4 && Math.abs(x) < 4.4 ? "boards" : Math.abs(z - RAIL.z) < 1.6 && !(x > CROSSING.x0 && x < CROSSING.x1) ? "stones" : z > SHORE_Z - 2 ? "stones" : wornAt(x, z) ? "earth" : "litter"),
+    update({ time, camera, sound }) {
+      // the night outside, a little of it through the walls
+      const inside = camera.position.z < -2.2 && camera.position.z > -9.4 && Math.abs(camera.position.x) < 4.4;
+      if (sound?.started) sound.bed("night", inside ? 0.16 : 1);
       thinPlants(camera);
       train.update(time);
     },

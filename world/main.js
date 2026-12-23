@@ -15,6 +15,7 @@ import { bakeAirLight, MEDIA } from "./air.js";
 import { buildSky, bakeEnvironment, createLightning, buildSun, DAY_AIR, DAY_SNOW, SUN } from "./sky.js";
 import { buildRain, buildCinders, buildSplashes, buildStreams, buildSnow } from "./rain.js";
 import { createSound } from "./sound.js";
+import { createRecord } from "./record.js";
 import { createPost } from "./post.js";
 import { createPlayer, walkThroughs } from "./player.js";
 import { detectQuality, drawsInSoftware, drawsOnCpu, renderScale, pixelBudget, linksFasterTwice } from "./quality.js";
@@ -909,6 +910,7 @@ function render(t, dt, draws) {
     lensWet += ((under ? 0.12 : 1) * WEATHER.lensWater - lensWet) * (captureMode || shotParam !== null ? 1 : 1 - Math.exp(-dt / 5));
     world.post.final.uniforms.uWetLens.value = lensWet;
   }
+  record?.update(dt, camera);
   if (world.sound.started) {
     // how much of the wind reaches the visitor here (1: open ground)
     const openness = world.place.openness?.(camera.position) ?? 1;
@@ -1178,6 +1180,7 @@ function padEngaged() {
   kickCalm();
 }
 
+let record = null; // his songs (record.js)
 function setupUI() {
   if (captureMode || shotParam !== null) {
     ui.hidden = true;
@@ -1196,6 +1199,7 @@ function setupUI() {
       ${SILENT ? "" : `<button class="icon" id="sound" type="button" aria-pressed="false" aria-label="Sound on" title="Sound"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5.6 15.7c2.5-.2 5-.1 7.4 0c3.3-2.9 6.3-5.4 9.6-8c.4 8.6.3 17.1.1 25.6c-3.3-2.5-6.5-5.1-9.8-7.8c-2.5.1-5 .2-7.4 0c-.2-3.3-.1-6.5.1-9.8z"/><g class="waves"><path d="M27 15.2c1.8 3.1 1.9 6.4.1 9.8"/><path d="M31.2 11.4c3.6 5.6 3.6 11.4.2 17.3"/></g><g class="x"><path d="M27.3 15.6c2.9 2.9 5.4 5.8 8.2 8.9"/><path d="M35.4 15.3c-2.8 3.1-5.5 6.1-8.4 9.1"/></g></svg></button>`}
       <button class="icon" id="pause" type="button" aria-pressed="false" aria-label="Pause" title="Pause"><svg viewBox="0 0 40 40" aria-hidden="true"><g class="bars"><path d="M14.1 9.6c-.3 7-.1 14 .2 20.9"/><path d="M25.6 9.3c.3 7.1.1 14.2-.3 21.2"/></g><path class="play" d="M13.2 9.4c-.4 7.2.2 14.3-.3 21.4c6.3-3.2 12.3-6.6 18.4-10.5c-5.9-3.7-11.8-7.4-18.1-10.9z"/></svg></button>
     </div>
+    <button class="song hand" id="song" type="button" title="Next song" hidden></button>
     <p class="note">${BRIEF.note}</p>
   `;
   const card = document.getElementById("card");
@@ -1203,6 +1207,25 @@ function setupUI() {
   const soundBtn = document.getElementById("sound");
   // a gamepad that took over before the card was there
   if (world.player.engaged) card.hidden = true;
+  const song = document.getElementById("song");
+  record = SILENT ? null : createRecord({ onChange: (s) => { song.textContent = s.title; song.hidden = !s.wanted; song.setAttribute("aria-label", `Playing ${s.title}. Next song`); } });
+  song.addEventListener("click", () => record.next());
+  // the first tap or key anywhere starts the sound; later ones may land on a cover
+  const wake = (e) => {
+    if (e.target?.closest?.("#sound, #pause, a")) return;
+    removeEventListener("click", wake, true); removeEventListener("pointerup", wake, true); removeEventListener("keydown", wake, true);
+    if (world.sound.started) return;
+    world.sound.start(); record?.start(); syncSound();
+  };
+  addEventListener("click", wake, true); addEventListener("pointerup", wake, true); addEventListener("keydown", wake, true);
+  let down = null;
+  canvas.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now(), on: world.player.engaged }; });
+  canvas.addEventListener("pointerup", (e) => {
+    if (!down?.on || !record || performance.now() - down.t > 350 || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) return;
+    const locked = document.pointerLockElement === canvas, b = canvas.getBoundingClientRect();
+    if (record.tap(camera, locked ? 0 : ((e.clientX - b.left) / b.width) * 2 - 1, locked ? 0 : 1 - ((e.clientY - b.top) / b.height) * 2) && world.sound.muted) { world.sound.setMuted(false); record.setMuted(false); }
+    syncSound();
+  });
   const syncSound = () => {
     if (!soundBtn) return;
     const on = world.sound.started && !world.sound.muted;
@@ -1211,8 +1234,8 @@ function setupUI() {
     soundBtn.setAttribute("aria-pressed", String(on));
   };
   soundBtn?.addEventListener("click", () => {
-    if (!world.sound.started) world.sound.start();
-    else world.sound.setMuted(!world.sound.muted);
+    if (!world.sound.started) { world.sound.start(); record?.start(); }
+    else { world.sound.setMuted(!world.sound.muted); record?.setMuted(world.sound.muted); }
     syncSound();
   });
   document.getElementById("go").addEventListener("click", () => {
@@ -1220,6 +1243,7 @@ function setupUI() {
     // only, and starting the sound can take longer on a slow or busy machine
     if (matchMedia("(pointer: fine)").matches) canvas.requestPointerLock?.()?.catch?.(() => {});
     world.sound.start();
+    record?.start();
     syncSound();
     world.player.engage();
     kickCalm();
@@ -1263,11 +1287,13 @@ function setupUI() {
   pause.addEventListener("click", () => {
     if (stage.playing) {
       stage.pause();
+      record?.hold(true);
       pause.classList.add("paused");
       pause.setAttribute("aria-label", "Play");
       pause.setAttribute("aria-pressed", "true");
     } else {
       stage.play();
+      record?.hold(false);
       pause.classList.remove("paused");
       pause.setAttribute("aria-label", "Pause");
       pause.setAttribute("aria-pressed", "false");

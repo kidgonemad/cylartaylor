@@ -71,7 +71,7 @@ export const BODY = {
   // a headlamp on the forehead (L switches it): what shows the ground's
   // detail at one to five metres, as in the forest scene. A 300 lumen lamp,
   // warm white, a hot spot inside a wide flood, aimed a little down
-  headlamp: { cd: 65, color: [1.0, 0.93, 0.82], angle: 0.95, spot: 0.22, flood: 0.2, penumbra: 0.8, tilt: 0.3, mount: [0.3, 0.06], reach: 40 },
+  headlamp: typeof location !== "undefined" && new URLSearchParams(location.search).get("time") === "sunset" ? null : { cd: 65, color: [1.0, 0.93, 0.82], angle: 0.95, spot: 0.22, flood: 0.2, penumbra: 0.8, tilt: 0.3, mount: [0.3, 0.06], reach: 40 },
 };
 
 // The weather and the air.
@@ -107,7 +107,13 @@ export const WEATHER = {
 // (sky.js). A sunny afternoon over dry paving:
 //   { lux: 15000, sky: [0.7, 0.87, 1.3], albedo: [0.2, 0.19, 0.17],
 //     sun: { azimuth: 215, elevation: 38, lux: 80000, color: [1.0, 0.94, 0.85] } }
-export const DAY = null;
+// This place has two lights: the night (null), and the last sun over the lake
+// (?time=sunset), coming in low through the front windows and the open door.
+export const SUNSET = { lux: 1500, sky: [1.0, 0.8, 0.86], albedo: [0.2, 0.17, 0.11], warm: [2.6, 0.9, 0.26], sun: { azimuth: 197, elevation: 11, lux: 13000, color: [1.0, 0.6, 0.29] } };
+const TIME = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("time");
+export const DAY = TIME === "sunset" ? SUNSET : null;
+// (by day the camera is exposed for the evening, not for a black field)
+if (DAY) Object.assign(BODY, { key: 0.118, meter: 0.4, grain: 0.15, shadows: [0.98, 1.0, 1.04], saturation: 1.14, bloom: 0.03, black: 0.006, corners: 0.8 });
 
 // The place's own sounds beyond the weather (scape.js): beds that loop under
 // everything, calls from round about now and then, the wearer's own shots,
@@ -124,7 +130,16 @@ export const DAY = null;
 // by moment, from its update: sound.bed(name, v), 0 silent, 1 its level (an
 // engine's roar that follows the engine's own clock and the walker's
 // distance from it).
-export const SOUNDSCAPE = null;
+export const SOUNDSCAPE = {
+  beds: [
+    { name: "night", voice: "crickets", level: 0.4, cue: true },
+    { name: "hearth", voice: "crackle", level: 0.55, at: [0, 0.5, -8.8], near: 1.2 },
+    { name: "campfire", voice: "crackle", level: 0.95, at: [4, 0.3, 20], near: 1.8 },
+    { name: "lake", voice: "lap", level: 0.6, at: [2, 0, 27], near: 5 },
+  ],
+  calls: [{ name: "owl", voice: "hoot", level: 0.16, every: [40, 95], dist: [50, 110], high: [8, 18] }],
+  grounds: { boards: { voice: "boards" }, stones: { voice: "gravel" }, earth: { voice: "earth" }, litter: { voice: "leaves" } },
+};
 
 // The rectangles the baked maps cover, in metres. x runs across, z away.
 // The shaders carry these as constants, so they are read when a module loads.

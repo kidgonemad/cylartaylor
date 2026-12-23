@@ -572,6 +572,12 @@ export const VOICES = {
     const thump = tone(rate, 0.12, (t) => 85 - 120 * t, (t) => Math.exp(-t / 0.025) * Math.min(1, t / 0.003));
     return bootTo(mix([crunch, 1], [thump, 0.5]), rate);
   },
+  // a boot on old floorboards: the hollow knock of the board, a heel's tick
+  boards(rate, rand) {
+    const f0 = 105 + rand() * 30, knock = tone(rate, 0.2, (t) => f0 - 90 * t, (t) => Math.exp(-t / 0.035) * Math.min(1, t / 0.002), 3, 1.3);
+    const tick = biquad(noise(Math.floor(rate * 0.05), rand), "band", 900 + rand() * 500, 1.2, rate).map((v, i) => v * Math.exp(-i / rate / 0.008));
+    return bootTo(mix([knock, 1], [tick, 0.8]), rate);
+  },
   earth(rate, rand) {
     const scuff = biquad(noise(Math.floor(rate * 0.22), rand), "low", 1500, 0.7, rate).map((v, i) => v * bell(i / rate, 0, 0.2));
     const needles = biquad(grains(rate, 0.22, 1500, (t) => bell(t, 0.02, 0.18), 1800, 6000, rand), "high", 1200, 0.7, rate);

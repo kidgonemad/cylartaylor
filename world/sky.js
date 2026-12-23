@@ -26,7 +26,7 @@ export const SUN = DAY?.sun
       return { dir: [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)], lux: DAY.sun.lux, color: DAY.sun.color ?? [1, 0.95, 0.88] };
     })()
   : null;
-const ZEN = [0.45, 0.68, 1.35], HOR = [1.0, 1.02, 1.05], WARM = [1.3, 1.0, 0.65];
+const ZEN = [0.45, 0.68, 1.35], HOR = [1.0, 1.02, 1.05], WARM = DAY?.warm ?? [1.3, 1.0, 0.65];
 const LOW = SUN ? 1 - Math.min(1, Math.max(0, (SUN.dir[1] - 0.05) / 0.55)) ** 2 * (3 - 2 * Math.min(1, Math.max(0, (SUN.dir[1] - 0.05) / 0.55))) : 0;
 /** The clear sky's shape toward (x, y, z), before it is scaled (the GLSL in daySkyFrag is the same). */
 function clearShape(x, y, z) {

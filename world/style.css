@@ -42,6 +42,11 @@ body { font-family: "Inter Variable", system-ui, sans-serif; color: var(--ink); 
 #sound.on .waves { display: inline; }
 #pause .play, #pause.paused .bars { display: none; }
 #pause.paused .play { display: inline; }
+/* the song on the turntable: tap for the next */
+.song { position: fixed; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); border: 0; background: none; color: var(--ink); cursor: pointer; padding: 10px 16px; font-size: 21px; line-height: 1; opacity: .8; text-shadow: 0 1px 8px #000; }
+.song[hidden] { display: none; }
+.song:hover { opacity: 1; }
+.song:focus-visible { outline: 2px dashed currentColor; border-radius: 8px; }
 .note {
   position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom));
   margin: 0; font-size: 11px; color: var(--dim); text-shadow: 0 1px 2px #000; pointer-events: none;
