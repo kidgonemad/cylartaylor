@@ -173,7 +173,7 @@ export function pathClearance(path, solids, n = 240) {
 
 // ---- the lens, and the shake that builds a sharp picture over a few frames ----
 /** The lens's barrel distortion: how hard the polynomial bends (config.js). */
-export const LENS_K = BODY.lens;
+export const LENS_K = Math.max(BODY.lens, 1e-6); // (0 is a straight lens; the sums below divide by it)
 
 /** What the distortion is divided by so the picture's corners stay in the
  *  corners. It is also how many times larger the picture's centre is drawn

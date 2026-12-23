@@ -44,8 +44,12 @@ export const ASKED = {
 // signature, so change it only for what a different device would change
 // (references/camera-body.md lists what each number does on screen).
 export const BODY = {
-  fov: 68, // degrees, top to bottom, of the scene behind the lens (a wide picture; main.js opens it on a tall one)
-  lens: 0.05, // barrel distortion (0: a rectilinear lens)
+  // degrees, top to bottom: a photographer's 30 mm on a wide screen (the wide
+  // chest camera this began as made everything small, far off and stretched at
+  // the edges), and a little more on a tall one, which sees so little sideways
+  fov: 44,
+  fovTall: 66,
+  lens: 0, // barrel distortion: none, straight things stay straight
   eye: 1.42, // metres: a chest strap on a 1.80 m person
   pitch: [-1.0, 0.55], // how far it tips down and back, radians
   lag: 0.09, // seconds the torso takes to follow a turn

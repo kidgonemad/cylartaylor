@@ -272,8 +272,8 @@ const scene = new THREE.Scene();
 const drops = new THREE.Scene(); // rain and anything else thin and fast: drawn after the lens, on the picture
 // for every small lit part: a soft spot, drawn into the glow; a patch of light, drawn on the picture; and a point that watches how much of it shows
 const glow = (scene.userData.glow = { spots: new THREE.Scene(), cores: new THREE.Scene(), watch: new THREE.Scene(), parts: 0 });
-const camera = new THREE.PerspectiveCamera(BODY.fov, 16 / 9, 0.06, 1500); // the lens, before its distortion
-const fixedFov = Number(new URLSearchParams(location.search).get("fov")) > 0;
+const fixedFov = Number(new URLSearchParams(location.search).get("fov")); // (lookdev: ?fov=)
+const camera = new THREE.PerspectiveCamera(fixedFov || BODY.fov, 16 / 9, 0.06, 1500);
 
 // The renderer and the checks drive the page from outside: a tool opens it,
 // waits for it to load, then looks for window.__SKILLBAY__, often with a time
@@ -800,8 +800,8 @@ function resize() {
   if (w !== size.w || h !== size.h) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    // (a tall picture sees farther up and down, or it would look through a letterbox stood on end)
-    if (!fixedFov) camera.fov = BODY.fov + 22 * Math.min(1, Math.max(0, (1.25 - w / h) / 0.75));
+    // (a tall picture sees somewhat farther up and down)
+    if (!fixedFov) camera.fov = BODY.fov + (BODY.fovTall - BODY.fov) * Math.min(1, Math.max(0, (1.25 - w / h) / 0.75));
     camera.updateProjectionMatrix();
     uniforms.uOut.value.set(w, h);
   }
