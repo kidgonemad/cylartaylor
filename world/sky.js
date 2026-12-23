@@ -168,6 +168,8 @@ function photoSkyGlsl(ph) {
     float tq = fract(sin(dot(floor(puv * vec2(360.0, 180.0)), vec2(12.9898, 78.233))) * 43758.5453);
     ph *= 1.0 + (1.0 - uStatic) * smoothstep(3.5, 9.0, dot(ph, vec3(0.333)) / dot(mean, vec3(0.333))) * mix(0.55, 0.12, smoothstep(28.0, 60.0, el)) * sin(uTime * (4.0 + 7.0 * tq) + tq * 40.0);
     col = ph / dot(mean, vec3(0.333)) * ${v3(look_night_of(ph))} * ${(ph.gain ?? 1).toFixed(4)};
+    // (air: the moon's light in the air itself, thicker low down, so roofs and treetops stand dark against it all the way round)
+    ${ph.air ? `col += ${v3(ph.air)} * (0.45 + 1.7 * exp(-up * 3.2)) * (1.0 - 0.45 * uCover) * (0.75 + 0.5 * side);` : ""}
   }`;
 }
 const look_night_of = (ph) => ph.level ?? [1.6e-3, 2.1e-3, 3.8e-3];

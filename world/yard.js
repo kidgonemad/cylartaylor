@@ -1,12 +1,12 @@
 // The yard: the car under its cover, the two-track road it came in on, a pole fence,
 // and the spruces near the walk as whole trees rather than cards.
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { cyl, rod, solidLocal, runSolid, V3 } from "./kit.js";
 import { WIND, WIND_GLSL } from "./wind.js";
 import { leafy, cutout } from "./foliage.js";
 import { photo, slopes } from "./tex.js";
+import { pack, coat } from "./pack.js";
 
 const H = Math.PI / 2;
 export const TRUCK = { x: 8.3, z: 0.9, ry: -0.42 };
@@ -14,32 +14,35 @@ export const ROAD = [[7.4, 0.5], [12, -1.4], [16.5, -0.6], [22, 3.4], [31, 6.2],
 
 const hash = (n) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 
-/** What stands about outside, photo-scanned (public domain): [file, size, x, y, z, turn, tip]. */
+/** What stands about outside, photo-scanned (pack.js): [what, size, x, y, z, turn, tip, light: only on a computer]. */
 const YARD = [
-  ["covered_car", 1.12, TRUCK.x, 0, TRUCK.z, TRUCK.ry + H],
-  ["Rockingchair_01", 1.05, -2.35, 0.1, -1.5, 0.35],
-  ["wooden_lantern_01", 0.85, 3.95, 0.858, -1.72, 0.9],
+  ["car", 1.12, TRUCK.x, 0, TRUCK.z, TRUCK.ry + H],
+  ["rocker", 1.05, -2.35, 0.1, -1.5, 0.35],
+  ["lantern", 0.85, 3.95, 0.858, -1.72, 0.9],
+  ["crate", 0.95, 2.72, 0.1, -1.9, 0.06], ["can", 1.0, 2.62, 0.432, -1.88, 1.9],
+  ["bucket", 0.9, -3.86, 0.1, -1.86, 0.5],
+  ["broom", 0.95, -1.12, 0.1, -1.86, 0.1, -0.13],
+  ["enamel", 1.0, 4.86, 0.13, 19.42, 0.7],
 ];
 /** The candle in the lantern on the barrel. */
 export const LANTERN_FLAME = [3.945, 1.034, -1.724, 0.042, 9]; // (fire.js buildCandles)
 export const GLOW_AT = V3(LANTERN_FLAME[0], LANTERN_FLAME[1] + 0.03, LANTERN_FLAME[2]);
 export const carSolid = () => solidLocal(TRUCK.x, TRUCK.z, TRUCK.ry, -2.5, 2.5, -1.02, 1.02);
-export const porchSolids = () => [solidLocal(-2.35, -1.5, 0.35, -0.36, 0.36, -0.4, 0.4), solidLocal(3.95, -1.72, 0, -0.33, 0.33, -0.33, 0.33)];
+export const porchSolids = () => [solidLocal(2.72, -1.9, 0.06, -0.42, 0.42, -0.22, 0.22), solidLocal(-3.86, -1.86, 0, -0.18, 0.18, -0.18, 0.18), solidLocal(-2.35, -1.5, 0.35, -0.36, 0.36, -0.4, 0.4), solidLocal(3.95, -1.72, 0, -0.33, 0.33, -0.33, 0.33)];
 export async function placeScans(scene) {
-  const L = new GLTFLoader();
-  await Promise.all(YARD.map(async ([f, s, x, y, z, ry]) => {
-    const g = (await L.loadAsync(new URL(`./models/house/${f}.glb`, import.meta.url).href)).scene;
-    const b = new THREE.Box3().setFromObject(g), c = b.getCenter(V3(0, 0, 0)), hold = new THREE.Group();
-    g.position.sub(V3(c.x, b.min.y, c.z)); hold.add(g); hold.position.set(x, y, z); hold.rotation.y = ry; hold.scale.setScalar(s);
+  const { head, shape } = await pack();
+  await Promise.all(YARD.map(async ([f, s, x, y, z, ry, tip = 0]) => {
+    const h = head[f], hold = new THREE.Group();
+    // (its panes were scanned black; the candle's light falls on the lantern itself, on its frame and the wood round it)
+    await Promise.all(h.parts.filter((q) => !/glass/.test(q.m)).map(async (q) => {
+      const m = new THREE.Mesh(shape(h, q), await coat(q.m, f === "car" ? canvas : f === "lantern" ? (m) => glow(m, GLOW_AT) : null));
+      m.castShadow = m.receiveShadow = m.userData.passable = true; hold.add(m);
+    }));
+    hold.position.set(x, y, z); hold.rotation.set(tip, ry, 0, "YXZ"); hold.scale.setScalar(s);
     hold.name = "scan " + f; hold.userData.passable = true;
-    hold.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material.envMapIntensity = 0.025; o.userData.passable = true; if (o.material.map) o.material.map.anisotropy = 4; } });
-    if (f === "wooden_lantern_01") {
-      // the candle's light on itself, on the frame and on the wood round it
-      hold.traverse((o) => { if (!o.isMesh) return; if (o.material.name.includes("glass")) o.visible = false; else glow(o.material, GLOW_AT); }); // (its panes were scanned black)
-    }
     hold.updateMatrixWorld(true);
     scene.add(hold);
-    if (f === "covered_car") { hold.traverse((o) => { if (o.isMesh) { canvas(o.material); inward(o); } }); scene.add(fallen(hold), ropes(hold)); }
+    if (f === "car") { hold.children.forEach(inward); scene.add(fallen(hold), ropes(hold)); }
   }));
 }
 
@@ -295,7 +298,7 @@ export async function plantNear(scene, P, pines, { light = false, bark, young = 
   m.alphaToCoverage = !light;
   m.envMapIntensity = 0.025;
   m.color.setRGB(0.74, 0.66, 0.78); // (needles by moonlight: hardly green)
-  leafy(m, { key: "fir", uniforms: wind, through: 0.6, tame: 0.9, vertex: [pars, place] });
+  leafy(m, { key: "fir", uniforms: wind, through: 0.6, tame: 0.9, sheen: 0.6, silver: 0.3, vertex: [pars, place] }); // (needles before the moon came out as white straw)
   slopes(m); cutout(m, map.image.width);
   const shade = leafy(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.35, side: THREE.DoubleSide }), { key: "fir-shade", uniforms: wind, vertex: [pars, place] });
   const C = new THREE.Color();

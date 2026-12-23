@@ -873,8 +873,11 @@ void main() {
   // build-up averages them. Its output takes the scene's place in the
   // build-up; the glow and the meter still read the scene as drawn.
   // (lookdev: ?occ=strength,radius,edge radius,edge strength; ?occ=0 none)
-  const OCC = DAY
-    ? [1.4, 0.5, 0.022, 0.14].map((d, i) => {
+  // (by night too, on a computer: no snow and no pale edges, but the dark
+  // where the log lies on the log and the chair stands on the floor, which
+  // lamps without bounced light leave out)
+  const OCC = DAY || (high && BODY.shade)
+    ? (DAY ? [1.4, 0.5, 0.022, 0.14] : BODY.shade).map((d, i) => {
         const v = (params.get("occ") ?? "").split(",")[i];
         return v !== undefined && v !== "" && Number.isFinite(Number(v)) ? Number(v) : d;
       })
@@ -926,17 +929,17 @@ ${
   float shade = 0.0;
   for (int i = 0; i < OCC_TAPS; i++) {
     float a = spin + float(i) * 2.39996;
-    vec3 v = at(vUv + vec2(cos(a), sin(a)) * sqrt((float(i) + 0.5) / float(OCC_TAPS)) * R * perM) - P;
+    vec3 v = at(vUv + vec2(cos(a), sin(a)) * ${DAY ? "sqrt((float(i) + 0.5) / float(OCC_TAPS))" : "(float(i) + 0.5) / float(OCC_TAPS)"} * R * perM) - P;
     float vv = dot(v, v);
     shade += max(dot(v, N) - 0.004 - 1.5 * px, 0.0) * inversesqrt(vv + 1e-6) * max(1.0 - vv / (R * R), 0.0);
   }
   float ao = clamp(1.0 - uOcc.x * 2.6 * shade / float(OCC_TAPS), 0.0, 1.0);
   ao = mix(1.0, ao, smoothstep(2.0, 5.0, uOcc.y / px));
   // a light surface is lit back by what stands round it (Jimenez's fit)
-  float alb = clamp(dot(col, vec3(0.2126, 0.7152, 0.0722)) / dot(uSnowLight, vec3(0.2126, 0.7152, 0.0722)) * 0.89, 0.0, 1.0);
+  float alb = ${DAY ? "clamp(dot(col, vec3(0.2126, 0.7152, 0.0722)) / dot(uSnowLight, vec3(0.2126, 0.7152, 0.0722)) * 0.89, 0.0, 1.0)" : "0.3"};
   float aom = max(ao, ((ao * (2.0404 * alb - 0.3324) + (-4.7951 * alb + 0.6417)) * ao + (2.7552 * alb + 0.6903)) * ao);
-  col *= aom;
-  // the edge: the surface falls away on some side within a few centimetres
+  ${DAY ? "col *= aom;" : "// (a flame, a lamp's glass: light of their own, whatever stands behind)\n  col *= mix(aom, 1.0, smoothstep(1.2, 4.0, max(col.r, col.g))) ;"}
+${DAY ? `  // the edge: the surface falls away on some side within a few centimetres
   // (a neighbour far behind is another thing's business: a pole's outline is
   // not a corner)
   float Re = max(uOcc.z, 1.5 * px);
@@ -955,7 +958,7 @@ ${
     float faces = 0.12 + 0.88 * clamp(max(nw.y, -dot(nw.xz, uWindDir)) + 0.15, 0.0, 1.0);
     col = mix(col, uSnowLight * (0.5 + 0.4 * ao), edge * clump * faces * ao * uOcc.w);
   }
-${MOVERS.length ? "  col = mix(col, col0, mv);" : ""}
+` : ""}${MOVERS.length ? "  col = mix(col, col0, mv);" : ""}
   gl_FragColor = vec4(col, 1.0);
 }`,
         {
@@ -969,7 +972,7 @@ ${MOVERS.length ? "  col = mix(col, col0, mv);" : ""}
           uOcc: { value: new THREE.Vector4(...OCC) },
           ...(MOVERS.length ? { uMovers } : {}),
           uWindDir: { value: new THREE.Vector2(WEATHER.wind[0], WEATHER.wind[1]).normalize() },
-          uSnowLight: { value: new THREE.Vector3(...DAY_SNOW) },
+          uSnowLight: { value: new THREE.Vector3(...(DAY_SNOW ?? [1, 1, 1])) },
         },
       )
     : null;
@@ -1283,7 +1286,7 @@ uniform sampler2D tStar; uniform sampler2D tStreak; uniform sampler2D tLens;
 uniform vec2 uRes; uniform vec2 uJit; uniform float uTime; uniform float uFrame; uniform float uWetLens;
 uniform float uEV; uniform float uBloom; uniform float uFlash; uniform float uLensDust; uniform float uSat; uniform vec4 uHeat; uniform float uHeatD;
 uniform mat4 uInvViewProj; uniform mat4 uPrevViewProj; uniform vec2 uSkew; uniform float uBlur; uniform float uGrain; uniform vec2 uSharpen;
-uniform float uNvg; uniform float uNvgWarm;${NVG ? " uniform sampler2D tTube;" : ""}
+uniform vec3 uOpen; uniform float uNvg; uniform float uNvgWarm;${NVG ? " uniform sampler2D tTube;" : ""}
 varying vec2 vUv;
 ${SAFE}
 
@@ -1503,7 +1506,20 @@ ${
 `
     : ""
 }  float gain = exp2(ev);
-  col *= gain;
+${
+  BODY.open && !DAY
+    ? `  // the shadows opened, as an eye used to the dark sees them past a lit
+  // window (and as today's engines print a night: local exposure). What lies
+  // under the grey it is pulled to comes up by part of the difference; how
+  // bright a place is, is read off the soft picture round it, held near the
+  // pixel's own, so no lamp gets a dark ring and no texture goes flat
+  {
+    float fvOwn = log2(max(luma(col), 1e-6)), fvIs = clamp(log2(max(luma(mix(soft, softer, 0.5)), 1e-6)), fvOwn - 0.6, fvOwn + 1.6) + ev;
+    gain *= exp2(clamp((uOpen.y - fvIs) * uOpen.x, 0.0, uOpen.z) * smoothstep(-13.5, -9.5, fvIs));
+  }
+`
+    : ""
+}  col *= gain;
   // dust on the dome: the skin of it throws a little of every lamp over the
   // picture round it, and the grains and smears light up where a lamp is near
   // enough to be bright after the exposure (far from one they do not show)
@@ -1581,6 +1597,7 @@ ${
       uFrame: { value: 0 },
       uWetLens: { value: WEATHER.lensWater },
       uEV: { value: 0 },
+      uOpen: { value: new THREE.Vector3(...(params.get("open")?.split(",").map(Number) ?? BODY.open ?? [0, 0, 0])) },
       uBloom: { value: BODY.bloom },
       uLensDust: { value: WEATHER.lensDust ?? 0 },
       uSat: NIGHT.uSat,

@@ -66,8 +66,9 @@ export async function leafTexture(url, { tiles = 1, cut = 0.35, anisotropy = 4 }
  *  close by is held back (a camera set for the moon burns out a bough an
  *  arm's length from the headlamp). sheen: how much of a lamp's shine a leaf
  *  gives back (at a low angle the model makes a mirror of every blade alike,
- *  and a field in the train's light turned to one white sheet). */
-export function leafy(m, { key, uniforms = {}, vertex = [], fragment = [], through = 0, tint = [1.25, 1.15, 0.55], tame = 0, sheen = 1 } = {}) {
+ *  and a field in the train's light turned to one white sheet); silver: how
+ *  much of the moon's. */
+export function leafy(m, { key, uniforms = {}, vertex = [], fragment = [], through = 0, tint = [1.25, 1.15, 0.55], tame = 0, sheen = 1, silver = 1 } = {}) {
   const before = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     before?.(sh, r);
@@ -81,7 +82,7 @@ export function leafy(m, { key, uniforms = {}, vertex = [], fragment = [], throu
 	vec3 fvLamp = directLight.color; fvLamp /= 1.0 + ${tame.toFixed(2)} * max(fvLamp.r, max(fvLamp.g, fvLamp.b));` : ""}${held(c.slice(open, end))}
 	{ float fvB = saturate(0.25 - dot(geometryNormal, directLight.direction)), fvF = saturate(-dot(geometryViewDir, directLight.direction));
 	reflectedLight.directDiffuse += ${tame ? "fvLamp" : "directLight.color"} * BRDF_Lambert(material.diffuseContribution * vec3(${tint.map((v) => v.toFixed(2))})) * (${through.toFixed(2)} * (0.6 * fvB + 0.9 * fvF * fvF * fvF)); }${sheen < 1 ? `
-	reflectedLight.directSpecular = mix(fvS0, reflectedLight.directSpecular, directLight.color.b > directLight.color.r ? 1.0 : ${sheen.toFixed(2)}); // (the moon keeps its silver)` : ""}
+	reflectedLight.directSpecular = mix(fvS0, reflectedLight.directSpecular, directLight.color.b > directLight.color.r ? ${silver.toFixed(2)} : ${sheen.toFixed(2)}); // (the moon keeps its silver)` : ""}
 ${c.slice(end)}`);
     }
   };

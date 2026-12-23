@@ -30,7 +30,6 @@ import { meadowMap, buildMeadow, buildPrints, MEADOW, MEADOW_GLSL, AREA as MEADO
 import { buildFlora } from "./flora.js";
 import { NIGHT, MOON_DIR, MIST_GLSL, setNight, buildRange } from "./night.js";
 import { MOOD } from "./moods.js";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 const V = (a, b, c) => new THREE.Vector3(a, b, c);
 const H = Math.PI / 2;
@@ -318,7 +317,7 @@ export const PLACE = {
     moon: { dir: MOON_DIR, r: 0.0047, radiance: 1.6, glow: 0.012 },
     // the stars and the Milky Way as a camera took them (Poly Haven
     // rogland_clear_night, CC0), its Milky Way over the lake
-    ...(new URLSearchParams(location.search).has("madesky") ? {} : { photo: { url: new URL("./textures/sky.jpg", import.meta.url).href, yaw: 0.6, gain: 2.2, floor: 24 } }),
+    ...(new URLSearchParams(location.search).has("madesky") ? {} : { photo: { url: new URL("./textures/sky.jpg", import.meta.url).href, yaw: 0.6, gain: 2.2, floor: 24, air: [0.0021, 0.0036, 0.0076] } }),
   },
   ambient: { sky: [0.32, 0.4, 0.62], ground: [0.02, 0.02, 0.018], strength: 0.6 }, // moonlight: a few hundredths of a lux
   flames: DAY ? 1400 : 13,
@@ -840,14 +839,16 @@ function buildFar(P, rand) {
   const zf = 210, pts = [[-400, 0]];
   if (DAY) for (let x = -400; x <= 400; x += 2.2) pts.push([x, 7 + rand() * 5 + (rand() < 0.3 ? 5 + rand() * 4 : 0)]);
   // (each a spruce of its own size, foot to tip, some standing over the rest)
-  else for (let x = -400; x < 400; ) { const w = 1.3 + rand() * 1.5, h = (3.2 + rand() * 3.4 + (rand() < 0.12 ? 3 : 0)) * (0.75 + 0.5 * Math.sin(x * 0.021 + 1) ** 2); pts.push([x, h * 0.42], [x + w * 0.3, h * 0.72], [x + w * 0.5, h], [x + w * 0.7, h * 0.7]); x += w; }
+  else for (let x = -400; x < 400; ) { const w = 1.3 + rand() * 1.5, h = (1.6 + rand() * 1.7) * (0.75 + 0.5 * Math.sin(x * 0.021 + 1) ** 2); /* (what is under the real ones: plantTrees) */ pts.push([x, h * 0.42], [x + w * 0.3, h * 0.72], [x + w * 0.5, h], [x + w * 0.7, h * 0.7]); x += w; }
   pts.push([400, 0]);
   P.add("farTrees", at(extrude(pts, 4), 0, 0, zf));
+  // (and round both ends of the lake, where the range's foot stands clear of the water)
+  if (!DAY) for (const s of [-1, 1]) { const line = [[-120, 0]]; for (let u = -120; u < 120; ) { const w = 2 + rand() * 3, h = 4.6 + rand() * 1.6; line.push([u, h * 0.86], [u + w * 0.5, h]); u += w; } line.push([120, 0]); P.add("farTrees", at(extrude(line, 4), s * 236, 0, 118, s * H)); }
   // the forest behind the house and to either side: black, tree by tree, so no
   // sky shows between the trunks at the height of his eye
   if (!DAY) for (const [r0, h0, lift] of [[66, 13, 0], [92, 17, 2]]) for (let k = 0; k < 11; k++) {
     const a = Math.PI * (0.54 + (k / 10) * 0.92), w = r0 * 0.34, line = [[-w / 2, 0]];
-    for (let x = -w / 2; x < w / 2; ) { const s = 1.6 + rand() * 2.2, h = h0 * (0.55 + rand() * 0.6) + lift; line.push([x, h * 0.5], [x + s * 0.3, h * 0.76], [x + s * 0.5, h], [x + s * 0.7, h * 0.74]); x += s; }
+    for (let x = -w / 2; x < w / 2; ) { const s = 1.6 + rand() * 2.2, h = h0 * (0.22 + rand() * 0.24); line.push([x, h * 0.7], [x + s * 0.3, h * 0.85], [x + s * 0.5, h], [x + s * 0.7, h * 0.84]); x += s; }
     line.push([w / 2, 0]);
     const g = extrude(line, 0.2), n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0, -1);
     P.add("backTrees", at(g, Math.sin(a) * r0, -0.2, 6 + Math.cos(a) * r0, a));
@@ -1141,7 +1142,7 @@ async function plantTrees(scene) {
   // young ones at the edge of it
   let seed = 4471;
   const R = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-  const stands = PINES.map(([x, z, , h]) => [x, z, h]), most = PHONE ? 105 : 150;
+  const stands = PINES.map(([x, z, , h]) => [x, z, h]), most = PHONE ? 130 : 230;
   const offRoad = (x, z) => ROAD.every(([ax, az], i) => { const [bx, bz] = ROAD[i + 1] ?? ROAD[i], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * t, z - az - dz * t) > 2.6; });
   for (let k = 0; stands.length < most && k < 6000; k++) {
     const a = R() * 6.283, d = 24 + 46 * R() ** 0.8, x = Math.cos(a) * d, z = 6 + Math.sin(a) * d, far = Math.min(1, (d - 24) / 30);
@@ -1150,12 +1151,14 @@ async function plantTrees(scene) {
     if (stands.some(([sx, sz, sh]) => Math.hypot(sx - x, sz - z) < (young || sh < 11 ? 2.2 : 3.6))) continue;
     stands.push([x, z, h]);
   }
+  // the wood behind them, two rows of it all round the back
+  for (const [r, step] of [[61, 2.5], [87, 3]]) for (let a = Math.PI * 0.53; a < Math.PI * 1.47; a += (step * (0.5 + R())) / r) { const d = r + R() * 7, x = Math.sin(a) * d, z = 6 + Math.cos(a) * d; if (Math.abs(z - RAIL.z) > 3.5 && z < SHORE_Z - 3 && offRoad(x, z)) stands.push([x, z, 13 + R() * 10]); }
   STANDS = stands;
   const cards = stands.slice(PINES.length), n = cards.length; // (the ones by the walk are whole trees: yard.js)
   const g = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
-  const aTree = new Float32Array(n * 4), grown = info.trees.map((t, i) => [t.H, i]).filter(([h]) => h > 11).map(([, i]) => i), small = info.trees.map((t, i) => [t.H, i]).filter(([h]) => h <= 11).map(([, i]) => i);
+  const aTree = new Float32Array(n * 4), grown = info.trees.map((t, i) => [t.H, i]).filter(([h]) => h > 11).map(([, i]) => i), spires = [2, 4, 6, 8, 9, 11, 15], small = info.trees.map((t, i) => [t.H, i]).filter(([h]) => h <= 11).map(([, i]) => i);
   cards.forEach(([, , h], i) => {
-    const of = h < 11 ? small : grown, t = of[Math.floor(R() * of.length)], wide = 0.88 + R() * 0.3;
+    const of = h < 11 ? small : R() < 0.8 ? spires : grown, t = of[Math.floor(R() * of.length)], wide = 0.78 + R() * 0.3; // (a mountain wood: spruce and fir, a pine here and there)
     aTree.set([t, R() * 6.283, h, ((h * TW) / TH) * wide * (R() < 0.5 ? -1 : 1)], i * 4);
   });
   g.setAttribute("aTree", new THREE.InstancedBufferAttribute(aTree, 4));
@@ -1166,13 +1169,13 @@ async function plantTrees(scene) {
     Object.assign(sh.uniforms, { uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash });
     // (a flat card takes the moon all over: a tree keeps it for its outer
     // boughs, darker in its depths and toward its foot, each its own shade)
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vFvUp, vFvSelf;").replace("#include <map_fragment>", "#include <map_fragment>\n{ float l = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); diffuseColor.rgb = mix(vec3(l), diffuseColor.rgb, 0.6) * (0.25 + 1.5 * smoothstep(0.004, 0.03, l)) * mix(0.18, 0.75, smoothstep(0.05, 0.85, vFvUp)) * (0.55 + 0.6 * vFvSelf); }");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vFvUp, vFvSelf; varying vec3 vFvRound;").replace("#include <map_fragment>", "#include <map_fragment>\n{ float l = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); diffuseColor.rgb = mix(vec3(l), diffuseColor.rgb, 0.6) * (0.25 + 1.5 * smoothstep(0.004, 0.03, l)) * mix(0.18, 0.75, smoothstep(0.05, 0.85, vFvUp)) * (0.55 + 0.6 * vFvSelf); { float x = clamp(vFvRound.x * 2.4, -0.98, 0.98); diffuseColor.rgb *= 0.3 + 1.15 * max(0.0, x * vFvRound.y + sqrt(1.0 - x * x) * vFvRound.z); } }"); // (and round: the side turned from the moon is dark)
     sh.vertexShader = sh.vertexShader
       .replace(
         "#include <common>",
         `#include <common>
 ${WIND_GLSL}
-varying float vFvUp, vFvSelf;
+varying float vFvUp, vFvSelf; varying vec3 vFvRound;
 attribute vec4 aTree; // which tree, its own beat, the card's height and width (less than nothing: the other way round)
 vec3 fv_face; vec3 fv_right; vec2 fv_tile;`,
       )
@@ -1189,7 +1192,7 @@ vec3 objectNormal = fv_face;
 vec3 objectTangent = fv_right;
 #endif`,
       )
-      .replace("#include <begin_vertex>", "vec3 transformed = fv_right * position.x * aTree.w + vec3(0.0, position.y * aTree.z, 0.0); vFvUp = position.y; vFvSelf = fract(aTree.y * 7.3);\n{ float gu = fvGust(fv_c.xz); transformed.xz += uWindG.xy * (position.y * position.y * gu * (0.5 + 0.22 * sin(uWTime * 0.9 + aTree.y * 5.0))); }")
+      .replace("#include <begin_vertex>", "vec3 transformed = fv_right * position.x * aTree.w + vec3(0.0, position.y * aTree.z, 0.0); vFvUp = position.y; vFvSelf = fract(aTree.y * 7.3); vFvRound = vec3(position.x * sign(aTree.w), dot(vec2(-0.3304, 0.9439), fv_right.xz), dot(vec2(-0.3304, 0.9439), fv_face.xz));\n{ float gu = fvGust(fv_c.xz); transformed.xz += uWindG.xy * (position.y * position.y * gu * (0.5 + 0.22 * sin(uWTime * 0.9 + aTree.y * 5.0))); }")
       .replace(
         "#include <uv_vertex>",
         `#include <uv_vertex>
@@ -1220,13 +1223,38 @@ vNormalMapUv.y = 1.0 - vNormalMapUv.y;
     };
   }
   slopes(m);
-  leafy(m, { key: "tree-card", through: 0.35, tame: 0.12, sheen: 0 }); // (by the rails the headlight turned the young ones to white paper)
+  { // (a card turned the other way round still faces him: lit from its front, not its back)
+    const ob = m.onBeforeCompile, begin = THREE.ShaderChunk.normal_fragment_begin.replace("gl_FrontFacing ? 1.0 : - 1.0", "1.0");
+    if (begin === THREE.ShaderChunk.normal_fragment_begin) console.warn("scene.js: three's facing chunk has changed");
+    m.onBeforeCompile = (sh, r) => { ob(sh, r); sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>", begin); };
+  }
+  const plain = m.onBeforeCompile;
+  leafy(m, { key: "tree-card", through: 0.35, tame: 0.12, sheen: 0, silver: 0.3 }); // (by the rails the headlight turned the young ones to white paper)
   const mesh = new THREE.InstancedMesh(g, m, n);
   const M = new THREE.Matrix4();
   cards.forEach(([x, z, h], i) => mesh.setMatrixAt(i, M.makeTranslation(x, -0.012 * h, z)));
   mesh.frustumCulled = false; // (the cards turn in the shader: their box is not where three thinks)
   mesh.receiveShadow = true;
   scene.add(mesh);
+  if (DAY) return;
+  // the far shore: the same trees across the water, two and three deep, thick
+  // in some places and thin in others
+  const over = [];
+  for (const [z, step, lift] of [[207, 2.5, 0.8], [213, 1.9, 1], [221, 2.1, 1.25]])
+    for (let x = -330; x < 330; x += step * (0.5 + R())) { const thick = 0.62 + 0.55 * Math.sin(x * 0.021 + 1) ** 2 + 0.25 * Math.sin(x * 0.067 + z); if (R() < thick) over.push([x, z + R() * 4, (5 + 5.5 * R() + (R() < 0.12 ? 4 : 0)) * lift * (0.7 + 0.35 * thick)]); }
+  for (const s of [-1, 1]) for (let z = 2; z < 214; z += 2.2 * (0.5 + R())) over.push([s * (222 + R() * 10), z, 7 + 6 * R()]);
+  const fg = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), fa = new Float32Array(over.length * 4);
+  over.forEach(([, , h], i) => fa.set([R() < 0.9 ? spires[Math.floor(R() * spires.length)] : grown[Math.floor(R() * grown.length)], R() * 6.283, h, ((h * TW) / TH) * (0.8 + R() * 0.35) * (R() < 0.5 ? -1 : 1)], i * 4));
+  fg.setAttribute("aTree", new THREE.InstancedBufferAttribute(fa, 4));
+  // (across the water they stand against the moon, and nothing of it comes through a wood)
+  const fm = m.clone(); fm.color.multiplyScalar(0.35); fm.envMapIntensity = 0.01;
+  fm.onBeforeCompile = (sh, r) => { plain(sh, r); sh.fragmentShader = sh.fragmentShader.replace("1.0 + 0.28*max", "1.0 + 0.12*max"); };
+  fm.customProgramCacheKey = () => "fv-far-shore";
+  const far = new THREE.InstancedMesh(fg, fm, over.length);
+  over.forEach(([x, z, h], i) => far.setMatrixAt(i, M.makeTranslation(x, -0.012 * h, z)));
+  far.frustumCulled = false;
+  far.name = "farTrees"; // (the lake keeps it in its mirror: main.js)
+  scene.add(far);
 }
 
 /** How far (x, z) is from the walk. */
@@ -1382,7 +1410,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     buildCandles({ scene, uniforms, at: [LANTERN_FLAME] });
   }
   if (TREECARDS) {
-    await plantNear(scene, P, PINES, { light: PHONE, young: youngFirs(), bark: () => { const m = paintMaterial({ env, uniforms, color: 0x4a3d33, rough: 0.92, metal: 0, rust: 0, kind: KIND.wood }); m.envMapIntensity = 0.025; surface(m, "bark", { size: 1.3, axis: 1, deep: 0.02, sl: 1.4 }); return m; } });
+    await plantNear(scene, P, PINES, { light: PHONE, young: youngFirs(), bark: () => { const m = paintMaterial({ env, uniforms, color: 0x4a3d33, rough: 0.92, metal: 0, rust: 0, kind: KIND.wood }); m.envMapIntensity = 0.025; surface(m, "bark", { size: 1.3, axis: 1, deep: 0.02, sl: 1.4, rough: [0.85, 1.15] }); return m; } });
     await plantTrees(scene);
   }
   const box4 = (b, h, k) => ({ x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, h, k });
@@ -1532,7 +1560,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
       else if (/^(stone|pebble|wetstone|crush)$/.test(name)) surface(m, "stone", { size: 1.1, k: 1.1, axis: 1, sl: 1.5, deep: name === "stone" ? 0.015 : 0 });
       else if (/^shutter(hung)?$/.test(name)) surface(m, "log", { size: 0.5, k: 1, axis: 1, sl: 1.1, deep: 0.004 });
       else if (name === "door" || name === "floor") surface(m, "log", { size: 0.5, axis: 1, sl: 1.1, deep: 0.004 });
-      else if (name === "sleeper") surface(m, "log", { size: 0.7, k: 1, deep: 0.012, sl: 1.4 });
+      else if (name === "sleeper") surface(m, "log", { size: 0.7, k: 1, deep: 0.012, sl: 1.4, rough: [0.8, 1.1] }); // (dry: by the moon they shone like wet tin)
       else if (name === "roof") surface(m, "roof", { size: 1.3, k: 1, axis: 2, sl: 1.2 });
       else if (name === "rail" || name === "dark") surface(m, "rust", { size: 0.5, k: 0.6, axis: 0 });
     }

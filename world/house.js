@@ -4,6 +4,8 @@
 // the furniture and the dimness of corners, so drawing it costs next to
 // nothing. The hearth's share is kept apart, so it can flicker.
 import { FINE, SCAN_GLSL, scan } from "./surface.js";
+import { pack, finish } from "./pack.js";
+import { photo } from "./tex.js";
 import * as THREE from "three";
 import { buildEmbers, buildCandles } from "./fire.js";
 import { WIND, WIND_GLSL } from "./wind.js";
@@ -14,7 +16,6 @@ import { DAY } from "./config.js";
 import { SUN, DAY_SKY, DAY_SNOW } from "./sky.js";
 import { NIGHT } from "./night.js";
 import { band, updateBands } from "./bands.js";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), H = Math.PI / 2;
 export const LOG_R = 0.15, COURSE = 0.285;
@@ -350,7 +351,10 @@ function lampBody(x, y0, z, y, r, h, stand = 0x1c1815) {
 
 function furnish(art) {
   // the rug, and the bench table on it
-  const rug = new THREE.BoxGeometry(2.7, 0.016, 2.0, 30, 1, 22).translate(0.35, 0.07, -6.75);
+  const rug = new THREE.BoxGeometry(2.7, 0.016, 2.0, 60, 1, 44).translate(0.35, 0.07, -6.75), rp = rug.attributes.position;
+  // (wool that has been walked on: never quite flat, nor quite straight along its edges)
+  for (let i = 0; i < rp.count; i++) { const x = rp.getX(i), z = rp.getZ(i); if (rp.getY(i) > 0.07) rp.setY(i, rp.getY(i) + 0.003 * Math.sin(x * 5.1 + z * 2.3) * Math.sin(z * 6.7 - x) + 0.0015 * Math.sin(x * 17 + z * 11)); rp.setXYZ(i, x + 0.006 * Math.sin(z * 4.1), rp.getY(i), z + 0.01 * Math.sin(x * 2.9 + 1)); }
+  rug.computeVertexNormals();
   put(rug, 0x8a3a28, { ph: PH.plaid, axis: 1, jitter: 0 });
   // the desk under the left window: laptop, notebook, lamp, headphones
   const dz = -4.45;
@@ -408,40 +412,42 @@ function furnish(art) {
   put(bx(0.9, 0.1, 0.03, 1.02 + 0.0, 1.85, -2.57 + 0.0), 0x6e4526, { ph: PH.wood });
 }
 
-/** Photo-scanned furniture (public domain): its file, size, place, turn, and the
- *  boxes [x0, x1, y0, y1, z0, z1] it shades with, in its own frame. */
+/** Photo-scanned furniture and small things (Poly Haven, CC0; packed by
+ *  bake/room.mjs): what of the pack, size, place, turn (tip: forward, roll: to
+ *  the side), and the boxes [x0, x1, y0, y1, z0, z1] it shades with, in its own
+ *  frame. fine: only on a computer. */
 const SCANS = [
-  { f: "sofa_03", lift: [0.78, 1.75], s: 0.88, at: [3.42, 0.06, -6.75], ry: -H, box: [[-1.32, 1.32, 0.1, 0.46, -0.45, 0.45], [-1.32, 1.32, 0.46, 0.95, -0.45, -0.18]], stop: [-1.2, 1.2, -0.41, 0.41] },
-  { f: "WoodenTable_01", s: 0.74, at: [2.12, 0.075, -6.75], ry: H, box: [[-0.88, 0.88, 0.46, 0.54, -0.31, 0.31]], stop: [-0.67, 0.67, -0.25, 0.25] },
-  { f: "Rockingchair_01", s: 1.05, at: [-1.55, 0.06, -6.95], ry: 2.45, box: [[-0.28, 0.28, 0.38, 0.45, -0.25, 0.28]], stop: [-0.36, 0.36, -0.4, 0.4] },
-  { f: "modern_arm_chair_01", s: 0.95, at: [-3.28, 0.06, -7.2], ry: 1.95, box: [[-0.34, 0.34, 0.32, 0.46, -0.32, 0.36], [-0.32, 0.32, 0.46, 0.98, -0.42, -0.26]], stop: [-0.4, 0.4, -0.45, 0.45] },
-  { f: "wooden_stool_01", s: 1.05, at: [-3.0, 0.06, -4.45], ry: 0.5, box: [[-0.15, 0.15, 0.4, 0.44, -0.15, 0.15]], stop: [-0.18, 0.18, -0.18, 0.18] },
-  { f: "mantel_clock_01", s: 0.95, at: [0, 1.565, -8.44], ry: 0 },
-  { f: "wooden_lantern_01", s: 0.8, at: [-0.92, 0.3, -8.24], ry: 0.4 },
-  { f: "vintage_suitcase", s: 0.95, at: [-2.35, 0.06, -2.72], ry: Math.PI + 0.08, box: [[-0.8, 0.8, 0, 0.5, -0.1, 0.1]], stop: [-0.8, 0.8, -0.14, 0.14] },
-  { f: "wooden_axe", s: 1.1, at: [1.94, 0.06, -8.8], ry: 1.2, tip: -0.16 },
+  { f: "sofa", lift: [0.78, 1.75], s: 0.88, at: [3.42, 0.06, -6.75], ry: -H, box: [[-1.32, 1.32, 0.1, 0.46, -0.45, 0.45], [-1.32, 1.32, 0.46, 0.95, -0.45, -0.18]], stop: [-1.2, 1.2, -0.41, 0.41] },
+  { f: "table", s: 0.74, at: [2.12, 0.075, -6.75], ry: H, box: [[-0.88, 0.88, 0.46, 0.54, -0.31, 0.31]], stop: [-0.67, 0.67, -0.25, 0.25] },
+  { f: "rocker", s: 1.05, at: [-1.55, 0.06, -6.95], ry: 2.45, box: [[-0.28, 0.28, 0.38, 0.45, -0.25, 0.28]], stop: [-0.36, 0.36, -0.4, 0.4] },
+  { f: "armchair", s: 0.95, at: [-3.28, 0.06, -7.2], ry: 1.95, box: [[-0.34, 0.34, 0.32, 0.46, -0.32, 0.36], [-0.32, 0.32, 0.46, 0.98, -0.42, -0.26]], stop: [-0.4, 0.4, -0.45, 0.45] },
+  { f: "stool", s: 1.05, at: [-3.0, 0.06, -4.45], ry: 0.5, box: [[-0.15, 0.15, 0.4, 0.44, -0.15, 0.15]], stop: [-0.18, 0.18, -0.18, 0.18] },
+  { f: "clock", s: 0.95, at: [0, 1.565, -8.44], ry: 0 },
+  { f: "lantern", s: 0.8, at: [-0.92, 0.3, -8.24], ry: 0.4 },
+  { f: "cases", s: 0.95, at: [-2.35, 0.06, -2.72], ry: Math.PI + 0.08, box: [[-0.8, 0.8, 0, 0.5, -0.1, 0.1]], stop: [-0.8, 0.8, -0.14, 0.14] },
+  { f: "axe", s: 1.1, at: [1.94, 0.06, -8.8], ry: 1.2, tip: -0.16 },
+  // what a man leaves lying about
+  { f: "pillows", s: 0.9, at: [3.47, 0.44, -7.32], ry: -H },
+  { f: "teapot", s: 1, at: [2.06, 0.482, -6.42], ry: 0.7 },
+  { f: "saucer", s: 1, at: [2.27, 0.482, -6.86], ry: 0 }, { f: "cup", s: 1, at: [2.27, 0.49, -6.86], ry: 2.2 },
+  { f: "book", s: 1, at: [2.02, 0.482, -7.08], ry: 0.35, roll: H }, { f: "book", s: 1, at: [2.03, 0.52, -7.07], ry: 0.62, roll: H },
+  { f: "books", s: 1, at: [-2.42, 0.878, -8.86], ry: 0 },
+  { f: "basket", s: 1.15, at: [1.42, 0.06, -8.5], ry: 0.3 },
+  { f: "brasspot", s: 0.72, at: [0.98, 0.3, -8.28], ry: 0.8 },
+  { f: "bowl", s: 1, at: [3.66, 0.926, -4.35], ry: 0.4 },
+  { f: "lamp", s: 0.62, at: [3.78, 0.926, -4.82], ry: 0.9 },
+  { f: "boots", s: 0.95, at: [1.02, 0.06, -2.7], ry: Math.PI - 0.12 },
+  { f: "hat", s: 1, at: [0.78, 1.7, -2.62], ry: 0, tip: -H },
+  { f: "binocular", s: 1, at: [-3.56, 0.786, -3.82], ry: 0.9 },
 ];
 /** Each scan as one mesh per finish, standing where it goes, ready to be lit. */
 async function furniture() {
-  const L = new GLTFLoader();
-  return (await Promise.all(SCANS.map(async (d) => {
-    const g = await L.loadAsync(new URL(`./models/house/${d.f}.glb`, import.meta.url).href), out = [];
-    g.scene.updateMatrixWorld(true);
-    const all = new THREE.Box3().setFromObject(g.scene), c = all.getCenter(V(0, 0, 0));
-    const M = new THREE.Matrix4().compose(V(...d.at), new THREE.Quaternion().setFromEuler(new THREE.Euler(d.tip ?? 0, d.ry, 0, "YXZ")), V(d.s, d.s, d.s)).multiply(new THREE.Matrix4().makeTranslation(-c.x, -all.min.y, -c.z));
-    g.scene.traverse((o) => {
-      if (!o.isMesh) return;
-      const s = o.geometry, n = s.attributes.position.count, geo = new THREE.BufferGeometry(), W = M.clone().multiply(o.matrixWorld), N = new THREE.Matrix3().getNormalMatrix(W), p = new Float32Array(n * 3), q = new Float32Array(n * 3), uv = new Float32Array(n * 2), v = V(0, 0, 0);
-      for (let i = 0; i < n; i++) {
-        v.fromBufferAttribute(s.attributes.position, i).applyMatrix4(W).toArray(p, i * 3);
-        v.fromBufferAttribute(s.attributes.normal, i).applyMatrix3(N).normalize().toArray(q, i * 3);
-        uv.set([s.attributes.uv.getX(i), s.attributes.uv.getY(i)], i * 2);
-      }
-      geo.setAttribute("position", new THREE.BufferAttribute(p, 3)); geo.setAttribute("normal", new THREE.BufferAttribute(q, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-      geo.setIndex(s.index);
-      const m = o.material, tf = m.map; // (the packer keeps the maps' own offset and scale)
-      out.push({ name: d.f, lift: d.lift, geo, map: m.map, nor: m.normalMap, arm: m.roughnessMap, rep: tf ? [tf.repeat.x, tf.repeat.y, tf.offset.x, tf.offset.y] : [1, 1, 0, 0] });
-    });
+  const { head, shape } = await pack();
+  return SCANS.flatMap((d) => {
+    const h = head[d.f], M = new THREE.Matrix4().compose(V(...d.at), new THREE.Quaternion().setFromEuler(new THREE.Euler(d.tip ?? 0, d.ry, 0, "YXZ")), V(d.s, d.s, d.s));
+    // (laid on its side: it turns about its own long middle and lies on what it lies on)
+    if (d.roll) M.multiply(new THREE.Matrix4().makeTranslation(0, h.b[3], 0)).multiply(new THREE.Matrix4().makeRotationZ(d.roll)).multiply(new THREE.Matrix4().makeTranslation(0, -h.b[4] / 2, 0));
+    const out = h.parts.filter((q) => !/glass/.test(q.m)).map((q) => ({ name: d.f, lift: d.lift, geo: shape(h, q).applyMatrix4(M), m: q.m }));
     // what it shades, as boxes along the room's axes
     for (const [x0, x1, y0, y1, z0, z1] of d.box ?? []) {
       const co = Math.cos(d.ry), si = Math.sin(d.ry), xs = [], zs = [];
@@ -451,7 +457,7 @@ async function furniture() {
     }
     if (d.stop) solids.push(solidLocal(d.at[0], d.at[2], d.ry, ...d.stop));
     return out;
-  }))).flat();
+  });
 }
 
 /** Montana, framed: the sixth picture on the sheet, wider than it is tall. */
@@ -571,7 +577,8 @@ void main(){ vS = aBake.w; vec4 w = modelMatrix * vec4(position, 1.0);
   if (floor(aM.x + .01) == 8.) { vec3 o = vec3(${TURN.pivot.map((v) => v.toFixed(4)).join(",")}), q = w.xyz - o; float c = cos(uArm.x), s = sin(uArm.x); q.xz = mat2(c, s, -s, c)*q.xz; q.y += (uArm.y)*length(q.xz)/${TURN.reach.toFixed(4)}*(dot(q.xz, vec2(-.9, .43)) > -.02 ? 1. : -1.); w.xyz = o + q; vN.xz = mat2(c, s, -s, c)*vN.xz; }
   vW = w.xyz; vC = aCol; vM = aM; vB = vec3(aBake.x*aBake.x, aBake.y*aBake.y, aBake.z)*vec3(1.6,1.6,1.0); gl_Position = projectionMatrix * viewMatrix * w; }`;
 const lampGLSL = [...LAMPS.map((L) => ({ ...L })), { ...HEARTH, c: [1, 0.5, 0.18] }];
-const FRAG = `uniform sampler2D tWc, tWn, tBc, tBn, tKc, tKn, tRock, tArt${FINE ? ", tWh, tKh" : ""}; uniform float uTime, uGain, uSpin, uSong[5]; uniform bool uMapped;
+const CLOTH = { value: null };
+const FRAG = `uniform highp sampler2DArray tCl; uniform sampler2D tWc, tWn, tBc, tBn, tKc, tKn, tRock, tArt${FINE ? ", tWh, tKh" : ""}; uniform float uTime, uGain, uSpin, uSong[5]; uniform bool uMapped;
 ${MIRROR}
 varying vec3 vW, vN, vC; varying vec4 vM; varying vec2 vU; varying vec3 vB; varying float vS;
 const float FLOOR0 = ${(HOUSE.x0 + 0.2).toFixed(3)};
@@ -581,6 +588,16 @@ const vec3 LC[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.c.map((v) => 
 ${RELIEF}
 ${LIGHT}
 ${SCAN_GLSL}
+// a scanned cloth (0 the carpet's pile, 1 a plain weave) laid on along s and
+// t: its light and dark comes back, and n leans with its yarn
+float fvYarn(int k, vec2 u, vec3 s, vec3 t, float sl, inout vec3 n){
+  vec2 dx = dFdx(u), dy = dFdy(u), e = textureGrad(tCl, vec3(u, k), dx, dy).ra - .502, l = textureGrad(tCl, vec3(u, 2.), dx, dy).ra / max(textureLod(tCl, vec3(.5, .5, 2.), 12.0).ra, vec2(.02));
+  n = normalize(n + 2.*sl*(s*e.x + t*e.y)); return k == 0 ? l.x : l.y; }
+// the tartan's threads in their order, from the middle of a square (0) to its
+// edge (1): near black, red, a gold line, red, a green band, red, cream
+vec3 fvSett(float u, float e, vec3 red){
+  #define FV_BAND(a, b) (smoothstep((a) - e, (a) + e, u)*(1. - smoothstep((b) - e, (b) + e, u)))
+  vec3 c = red; c = mix(c, vec3(.03,.022,.02), 1. - smoothstep(.27 - e, .27 + e, u)); c = mix(c, vec3(.46,.27,.075), FV_BAND(.36, .4)); c = mix(c, vec3(.035,.06,.04), FV_BAND(.6, .78)); return mix(c, vec3(.52,.42,.27), smoothstep(.95 - e, .95 + e, u)); }
 vec3 tri(sampler2D t, vec3 p, vec3 w, int g){
   vec2 a = g == 2 ? p.yz : p.zy, b = g == 0 ? p.zx : p.xz, c = g == 0 ? p.yx : p.xy;
   vec3 s = texture2D(t,a).rgb*w.x + texture2D(t,b+.37).rgb*w.y + texture2D(t,c+.71).rgb*w.z;
@@ -601,13 +618,19 @@ void main(){
   else if (id == 4.0 && abs(vW.x - .05) < .455 && vW.z > -3.205 && vW.z < -2.695 && vW.y < .09) { vec2 p = vW.xz - vec2(.05, -2.95), e = vec2(.45, .25) - abs(p); float r = min(e.x, e.y), near = 1. - smoothstep(.006, .016, fwidth(p.x) + fwidth(p.y));
     vec2 c = p*vec2(95., 110.), i = floor(c), f = fract(c) - .5; float h = fract(sin(dot(i, vec2(12.9898, 78.233)))*43758.5453); lum = mix(1., (.45 + .9*h)*(1.15 - 1.5*dot(f, f)), near);
     float grit = texture2D(tRock, p*2.3).g; lum *= .72 + .7*grit; alb = mix(vec3(.13, .07, .024), vec3(.17, .1, .045), smoothstep(.26, .04, length(p*vec2(.7, 1.)) + .2*grit))*lum; alb *= mix(1., .28, step(.035, r)*step(r, .05) + step(.062, r)*step(r, .07)); }
-  else if (id == 4.0) { vec3 s = sin(vW*620.0); float f = 1.0 - smoothstep(.002,.006,fwidth(vW.x)+fwidth(vW.y)+fwidth(vW.z)); alb *= 1.0 + .12*f*(s.x*s.y + s.y*s.z + s.x*s.z); }
+  else if (id == 4.0) { vec3 an = abs(n), s = an.y > .7 ? vec3(1., 0., 0.) : normalize(cross(vec3(0., 1., 0.), n)), k = cross(n, s); nb = n; lum = fvYarn(1, vec2(dot(q, s), dot(q, k))*4.5, s, k, .8, nb); alb *= mix(1., lum, .8); }
   else if (id == 5.0) alb = texture2D(tArt, vU).rgb;
-  else if (id == 6.0) { vec3 rugK = texture2D(tRock, vW.xz*.55).rgb*1.9; vec2 c = ax == 1 ? vW.xz*2.6 + (texture2D(tRock, vW.xz*4.1).rg - .5)*.05 : vec2(vU.x, vW.y)*5.0; vec2 k = abs(fract(c)-.5), t = smoothstep(.27,.29,k); vec2 l = smoothstep(.03,.045,k);
-    alb *= mix(1.0,.42,t.x*.6+t.y*.6); alb = mix(vec3(.62,.5,.3), alb, clamp(l.x*l.y+.35,0.,1.));
-    if (ax == 2) { lum = 1. + (1. - smoothstep(.0012, .0045, fwidth(vW.y)))*.3*sin((vU.x + vW.y)*900.); alb *= mix(.3, 1.12, smoothstep(0., .8, vU.y))*mix(.85, 1.1, rugK.g)*mix(1., lum, .5); }
-    // (the rug is wool: ribs of its weave near by, worn thin and grey in places)
-    if (ax == 1) { float close = 1. - smoothstep(.0012, .0045, fwidth(vW.x) + fwidth(vW.z)); lum = 1. + close*(.42*sin((vW.x + vW.z)*620.) + .22*sin((vW.x - vW.z)*1500.)); alb *= mix(1., lum, .45)*(.62 + .5*rugK.g + .25*rugK.r); alb = mix(alb, vec3(dot(alb, vec3(.35,.5,.15))), .16); } }
+  // (plaid wool: every yarn is one colour, so the squares are cut along the yarn)
+  else if (id == 6.0) { vec3 rugK = texture2D(tRock, vW.xz*.55).rgb*1.9; bool rug = ax == 1; vec2 at = rug ? vW.xz : vec2(vU.x, vW.y); float cell = rug ? .0065 : .0015, near = 1. - smoothstep(.15*cell, .6*cell, max(fwidth(at.x), fwidth(at.y)));
+    vec2 y = mix(at, (floor(at/cell) + .5)*cell, near), c = rug ? y*2.6 + (texture2D(tRock, y*4.1).rg - .5)*.05 : y*5.0, k = abs(fract(c)-.5)*2., e = max(fwidth(y), vec2(cell))*(rug ? 2.6 : 5.)*1.4;
+    // (twill: where the two colours cross, one yarn over, one under)
+    float over = mix(.5, step(.5, fract((floor(at.x/cell) + floor(at.y/cell))*.25 + .1)), near*(rug ? .35 : .8));
+    alb = mix(fvSett(k.x, e.x, alb), fvSett(k.y, e.y, alb), over);
+    nb = n;
+    if (rug) { lum = fvYarn(0, vW.xz*2.4, vec3(1., 0., 0.), vec3(0., 0., 1.), 1.1, nb); alb *= mix(1., lum, .85)*(.62 + .5*rugK.g + .25*rugK.r); alb = mix(alb, vec3(dot(alb, vec3(.35,.5,.15))), .16); }
+    else { vec3 s = normalize(cross(vec3(0., 1., 0.), n)); lum = fvYarn(1, at*4.5, s, vec3(0., 1., 0.), .8, nb); alb *= mix(.3, 1.12, smoothstep(0., .8, vU.y))*mix(.85, 1.1, rugK.g)*mix(1., lum, .8); }
+    // (the nap of wool catches light at a slant)
+    alb *= 1. + .55*pow(1. - max(dot(n, v), 0.), 3.); }
   else if (id == 7.0) { vec2 d = vW.xz - vec2(-3.15, -8.86); float r = length(d), a = atan(d.y, d.x) + (vU.y > .5 ? 0. : uSpin);
     // (its label is the song's own cover, cut round)
     if (n.y > .5 && r < .051) { vec2 k = vec2(cos(a), sin(a))*r/.051*.47; k = vec2(.5 + k.x, .5 - k.y); alb = texture2D(tArt, vec2((uSong[int(vU.x + .5)] + .003 + k.x*.994)/5., .502 + k.y*.496)).rgb*(1. - .5*smoothstep(.0485, .0505, r))*step(.0036, r); gloss = .25; }
@@ -645,7 +668,7 @@ ${[[[0, -2.3], [0.15, -4.4]], [[0.15, -4.4], [-0.3, -7.9]], [[-0.3, -7.9], [-2.9
   // the grain and the grit stand up a little
   vec3 n0 = n;
   if (dot(nb, nb) > .5) n = nb;
-  else if (id == 3.0 || (id == 6.0 && ax == 1)) { float h = min(lum, 2.0)*(id == 6.0 ? .0011 : .012);
+  else if (id == 3.0) { float h = min(lum, 2.0)*.012;
     vec3 px = dFdx(vW), py = dFdy(vW), r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1); vec3 gr = sign(det)*(dFdx(h)*r1 + dFdy(h)*r2);
     float far = 1.0 - smoothstep(.002, .009, max(length(px), length(py))); n = normalize(mix(n, normalize(abs(det)*n - gr + n*1e-9), far*.8)); }
   float fl = .82 + .1*sin(uTime*7.3) + .07*sin(uTime*12.9+1.7) + .05*sin(uTime*23.1), fs = .84 + .085*sin(uTime*7.3 - .9) + .04*sin(uTime*12.9 + .5) + .05*sin(uTime*1.9);
@@ -653,7 +676,7 @@ ${[[[0, -2.3], [0.15, -4.4]], [[0.15, -4.4], [-0.3, -7.9]], [[-0.3, -7.9], [-2.9
   vec3 warm = vec3(1.,.765,.63), fire = vec3(1.,.56,.27)*fl*red;
   vec2 rl = relief(n0, n);
   vec3 E = (warm*vB.x*rl.x + fire*vB.y*rl.y)*mix(.7, 1.0, vB.z);
-  E += (fvLobe(tStill, vW, n) + fvLobe(tFire, vW, n)*fs*red)*${DAY ? "5.4" : "7.0"}*mix(.35, 1.0, vB.z); { float c = max(dot(n, SD), 0.); if (c > 0.) E += SE*c*fvSun(vW + n0*.02, .006 + max(-2.35 - vW.z, 0.)*.003)*smoothstep(.25, .75, vS); }
+  E += (fvLobe(tStill, vW, n) + fvLobe(tFire, vW, n)*fs*red)*${DAY ? "5.4" : "7.0"}*mix(.35, 1.0, vB.z); { float c = max(dot(n, SD), 0.); if (c > 0.) E += SE*${DAY ? "1." : "(vW.z < -2.46 ? .3 : 1.)"}*c*fvSun(vW + n0*.02, ${DAY ? ".006" : ".03"} + max(-2.35 - vW.z, 0.)*${DAY ? ".003" : ".02"})*smoothstep(.25, .75, vS); }
   // the lamp over the porch, on the outer side of the door and the window bars
   if (vW.z > -2.46) { vec3 to = vec3(0., 2.2, -1.88) - vW; float d2 = dot(to, to); E += vec3(1.,.72,.46)*.62*max(dot(n, to)/sqrt(d2), 0.)/(d2 + .15) + vec3(.062,.056,.05); }
   // the candles on the mantel, on what is near them; and their own wax, which the flame shines down into
@@ -674,24 +697,36 @@ ${[[[0, -2.3], [0.15, -4.4]], [[0.15, -4.4], [-0.3, -7.9]], [[-0.3, -7.9], [-2.9
 }`;
 
 // the scans: their own colour, relief and roughness, in the same baked light
-const SVERT = `attribute vec4 aBake; uniform vec4 uRep; varying vec3 vW, vN; varying vec2 vU; varying vec3 vB; varying float vS;
-void main(){ vS = aBake.w; vW = position; vN = normal; vU = uv*uRep.xy + uRep.zw; vB = vec3(aBake.x*aBake.x, aBake.y*aBake.y, aBake.z)*vec3(1.6,1.6,1.0); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
-const SFRAG = `uniform sampler2D tMap, tNor, tArm; uniform float uTime, uGain; uniform vec2 uLift; ${MIRROR}
+const SVERT = `attribute vec4 aBake; varying vec3 vW, vN; varying vec2 vU; varying vec3 vB; varying float vS;
+void main(){ vS = aBake.w; vW = position; vN = normal; vU = uv; vB = vec3(aBake.x*aBake.x, aBake.y*aBake.y, aBake.z)*vec3(1.6,1.6,1.0); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
+const SFRAG = `uniform sampler2D tMap, tNor, tMet; uniform float uTime, uGain; uniform vec2 uLift; ${MIRROR}
 varying vec3 vW, vN; varying vec2 vU; varying vec3 vB; varying float vS;
 const vec3 LP[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.p.map((v) => v.toFixed(3))})`)});
 const vec3 LC[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.c.map((v) => (v * L.k).toFixed(3))})`)});
 ${RELIEF}
 ${LIGHT}
 void main(){
-  vec3 n0 = normalize(vN), v = normalize(cameraPosition - vW), alb = pow(texture2D(tMap, vU).rgb, vec3(uLift.x))*uLift.y; if (!gl_FrontFacing) n0 = -n0;
+  vec3 n0 = normalize(vN), v = normalize(cameraPosition - vW), alb; vec4 cl = texture2D(tMap, vU); alb = pow(cl.rgb, vec3(uLift.x))*uLift.y; if (!gl_FrontFacing) n0 = -n0;
+#ifdef FV_CUT
+  if (cl.a < .35) discard;
+#endif
   vec3 px = dFdx(vW), py = dFdy(vW); vec2 ux = dFdx(vU), uy = dFdy(vU); vec3 a = cross(py, n0), b = cross(n0, px), T = a*ux.x + b*uy.x, B = a*ux.y + b*uy.y;
-  float k = inversesqrt(max(max(dot(T,T), dot(B,B)), 1e-20)); vec3 t = texture2D(tNor, vU).xyz*2.0 - 1.0; vec3 n = normalize(T*k*t.x + B*k*t.y + n0*t.z);
-  vec4 arm = texture2D(tArm, vU); float ro = clamp(arm.g, .12, 1.0), me = arm.b;
+  float k = inversesqrt(max(max(dot(T,T), dot(B,B)), 1e-20)); vec2 t = texture2D(tNor, vU).ra*2.0 - 1.0; vec3 n = normalize(T*k*t.x - B*k*t.y + n0*sqrt(max(1. - dot(t, t), .02))); // (the pictures' down is v's up)
+#ifdef FV_CUT
+  float ro = .85;
+#else
+  float ro = clamp(cl.a, .12, 1.0);
+#endif
+#ifdef FV_METAL
+  float me = texture2D(tMet, vU).r;
+#else
+  float me = 0.;
+#endif
   float fl = .82 + .1*sin(uTime*7.3) + .07*sin(uTime*12.9+1.7) + .05*sin(uTime*23.1), fs = .84 + .085*sin(uTime*7.3 - .9) + .04*sin(uTime*12.9 + .5) + .05*sin(uTime*1.9);
   vec3 red = mix(vec3(1.12,.86,.7), vec3(.97,1.03,1.08), smoothstep(.68, 1., fs));
   vec2 rl = relief(n0, n);
   vec3 E = vec3(1.,.765,.63)*vB.x*rl.x + vec3(1.,.56,.27)*fl*red*vB.y*rl.y; E *= mix(.7, 1.0, vB.z);
-  E += (fvLobe(tStill, vW, n) + fvLobe(tFire, vW, n)*fs*red)*${DAY ? "5.4" : "7.0"}*mix(.35, 1.0, vB.z); { float c = max(dot(n, SD), 0.); if (c > 0.) E += SE*c*fvSun(vW + n0*.02, .006 + max(-2.35 - vW.z, 0.)*.003)*smoothstep(.25, .75, vS); }
+  E += (fvLobe(tStill, vW, n) + fvLobe(tFire, vW, n)*fs*red)*${DAY ? "5.4" : "7.0"}*mix(.35, 1.0, vB.z); { float c = max(dot(n, SD), 0.); if (c > 0.) E += SE*${DAY ? "1." : "(vW.z < -2.46 ? .3 : 1.)"}*c*fvSun(vW + n0*.02, ${DAY ? ".006" : ".03"} + max(-2.35 - vW.z, 0.)*${DAY ? ".003" : ".02"})*smoothstep(.25, .75, vS); }
   vec3 F0 = mix(vec3(.04), alb, me), s = vec3(0.0), r = reflect(-v, n); float pw = 2.0/(ro*ro*ro*ro) - 1.0; pw = clamp(pw, 2.0, 700.0); vec3 fr = F0 + (1.0-F0)*pow(1.0 - max(dot(n,v),0.0), 5.0)*(1.0-ro*.7);
   float open = clamp((vB.x + vB.y)*4.0, .15, 1.0);
   for (int i=0;i<${NL};i++){ vec3 d = LP[i]-vW; float l2 = dot(d,d); s += (i==${NL - 1}?fl:1.0)*LC[i]*pow(max(dot(r, d/sqrt(l2)),0.0), pw*.25)*(pw*.25+2.0)/8.0/(l2+.3); }
@@ -843,7 +878,14 @@ function kitchen() {
     for (const q of g) put(q.translate(-0.062, -0.042, 0).rotateZ(H + 0.22 + k * 0.03).rotateY(0.35 + k * 0.4).translate(3.885, sy - 0.036, z), c, { gloss: 0.7, jitter: 0 });
   });
   // the rug's fringe, at its two ends
-  for (const s of [-1, 1]) for (let k = 0; k < 74; k++) { const z = -7.735 + k * 0.027, l = 0.055 + R() * 0.025, an = (R() - 0.5) * 0.7; put(new THREE.BoxGeometry(l, 0.007, 0.009).translate(s * l / 2, 0, 0).rotateY(an).translate(0.35 + s * 1.345, 0.066, z), 0xb7a68a, { ph: PH.cloth, jitter: 0.2 }); }
+  // (knotted: a cord of twisted ends every two centimetres, each lying its own way)
+  for (const s of [-1, 1]) for (let k = 0; k < 98; k++) {
+    const z = -7.73 + k * 0.0202, l = 0.062 + R() * 0.03, an = (R() - 0.5) * 0.9, bend = (R() - 0.5) * 0.02, o = { ph: PH.cloth, jitter: 0.25 };
+    const cord = new THREE.CylinderGeometry(0.0042, 0.0062, l, 6, 3).rotateZ(s * H).translate(s * (0.012 + l / 2), 0, 0), p = cord.attributes.position;
+    for (let i = 0; i < p.count; i++) { const f = Math.abs(p.getX(i)) / l; p.setZ(i, p.getZ(i) * (1 + 0.5 * f * f) + bend * f * f); p.setY(i, p.getY(i) * (1 - 0.35 * f) + 0.009 * (1 - Math.min(1, f * 1.6))); }
+    cord.computeVertexNormals(); put(cord.rotateY(an).translate(0.35 + s * 1.345, 0.0655, z), 0x9c8a6c, o);
+    put(new THREE.SphereGeometry(0.0074, 7, 5).translate(0.35 + s * 1.354, 0.0735, z), 0x9c8a6c, o);
+  }
   // a cloth over the front of the sink, three stripes near its hem
   const cloth = (v0, v1, n, lift, color) => {
     const cl = new THREE.PlaneGeometry(0.2, 1, 14, n), p = cl.attributes.position;
@@ -860,10 +902,10 @@ TURN.rest = armAt(0.187);
 
 /** The room as bare triangles with their mean colours, and its lights, for bake/bake.mjs. */
 function dumpRoom(list) {
-  const P = [], A = [], cv = document.createElement("canvas"); cv.width = cv.height = 1; const c2 = cv.getContext("2d", { willReadFrequently: true });
-  for (const { geo, map } of list) {
+  const P = [], A = [];
+  for (const { geo } of list) {
     const p = geo.attributes.position, col = geo.attributes.aCol, m = geo.attributes.aM, ix = geo.index; let flat = null;
-    if (map) { c2.drawImage(map.image, 0, 0, 1, 1); const d = c2.getImageData(0, 0, 1, 1).data; flat = new THREE.Color().setRGB(d[0] / 255, d[1] / 255, d[2] / 255, THREE.SRGBColorSpace).multiplyScalar(1.2).toArray(); }
+    if (!col) flat = [0.2, 0.15, 0.1]; // (a scan: old wood and brown cloth, near enough for a bounce)
     for (let i = 0; i < ix.count; i += 3) {
       const a = ix.getX(i), id = m ? Math.floor(m.getX(a) + 0.01) : 0; if (m && m.getZ(a) > 0.3) continue; // (what glows is not in its own light's way)
       for (let k = 0; k < 3; k++) { const j = ix.getX(i + k); P.push(p.getX(j), p.getY(j), p.getZ(j)); }
@@ -886,13 +928,17 @@ export async function buildHouse({ scene, uniforms }) {
   shell(); for (const [w, list] of Object.entries(WINDOWS)) for (const o of list) windowIn(w, ...o); doorIn(); hearth(); furnish(); turntable(); kitchen(); firewood(); keys(); writing();
   const [still, fire] = await probes();
   const vol = { tStill: { value: still }, tFire: { value: fire }, uMoonGain: DAY ? { value: 1 } : NIGHT.uBeam, tRoom: { value: null }, uRoom: { value: 0 }, uSteps: { value: matchMedia("(pointer: coarse)").matches ? 6 : 16 } };
+  const cloth = photo(FINE ? "room/cloth" : "room/cloth1", { wrap: true, anisotropy: FINE ? 16 : 4 }).then((c) => (CLOTH.value = c));
   const scans = await furniture(); // (first: what it shades is baked into the room)
+  await cloth;
   const g = mergeGeometries(parts); bake(g);
-  const mat = (map) => new THREE.ShaderMaterial({ uniforms: { ...Object.fromEntries([["tW", "log"], ["tB", "floor"], ["tK", "stone"]].flatMap(([u, s]) => [..."cn", ...(FINE && s !== "floor" ? "h" : "")].map((k) => [u + k, scan(s, k)]))), tRock: { value: tRock }, tArt: { value: map ?? tArt }, uTime: uniforms.uTime, uSpin: SPIN, uArm: TURN.uArm, uDrop: TURN.uDrop, uSong: TURN.uSong, uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, ...vol, uGain: { value: GAIN * FILL }, uMapped: { value: !!map } }, vertexShader: VERT, fragmentShader: FRAG, side: map ? THREE.DoubleSide : THREE.FrontSide });
+  const mat = (map) => new THREE.ShaderMaterial({ uniforms: { ...Object.fromEntries([["tW", "log"], ["tB", "floor"], ["tK", "stone"]].flatMap(([u, s]) => [..."cn", ...(FINE && s !== "floor" ? "h" : "")].map((k) => [u + k, scan(s, k)]))), tRock: { value: tRock }, tCl: CLOTH, tArt: { value: map ?? tArt }, uTime: uniforms.uTime, uSpin: SPIN, uArm: TURN.uArm, uDrop: TURN.uDrop, uSong: TURN.uSong, uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, ...vol, uGain: { value: GAIN * FILL }, uMapped: { value: !!map } }, vertexShader: VERT, fragmentShader: FRAG, side: map ? THREE.DoubleSide : THREE.FrontSide });
   const add = (geo, m, name) => { const o = new THREE.Mesh(geo, m); o.name = name; o.userData.indoor = true; scene.add(o); return o; };
   band(add(g, mat(), "house inside"), { step: 0.9 });
-  for (const s of scans) { bake(s.geo); for (const t of [s.map, s.nor, s.arm]) if (t) t.anisotropy = 4;
-    add(s.geo, new THREE.ShaderMaterial({ uniforms: { tMap: { value: s.map }, tNor: { value: s.nor }, tArm: { value: s.arm }, uRep: { value: new THREE.Vector4(...s.rep) }, uLift: { value: new THREE.Vector2(...(s.lift ?? [1, 1])) }, uTime: uniforms.uTime, ...vol, uGain: { value: GAIN * FILL } }, vertexShader: SVERT, fragmentShader: SFRAG, side: THREE.DoubleSide }), "scan " + s.name); }
+  const coats = {};
+  await Promise.all([...new Set(scans.map((s) => s.m))].map(async (m) => { const f = await finish(m); coats[m] = { on: { ...(f.k ? { FV_METAL: 1 } : {}), ...(f.soft ? { FV_CUT: 1 } : {}) }, u: { tMap: { value: f.c }, tNor: { value: f.n }, tMet: { value: f.k } } }; }));
+  for (const s of scans) { bake(s.geo);
+    add(s.geo, new THREE.ShaderMaterial({ defines: coats[s.m].on, uniforms: { ...coats[s.m].u, uLift: { value: new THREE.Vector2(...(s.lift ?? [1, 1])) }, uTime: uniforms.uTime, ...vol, uGain: { value: GAIN * FILL } }, vertexShader: SVERT, fragmentShader: SFRAG, side: THREE.DoubleSide }), "scan " + s.name); }
   // (?dump: the room as the baker wants it, bake/bake.mjs)
   if (new URLSearchParams(location.search).has("dump")) window.__room = dumpRoom([{ geo: g }, ...scans]);
   { const e = buildEmbers({ scene, uniforms, at: { x: 0, y: 0.32, z: -8.86 }, k: 0.82, gain: 2.6 }); e.userData.indoor = true; }

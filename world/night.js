@@ -144,9 +144,22 @@ export async function buildRange(scene) {
   const b = await (await fetch(new URL("./textures/range.bin", import.meta.url).href)).arrayBuffer(), [n, m] = new Uint32Array(b, 0, 2);
   const at = 8 + n * 6, g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), col = new Float32Array(n * 3), p = new Int16Array(b, 8, n * 3), c = new Uint8Array(b, at + m * 2, n * 3);
   for (let i = 0; i < n * 3; i++) { pos[i] = p[i] / 20; col[i] = (c[i] / 255) ** 2 * 0.16 * 1.7; }
-  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, at, m), 1));
+  // (the survey's faces stop where a nearer one hid them; to either side of
+  // the lake nothing does: their foot is brought down to the water)
+  const foot = new Map();
+  for (let i = 0; i < n; i++) {
+    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], k = Math.round((Math.atan2(x, z) * 57.29578) / 0.32), t = y / Math.hypot(x, z), f = foot.get(k);
+    if (!f || t < f[0]) foot.set(k, [t, i]);
+  }
+  const ks = [...foot.keys()].sort((p, q) => p - q), P = Array.from(pos), C = Array.from(col), ix = Array.from(new Uint16Array(b, at, m));
+  ks.forEach((k, j) => {
+    const i = foot.get(k)[1];
+    P.push(pos[i * 3], -6, pos[i * 3 + 2]); C.push(col[i * 3] * 0.8, col[i * 3 + 1] * 0.8, col[i * 3 + 2] * 0.8);
+    if (j && k - ks[j - 1] < 4) { const h = foot.get(ks[j - 1])[1]; ix.push(h, i, n + j - 1, i, n + j, n + j - 1); }
+  });
+  g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3));
+  g.setIndex(new THREE.Uint32BufferAttribute(ix, 1));
   const stuff = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false });
   // (finer than the survey: gullies and bare rock through the snow, the
   // stands and clearings of the forest below it; fixed to the land)

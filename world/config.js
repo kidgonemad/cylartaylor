@@ -59,6 +59,8 @@ export const BODY = {
   white: 5.5, // where the tone curve clips
   lift: 1.6, // gain ahead of the tone curve
   bloom: 0.015, // (here: a dry, clean dome on a clear night) // the share of the picture that is its own glow
+  open: [0.38, -2.7, 2.0], // local exposure by night: how much of the way a dark place is pulled to the grey (stops under white), that grey, and the most it is opened (stops); (lookdev: ?open=)
+  shade: [1.15, 0.55, 0.02, 0], // the soft dark where things meet, by night on a computer (post.js OCC): strength, reach in metres
   stars: 0, // six-point stars from an aperture's blades: none. A chest camera has no iris to draw them, and six rays round a porch lamp read at once as fake
   fringe: 0.0007, // colour fringing toward the corners
   grain: 0.2, // sensor noise (1: a small sensor at night)
