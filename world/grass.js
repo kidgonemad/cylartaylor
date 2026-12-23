@@ -69,7 +69,7 @@ function ring({ n, step, near, far, blades, wide, cuts, tall }, uTarget) {
   const uAt = { value: new THREE.Vector2() }, m = new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0, side: THREE.DoubleSide });
   m.envMapIntensity = 0.025;
   leafy(m, {
-    key: `grass${n}-${step}-${far}`, through: 0.6, tint: [1.2, 1.1, 0.7], uniforms: { uAt, uTarget, uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, ...MEADOW },
+    key: `grass${n}-${step}-${far}`, through: 0.6, tame: 0.02, sheen: 0.22, tint: [1.2, 1.1, 0.7], uniforms: { uAt, uTarget, uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, ...MEADOW },
     vertex: [["#include <common>", `#include <common>
 ${WIND_GLSL}
 attribute vec2 aCell; uniform vec2 uAt, uTarget; uniform sampler2D tMeadow; uniform vec4 uTread[${TREADS}]; varying vec3 vBlade;

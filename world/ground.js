@@ -405,6 +405,8 @@ float fv_rough; vec3 fv_nofs; float fv_puddle; vec2 fv_hit;`,
       .replace(
         "#include <lights_fragment_maps>",
         `#include <lights_fragment_maps>
+// (dry earth gives back no shine: under a lamp far off and low it went white as snow)
+reflectedLight.directSpecular *= mix(1.0, 0.3, smoothstep(0.6, 0.88, fv_rough));
 {
   // the mirror: offset by the surface normal, blurred and stretched
   // vertically as roughness rises, like lights on wet tarmac

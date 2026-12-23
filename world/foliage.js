@@ -64,8 +64,10 @@ export async function leafTexture(url, { tiles = 1, cut = 0.35, anisotropy = 4 }
  *  for the vertex and the fragment shader. through: how much of a light behind
  *  the leaf comes out of the side he sees, and its tint. tame: how far a lamp
  *  close by is held back (a camera set for the moon burns out a bough an
- *  arm's length from the headlamp). */
-export function leafy(m, { key, uniforms = {}, vertex = [], fragment = [], through = 0, tint = [1.25, 1.15, 0.55], tame = 0 } = {}) {
+ *  arm's length from the headlamp). sheen: how much of a lamp's shine a leaf
+ *  gives back (at a low angle the model makes a mirror of every blade alike,
+ *  and a field in the train's light turned to one white sheet). */
+export function leafy(m, { key, uniforms = {}, vertex = [], fragment = [], through = 0, tint = [1.25, 1.15, 0.55], tame = 0, sheen = 1 } = {}) {
   const before = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     before?.(sh, r);
@@ -75,10 +77,11 @@ export function leafy(m, { key, uniforms = {}, vertex = [], fragment = [], throu
     if (through) {
       const c = THREE.ShaderChunk.lights_physical_pars_fragment, at = c.indexOf("void RE_IndirectDiffuse_Physical"), end = c.lastIndexOf("}", at), from = c.lastIndexOf("void RE_Direct_Physical", at), open = c.indexOf("{", from) + 1;
       const held = (s) => (tame ? s.replaceAll("directLight.color", "fvLamp") : s);
-      sh.fragmentShader = sh.fragmentShader.replace("#include <lights_physical_pars_fragment>", `${c.slice(0, open)}${tame ? `
+      sh.fragmentShader = sh.fragmentShader.replace("#include <lights_physical_pars_fragment>", `${c.slice(0, open)}${sheen < 1 ? "\n\tvec3 fvS0 = reflectedLight.directSpecular;" : ""}${tame ? `
 	vec3 fvLamp = directLight.color; fvLamp /= 1.0 + ${tame.toFixed(2)} * max(fvLamp.r, max(fvLamp.g, fvLamp.b));` : ""}${held(c.slice(open, end))}
 	{ float fvB = saturate(0.25 - dot(geometryNormal, directLight.direction)), fvF = saturate(-dot(geometryViewDir, directLight.direction));
-	reflectedLight.directDiffuse += ${tame ? "fvLamp" : "directLight.color"} * BRDF_Lambert(material.diffuseContribution * vec3(${tint.map((v) => v.toFixed(2))})) * (${through.toFixed(2)} * (0.6 * fvB + 0.9 * fvF * fvF * fvF)); }
+	reflectedLight.directDiffuse += ${tame ? "fvLamp" : "directLight.color"} * BRDF_Lambert(material.diffuseContribution * vec3(${tint.map((v) => v.toFixed(2))})) * (${through.toFixed(2)} * (0.6 * fvB + 0.9 * fvF * fvF * fvF)); }${sheen < 1 ? `
+	reflectedLight.directSpecular = mix(fvS0, reflectedLight.directSpecular, directLight.color.b > directLight.color.r ? 1.0 : ${sheen.toFixed(2)}); // (the moon keeps its silver)` : ""}
 ${c.slice(end)}`);
     }
   };

@@ -41,7 +41,8 @@ export function headlightLamp() {
     pos: [TRAIN.start, y, TRAIN.z],
     aim: [TRAIN.start - 40, 0, TRAIN.z],
     color: [1.0, 0.86, 0.66],
-    cd: 110000, // a road engine's sealed-beam pair: a couple of hundred thousand candela on the axis
+    cd: 11000, // (a real pair is twenty times that, and burnt the meadow out to white: eyes used to the dark)
+    air: 9, // its beam in the air as bright as it was
     angle: 0.22,
     penumbra: 0.6,
     head: 0.25,

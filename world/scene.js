@@ -17,8 +17,9 @@ import { band } from "./bands.js";
 import { buildTrain, headlightLamp, noseAt, trainLength, TRAIN } from "./train.js";
 import { DAY } from "./config.js";
 import { buildHouse, HOUSE, DOOR, WINDOWS, HEARTH_FIRE, courses, gable, stones } from "./house.js";
-import { carSolid, porchSolids, placeScans, buildFence, plantNear, ROAD } from "./yard.js";
+import { carSolid, porchSolids, placeScans, buildFence, plantNear, ROAD, LANTERN_FLAME } from "./yard.js";
 import { guitarParts } from "./guitar.js";
+import { leafy } from "./foliage.js";
 import { WIND, WIND_GLSL, setWind, washAt, swayAt, gustAt, POP } from "./wind.js";
 import { buildEmbers, buildSmoke, buildFireflies, buildMoths } from "./fire.js";
 import { SHORE_Z, SHORE_GLSL, edgeAt, buildLake } from "./lake.js";
@@ -1093,7 +1094,7 @@ vNormalMapUv.y = 1.0 - vNormalMapUv.y;
       );
     };
   }
-  m.customProgramCacheKey = () => "fv-tree-card";
+  leafy(m, { key: "tree-card", through: 0.35, tame: 0.12, sheen: 0 }); // (by the rails the headlight turned the young ones to white paper)
   const mesh = new THREE.InstancedMesh(g, m, n);
   const M = new THREE.Matrix4();
   cards.forEach(([x, z, h], i) => mesh.setMatrixAt(i, M.makeTranslation(x, -0.012 * h, z)));
@@ -1530,7 +1531,7 @@ uniform float uWet;`,
       if (!m || Array.isArray(m)) continue;
       if (/^(logs|split|chink)$/.test(name) || /^(trim|planks|handle)$/.test(name)) photo(m, "wood", { size: 0.9, k: name.startsWith("chink") ? 0.8 : 1.8 });
       else if (/^(bark|twig|logbark)$/.test(name)) photo(m, "bark", name === "logbark" ? { size: 0.75, k: 1.5 } : { size: 1.4, axis: 1 });
-      else if (/^(stone|pebble|wetstone)$/.test(name)) photo(m, "rock", { size: 0.9, k: 1.3, axis: 1 });
+      else if (/^(stone|pebble|wetstone)$/.test(name)) photo(m, "stone", { size: 0.9, k: 1.3, axis: 1 });
       else if (/^shutter(hung)?$/.test(name)) photo(m, "wood", { size: 0.7, k: 1.5, axis: 1 });
       else if (name === "door" || name === "floor") photo(m, "boards", { size: 1.6, axis: 1 });
       else if (name === "sleeper") photo(m, "boards", { size: 1.2, axis: 2 });
@@ -1625,7 +1626,7 @@ uniform float uWet;`,
     // so he is not kept waiting for grass
     more: () => (new URLSearchParams(location.search).has("noscan") ? null : Promise.all([scatterScans(scene), placeScans(scene)])),
     // the fire: flames over the bed, sparks going up on its draught
-    fires: [{ x: FIRE_AT.x, y: 0.06, z: FIRE_AT.z, r: 0.3, h: 0.62 }, HEARTH_FIRE],
+    fires: [{ x: FIRE_AT.x, y: 0.06, z: FIRE_AT.z, r: 0.3, h: 0.62 }, HEARTH_FIRE, LANTERN_FLAME],
     embers: [{ at: [FIRE_AT.x, 0.45, FIRE_AT.z], size: [0.18, 0.12, 0.18], count: 26, rise: 1.2, life: 2.2, hot: 1 }, { at: [FIRE_AT.x, 0.3, FIRE_AT.z], size: [0.16, 0.08, 0.16], count: PHONE ? 26 : 60, rise: 2.3, life: 2.6, hot: 1.3, burst: true }],
     // the boot's ground: boards in the house and on the porch, ballast, shingle, earth, litter
     groundAt: ({ x, z }) => (z < -0.4 && z > -9.4 && Math.abs(x) < 4.4 ? "boards" : Math.abs(z - RAIL.z) < 1.6 && !(x > CROSSING.x0 && x < CROSSING.x1) ? "stones" : z > SHORE_Z - 2 ? "stones" : uniforms.uWet.value > 0.35 && (wornAt(x, z) || z < 0.6) ? "mud" : wornAt(x, z) ? "earth" : z > 0.2 && z < SHORE_Z - 2 && Math.abs(x) < 13 ? "grass" : "litter"),

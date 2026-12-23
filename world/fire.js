@@ -40,7 +40,9 @@ export function buildEmbers({ scene, uniforms, at: { x, y = 0, z }, k: S = 1, ga
     g.computeVertexNormals();
     put(g, k + 1, 0);
   });
-  put(new THREE.CylinderGeometry(0.34, 0.45, 0.05, 20, 1).translate(0, 0.02, 0), 50, 2);
+  { const g = new THREE.CylinderGeometry(0.27, 0.45, 0.05, 36, 3).translate(0, 0.02, 0), p = g.attributes.position; // (the ash, run out unevenly)
+    for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), s = 1 + 0.13 * Math.sin(a * 3 + 1) + 0.08 * Math.sin(a * 7 + 2) + 0.05 * Math.sin(a * 13); p.setX(i, p.getX(i) * s); p.setZ(i, p.getZ(i) * s); }
+    g.computeVertexNormals(); put(g, 50, 2); }
   for (let k = 0; k < 110; k++) {
     const a = hash(k) * 6.283, d = Math.sqrt(hash(k + 200)) * 0.42, s = (0.02 + 0.024 * hash(k + 300)) * (1.15 - d), g = new THREE.IcosahedronGeometry(s, 0);
     g.scale(1 + hash(k + 1), 0.8, 1).rotateY(a * 3).rotateX(hash(k + 5) * 3).translate(Math.cos(a) * d, 0.045 + (0.42 - d) * 0.09, Math.sin(a) * d);
@@ -72,11 +74,14 @@ void main() {
     alb = mix(alb * (1.0 - 0.6 * crack), vec3(0.16, 0.15, 0.14), ashy * 0.7);
     em = vec3(1.0, 0.19, 0.022) * (6.5 * crack * heat * smoothstep(0.15, 0.75, beat + heat * 0.3) + 0.35 * heat * heat * beat);
   } else {
-    float own = vL.w > 1.5 ? 0.25 : pow(hashOf(vL.z), 1.6);
-    alb = mix(vec3(0.17, 0.16, 0.15), vec3(0.03), own) * (0.6 + 0.4 * fv_noise(vP.xz * 90.0));
-    em = mix(vec3(0.9, 0.07, 0.006), vec3(1.0, 0.3, 0.045), beat) * (7.0 * own * beat * heat * (1.0 - 0.5 * max(n.y, 0.0)) + 0.05 * heat);
+    // coals: black where they are cold, a skin of ash on their backs, red under
+    // it; what lies between them is ash, darker toward the edge, lit from below
+    float bed = step(1.5, vL.w), own = mix(hashOf(vL.z), 0.55 * smoothstep(0.45, 0.7, fv_noise(vP.xz * 34.0 / ${num(S)} + uTime * 0.02)), bed);
+    float rim = smoothstep(0.2, 0.46, length(q.xz)), ash = smoothstep(0.5, 0.85, fv_noise(vP.xz * 70.0 + vL.z * 3.1) * 0.75 + 0.45 * n.y - 0.35 * own);
+    alb = mix(vec3(0.02, 0.0175, 0.0165), vec3(0.12, 0.112, 0.105), ash * mix(0.75, 0.5, bed)) * (1.0 - 0.65 * rim);
+    em = mix(vec3(0.85, 0.06, 0.005), vec3(1.0, 0.27, 0.036), beat * own) * (7.5 * smoothstep(0.2, 0.95, own) * (0.3 + beat) * heat * (1.0 - 0.8 * ash) + 0.3 * heat * heat);
   }
-  vec3 col = alb * (vec3(1.0, 0.45, 0.14) * 26.0 * lit * (0.8 + 0.5 * uFlare) + vec3(0.62, 0.74, 1.0) * 0.12 * uMoonGain * max(n.y, 0.1)) + em;
+  vec3 col = alb * (vec3(1.0, 0.45, 0.14) * (vL.w < 0.5 ? 26.0 : 12.0) * lit * (0.8 + 0.5 * uFlare) + vec3(0.62, 0.74, 1.0) * 0.12 * uMoonGain * max(n.y, 0.1)) + em;
   gl_FragColor = vec4(col * ${num(gain)}, 1.0);
   ${VR_SURFACE}
   #include <colorspace_fragment>
