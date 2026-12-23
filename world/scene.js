@@ -444,7 +444,8 @@ function buildCabin(P) {
     if (s < 0) for (let x = x0 - 0.3; x <= x1 + 0.31; x += 0.68) P.add(T("logs"), rod(V(x, ye - 0.15, ze - s * 0.03), V(x, ye - 0.15 + 0.62 * Math.tan(pitch), ze - s * 0.65), 0.055, 8));
     for (const sx of [-1, 1]) P.add("trim", beam(V(sx * W / 2, ye - 0.09, ze), V(sx * W / 2, h + 0.04, cz), 0.04, 0.22));
   }
-  P.add("roof", at(box(W + 0.02, 0.05, 0.4, 0, 0, 0), 0, h + 0.15, cz));
+  // (its cap, folded over both slopes: laid flat, its edge caught every light as a pale bar)
+  for (const s of [1, -1]) P.add("roof", at(box(W + 0.02, 0.012, 0.26, 0, 0, 0), 0, h + 0.175 - 0.11 * Math.tan(pitch), cz + s * 0.11, 0, s * pitch));
   for (const [y, z] of [[h - 0.12, cz], [eave + 0.05, z0 + 0.15], [eave + 0.05, z1 - 0.15]]) P.add(T("logs"), rod(V(-W / 2 + 0.06, y, z), V(W / 2 - 0.06, y, z), 0.14, 12));
   // the chimney: field stone up through the back slope, a slab on top, two pots
   P.add(T("stone"), box(0.96, 5.0, 0.44, 0, 5.95, -9.0));

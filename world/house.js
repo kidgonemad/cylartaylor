@@ -98,11 +98,13 @@ function shell() {
   const log = (a, b) => put(rodI(a, b, LOG_R, 10), LOGC, { ph: PH.wood, axis: Math.abs(a.x - b.x) > 0.01 ? 0 : 2, gloss: 0.12, jitter: 0.16 });
   const chink = (g) => put(g, 0xa3937a, { ph: PH.rock, jitter: 0.05 });
   for (const [z, holes] of [[z1 - IN, [DOOR, ...WINDOWS.front]], [z0 + IN, WINDOWS.back]])
-    courses(x0 + 0.1, x1 - 0.1, LOG_R, eave + 0.1, holes, (p, q, y) => { log(V(p, y, z), V(q, y, z)); chink(bx(q - p, 0.06, 0.2, (p + q) / 2, y + COURSE / 2, z)); });
+    // (each ends inside the wall it meets: 10 cm further its corner came out
+    // between the logs outside, a string of lit beads down the house's edge)
+    courses(x0 + 0.21, x1 - 0.21, LOG_R, eave + 0.1, holes, (p, q, y) => { log(V(p, y, z), V(q, y, z)); chink(bx(q - p, 0.06, 0.2, (p + q) / 2, y + COURSE / 2, z)); });
   for (const [x, holes] of [[x0 + IN, WINDOWS.left], [x1 - IN, WINDOWS.right]]) {
-    courses(z0 + 0.1, z1 - 0.1, LOG_R + COURSE / 2, eave + 0.1, holes, (p, q, y) => { log(V(x, y, p), V(x, y, q)); chink(bx(0.2, 0.06, q - p, x, y + COURSE / 2, (p + q) / 2)); });
+    courses(z0 + 0.21, z1 - 0.21, LOG_R + COURSE / 2, eave + 0.1, holes, (p, q, y) => { log(V(x, y, p), V(x, y, q)); chink(bx(0.2, 0.06, q - p, x, y + COURSE / 2, (p + q) / 2)); });
     chink(bx(0.2, 0.3, z1 - z0 - 0.4, x, 0.1, cz));
-    gable((p, q, y) => { log(V(x, y, p), V(x, y, q)); chink(bx(0.2, 0.06, q - p, x, y + COURSE / 2, (p + q) / 2)); });
+    gable((p0, q0, y) => { const p = p0 + 0.09, q = q0 - 0.09; if (q - p < 0.1) return; log(V(x, y, p), V(x, y, q)); chink(bx(0.2, 0.06, q - p, x, y + COURSE / 2, (p + q) / 2)); });
   }
   // the floor, board by board
   for (let x = x0 + 0.2; x < x1 - 0.2; x += 0.17) {
