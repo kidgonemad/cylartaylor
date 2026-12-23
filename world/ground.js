@@ -452,8 +452,8 @@ reflectedLight.directSpecular *= mix(1.0, 0.3, smoothstep(0.6, 0.88, fv_rough));
 
 export function buildGround({ scene, env, mirror, uniforms, renderer, quality, surface }) {
   // (with a river, the ground stops at the channel's edges: river.js)
-  const geo = RIVER ? groundWithChannel(GROUND) : new THREE.PlaneGeometry(GROUND.w, GROUND.d, 1, 1);
-  if (!RIVER) {
+  const geo = RIVER ? groundWithChannel(GROUND) : surface?.lie ? surface.lie(GROUND) : new THREE.PlaneGeometry(GROUND.w, GROUND.d, 1, 1); // (surface.lie: the scene's own lie of the land, as a sheet)
+  if (!RIVER && !surface?.lie) {
     geo.rotateX(-Math.PI / 2);
     geo.translate(GROUND.x0 + GROUND.w / 2, 0, GROUND.z0 + GROUND.d / 2);
   }

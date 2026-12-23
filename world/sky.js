@@ -162,14 +162,15 @@ function photoSkyGlsl(ph) {
     // (floor: the photograph's own skyline ends there, and none of it may show)
     float el = ${(ph.floor ?? 0).toFixed(2)} + asin(clamp(d.y, -1.0, 1.0)) * ${((90 - (ph.floor ?? 0)) / 1.570796).toFixed(4)};
     vec2 puv = vec2(fract(az / 6.28318 + 0.5), 1.0 - (90.0 - el) / ${(ph.span ?? 93.6).toFixed(2)});
-    vec3 ph = textureGrad(tSkyPhoto, puv, dFdx(puv) * vec2(step(abs(dFdx(puv.x)), 0.5), 1.0), dFdy(puv) * vec2(step(abs(dFdy(puv.x)), 0.5), 1.0)).rgb;
+    // (its glow and its dark lanes. The stars in it are a pixel wide and swelled
+    // to smudges: taken out here, and drawn as points below)
+    vec3 ph = min(textureLod(tSkyPhoto, puv, 2.6).rgb, min(textureLod(tSkyPhoto, puv, 4.4).rgb * 1.08, textureLod(tSkyPhoto, puv, 6.0).rgb * 1.5));
     vec3 mean = max(textureLod(tSkyPhoto, vec2(0.5), 12.0).rgb, vec3(1e-4));
-    // (the stars tremble, low down more than overhead)
-    float tq = fract(sin(dot(floor(puv * vec2(360.0, 180.0)), vec2(12.9898, 78.233))) * 43758.5453);
-    ph *= 1.0 + (1.0 - uStatic) * smoothstep(3.5, 9.0, dot(ph, vec3(0.333)) / dot(mean, vec3(0.333))) * mix(0.55, 0.12, smoothstep(28.0, 60.0, el)) * sin(uTime * (4.0 + 7.0 * tq) + tq * 40.0);
     col = ph / dot(mean, vec3(0.333)) * ${v3(look_night_of(ph))} * ${(ph.gain ?? 1).toFixed(4)};
     // (air: the moon's light in the air itself, thicker low down, so roofs and treetops stand dark against it all the way round)
     ${ph.air ? `col += ${v3(ph.air)} * (0.45 + 1.7 * exp(-up * 3.2)) * (1.0 - 0.45 * uCover) * (0.75 + 0.5 * side);` : ""}
+    float milk = dot(ph, vec3(0.333)) / dot(mean, vec3(0.333)), air = smoothstep(0.0, 0.3, d.y);
+    col += (fv_points(d, 24.0, fp, 0.12, 0.022, 0.9) + fv_points(d, 88.0, fp, clamp(0.05 + 0.13 * milk, 0.0, 0.5), 0.0035, 0.03)) * air * mix(vec3(1.0, 0.82, 0.62), vec3(1.0), air);
   }`;
 }
 const look_night_of = (ph) => ph.level ?? [1.6e-3, 2.1e-3, 3.8e-3];
@@ -216,6 +217,23 @@ vec3 fv_stars(vec3 d, float n, float fp, float rate) {
     // here to what a small camera's short exposure catches of it), spread
     // over the spot so the sum stays the same at any resolution
     sum += tint * 6e-8 * (0.004 + mag) * tw * exp(-a * a / (w * w)) / (3.1416 * w * w);
+  }
+  return sum;
+}
+// the stars of a clear mountain night (this scene's addition): a few bright,
+// each step fainter three times as many, as they really are; every one a
+// point no wider than the lens makes it, white to blue to amber
+vec3 fv_points(vec3 d, float n, float fp, float rate, float least, float most) {
+  vec3 q = d * n, c = floor(q), sum = vec3(0.0);
+  for (int k = 0; k < 8; k++) {
+    vec3 cc = c + vec3(float(k & 1), float((k >> 1) & 1), float((k >> 2) & 1)) - 0.5;
+    float h = fv_h13(cc + 0.37);
+    if (h > rate) continue;
+    vec3 sp = normalize(cc + vec3(fv_h13(cc + 7.1), fv_h13(cc + 3.3), fv_h13(cc + 5.7)));
+    float f = min(most, least * pow(max(fv_h13(cc + 2.3), 1e-4), -0.8)), w = fp * (0.34 + 0.1 * log2(1.0 + f / 0.02)), g = length(d - sp) / w;
+    if (g > 4.0) continue;
+    float tw = 1.0 + (1.0 - uStatic) * mix(0.4, 0.08, smoothstep(0.1, 0.7, d.y)) * sin(uTime * (3.0 + 8.0 * fv_h13(cc + 1.9)) + h * 400.0), t = fv_h13(cc + 9.4);
+    sum += mix(mix(vec3(0.72, 0.84, 1.2), vec3(1.0), smoothstep(0.0, 0.5, t)), vec3(1.2, 0.92, 0.62), smoothstep(0.72, 1.0, t)) * (f * tw * exp(-g * g));
   }
   return sum;
 }

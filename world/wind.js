@@ -74,6 +74,28 @@ float fvGust(vec2 p) {
   float f = 0.5 + 0.5 * sin(a * 0.105 + 1.3 * sin(c * 0.061 + a * 0.017)), g = 0.5 + 0.5 * sin(a * 0.37 + c * 0.19 + 2.0 * sin(c * 0.11));
   return uWindG.z * (0.3 + f * f * (0.45 + 0.45 * g)) + fvWash(p);
 }
+// A plant of many twigs in it (Squall's own wind for its hillside, used with
+// permission): four wavefronts crossing the ground at their own bearings and
+// periods, each spray fluttering on its own beat, the whole plant bowing with
+// the gust. at: where it is; beat: its own; tall: the plant; k: how far up it
+// this is; g: how hard it blows here.
+vec3 fvBough(vec3 at, float beat, float tall, float k, float g) {
+  float t = uWTime, fl = t * 8.71 + dot(at, vec3(1.67, 0.38, 1.71)) + beat, tip = sin(fl) + 0.49 * sin(1.79 * fl + beat);
+  vec4 w = sin(t * vec4(2.41907, 4.45326, 1.9963, 3.0672) + at.x * vec4(0.205, 0.253, 0.044, 0.319) + at.z * vec4(-0.092, 0.3947, 0.506, -0.451) + vec4(0.017, -1.795, 2.181, -3.991));
+  float stream = 0.216 * w.x + 0.116 * w.y + 0.068 * w.z + 0.067 * w.w, sway = sin(t * 2.697 + beat) + 0.464 * sin(t * 4.471 + beat * 2.0);
+  float give = 1.219 - 0.418 * smoothstep(0.706, 1.456, tall) - 0.352 * smoothstep(1.36, 1.83, tall);
+  float shear = (0.254 + 0.2 * (g - 0.4) + 0.031 * sway + 0.021 * tip - give * stream) * k * g;
+  float down = -0.209 * shear * shear + k * g * (0.027 * w.w + 0.012 * w.z), side = 0.044 * shear + k * g * (0.057 * w.w + 0.047 * sin(fl * 0.714));
+  return vec3(uWindG.x * shear - uWindG.y * side, down, uWindG.y * shear + uWindG.x * side) * tall;
+}
+// and it gives way to whoever walks into it, and swings back behind him
+vec3 fvPart(vec3 p, vec3 eye, float tall, float k) {
+  vec2 to = p.xz - eye.xz; float d = length(to), below = p.y - eye.y;
+  if (d > 0.775) return vec3(0.0);
+  float head = smoothstep(-0.79, -0.13, below), touch = (1.0 - smoothstep(0.08, 0.675 + 0.096 * head, d)) * (0.28 + 0.72 * min(1.0, k)) * (1.0 - smoothstep(0.13, 0.583, below));
+  vec2 push = to * (1.13 + 0.23 * head) - vec2(0.083, -0.014) * (1.0 - smoothstep(0.0, 0.367, d));
+  return vec3(push.x, -min(0.411, tall * 0.363), push.y) * touch;
+}
 // a tree in it: s holds where the tree stands, its own beat, and how far out
 // along a bough the point is (0 the trunk, 1 the tip)
 vec3 fvTree(vec3 p, vec4 s, float tip) {

@@ -2,6 +2,7 @@
 // tufts follows the camera on a fixed grid (a tuft is drawn from its place's
 // own dice, so nothing moves as he walks); a map of the clearing says where it
 // grows, how tall, and how much of the sky reaches the ground there.
+import { HILL_GLSL } from "./hill.js";
 import * as THREE from "three";
 import { WIND, WIND_GLSL } from "./wind.js";
 import { leafy } from "./foliage.js";
@@ -69,11 +70,12 @@ function ring({ n, step, near, far, blades, wide, cuts, tall }, uTarget) {
   const uAt = { value: new THREE.Vector2() }, m = new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0, side: THREE.DoubleSide });
   m.envMapIntensity = 0.025;
   leafy(m, {
-    key: `grass${n}-${step}-${far}`, through: 0.6, tame: 0.02, sheen: 0.22, tint: [1.2, 1.1, 0.7], uniforms: { uAt, uTarget, uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, ...MEADOW },
+    key: `grass${n}-${step}-${far}`, through: 0.45, tame: 0.02, sheen: 0.22, silver: 0.4, tint: [1.2, 1.1, 0.7], uniforms: { uAt, uTarget, uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, ...MEADOW },
     vertex: [["#include <common>", `#include <common>
 ${WIND_GLSL}
 attribute vec2 aCell; uniform vec2 uAt, uTarget; uniform sampler2D tMeadow; uniform vec4 uTread[${TREADS}]; varying vec3 vBlade;
 ${MEADOW_GLSL}
+${HILL_GLSL}
 float fvH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }`],
     ["#include <beginnormal_vertex>", `vec2 fc = floor(uAt / ${step.toFixed(3)} + 0.5) + aCell; float fb = position.z;
   vec2 fw = (fc + vec2(fvH(fc), fvH(fc + 17.3))) * ${step.toFixed(3)};
@@ -91,12 +93,16 @@ float fvH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33
   // than it grew takes on the colour of the field round it
   float wide = ${wide.toFixed(4)} * (0.7 + 0.6 * r3), least = dist * max(0.0011, 1.15 / (projectionMatrix[1][1] * uTarget.y)), over = 1.0 - min(1.0, wide / least);
   float wd = max(wide, least) * (1.0 - up * up * mix(0.75, 0.4, over)) * step(0.001, hh);
-  vec3 fvPos = vec3(root.x + off.x * hh * bend, hh * up * (1.0 - 0.3 * min(1.0, dot(off, off))) * (1.0 - 0.82 * flat_), root.y + off.y * hh * bend);
+  vec3 fvPos = vec3(root.x + off.x * hh * bend, fvHill(root) + hh * up * (1.0 - 0.3 * min(1.0, dot(off, off))) * (1.0 - 0.82 * flat_), root.y + off.y * hh * bend);
   fvPos.xz += sd * position.x * wd;
   vec3 objectNormal = normalize(vec3(dir.x * 0.45 + sd.x * position.x * 0.5, 0.9, dir.y * 0.45 + sd.y * position.x * 0.5));
   // cured straw, olive, a little still green, dead grey; dark at the root, bleached at the tip
   vec3 tone = kind < 0.42 ? vec3(0.21, 0.155, 0.078) : kind < 0.72 ? vec3(0.105, 0.098, 0.042) : kind < 0.88 ? vec3(0.055, 0.078, 0.032) : vec3(0.15, 0.135, 0.105);
-  tone = mix(tone, vec3(0.142, 0.119, 0.058), 0.7 * over);
+  // in drifts, as a hillside grows it: green and thick where the wet lies,
+  // rust and dead grey on the dry swells, straw between (after Squall's field)
+  vec2 dq = root * 0.19; float wetD = 0.5 + 0.5 * sin(dq.x * 1.7 + 1.9 * sin(dq.y * 1.3 + 0.7)) * sin(dq.y * 2.1 + 1.6 * sin(dq.x * 0.9 + 2.0)), rustD = 0.5 + 0.5 * sin(dq.x * 3.1 - dq.y * 1.4 + 2.3 * sin(dq.y * 1.9)); wetD = smoothstep(0.52, 0.86, wetD + 0.25 * (r2 - 0.5)); rustD = smoothstep(0.6, 0.95, rustD + 0.3 * (r1 - 0.5)) * (1.0 - wetD);
+  vec3 mean_ = vec3(0.142, 0.119, 0.058); vec3 shift = mix(mix(vec3(1.0), vec3(0.5, 0.78, 0.52), wetD), vec3(1.02, 0.74, 0.6), 0.75 * rustD); tone *= shift; mean_ *= shift;
+  tone = mix(tone, mean_, 0.7 * over);
   vBlade = tone * mix(0.7 + 0.6 * r1, 0.95, 0.5 * over) * mix(mix(0.16, 1.15, smoothstep(0.0, 0.85, up)), 0.68, 0.35 * over) * mix(0.45, 1.0, fm.a);`],
     ["#include <begin_vertex>", "vec3 transformed = fvPos;"]],
     fragment: [["#include <common>", "#include <common>\nvarying vec3 vBlade;"], ["#include <color_fragment>", "diffuseColor.rgb = vBlade;"]],
@@ -109,7 +115,7 @@ float fvH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33
 
 export function buildMeadow(scene, { light, uTarget }) {
   const rings = light
-    ? [ring({ n: 52, step: 0.2, near: 0, far: 6.5, blades: 5, wide: 0.0055, cuts: 2, tall: 0.36 }, uTarget), ring({ n: 64, step: 0.46, near: 5.4, far: 23, blades: 4, wide: 0.012, cuts: 1, tall: 0.36 }, uTarget)]
+    ? [ring({ n: 64, step: 0.16, near: 0, far: 6.5, blades: 6, wide: 0.0055, cuts: 2, tall: 0.36 }, uTarget), ring({ n: 80, step: 0.37, near: 5.4, far: 23, blades: 5, wide: 0.011, cuts: 1, tall: 0.36 }, uTarget)]
     : [ring({ n: 116, step: 0.125, near: 0, far: 8.5, blades: 6, wide: 0.0045, cuts: 3, tall: 0.36 }, uTarget), ring({ n: 128, step: 0.32, near: 7, far: 34, blades: 5, wide: 0.009, cuts: 1, tall: 0.36 }, uTarget)];
   for (const r of rings) scene.add(r.mesh);
   const fwd = new THREE.Vector3(), last = new THREE.Vector2(1e9, 0), marks = [];

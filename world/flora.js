@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { WIND, WIND_GLSL } from "./wind.js";
 import { leafy, cutout } from "./foliage.js";
 import { photo, slopes } from "./tex.js";
+import { hillAt } from "./hill.js";
 
 const hash = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 const noise = (x, z) => {
@@ -57,6 +58,53 @@ export async function buildFlora(scene, { light, place }) {
     kinds.push(k);
     return k;
   });
+  /** What grew on Squall's hillside (bake/thicket.mjs): shrubs, ferns, broad
+   *  leaves, seed grasses. Near by a shrub is every leaf and twig of its own. */
+  const thicket = async () => {
+    const raw = await fetch(at(`./models/thicket${tag}.bin`)).then((r) => r.arrayBuffer()), hl = new Uint32Array(raw, 0, 1)[0], head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, hl))), base = 4 + hl;
+    const made = async (n, near) => {
+      const map = await photo("flora/" + n + tag, { anisotropy: light ? 2 : 8 }), m = new THREE.MeshStandardMaterial({ map, roughness: 0.62, metalness: 0, side: THREE.DoubleSide, vertexColors: true, alphaTest: 0.4, alphaToCoverage: !light });
+      m.envMapIntensity = 0.025; near ? m.color.setRGB(0.98, 0.94, 0.72) : m.color.setRGB(1.3, 1.2, 0.95);
+      const uFar = { value: new THREE.Vector2(1, 2) };
+      leafy(m, {
+        key: "thicket" + (near ? 1 : 0), through: 0.85, tame: 0.35, sheen: 0.3, silver: 0.35, uniforms: { ...wind, uFar },
+        vertex: [["#include <common>", `#include <common>\n${WIND_GLSL}\nattribute vec4 aFlex; uniform vec2 uFar;`],
+        ["#include <color_vertex>", "#include <color_vertex>\n  vColor.rgb *= aFlex.z * 1.25;"],
+        ["#include <project_vertex>", `vec4 mvPosition;
+  { vec3 o = instanceMatrix[3].xyz; transformed *= 1.0 - smoothstep(uFar.x, uFar.y, distance(o.xz, cameraPosition.xz));
+  vec3 q = (instanceMatrix * vec4(transformed, 1.0)).xyz; float f = aFlex.y * 1.25, tall = max(0.25, (q.y - o.y) / max(f, 0.08)), k = f * (0.231 + 0.769 * f), g = fvGust(o.xz) - fvWash(o.xz) * 0.5;
+  q += fvBough(q, aFlex.x * 7.854 + dot(o.xz, vec2(3.1, 5.7)), min(tall, 2.2), k, g); q += fvPart(q, cameraPosition, min(tall, 2.2), k);
+  mvPosition = viewMatrix * vec4(q, 1.0); gl_Position = projectionMatrix * mvPosition; }`]],
+      });
+      cutout(m, map.image.width);
+      m.userData.uFar = uFar;
+      return m;
+    };
+    const [spray, leaf] = await Promise.all([made("spray"), made("leaf", true)]);
+    const geo = (h) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new Int16Array(raw, base + h.p, h.n * 4), 4), 3, 0, true));
+      g.setAttribute("normal", new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new Int8Array(raw, base + h.q, h.n * 4), 4), 3, 0, true));
+      g.setAttribute("uv", new THREE.BufferAttribute(new Uint16Array(raw, base + h.u, h.n * 2), 2, true));
+      g.setAttribute("color", new THREE.BufferAttribute(new Uint8Array(raw, base + h.c, h.n * 4), 4, true));
+      g.setAttribute("aFlex", new THREE.BufferAttribute(new Uint8Array(raw, base + h.f, h.n * 4), 4, true));
+      g.setIndex(new THREE.BufferAttribute(new Uint16Array(raw, base + h.i, h.m), 1));
+      return g;
+    };
+    const T = {};
+    for (const h of head) {
+      const far = (h.name === "shrub" ? 60 : h.low ? 22 : 30) * (light ? 0.8 : 1), a = h.sets[0], b = h.sets[1];
+      const cl = (m) => { const c = m.clone(); c.onBeforeCompile = (sh, r) => { m.onBeforeCompile(sh, r); sh.uniforms.uFar = { value: new THREE.Vector2(far * 0.8, far) }; }; c.customProgramCacheKey = m.customProgramCacheKey; return c; };
+      const k = { name: "thicket " + h.name, g0: geo(b ?? a), g1: geo(a), mat: cl(h.low ? leaf : spray), size: a.s, h: h.h, spots: [], near: b ? 4.2 : 0, far, reach: far, shadow: h.name === "shrub", kind: h.kind };
+      if (b) { // (its own size: brought to that of the light one, which the copies are stood by)
+        k.matNear = cl(leaf); const q = k.g0.attributes.position, v = new Float32Array(q.count * 3), s = b.s / a.s;
+        for (let i = 0; i < q.count; i++) v[i * 3] = q.getX(i) * s, v[i * 3 + 1] = q.getY(i) * s, v[i * 3 + 2] = q.getZ(i) * s;
+        k.g0.setAttribute("position", new THREE.BufferAttribute(v, 3));
+      }
+      kinds.push(k); (T[h.name] ??= []).push(k);
+    }
+    return T;
+  };
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, "YXZ"), S = new THREE.Vector3(), T = new THREE.Vector3(), C = new THREE.Color();
   let dice = 1;
   const R = () => hash(dice++, 3.7), pick = (a) => a[Math.floor(R() * a.length)];
@@ -65,24 +113,25 @@ export async function buildFlora(scene, { light, place }) {
   const stand = (k, x, z, s, { sink = 0, lean = 0.06, ry = R() * 6.283, tone = 0.15, col = null, y = 0 } = {}) => {
     E.set((R() - 0.5) * 2 * lean, ry, (R() - 0.5) * 2 * lean);
     const m = k.size * s, v = 1 + (R() - 0.5) * 2 * tone;
-    M.compose(T.set(x, y - sink * k.h * s, z), Q.setFromEuler(E), S.set(m, m, m));
+    M.compose(T.set(x, y + hillAt(x, z) - sink * k.h * s, z), Q.setFromEuler(E), S.set(m, m, m));
     k.spots.push({ x, z, m: M.toArray(), c: col ? [col[0] * v, col[1] * v, col[2] * v] : [v, v, v * (0.96 + R() * 0.08)] });
   };
   const F = light ? 0.6 : 1; // how far things are drawn
   const need = ["turf", "blade", "fern", "dock", "nettle", "willow", "rockA", "rockB", "trunk", "stump", "stumpB", "branch", "bark", "rootball"];
-  const [turf, green, blade, fern, dock, nettle, willow, rockA, rockB, trunk, stump, stumpB, branch, bark, ball, rA, rB] = await Promise.all([
+  const [turf, green, blade, fern, dock, nettle, willow, rockA, rockB, trunk, stump, stumpB, branch, bark, ball, rA, rB, cA, cB] = await Promise.all([
     stuff("turf", { leaf: true, far: 17 * F, tint: [0.62, 0.56, 0.44] }), stuff(light ? "turf" : "turfg", { leaf: true, normal: "turf", far: 22 * F, tint: [0.5, 0.56, 0.42] }), stuff("blade", { leaf: true, far: 17 * F, tint: [0.6, 0.54, 0.42] }),
-    stuff("fern", { leaf: true, far: 42 * F, tint: [0.62, 0.68, 0.5], limp: 0.6 }), stuff("dock", { leaf: true, far: 15 * F, tint: [0.62, 0.62, 0.5], limp: 0.4 }), stuff("nettle", { leaf: true, far: 20 * F, tint: [0.42, 0.46, 0.34] }), stuff("willow", { leaf: true, far: 48 * F, tint: [0.62, 0.66, 0.56], limp: 0.35 }),
+    stuff("fern", { leaf: true, far: 42 * F, tint: [0.62, 0.68, 0.5], limp: 0.6 }), light ? null : stuff("dock", { leaf: true, far: 15 * F, tint: [0.62, 0.62, 0.5], limp: 0.4 }), light ? null : stuff("nettle", { leaf: true, far: 20 * F, tint: [0.42, 0.46, 0.34] }), stuff("willow", { leaf: true, far: 48 * F, tint: [0.62, 0.66, 0.56], limp: 0.35 }),
     stuff("rockA", { far: 60 * F, tint: [0.5, 0.63, 0.82] }), stuff("rockB", { far: 50 * F, tint: [0.58, 0.68, 0.82] }), stuff("trunk", { far: 60 * F, tint: [0.42, 0.52, 0.6] }), stuff("stump", { far: 50 * F }), stuff("stumpB", { far: 50 * F }), stuff("branch", { far: 26 * F }), stuff("bark", { far: 13 * F }), stuff("rootball", { far: 60 * F, tint: [0.42, 0.48, 0.52] }),
-    stuff("roots-0", { far: 34 * F }), stuff("roots-1", { far: 34 * F }),
+    stuff("roots-0", { far: 34 * F }), stuff("roots-1", { far: 34 * F }), stuff("cliffA", { far: 90, tint: [0.42, 0.5, 0.62] }), light ? null : stuff("cliffB", { far: 90, tint: [0.4, 0.48, 0.62] }),
   ]);
+  const G = await thicket();
   const K = {
     tall: pieces("tall", turf, { near: 5 }), mid: pieces("mid", turf, { near: 4.5 }), sod: pieces("turf", turf, { near: 4 }, light ? (i) => i === 0 : undefined), blade: pieces("blade", blade, { near: 4.5 }, light ? (i) => i > 1 : undefined),
     gtall: pieces("tall", green, { near: 5 }, light ? (i) => i === 0 : undefined), gmid: pieces("mid", green, { near: 4.5 }, light ? (i) => i === 0 : undefined),
-    fern: pieces("fern", fern, { near: 9 }), dock: pieces("dock", dock, { near: 5 }, light ? (i) => i < 2 : undefined), nettle: pieces("nettle", nettle, { near: 6 }, light ? (i) => i < 2 : undefined), willow: pieces("willow", willow, { near: 10 }, light ? (i) => i < 2 : undefined),
+    fern: pieces("fern", fern, { near: 9 }), dock: light ? G.dock : pieces("dock", dock, { near: 5 }), nettle: light ? G.nettle : pieces("nettle", nettle, { near: 6 }) /* (a phone has the grown ones only) */, willow: pieces("willow", willow, { near: 10 }, light ? (i) => i < 2 : undefined),
     rockA: pieces("rockA", rockA, { near: 12, shadow: true }), rockB: pieces("rockB", rockB, { near: 9, shadow: true }, light ? (i) => i < 4 : undefined),
     trunk: pieces("trunk", trunk, { near: 16, shadow: true }), stump: pieces("stump", stump, { near: 14, shadow: true }), stumpB: pieces("stumpB", stumpB, { near: 14, shadow: true }), branch: pieces("branch", branch, { near: 7 }), bark: pieces("bark", bark, { near: 5 }), ball: pieces("rootball", ball, { near: 18, shadow: true }),
-    roots: pieces("roots", [rA, rB], { near: 9 }),
+    roots: pieces("roots", [rA, rB], { near: 9 }), cliff: [...pieces("cliffA", cA, { near: 26, shadow: true }), ...(light ? [] : pieces("cliffB", cB, { near: 22, shadow: true }))],
   };
   const { trees, x0, x1, z0, z1, clearAt, pathAt, field, view, big } = place;
   const underAt = (x, z) => { let u = 0; for (const [tx, tz, r] of trees) u = Math.max(u, 1 - Math.max(0, Math.hypot(x - tx, z - tz) - r * 0.5) / (r * 0.9)); return Math.max(0, u); };
@@ -102,8 +151,8 @@ export async function buildFlora(scene, { light, place }) {
   for (let i = 0; i < (light ? 90 : 260); i++) {
     const x = -14 + R() * 28, z = -2 + R() * (z1 - 1), d = pathAt(x, z);
     if (!clearAt(x, z) || d > 6 || R() > 1.1 - d / 6) continue;
-    stand(pick(K.dock), x, z, 0.8 + R() * 0.9, { lean: 0.05, tone: 0.25 });
-    if (R() < 0.3) stand(pick(K.nettle), x + R() * 0.6 - 0.3, z + R() * 0.6 - 0.3, 0.9 + R() * 0.8, { tone: 0.25 });
+    stand(pick(K.dock), x, z, (0.8 + R() * 0.9) * (light ? 0.34 : 1), { lean: 0.05, tone: 0.25 });
+    if (R() < 0.3) stand(pick(K.nettle), x + R() * 0.6 - 0.3, z + R() * 0.6 - 0.3, (0.9 + R() * 0.8) * (light ? 1.6 : 1), { tone: 0.25 });
   }
   // the woods' floor: ferns in beds, not one by one
   for (let i = 0; i < (light ? 1300 : 3400); i++) {
@@ -139,22 +188,64 @@ export async function buildFlora(scene, { light, place }) {
     const x = x0 * 0.7 + R() * (x1 - x0) * 0.7, z = z0 * 0.6 + R() * (z1 - z0 * 0.6), d = pathAt(x, z);
     if (clearAt(x, z) && d > 0.9) stand(pick(K.rockB), x, z, (d < 3 ? 0.08 : 0.13) + R() * R() * 0.34, { sink: 0.28 + R() * 0.15, lean: 0.4, tone: 0.2 });
   }
+  // the hill's own rock, breaking out of the slope: the face to the yard, its
+  // back in the hill, small stones come off it lying at its foot
+  for (const [x, z, s, i, ry, sink] of big.cliffs) {
+    const k = K.cliff[i % K.cliff.length], fx = Math.sin(ry), fz = Math.cos(ry);
+    stand(k, x, z, s, { ry, sink, lean: 0.02, tone: 0.04 });
+    for (let j = -1; j < 2; j++) hold(x + fz * j * 1.4 * s - fx * 0.6, z - fx * j * 1.4 * s - fz * 0.6, 1.1 * s, 2);
+    for (let j = 0; j < (light ? 5 : 14); j++) { const a = (R() - 0.5) * 5.2 * s, d = 0.4 + R() * R() * 2.6, X = x + fz * a + fx * d, Z = z - fx * a + fz * d; if (clearAt(X, Z)) stand(pick(K.rockB), X, Z, 0.12 + R() * R() * 0.5, { sink: 0.25, lean: 0.4, tone: 0.15 }); }
+  }
   for (const [x, z, s, ry] of big.trunks) stand(K.trunk[0], x, z, s, { ry, sink: 0.1, lean: 0.015, tone: 0.05 }), hold(x, z, 0.5 * s, 0.7);
   for (const [x, z, s, i] of big.stumps) stand((i ? K.stumpB : K.stump)[0], x, z, s, { sink: 0.08, lean: 0.03, tone: 0.05 }), hold(x, z, 0.42 * s, 0.4);
   for (const [x, z, s, ry] of big.balls) stand(K.ball[0], x, z, s, { ry, sink: 0.05, lean: 0, tone: 0.05 }), hold(x, z, 1.2 * s, 1.4);
 
+  // thickets: shrubs grown together where the woods begin and in the lee of
+  // every big thing that lies about, small ones at the skirts of tall ones,
+  // ferns and broad leaves in their shade. The way to walk stays open, and so
+  // does what he is meant to see
+  const skirt = (x, z, r, n) => { for (let j = 0; j < n; j++) { const a = R() * 6.283, d = r * (0.55 + R() * 0.75), X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d; if (!clearAt(X, Z) || pathAt(X, Z) < 0.95) continue; const q = R(); stand(pick(q < 0.34 ? G.fern : q < 0.54 ? G.jag : q < 0.72 ? G.dock : q < 0.86 ? G.nettle : G.tuft), X, Z, (q < 0.34 ? 0.45 : 0.75) + R() * 0.45, { tone: 0.24, lean: 0.1, col: R() < 0.3 ? [1.35, 0.95, 0.5] : [1, 1, 1] }); } };
+  const bush = (x, z, most, n = 1) => {
+    for (let j = 0; j < n; j++) {
+      const a = R() * 6.283, d = j ? 0.5 + R() * 0.9 : 0, X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d;
+      const fits = G.shrub.filter((k) => k.h * 1.1 < most * (j ? 0.75 : 1)); if (!fits.length || !clearAt(X, Z, 0.25) || pathAt(X, Z) < 1.1 + most * 0.35) continue;
+      const k = pick(fits), s = 0.82 + R() * 0.38;
+      stand(k, X, Z, s, { tone: 0.16, lean: 0.07, col: [0.94 + R() * 0.12, 1, 0.9 + R() * 0.16] });
+      skirt(X, Z, k.h * s * 0.75, light ? 1 : 3);
+    }
+  };
+  for (const [x, z, s] of big.rocks) for (let j = 0; j < 3; j++) { const a = R() * 6.283; bush(x + Math.cos(a) * 1.15 * s, z + Math.sin(a) * 1.15 * s, view(x, z) ? 0.85 : 1.6, 1); skirt(x, z, 1.05 * s, light ? 2 : 5); }
+  for (const [x, z, s, , ry] of big.cliffs) for (let j = 0; j < (light ? 4 : 9); j++) { const a = (R() - 0.5) * 5.6 * s, d = 0.6 + R() * 1.2, X = x + Math.cos(ry) * a + Math.sin(ry) * d, Z = z - Math.sin(ry) * a + Math.cos(ry) * d; if (R() < 0.45) bush(X, Z, 1.3, 1); else skirt(X, Z, 0.4, 2); }
+  for (const [x, z, s] of [...big.stumps, ...big.balls]) { bush(x + 0.7 * s, z - 0.5 * s, 1.2, 1); skirt(x, z, 0.9 * s, light ? 3 : 7); }
+  for (const [x, z, s, ry] of big.trunks) for (let j = -2; j < 3; j++) { const X = x + Math.cos(ry) * j * 0.8 * s, Z = z - Math.sin(ry) * j * 0.8 * s; skirt(X, Z, 0.7, light ? 1 : 4); if (R() < 0.4) bush(X + (R() - 0.5) * 1.6, Z + (R() - 0.5) * 1.6, 1.3, 1); }
+  for (let i = 0, n = 0; i < 2600 && n < (light ? 170 : 230); i++) {
+    const x = x0 * 0.95 + R() * (x1 - x0) * 0.95, z = z0 * 0.95 + R() * (z1 - z0 * 0.95), c = Math.hypot(x, z - 7), low = view(x, z), edge = Math.min(1, Math.max(0, (c - 8.5) / 5)) * (1 - 0.55 * Math.min(1, Math.max(0, (c - 20) / 12)));
+    if (!clearAt(x, z, 0.3) || pathAt(x, z) < 1.9) continue;
+    const grove = noise(x * 0.17 + 21, z * 0.17 + 9), gap = noise(x * 0.5 + 4, z * 0.5 + 31);
+    if (R() > (low ? 0.018 : edge) * Math.min(1, Math.max(0, (grove - 0.36) / 0.22)) * (0.45 + 0.55 * gap)) continue;
+    bush(x, z, low ? 0.72 : c < 12 ? 1.1 : 0.8 + 1.3 * Math.min(1, R() + 0.35), low ? 1 : 1 + Math.floor(R() * 2.4)); n++;
+  }
+  // seed grass standing over the rest in drifts
+  for (let i = 0; i < (light ? 1500 : 2600); i++) {
+    const x = -20 + R() * 40, z = -5 + R() * (z1 + 3), d = pathAt(x, z);
+    if (!clearAt(x, z) || d < 0.7 || d > (light ? 8 : 15)) continue;
+    const drift = noise(x * 0.33 + 60, z * 0.33 + 14);
+    if (R() > field(x, z) * Math.min(1, Math.max(0, (drift - 0.42) / 0.25))) continue;
+    stand(pick(G.tuft), x, z, 0.7 + R() * 0.55, { tone: 0.24, lean: 0.12, col: R() < 0.55 ? [1.12, 1, 0.78] : [0.92, 1, 0.86] });
+  }
+
   // drawn: two meshes to a kind, near and far, filled again as he moves
   for (const k of kinds) {
     if (!k.spots.length) continue;
-    const n = k.spots.length, mesh = (g) => {
-      const m = new THREE.InstancedMesh(g, k.mat, n);
+    const n = k.spots.length, mesh = (g, mat = k.mat) => {
+      const m = new THREE.InstancedMesh(g, mat, n);
       m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
       Object.assign(m, { name: "flora " + k.name, frustumCulled: false, receiveShadow: true, castShadow: k.shadow, count: 0 });
       m.userData.passable = true; scene.add(m);
       return m;
     };
     k.reach = k.mat.userData.far ?? k.far;
-    k.a = mesh(k.g0); k.b = mesh(k.g1);
+    k.a = mesh(k.g0, k.matNear); k.b = mesh(k.g1);
     k.tiles = new Map();
     for (const s of k.spots) { const key = Math.floor(s.x / TILE) * 1000 + Math.floor(s.z / TILE); let t = k.tiles.get(key); if (!t) k.tiles.set(key, (t = { x: (Math.floor(s.x / TILE) + 0.5) * TILE, z: (Math.floor(s.z / TILE) + 0.5) * TILE, list: [] })); t.list.push(s); }
   }
@@ -165,7 +256,7 @@ export async function buildFlora(scene, { light, place }) {
   for (const k of kinds) if (k.b) { k.spots.forEach((s, i) => put(k.b, i, s)); done(k.b, k.spots.length); done(k.a, 0); }
   const last = new THREE.Vector4(1e9), fwd = new THREE.Vector3();
   let warm = 4;
-  const reach = new Map(kinds.map((k) => [k, ({ turf: 17, tall: k.mat === green ? 22 : 17, mid: k.mat === green ? 22 : 17, blade: 17, fern: 42, dock: 15, nettle: 20, willow: 48, branch: 26, bark: 13, roots: 34 }[k.name] ?? 60) * F]));
+  const reach = new Map(kinds.map((k) => [k, ({ turf: 17, tall: k.mat === green ? 22 : 17, mid: k.mat === green ? 22 : 17, blade: 17, fern: 42, dock: 15, nettle: 20, willow: 48, branch: 26, bark: 13, roots: 34 }[k.name] ?? (k.name.startsWith("thicket") ? k.far / F : 60)) * F]));
   return {
     solids,
     update(camera, inside) {

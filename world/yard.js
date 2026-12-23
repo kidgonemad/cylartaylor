@@ -7,6 +7,7 @@ import { WIND, WIND_GLSL } from "./wind.js";
 import { leafy, cutout } from "./foliage.js";
 import { photo, slopes } from "./tex.js";
 import { pack, coat } from "./pack.js";
+import { hillAt } from "./hill.js";
 
 const H = Math.PI / 2;
 export const TRUCK = { x: 8.3, z: 0.9, ry: -0.42 };
@@ -79,7 +80,7 @@ function sooty(m) {
       .replace("#include <map_fragment>", `#include <map_fragment>
 { vec2 q = vPit.xz - vec2(4.0, 20.0); float d = length(q), l = dot(diffuseColor.rgb, vec3(0.33)), face = dot(normalize(vPitN), vec3(-q.x, 0.25, -q.y) / max(d, 0.1));
   float soot = smoothstep(-0.3, 0.5, face + (l - 0.18) * 1.6) * (1.0 - smoothstep(0.5, 0.74, d)), bed = 1.0 - smoothstep(0.3, 0.5, d);
-  diffuseColor.rgb = mix(vec3(l), diffuseColor.rgb, 0.8) * vec3(1.06, 0.96, 0.82) * mix(vec3(1.0), vec3(0.24, 0.2, 0.17), soot * 0.9);
+  diffuseColor.rgb = mix(vec3(l), diffuseColor.rgb, 0.8) * vec3(1.06, 0.96, 0.82) * mix(vec3(1.0), vec3(0.15, 0.125, 0.105), soot * 0.94);
   fvHold = mix(1.0, 0.07 + 0.1 * smoothstep(0.02, 0.24, vPit.y), smoothstep(-0.25, 0.35, face) * (1.0 - smoothstep(0.56, 0.86, d))); }`)
       .replace("#include <opaque_fragment>", "outgoingLight *= fvHold;\n#include <opaque_fragment>");
   };
@@ -125,7 +126,7 @@ float cvCloth = 0.0, cvHgt = 0.0;`)
   float px = max(length(dFdx(a)), length(dFdy(a))), weave = mix(1.0, 0.82 + 0.36 * mix(cvN(a * vec2(900.0, 120.0)), cvN(a.yx * vec2(900.0, 120.0) + 9.0), step(0.5, fract(a.x * 260.0 + floor(a.y * 520.0) * 0.5))), 1.0 - smoothstep(0.0012, 0.005, px));
   float run = smoothstep(0.52, 0.8, cvN(vec2(s * 7.0, q.y * 0.6 + 3.0))) * side, blot = cvN(l * 1.3 + q.y) * 0.6 + cvN(l * 4.1 - q.y * 3.0) * 0.4;
   // (waxed canvas, tan once: the scan's cloth is a blue one)
-  vec3 c = vec3(1.5, 1.2, 0.8) * (0.02 + dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2))) * weave * mix(0.72, 1.22, blot) * (1.0 - 0.4 * run) * (0.34 + 0.66 * mix(1.0, min(1.0, 0.2 + 1.5 * hang), side * (0.45 + 0.55 * low))) * (1.0 - 0.35 * tie * (1.0 - smoothstep(0.0, 0.06, abs(hang)))); // (the folds' own shade)
+  vec3 c = vec3(1.5, 1.2, 0.8) * (0.02 + dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2))) * weave * mix(0.72, 1.22, blot) * (1.0 - 0.4 * run) * (0.5 + 0.5 * mix(1.0, min(1.0, 0.3 + 1.4 * hang), side * (0.45 + 0.55 * low))) * (1.0 - 0.35 * tie * (1.0 - smoothstep(0.0, 0.06, abs(hang)))); // (the folds' own shade)
   c = mix(c, c * vec3(0.4, 0.5, 0.36), (1.0 - smoothstep(0.32, 0.8, q.y + 0.25 * (blot - 0.5))) * 0.85); // damp, and the green that comes with it
   c = mix(c, vec3(0.05, 0.062, 0.03), 0.5 * smoothstep(0.62, 0.86, cvN(l * 9.0 + 3.0) * 0.6 + cvN(l * 27.0) * 0.4) * smoothstep(0.3, 0.9, n.y));
   diffuseColor.rgb = mix(diffuseColor.rgb * 0.5, c, cvCloth); }`)
@@ -330,11 +331,14 @@ export async function plantNear(scene, P, pines, { light = false, bark, young = 
   const m = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(0.9, -0.9), alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.62, metalness: 0 });
   m.alphaToCoverage = !light;
   m.envMapIntensity = 0.025;
-  m.color.setRGB(0.74, 0.66, 0.78); // (needles by moonlight: hardly green)
+  m.color.setRGB(0.74, 0.62, 0.72); // (needles by moonlight: hardly green)
   leafy(m, { key: "fir", uniforms: wind, through: 0.6, tame: 0.9, sheen: 0.6, silver: 0.3, vertex: [pars, place] }); // (needles before the moon came out as white straw)
   slopes(m); cutout(m, map.image.width);
   const shade = leafy(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.35, side: THREE.DoubleSide }), { key: "fir-shade", uniforms: wind, vertex: [pars, place] });
   const C = new THREE.Color();
+  // (grown on the level, then stood on the ground as it lies)
+  for (const list of lists) for (const [e, w] of list) e.elements[13] += hillAt(w[0], w[1]);
+  for (const g of wood) { const s = g.attributes.aSway; g.translate(0, hillAt(s.getX(0), s.getY(0)), 0); }
   lists.forEach((list, s) => {
     if (!list.length) return;
     const mesh = new THREE.InstancedMesh(cards[s], m, list.length), sway = new Float32Array(list.length * 4), keep = new Float32Array(list.length);
