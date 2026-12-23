@@ -15,9 +15,13 @@ export const WIND = {
   /** what it does by the campfire: the flames' lean, and the sparks' way (metres a second) */
   uLean: { value: new THREE.Vector2() },
   uBlow: { value: new THREE.Vector3() },
+  /** a log settling in the fire: 1 as it falls, gone in a second or two (every POP seconds) */
+  uFlare: { value: 0 },
   /** how windy the night is: 0 still, 1 a storm */
   level: 0.6,
 };
+
+export const POP = [43, 19]; // how often a log settles, and when the first does
 
 /** How hard it blows at time t, 0..1, anywhere. */
 export function pressure(t) {
@@ -38,7 +42,8 @@ export function setWind(t) {
   WIND.uWTime.value = t;
   WIND.uWindG.value.z = pressure(t);
   WIND.uWindG.value.w = t * SPEED;
-  const g = gustAt(4, 20);
+  const g = gustAt(4, 20), s = (((t - POP[1]) % POP[0]) + POP[0]) % POP[0];
+  WIND.uFlare.value = Math.min(1, s * 9) * Math.exp(-s * 1.3);
   WIND.uLean.value.copy(DIR).multiplyScalar(0.4 + 5.5 * g);
   WIND.uBlow.value.set(DIR.x, 0, DIR.y).multiplyScalar(0.7 + 5 * g);
 }

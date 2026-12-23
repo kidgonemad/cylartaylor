@@ -145,7 +145,7 @@ function moonGlsl(m) {
     vec3 tq = normalize(cross(fvMoon, vec3(0.0, 1.0, 0.0)));
     float side = dot(d - fvMoon, tq) / ${m.r.toFixed(5)};
     disc *= smoothstep(-0.75, -0.45, side) * (0.8 + 0.2 * fv_fbm(vec2(side, dot(d - fvMoon, cross(tq, fvMoon)) / ${m.r.toFixed(5)}) * 2.5));
-    disc *= 1.0 - 0.8 * fvCloud * (0.4 + 0.6 * uCover);
+    disc *= uDisc * (1.0 - 0.8 * fvCloud * (0.4 + 0.6 * uCover));
     col += vec3(1.0, 0.96, 0.88) * ${m.radiance.toFixed(2)} * disc;
     col += vec3(0.75, 0.82, 1.0) * ${(m.radiance * (m.glow ?? 2e-6)).toFixed(6)} * exp(-md / 0.06);
   }`;
@@ -184,7 +184,7 @@ function skyPhoto(url) {
 function clearSkyFrag(look) {
   const t = Math.hypot(look.toward[0], look.toward[1]) || 1;
   return /* glsl */ `
-uniform float uTime; uniform float uStatic; uniform float uFvNvg; uniform float uCover;
+uniform float uTime; uniform float uStatic; uniform float uFvNvg; uniform float uCover; uniform float uDisc;
 ${look.photo ? "uniform sampler2D tSkyPhoto;" : ""}
 varying vec3 vDir;
 ${NOISE}
@@ -297,6 +297,7 @@ export function skyMaterial(uniforms, isStatic = false, sky = {}) {
       uFvProjInv: uniforms.uFvProjInv,
       uFvNvg: uniforms.uFvNvg ?? { value: 0 },
       uCover: NIGHT.uCover,
+      uDisc: NIGHT.uDisc,
       ...(({ ...SKY, ...sky }).photo ? { tSkyPhoto: { value: skyPhoto(({ ...SKY, ...sky }).photo.url) } } : {}),
     },
     vertexShader: /* glsl */ `varying vec3 vDir; ${VR_VERT} void main(){ vDir = (modelMatrix * vec4(position, 0.0)).xyz; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; ${VR_VERT_END} }`,
@@ -311,6 +312,7 @@ export function buildSky({ scene, uniforms, sky }) {
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), skyMaterial(uniforms, false, sky));
   mesh.frustumCulled = false;
   mesh.renderOrder = -10;
+  mesh.name = "sky";
   scene.add(mesh);
   return { mesh };
 }

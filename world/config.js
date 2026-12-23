@@ -138,6 +138,7 @@ export const SOUNDSCAPE = {
     { name: "campfire", voice: "crackle", level: 0.95, at: [4, 0.3, 20], near: 1.8 },
     { name: "lake", voice: "lap", level: 0.6, at: [2, 0, 27], near: 5 },
   ],
+  shots: { fish: { voice: "plop", level: 0.1 } },
   calls: [{ name: "owl", voice: "hoot", level: 0.16, every: [40, 95], dist: [50, 110], high: [8, 18] }],
   grounds: { boards: { voice: "boards" }, stones: { voice: "gravel" }, earth: { voice: "earth" }, litter: { voice: "leaves" } },
 };
@@ -146,7 +147,7 @@ export const SOUNDSCAPE = {
 // The shaders carry these as constants, so they are read when a module loads.
 export const WORLD = {
   // the ground plane and its baked fields
-  ground: { x0: -70, z0: -50, w: 140, d: 100 },
+  ground: { x0: -70, z0: -50, w: 140, d: DAY ? 100 : 82 }, // (by night it ends under the lake, where the bottom is lost)
   // the height map: what shelters rain, blocks the sky and catches splashes
   heights: { x0: -48, z0: -34, w: 96, d: 68, cell: 0.25, maxH: 16 },
   // the lamps' baked shadows (covers everything a lamp can light)

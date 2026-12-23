@@ -267,10 +267,10 @@ export function buildLights({ scene, list, quality, channels, ambient = {} }) {
       if (!flames) return redraw;
       for (let k = 0; k < assigned.length; k++) {
         const ix = assigned[k], info = list[ix];
-        if (info.flicker > 0) lights[k].intensity = info.cd * flameAt(t, ix, info.flicker);
+        if (info.flicker > 0) lights[k].intensity = info.cd * flameAt(t, ix, info.flicker) * (1 + 0.5 * WIND.uFlare.value);
       }
       const col = lightU?.uLCol.value;
-      if (col) for (let i = 0; i < Math.min(list.length, col.length); i++) if (list[i].flicker > 0) col[i].set(list[i].color.r, list[i].color.g, list[i].color.b).multiplyScalar(list[i].cd * flameAt(t, i, list[i].flicker));
+      if (col) for (let i = 0; i < Math.min(list.length, col.length); i++) if (list[i].flicker > 0) col[i].set(list[i].color.r, list[i].color.g, list[i].color.b).multiplyScalar(list[i].cd * flameAt(t, i, list[i].flicker) * (1 + 0.5 * WIND.uFlare.value));
       return redraw;
     },
   };
@@ -473,7 +473,7 @@ export function buildFlames({ scene, uniforms, fires, radiance = 420 }) {
   });
   const geo = mergeBoxes(parts);
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uTime: uniforms.uTime, uWind: WIND.uLean, uRad: { value: radiance }, tFvAir: uniforms.tFvAir, uFvProjInv: uniforms.uFvProjInv },
+    uniforms: { uTime: uniforms.uTime, uWind: WIND.uLean, uFlare: WIND.uFlare, uRad: { value: radiance }, tFvAir: uniforms.tFvAir, uFvProjInv: uniforms.uFvProjInv },
     vertexShader: /* glsl */ `
 ${VR_VERT}
 attribute vec4 aFire; attribute vec4 aFire2;
@@ -488,7 +488,7 @@ void main() {
     fragmentShader: /* glsl */ `
 ${NOISE}
 ${VR_FRAG}
-uniform float uTime; uniform vec2 uWind; uniform float uRad;
+uniform float uTime; uniform vec2 uWind; uniform float uRad, uFlare;
 varying vec3 vWp; varying vec4 vF; varying vec4 vF2;
 float fl_n(vec3 p) { return fv_noise3(p) * 0.65 + fv_noise3(p * 2.1 + 7.3) * 0.35; }
 void main() {
@@ -503,27 +503,37 @@ void main() {
   const int N = 14;
   float dt = (t1 - t0) / float(N);
   float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uTime * 7.31);
-  vec3 sum = vec3(0.0);
+  // tongues, each off its own coal: it stretches, tears and dies on its own
+  // beat, leans in to the draught of the rest and over with the wind
+  float sway = seed < 3.0 ? 1.0 + 0.45 * uFlare : 1.0;
+  vec4 tg[6]; vec2 bend[6];
+  for (int i = 0; i < 6; i++) {
+    float f = float(i), beat = fv_noise(vec2(uTime * (1.5 + 0.23 * f) + seed, f * 5.3)), a = f * 2.39996 + seed;
+    float hi = h * (i == 0 ? 1.12 : 0.9) * (0.4 + 0.9 * beat) * sway, rd_ = i == 0 ? 0.08 : 0.42 + 0.22 * fract(f * 0.618);
+    tg[i] = vec4(vec2(cos(a), sin(a)) * rd_ * r, hi, r * (i == 0 ? 0.5 : 0.42) * (0.75 + 0.4 * beat));
+    bend[i] = vec2(uTime * 5.6 + f * 2.1, uTime * 4.7 + f * 1.3);
+  }
+  float A = 0.0; vec3 tint = vec3(0.0);
   for (int k = 0; k < N; k++) {
     vec3 p = ro + rd * (t0 + (float(k) + j) * dt) - base;
     float y = p.y / h;
-    if (y < -0.02 || y > 1.3) continue;
-    // the wind leans it, the turbulence licks it up in tongues
-    p.xz -= uWind * 0.12 * y * y * h;
-    vec3 q = vec3(p.x / r * 1.6, p.y / h * 2.2 - uTime * 2.6, p.z / r * 1.6) + seed;
-    float n = fl_n(q);
-    float m = fv_noise3(vec3(p.x / r * 3.0, p.y / h * 4.0 - uTime * 4.1, p.z / r * 3.0) + seed * 1.7);
-    p.xz += (vec2(fv_noise3(q * 0.7 + 3.1), fv_noise3(q * 0.7 + 9.4)) - 0.5) * r * 0.9 * y;
-    float d = length(p.xz) / r;
-    float w = pow(max(1.0 - y, 0.0), 0.55) * (0.95 - 0.1 * sin(y * 9.0 + seed));
-    float body = w - d + (n - 0.5) * 0.9 * (0.25 + y) + (m - 0.5) * 0.25;
-    float dens = smoothstep(0.0, 0.18, body) * smoothstep(-0.02, 0.06, y) * (1.0 - smoothstep(0.85, 1.1, y));
-    // hottest low and in the middle; the tips torn off and cooling
-    float T = clamp((1.0 - y * 0.9) * (0.55 + 0.6 * smoothstep(0.0, 0.5, body)) * (0.7 + 0.5 * n), 0.0, 1.0);
-    vec3 col = mix(vec3(0.9, 0.12, 0.015), vec3(1.0, 0.42, 0.08), smoothstep(0.15, 0.5, T));
-    col = mix(col, vec3(1.0, 0.78, 0.42), smoothstep(0.55, 0.95, T));
-    sum += col * dens * (0.25 + 1.6 * T * T) * dt / max(r, 0.05);
+    if (y < -0.02 || y > 1.7) continue;
+    float n = fl_n(vec3(p.x / r * 1.5, p.y / h * 2.6 - uTime * 2.9, p.z / r * 1.5) + seed), body = 0.0, up = 0.0;
+    vec2 lean = uWind * 0.12 * y * y * h;
+    for (int i = 0; i < 6; i++) {
+      float v = p.y / tg[i].z;
+      if (v > 1.12) continue;
+      vec2 c = tg[i].xy * (1.0 - 0.6 * v) + lean + r * 0.3 * v * vec2(sin(y * 6.0 - bend[i].x), cos(y * 5.0 - bend[i].y));
+      float w = tg[i].w * sqrt(max(1.0 - v, 0.0)) * (0.55 + 1.5 * v * (1.0 - v)) + 1e-4, q = 1.0 - length(p.xz - c) / w + (n - 0.5) * (0.5 + 1.1 * v);
+      if (q > body) { body = q; up = v; }
+    }
+    // a flame is a skin: brightest just inside its edge, thinner within
+    float dens = smoothstep(0.0, 0.3, body) * (1.0 - 0.45 * smoothstep(0.35, 0.9, body)) * smoothstep(-0.02, 0.1, y) * (1.0 - smoothstep(0.75, 1.1, up)) * dt / r;
+    float T = clamp((1.0 - up) * 0.75 + 0.45 * body - 0.15 * (1.0 - smoothstep(0.0, 0.25, y)), 0.0, 1.0);
+    tint += mix(mix(vec3(0.85, 0.09, 0.008), vec3(1.0, 0.27, 0.03), smoothstep(0.1, 0.42, T)), vec3(1.0, 0.47, 0.1), smoothstep(0.45, 0.95, T)) * (0.3 + 0.9 * T) * dens;
+    A += dens;
   }
+  vec3 sum = A > 1e-4 ? tint / A * (1.0 - exp(-A * 1.7)) : vec3(0.0);
   gl_FragColor = vec4(sum * uRad, 0.0);
   ${VR_LIGHT}
   ${VR_ADD}

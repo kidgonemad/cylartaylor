@@ -8,6 +8,8 @@ export const NIGHT = {
   /** how much cloud stands before the moon, 0..1, and what light it leaves, 1..0.55 */
   uCover: { value: 0 },
   uMoonGain: { value: 1 },
+  /** the moon's own disc: left out of the lake's mirror, where it is worked out instead (lake.js) */
+  uDisc: { value: 1 },
 };
 const M = new THREE.Vector3(...MOON_DIR).normalize(), glv = (v) => `vec3(${[v.x, v.y, v.z].map((c) => c.toFixed(5)).join(", ")})`;
 const fold = new URLSearchParams(location.search).get("cover"); // (lookdev: ?cover=0..1 holds the cloud)

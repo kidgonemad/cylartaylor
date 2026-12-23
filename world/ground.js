@@ -193,13 +193,13 @@ export function createMirror(renderer, scale) {
       e[10] = clip.z + 1 - 0.003;
       e[14] = clip.w;
       cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-      for (const o of hide) o.visible = false;
+      for (const o of hide) (o.userData.shown = o.visible), (o.visible = false);
       const prev = renderer.getRenderTarget();
       renderer.setRenderTarget(rt);
       renderer.clear();
       renderer.render(scene, cam);
       renderer.setRenderTarget(prev);
-      for (const o of hide) o.visible = true;
+      for (const o of hide) o.visible = o.userData.shown;
     },
   };
 }

@@ -6,6 +6,7 @@
 // change this file; what it does need is listed in references/kit.md.
 import * as THREE from "three";
 import { WIND } from "./wind.js";
+import { NIGHT } from "./night.js";
 import { marks } from "./kit.js";
 import { createStage, captureMode, reducedMotion, seeded, hashSeed, fontsReady } from "./_shared/stage.js";
 import { BRIEF, BODY, WEATHER, WORLD, DAY, SOUNDSCAPE, ASKED } from "./config.js";
@@ -32,7 +33,7 @@ const params = new URLSearchParams(location.search);
 // rain and noise hide what a visitor at one metre will still find);
 // ?dbg=time logs each step of the load; any value exposes window.__fv
 const DEBUG = params.get("dbg");
-let mirrorHide = null; // small things and what is indoors: never seen in the lake
+let lakeHide = null, mirrorHide = null; // small things and what is indoors: never seen in the lake
 const BARE = DEBUG === "raw" || DEBUG === "day";
 // the line sketch only: ?lines=1 builds the place and stops there, with no
 // bake, light, weather or frame, and hands it to scripts/sketch.mjs, which
@@ -298,6 +299,7 @@ async function build() {
   // (snow hands nothing back as a mirror: by day the mirror is never drawn,
   // and kept the least size there is)
   const mirror = createMirror(renderer, SNOWY || TERRAIN ? 0.01 : quality === "low" ? 0.33 : 0.5);
+  place.lake?.attach(mirror);
   const snowGround = SNOWY && !TERRAIN ? buildSnowGround({ scene, env, uniforms, renderer, quality, surface: PLACE.surface }) : null;
   const ground = TERRAIN ? place.ground : snowGround ? snowGround.mesh : buildGround({ scene, env, mirror, uniforms, renderer, quality, surface: PLACE.surface });
   mark("ground");
@@ -932,14 +934,23 @@ function render(t, dt, draws) {
   // the ground's mirror first, unshifted: what the ground shows of it is
   // blurred far beyond a pixel, so a shift would only add noise (none on snow,
   // none on a scene's own uneven ground)
-  if (!SNOWY && !TERRAIN) {
+  // (a lake with dry land before it can show nothing that stands on this side:
+  // the sky, the range and the far trees are its whole mirror, and with none
+  // of it before the lens there is nothing to draw)
+  const lake = uniforms.uWet.value > 0.01 ? null : world.place.lake;
+  if (!SNOWY && !TERRAIN && (!lake || lake.seenBy(camera))) {
     uniforms.uTarget.value.set(world.mirror.rt.width, world.mirror.rt.height);
     uniforms.uLitGain.value = LIT_MIRROR;
     uniforms.uLitMin.value = LIT_MIN_MIRROR;
     uniforms.uLitPatches.value = 0;
     uniforms.uFoot.value = 1;
     uniforms.uBias.value = 0;
-    world.mirror.render(scene, camera, (mirrorHide ??= [world.ground, ...scene.children.filter((o) => o.userData.passable || o.userData.indoor || /^(stone|pebble|wetstone|rosette|clover|thatch|stalk|yarrow|mullein|dryleaf|twig|cone|chrome|dark|binding|fret|string|gtop|gback|guard|board|neck|split|endgrain|chink|planks|sleeper|tyre|truck)/.test(o.name))]));
+    const hide = lake
+      ? (lakeHide ??= scene.children.filter((o) => !o.isLight && !/^(sky|range|farTrees)$/.test(o.name)))
+      : (mirrorHide ??= [world.ground, ...scene.children.filter((o) => o.userData.passable || o.userData.indoor || /^(stone|pebble|wetstone|rosette|clover|thatch|stalk|yarrow|mullein|dryleaf|twig|cone|chrome|dark|binding|fret|string|gtop|gback|guard|board|neck|split|endgrain|chink|planks|sleeper|tyre|truck)/.test(o.name))]);
+    NIGHT.uDisc.value = lake ? 0 : 1;
+    world.mirror.render(scene, camera, hide);
+    NIGHT.uDisc.value = 1;
   }
   uniforms.uTarget.value.set(size.sw, size.sh);
   uniforms.uLitGain.value = 1;
@@ -1113,7 +1124,7 @@ build()
     stage.play();
     settle();
     if (!fixedSize) Promise.resolve(w.place.more?.()).then(async () => {
-      mirrorHide = null;
+      mirrorHide = lakeHide = null;
       await renderer.compileAsync(scene, camera).catch(() => {});
       renderer.shadowMap.needsUpdate = true;
       if (!stage.playing) stage.render();

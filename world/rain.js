@@ -13,7 +13,7 @@
 // into the scene. The build-up would smear it into ghosts, and the scene's
 // pixels are too coarse for a streak a pixel wide.
 import * as THREE from "three";
-import { WIND } from "./wind.js";
+import { WIND, POP } from "./wind.js";
 import { LIGHT_GLSL } from "./lights.js";
 import { NOISE, LENS_GLSL, DROPS_FRAG, DROPS_VERT, VR_ADD, VR_VERT, VR_VERT_END, VR_FRAG } from "./glsl.js";
 import { HM_GLSL, SM_GLSL } from "./shadows.js";
@@ -741,7 +741,7 @@ function emberLayer({ scene, uniforms, rand, sources }) {
       o.set(s.at, k * 3);
       sz.set(s.size ?? [0.2, 0.05, 0.2], k * 3);
       const life = (s.life ?? 2.5) * (0.6 + 0.8 * rand());
-      pr.set([life, (s.rise ?? 1.6) * (0.6 + 0.8 * rand()), rand(), rand() * 100], k * 4);
+      pr.set([life, (s.rise ?? 1.6) * (0.6 + 0.8 * rand()), s.burst ? -1 - 0.35 * rand() : rand(), rand() * 100], k * 4);
       hot[k] = (s.hot ?? 1) * (0.4 + 1.2 * rand() ** 2);
     }
   return moteMesh(scene, moteGeometry(count, [["aO", 3, o], ["aS", 3, sz], ["aP", 4, pr], ["aH", 1, hot]]), {
@@ -762,6 +762,8 @@ ${MOTE_STREAK}
 void main() {
   float life = aP.x, rise = aP.y;
   float cyc = uTime / life + aP.z, k = floor(cyc), age = fract(cyc) * life;
+  // (a log settles: a handful all at once, then none till the next)
+  if (aP.z < -0.5) { cyc = (uTime - ${POP[1].toFixed(1)}) / ${POP[0].toFixed(1)}; k = floor(cyc); age = fract(cyc) * ${POP[0].toFixed(1)} + aP.z + 1.0; if (age < 0.0 || age > life) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vA = vU = vL = 0.0; vC = vec3(0.0); return; } }
   vec3 h = fract(sin(vec3(k, k + 1.7, k + 3.1) * 12.9898 + aP.w * 78.233) * 43758.5453);
   vec3 o = aO + (h * 2.0 - 1.0) * aS;
   // off the fire on the hot air, slowing as it leaves the plume; the draught

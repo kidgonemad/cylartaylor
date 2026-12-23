@@ -19,6 +19,8 @@ import { buildHouse, HOUSE, DOOR, WINDOWS, HEARTH_FIRE, courses, gable, stones }
 import { carSolid, porchSolids, placeScans, buildFence, plantNear, ROAD } from "./yard.js";
 import { guitarParts } from "./guitar.js";
 import { WIND, WIND_GLSL, setWind } from "./wind.js";
+import { buildEmbers, buildSmoke, buildFireflies, buildMoths } from "./fire.js";
+import { SHORE_Z, SHORE_GLSL, edgeAt, buildLake } from "./lake.js";
 import { meadowMap, buildMeadow, buildPrints, MEADOW_GLSL } from "./grass.js";
 import { NIGHT, MOON_DIR, MIST_GLSL, setNight, buildRange } from "./night.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -62,7 +64,6 @@ const LOG = { x: 4.0, z: 18.4, w: 2.33, d: 0.83, h: 0.44, ry: 0.06 }; // the pil
 const LOG2 = { x: 6.05, z: 20.6, w: 1.9, d: 0.4, h: 0.42, ry: 1.35 }; // a second log across the fire
 const GUITAR = { x: 3.55, z: 17.78, w: 0.4, d: 0.3, h: 0.97 }; // an acoustic, neck up against the pile
 // The lake: its edge runs across the place; the walk stops on the shingle.
-const SHORE_Z = 25.2;
 const LAKE = { x0: -70, x1: 70, z0: SHORE_Z, z1: 50 };
 // Pines: tall, narrow, standing back from the walk (round: x, z, radius at the foot of the crown).
 let STANDS = []; // where the card trees stand (plantTrees): [x, z, height]
@@ -185,6 +186,7 @@ vec2 fv_tn(float L, vec2 p, float s) {
 }
 ${MEADOW_GLSL}
 ${WIND_GLSL}
+${SHORE_GLSL}
 vec4 fv_base(vec2 p, float grain, float fine) {
   vec4 field = fvMeadow(p);
   float n1 = FV_F(p * 0.23 + 3.0).r, n2 = FV_F(p * 0.9 + 11.0).a, n3 = FV_N(p * 3.1).b, n4 = FV_N(p * 11.0).g;
@@ -229,17 +231,30 @@ vec4 fv_base(vec2 p, float grain, float fine) {
   vec3 gravel = fv_td(5.0, p, 1.4) * 0.7;
   // shingle along the shore, wet and dark at the water's edge
   // the water's edge wanders: small bays and points of shingle
-  float edge = ${SHORE_Z.toFixed(2)} + 0.3 + (n2 - 0.5) * 0.3 + sin(p.x * 0.23 + 0.4) * 0.35 + sin(p.x * 0.071 + 1.3) * 0.3;
+  float edge = fvEdge(p.x);
   float shore = smoothstep(edge - 1.9 - n1, edge - 0.9, p.y);
   vec3 shingle = fv_td(6.0, p, 1.5) * 0.5;
-  shingle *= 1.0 - smoothstep(edge - 0.6, edge, p.y) * 0.5;
-  float water = smoothstep(edge - 0.02, edge + 0.08, p.y);
+ ${DAY ? `  shingle *= 1.0 - smoothstep(edge - 0.6, edge, p.y) * 0.5;
+  float water = smoothstep(edge - 0.02, edge + 0.08, p.y);` : `  // this country's stones, brick red and sage and slate blue, which show
+  // their colours only where they are wet
+  float water = 0.0; vec3 wash = fvWash(p.x, uTime); float deep = p.y - edge, soak = smoothstep(-0.62 - 0.3 * (n2 - 0.5), -0.3, deep), film = soak * mix(wash.y, 1.0, step(0.0, deep)) * step(edge - wash.z, p.y);
+  if (shore > 0.0) {
+    vec3 hue = mix(mix(vec3(1.35, 0.78, 0.68), vec3(0.8, 1.08, 0.86), smoothstep(0.42, 0.5, FV_N(p * 8.0).g)), mix(vec3(0.74, 0.92, 1.25), vec3(1.2, 1.02, 0.72), smoothstep(0.5, 0.56, FV_N(p * 8.0 + 31.0).b)), smoothstep(0.47, 0.54, FV_N(p * 6.3 + 9.0).g));
+    shingle *= mix(vec3(1.0), hue, 0.25 + 0.6 * soak) * mix(1.0, 0.5, soak);
+    // under the water: the light that goes down and comes back, red lost first,
+    // drawn into a slow net by the waves over it
+    float dp = max(deep, 0.0) * 0.21;
+    if (dp > 0.0) { float net = FV_N(p * 2.6 + vec2(uTime * 0.11, 0.0)).g + FV_N(p * 3.4 - vec2(0.04, uTime * 0.09)).b; net = 1.0 - abs(net - 1.0) * 3.2; shingle *= exp(-dp * vec3(4.6, 2.1, 1.8)) * mix(1.0, 0.72 + 0.9 * max(net, 0.0) * max(net, 0.0), smoothstep(0.0, 0.1, dp)); }
+  }`}
   vec3 col = mix(grass, dirt, wear * 0.92);
   col = mix(col, gravel, bal);
   col = mix(col, shingle, shore);
   // between the blades: dead stems and shade; and close to whatever stands
   // on it, the ground sees less of the sky
   col *= mix(vec3(1.0), vec3(0.5, 0.52, 0.42), field.r * (1.0 - shore)) * mix(0.3, 1.0, field.a);
+  // (the fire's lamp is a point; the flames it stands for are as wide as this
+  // ground is far from them, which holds down what falls right beside them)
+  col *= mix(0.06, 1.0, smoothstep(0.5, 2.5, length(p - vec2(${FIRE_AT.x.toFixed(2)}, ${FIRE_AT.z.toFixed(2)}))));
   // each photograph's relief, weighted as its colour is
   float wGrass = (1.0 - wear * 0.92) * (1.0 - bal) * (1.0 - shore);
   fv_tslope = (fv_tn(mix(1.0, 4.0, step(0.5, duff)), p, 2.2) * wGrass * 0.35
@@ -247,12 +262,12 @@ vec4 fv_base(vec2 p, float grain, float fine) {
     + fv_tn(5.0, p, 1.4) * bal * (1.0 - shore) * 0.6
     + fv_tn(6.0, p, 1.5) * shore * 0.6) * (1.0 - water);
   float r = mix(0.97, 0.92, wear);
-  r = mix(r, 0.55, smoothstep(edge - 0.5, edge, p.y));
-  col = mix(col, vec3(0.004, 0.005, 0.006), water);
+${DAY ? `  r = mix(r, 0.55, smoothstep(edge - 0.5, edge, p.y));
+  col = mix(col, vec3(0.004, 0.005, 0.006), water);` : `  r = mix(r, mix(0.5, 0.2, film), soak); if (deep > 0.0) r = 0.9;
+  fv_bgloss = 0.35 * film * step(deep, 0.0);`}
   // a gust roughs the lake in patches that run over it, and goes on
   float paw = water > 0.0 ? smoothstep(0.25, 0.75, fvGust(p) * (0.7 + 0.6 * n2)) : 0.0;
-  r = mix(r, 0.04 + 0.09 * paw, water);
-  fv_bgloss = water * (0.92 - 0.3 * paw);
+  ${DAY ? "r = mix(r, 0.04 + 0.09 * paw, water); fv_bgloss = water * (0.92 - 0.3 * paw);" : ""}
   return vec4(col, r);
 }`;
 }
@@ -276,7 +291,7 @@ export const PLACE = {
     ...(new URLSearchParams(location.search).has("madesky") ? {} : { photo: { url: new URL("./textures/sky.jpg", import.meta.url).href, yaw: 0.6, gain: 2.2, floor: 24 } }),
   },
   ambient: { sky: [0.32, 0.4, 0.62], ground: [0.02, 0.02, 0.018], strength: 0.6 }, // moonlight: a few hundredths of a lux
-  flames: DAY ? 1400 : 35,
+  flames: DAY ? 1400 : 13,
   // the air: a clear, dry night's thin haze, low over the lake, and none of
   // the glowing ball the kit puts round every lamp head for damp air (a
   // halo three metres across round the fire, frame 4, rounds 1 to 4)
@@ -565,12 +580,7 @@ function buildFire(P, rand) {
     // (the draws stay, so everything built after the ring is where it was)
     rand(), rand(), rand(), rand();
   }
-  P.add("ash", cyl(r - 0.18, r - 0.22, 0.04, x, 0, z, 18));
-  // (the ring of stones is a scan: yard.js) the wood leaned together over the bed
-  for (let k = 0; k < 6; k++) {
-    const a = k * 1.047 + 0.3, d = 0.3 + 0.05 * Math.sin(k * 4.1), e = 0.05;
-    P.add(k % 2 ? "char" : T("charcoal"), rod(V(x + Math.cos(a) * d, 0.05, z + Math.sin(a) * d), V(x - Math.cos(a) * e, 0.33 + 0.04 * Math.sin(k), z - Math.sin(a) * e), 0.042, 9, 0.03));
-  }
+  // (the ring of stones is a scan: yard.js; the wood and the coals: fire.js)
   return roundSolid(x, z, r + 0.04);
 }
 
@@ -633,7 +643,7 @@ function buildPines(P, rand) {
 function buildShore(P, rand) {
   // the water, a band of shingle where it meets the grass, a few boulders
   const { x0, x1, z0, z1 } = LAKE;
-  P.add("water", box(800, 0.02, 170, 0, -0.01, z1 + 85)); // past the ground's end, out to the far shore
+  if (DAY) P.add("water", box(800, 0.02, 170, 0, -0.01, z1 + 85)); // past the ground's end, out to the far shore (by night: lake.js)
   for (let k = 0; k < 150; k++) {
     const x = -24 + rand() * 48, z = z0 - 1.4 + rand() * 1.6, s = 0.06 + rand() * 0.14;
     P.add(T("stone"), rbox(s * 1.4, s * 0.6, s, s * 0.3, x, s * 0.2, z, rand() * 6, 0, 0, 1));
@@ -786,8 +796,8 @@ function buildLitter(P) {
   }
   // the water's edge: wet pebbles in a band along the shore
   for (let k = 0; k < 900; k++) {
-    const x = -18 + R() * 36, z = SHORE_Z - 1.3 + Math.pow(R(), 0.6) * 1.32;
-    pebble(z > SHORE_Z - 0.45 ? "wetstone" : "pebble", x, z, 0.012 + R() * R() * 0.07);
+    const x = -18 + R() * 36, e = DAY ? SHORE_Z : edgeAt(x) - 0.1, z = e - 1.3 + Math.pow(R(), 0.6) * (DAY ? 1.32 : 1.75);
+    pebble(z > e - 0.45 ? "wetstone" : "pebble", x, z, 0.012 + R() * R() * 0.07);
   }
   // weeds in the grass: yarrow's flat white heads, mullein's tall spikes,
   // and seed-headed stalks of grass standing over the rest
@@ -910,6 +920,7 @@ function buildCover(P) {
   }
 }
 
+const GUITAR_IN = new THREE.Matrix4(); // from the place to the guitar's own measures (guitar.js)
 /** The pile of logs he sits on, stacked three and two, and the guitar
  *  leaning on it, its face to the walker. */
 function buildSeat(P) {
@@ -924,6 +935,7 @@ function buildSeat(P) {
   });
   const names = { top: "gtop", back: "gback", binding: "binding", dark: "char", guard: "guard", board: "board", neck: "neck", fret: "fret", string: "string" };
   const m = new THREE.Matrix4().makeRotationY(0.18).multiply(new THREE.Matrix4().makeRotationX(0.32)).multiply(new THREE.Matrix4().makeRotationY(Math.PI)).setPosition(GUITAR.x, 0.03, LOG.z - LOG.d / 2 - 0.21);
+  GUITAR_IN.copy(m).invert();
   for (const [n, g] of guitarParts()) P.add(names[n], g.applyMatrix4(m));
 }
 
@@ -1292,7 +1304,21 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   ];
   buildFar(P, rand);
   if (!DAY) await buildRange(scene);
+  const lake = DAY ? null : buildLake({ scene, uniforms, light: PHONE });
   buildSeat(P);
+  if (!DAY) {
+    buildEmbers({ scene, uniforms, at: FIRE_AT });
+    buildSmoke({ scene, uniforms, sources: [[FIRE_AT.x, 0.42, FIRE_AT.z, 0.16, 1.15, 5.2, 0.3, 0.3], [-0.1, 8.85, -8.9, 0.16, 1.7, 7.5, 0.6, 0]] });
+    // over the open grass along the trees, never on the path
+    const at = [];
+    for (let k = 0; at.length < (PHONE ? 20 : 42) && k < 900; k++) {
+      const h = (n) => { const s = Math.sin((k * 7 + n) * 127.1) * 43758.5453; return s - Math.floor(s); }, x = -17 + 34 * h(1), z = -7 + 29 * h(2);
+      if (Math.abs(x) < 5.4 && z < 0.6 || wornAt(x, z) || Math.hypot(x - FIRE_AT.x, z - FIRE_AT.z) < 3.5 || !PINES.some(([a, b, r]) => Math.hypot(a - x, b - z) < r + 4.5)) continue;
+      at.push([x, 0.45 + 0.9 * h(3), z]);
+    }
+    buildFireflies({ scene, uniforms, at });
+    buildMoths({ scene, uniforms, at: [0, 2.2, -1.9] });
+  }
   if (TREECARDS) {
     await plantNear(scene, P, PINES, { light: PHONE });
     await plantTrees(scene);
@@ -1332,7 +1358,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     ...tones("chink", 0x6f695e, 0.95, KIND.concrete, 0.12),
     ...tones("stone", 0x6a6761, 0.9, KIND.stone, 0.35),
     ...tones("pebble", 0x58544e, 0.85, KIND.stone, 0.45),
-    ...tones("wetstone", 0x3e3b37, 0.35, KIND.stone, 0.4),
+    ...tones("wetstone", 0x37322c, 0.55, KIND.stone, 0.12),
     ...tones("needles", 0x1b281d, 0.9, KIND.cloth, 0.3),
     ...tones("twig", 0x4a3b2e, 0.9, KIND.wood, 0.35),
     ...tones("cone", 0x5c4230, 0.85, KIND.wood, 0.3),
@@ -1382,9 +1408,9 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
       return m;
     })(),
     ballast: paint(0x55524d, 0.95, 0, 0, KIND.stone),
-    gtop: paint(0x8f5204, 0.62, 0, 0, KIND.wood), // the spruce top, amber under lacquer
+    gtop: paint(0xffffff, 0.34, 0, 0, KIND.plastic), // the spruce top, amber under lacquer
     gburst: paint(0x3a1a0c, 0.45, 0, 0, KIND.wood),
-    gback: paint(0x351608, 0.6, 0, 0, KIND.wood),
+    gback: paint(0xffffff, 0.3, 0, 0, KIND.plastic),
     binding: paint(0x9a8560, 0.6, 0, 0, KIND.plastic),
     truck: paint(0x54180c, 0.42, 0.15, 0.55, KIND.paint), // barn red, gone chalky
     truckband: paint(0xb8a784, 0.45, 0.1, 0.5, KIND.paint),
@@ -1398,7 +1424,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     fret: paint(0xb8b0a0, 0.3, 0.9, 0, KIND.metal),
     string: paint(0xb59a5e, 0.3, 0.9, 0.2, KIND.metal),
     tuner: paint(0xc9c6c0, 0.25, 0.9, 0, KIND.metal),
-    neck: paint(0x3a2417, 0.4, 0, 0, KIND.wood),
+    neck: paint(0x331709, 0.36, 0, 0, KIND.plastic),
     water: paint(0x0a1216, 0.08, 0, 0, KIND.glass),
     far: paint(DAY ? 0xc0a0a0 : 0x0d0f13, 1.0),
     backTrees: paint(0x05070a, 1.0, 0, 0, KIND.cloth),
@@ -1459,7 +1485,7 @@ uniform float uWet;`,
     for (const [name, mesh] of Object.entries(meshes)) {
       const m = mesh.material;
       if (!m || Array.isArray(m)) continue;
-      if (/^(logs|split|chink)$/.test(name) || /^(trim|planks|handle|gtop|gback)$/.test(name)) photo(m, "wood", { size: 0.9, k: name.startsWith("g") ? 0.7 : name.startsWith("chink") ? 0.8 : 1.8 });
+      if (/^(logs|split|chink)$/.test(name) || /^(trim|planks|handle)$/.test(name)) photo(m, "wood", { size: 0.9, k: name.startsWith("chink") ? 0.8 : 1.8 });
       else if (/^(bark|twig|logbark)$/.test(name)) photo(m, "bark", name === "logbark" ? { size: 0.75, k: 1.5 } : { size: 1.4, axis: 1 });
       else if (/^(stone|pebble|wetstone)$/.test(name)) photo(m, "rock", { size: 0.9, k: 1.3, axis: 1 });
       else if (name === "door" || name === "floor") photo(m, "boards", { size: 1.6, axis: 1 });
@@ -1467,6 +1493,46 @@ uniform float uWet;`,
       else if (name === "roof") photo(m, "roof", { size: 1.6, k: 0.9, axis: 2 });
       else if (name === "rail" || name === "dark") photo(m, "rust", { size: 0.8, k: 0.55, axis: 0 });
     }
+  // The railway's bed, stone by stone: each its own grey, dark between them,
+  // rust brushed off the rails along the middle
+  {
+    const m = meshes.ballast?.material, ob = m?.onBeforeCompile;
+    if (m) {
+      m.onBeforeCompile = (sh, r) => {
+        ob(sh, r);
+        sh.fragmentShader = sh.fragmentShader.replace("fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));", `fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));
+{ vec2 q = vec2(vWp2.x, vWp2.z + vWp2.y * 1.7) * 23.0, ci = floor(q), cf = q - ci, best = vec2(9.0), id = vec2(0.0), to = vec2(0.0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o = vec2(float(i), float(j)), h = fv_hash22(ci + o), d = o + 0.12 + 0.76 * h - cf; float l = max(abs(d.x * 0.9 + d.y * (h.x - 0.5)), abs(d.y - d.x * (h.y - 0.5))); if (l < best.x) { best.y = best.x; best.x = l; id = h; to = d; } else best.y = min(best.y, l); }
+  float gap = smoothstep(0.03, 0.2, best.y - best.x), seen = 1.0 - smoothstep(0.02, 0.07, fv_fp);
+  vec3 c = mix(vec3(0.075, 0.072, 0.068), vec3(0.17, 0.155, 0.135), id.x) * mix(vec3(1.0), vec3(1.25, 0.86, 0.62), 0.7 * step(0.7, id.y)) * (0.8 + 0.4 * fv_noise(vWp2.xz * 60.0));
+  c *= 1.0 + 0.75 * dot(to, normalize(id - 0.5)); // (each lies tilted its own way)
+  diffuseColor.rgb = mix(vec3(0.085, 0.079, 0.072), c * mix(0.2, 1.0, gap), seen); }`);
+      };
+      m.customProgramCacheKey = () => "fv-ballast";
+    }
+  }
+  // The guitar's own wood, drawn in its own measures: a spruce top, two halves
+  // of one board opened like a book, its grain a hair wide, amber under the
+  // lacquer and burnt dark toward the rim; back and sides of figured mahogany
+  for (const name of ["gtop", "gback"]) {
+    const m = meshes[name]?.material, ob = m?.onBeforeCompile;
+    if (!m) continue;
+    m.onBeforeCompile = (sh, r) => {
+      ob(sh, r);
+      sh.uniforms.uGuitar = { value: GUITAR_IN };
+      sh.fragmentShader = sh.fragmentShader.replace("uniform float uWet;", "uniform mat4 uGuitar;\nuniform float uWet;").replace("fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));", `fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));
+{ vec3 g = (uGuitar * vec4(vWp2, 1.0)).xyz; float x = abs(g.x), w = 0.0; ${name === "gtop" ? `
+  w = x + 0.0016 * fv_noise(vec2(x * 60.0, g.y * 7.0));
+  float seen = 1.0 - smoothstep(0.0007, 0.0024, fv_fp), line = pow(0.5 + 0.5 * sin(w * 6.2832 / (0.0017 + 0.006 * x)), 2.0), silk = fv_noise(vec2(x * 240.0, g.y * 26.0));
+  vec3 c = vec3(0.21, 0.082, 0.017) * (1.0 - 0.34 * line * seen) * (0.86 + 0.28 * fv_noise(vec2(x * 38.0, g.y * 2.0))) * (1.0 + 0.14 * (silk - 0.5) * seen);
+  float rim = length(vec2(x / (g.y > 0.33 ? 0.152 : 0.2), (g.y - 0.255) / 0.262));
+  c = mix(c, vec3(0.05, 0.014, 0.005), smoothstep(0.62, 0.97, rim));
+  c *= 1.0 - 0.5 * exp(-pow(length(g.xy - vec2(0.0, 0.335)) - 0.05, 2.0) / 0.00004);` : `
+  vec3 c = vec3(0.075, 0.022, 0.009) * (0.7 + 0.6 * fv_noise(vec2((x + g.z) * 95.0, g.y * 5.0))) * (0.85 + 0.3 * fv_noise(g.xy * vec2(14.0, 60.0)));`}
+  diffuseColor.rgb = c; }`);
+    };
+    m.customProgramCacheKey = () => "fv-guitar-" + name;
+  }
   // The reflection probe holds the lamps as bright blobs with no place: its
   // light reached everything rough at any distance (the far mountains came
   // up tan). Matt stuff takes only a little of it, the far ridges none.
@@ -1478,17 +1544,19 @@ uniform float uWet;`,
   for (const n of Object.keys(meshes)) if (/^(stalk|yarrow|mullein|thatch|rosette|clover|dryleaf)/.test(n)) meshes[n].userData.passable = true; // and through weeds
   return {
     solids,
+    lake,
     // the scanned plants, stumps and stones: fetched once the house is up,
     // so he is not kept waiting for grass
     more: () => (new URLSearchParams(location.search).has("noscan") ? null : Promise.all([scatterScans(scene), placeScans(scene)])),
     // the fire: flames over the bed, sparks going up on its draught
     fires: [{ x: FIRE_AT.x, y: 0.06, z: FIRE_AT.z, r: 0.3, h: 0.62 }, HEARTH_FIRE],
-    embers: [{ at: [FIRE_AT.x, 0.45, FIRE_AT.z], size: [0.18, 0.12, 0.18], count: 30, rise: 1.2, life: 2.2, hot: 1 }],
+    embers: [{ at: [FIRE_AT.x, 0.45, FIRE_AT.z], size: [0.18, 0.12, 0.18], count: 26, rise: 1.2, life: 2.2, hot: 1 }, { at: [FIRE_AT.x, 0.3, FIRE_AT.z], size: [0.16, 0.08, 0.16], count: PHONE ? 26 : 60, rise: 2.3, life: 2.6, hot: 1.3, burst: true }],
     // the boot's ground: boards in the house and on the porch, ballast, shingle, earth, litter
     groundAt: ({ x, z }) => (z < -0.4 && z > -9.4 && Math.abs(x) < 4.4 ? "boards" : Math.abs(z - RAIL.z) < 1.6 && !(x > CROSSING.x0 && x < CROSSING.x1) ? "stones" : z > SHORE_Z - 2 ? "stones" : wornAt(x, z) ? "earth" : "litter"),
     update({ time, camera, sound }) {
       setWind(time);
       setNight(time);
+      lake?.update(time, sound);
       moon.intensity = 0.8 * NIGHT.uMoonGain.value;
       hemi ??= scene.getObjectByProperty("isHemisphereLight", true);
       if (hemi && !DAY) hemi.intensity = PLACE.ambient.strength * (0.35 + 0.65 * NIGHT.uMoonGain.value);

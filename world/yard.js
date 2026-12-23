@@ -5,6 +5,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { cyl, rod, solidLocal, runSolid, V3 } from "./kit.js";
 import { WIND, WIND_GLSL } from "./wind.js";
 import { leafTexture, leafy } from "./foliage.js";
+import { soot } from "./fire.js";
 
 const H = Math.PI / 2;
 export const TRUCK = { x: 8.3, z: 0.9, ry: -0.42 };
@@ -30,6 +31,7 @@ export async function placeScans(scene) {
     g.position.sub(V3(c.x, b.min.y, c.z)); hold.add(g); hold.position.set(x, y, z); hold.rotation.y = ry; hold.scale.setScalar(s);
     hold.name = "scan " + f; hold.userData.passable = true;
     hold.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material.envMapIntensity = 0.025; o.userData.passable = true; if (o.material.map) o.material.map.anisotropy = 4; } });
+    if (f === "stone_fire_pit") hold.traverse((o) => o.isMesh && soot(o.material, x, z));
     hold.updateMatrixWorld(true);
     scene.add(hold);
   }));
