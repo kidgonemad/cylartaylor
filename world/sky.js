@@ -145,9 +145,9 @@ function moonGlsl(m) {
     vec3 tq = normalize(cross(fvMoon, vec3(0.0, 1.0, 0.0)));
     float side = dot(d - fvMoon, tq) / ${m.r.toFixed(5)};
     disc *= smoothstep(-0.75, -0.45, side) * (0.8 + 0.2 * fv_fbm(vec2(side, dot(d - fvMoon, cross(tq, fvMoon)) / ${m.r.toFixed(5)}) * 2.5));
-    disc *= uDisc * (1.0 - 0.8 * fvCloud * (0.4 + 0.6 * uCover));
+    disc *= uDisc * (1.0 - 0.8 * fvCloud * (0.4 + 0.6 * uCover)) * (1.0 - fvOver);
     col += vec3(1.0, 0.96, 0.88) * ${m.radiance.toFixed(2)} * disc;
-    col += vec3(0.75, 0.82, 1.0) * ${(m.radiance * (m.glow ?? 2e-6)).toFixed(6)} * exp(-md / 0.06);
+    col += vec3(0.75, 0.82, 1.0) * ${(m.radiance * (m.glow ?? 2e-6)).toFixed(6)} * exp(-md / 0.06) * (1.0 - fvOver);
   }`;
 }
 
@@ -184,7 +184,7 @@ function skyPhoto(url) {
 function clearSkyFrag(look) {
   const t = Math.hypot(look.toward[0], look.toward[1]) || 1;
   return /* glsl */ `
-uniform float uTime; uniform float uStatic; uniform float uFvNvg; uniform float uCover; uniform float uDisc;
+uniform float uTime; uniform float uStatic; uniform float uFvNvg; uniform float uCover; uniform float uDisc; uniform vec4 uSkyM; uniform float uFlash; uniform vec3 uFlashDir; uniform float uBolt;
 ${look.photo ? "uniform sampler2D tSkyPhoto;" : ""}
 varying vec3 vDir;
 ${NOISE}
@@ -298,6 +298,8 @@ export function skyMaterial(uniforms, isStatic = false, sky = {}) {
       uFvNvg: uniforms.uFvNvg ?? { value: 0 },
       uCover: NIGHT.uCover,
       uDisc: NIGHT.uDisc,
+      uSkyM: NIGHT.uSkyM,
+      uBolt: NIGHT.uBolt,
       ...(({ ...SKY, ...sky }).photo ? { tSkyPhoto: { value: skyPhoto(({ ...SKY, ...sky }).photo.url) } } : {}),
     },
     vertexShader: /* glsl */ `varying vec3 vDir; ${VR_VERT} void main(){ vDir = (modelMatrix * vec4(position, 0.0)).xyz; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; ${VR_VERT_END} }`,
@@ -387,7 +389,8 @@ export function createLightning({ rand, every, duration }) {
   const strikes = [];
   let t = 2.5 + rand() * 3;
   while (every > 0 && t < duration + 60) {
-    const dir = new THREE.Vector3(Math.cos(rand() * 6.28) * 0.8, 0.35 + rand() * 0.4, -0.6 - rand() * 0.5).normalize();
+    // (most of them over the lake, where he looks)
+    const over = rand() < 0.75, dir = new THREE.Vector3((rand() - 0.5) * 1.5, 0.28 + rand() * 0.32, over ? 1 : -1).normalize();
     // at most three strokes a strike, well under three flashes a second
     const strokes = 2 + Math.floor(rand() * 2);
     const pattern = [];
@@ -396,7 +399,10 @@ export function createLightning({ rand, every, duration }) {
       pattern.push({ at: s, power: (k === 0 ? 1 : 0.5 + rand() * 0.6) * (0.5 + rand() * 0.8) });
       s += 0.34 + rand() * 0.12;
     }
-    strikes.push({ t, dir, pattern, dist: 2 + rand() * 9 });
+    // (a far one is fainter, and hides its stroke in the cloud)
+    const dist = 0.7 + 10 * rand() ** 1.3;
+    for (const p of pattern) p.power *= 1.15 / (1 + dist * 0.16);
+    strikes.push({ t, dir, pattern, dist, bolt: over && dist < 5.5 ? 1 + strikes.length : 0 });
     t += every * (0.7 + rand() * 0.8);
   }
   const calm = new THREE.Vector3(0, 0.5, -1).normalize();
@@ -404,22 +410,23 @@ export function createLightning({ rand, every, duration }) {
   const span = duration + 60;
   return {
     strikes,
+    span,
     /** The flash at `time`: { v, dir }, written into `out` when given (a
      *  headset's frame makes nothing). */
     at(time, out = {}) {
-      let v = 0, dir = calm;
+      let v = 0, dir = calm, bolt = 0;
       time %= span;
       for (const st of strikes) {
         const dt = time - st.t;
         if (dt < -0.1 || dt > 1.2) continue;
         for (const p of st.pattern) {
           const u = dt - p.at;
-          if (u >= 0) v = Math.max(v, p.power * Math.exp(-u * 22));
+          if (u >= 0) v = Math.max(v, p.power * Math.exp(-u * 15));
         }
-        dir = st.dir;
+        dir = st.dir; bolt = st.bolt;
       }
       out.v = v;
-      out.dir = dir;
+      out.dir = dir; out.bolt = bolt;
       return out;
     },
   };

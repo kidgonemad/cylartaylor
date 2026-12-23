@@ -160,15 +160,15 @@ export function buildFireflies({ scene, uniforms, at }) {
   g.index = b.index; g.setAttribute("position", b.attributes.position);
   g.setAttribute("aAt", new THREE.InstancedBufferAttribute(new Float32Array(at.flat()), 3)); g.instanceCount = at.length;
   const mat = new THREE.ShaderMaterial({
-    uniforms: { ...air(uniforms), uWindG: WIND.uWindG, uWTime: WIND.uWTime, uFvNear: uniforms.uFvNear ?? { value: 0 } },
+    uniforms: { ...air(uniforms), uWindG: WIND.uWindG, uWTime: WIND.uWTime, uSkyM: NIGHT.uSkyM, uFvNear: uniforms.uFvNear ?? { value: 0 } },
     vertexShader: /* glsl */ `
 ${VR_VERT}
 ${WIND_GLSL}
-attribute vec3 aAt; varying vec3 vQ;
+attribute vec3 aAt; varying vec3 vQ; uniform vec4 uSkyM;
 float h1(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 void main() {
   float id = aAt.x * 3.1 + aAt.z * 7.7, T = 4.5 + 4.0 * h1(id), k = uWTime / T + h1(id + 1.0), f = fract(k), n = floor(k), t = uWTime;
-  float on = smoothstep(0.0, 0.05, f) * (1.0 - smoothstep(0.09, 0.26, f)) * step(fvGust(aAt.xz), 0.42);
+  float on = smoothstep(0.0, 0.05, f) * (1.0 - smoothstep(0.09, 0.26, f)) * step(fvGust(aAt.xz), 0.42) * step(h1(id + 2.0), uSkyM.w - 0.02);
   vec3 p = aAt + vec3(sin(t * 0.31 + id) + 0.4 * sin(t * 0.83 + id * 2.0), 0.0, cos(t * 0.27 + id * 1.7) + 0.4 * cos(t * 0.71 + id)) * 0.55;
   p.xz += (vec2(h1(id + n), h1(id + n + 0.5)) - 0.5) * 1.4; p.y += 0.12 * sin(t * 0.9 + id) + 0.5 * f; // (a flash is a hook, down and up)
   float d = distance(cameraPosition, p), R = 0.26; vec4 c = viewMatrix * vec4(p, 1.0);

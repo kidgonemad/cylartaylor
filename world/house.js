@@ -26,7 +26,7 @@ export const WINDOWS = {
   right: [[-4.6, -3.2, 1.29, 2.145]], // x1's wall
 };
 const R = (() => { let s = 7717; return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646; })();
-const PH = { none: 0, wood: 1, boards: 2, rock: 3, cloth: 4, art: 5, plaid: 6, disc: 7 };
+const PH = { none: 0, wood: 1, boards: 2, rock: 3, cloth: 4, art: 5, plaid: 6, disc: 7, arm: 8 };
 
 // the lamps: where, colour times strength, how big the glowing thing is
 const WARM = [1.0, 0.74, 0.48];
@@ -42,6 +42,13 @@ export const HEARTH_FIRE = { x: 0, y: 0.35, z: -8.84, r: 0.26, h: 0.56, gain: DA
 
 /** How far the record has turned (record.js turns it while a song plays). */
 export const SPIN = { value: 0 };
+/** The record changer: its arm (radians round from its rest, how far the tip
+ *  is up in metres), and its five records: how far each still has to fall,
+ *  and which song is on its label. record.js moves them. */
+export const TURN = {
+  at: [-3.15, -8.86], pivot: [-2.94, 1.05, -8.965], reach: 0.222, plate: 1.007, thick: 0.0042, wait: 0.066,
+  uArm: { value: new THREE.Vector2(0, 0) }, uDrop: { value: [0, 0.066, 0.066, 0.066, 0.066] }, uSong: { value: [0, 1, 2, 3, 4] },
+};
 const parts = [], boxes = [], solids = [];
 /** One piece: its shape, colour, photograph, how glossy, how much it glows. */
 function put(g, color, { ph = 0, gloss = 0, emit = 0, axis = 0, uv = null, jitter = 0.1 } = {}) {
@@ -266,8 +273,7 @@ function furnish(art) {
   put(bx(sx1 - sx0, 0.8, 0.02, (sx0 + sx1) / 2, 0.46, sz - 0.18), 0x4a2d1a, { ph: PH.boards });
   const spine = [0x7a2e22, 0x2c4a5a, 0xc9b07a, 0x1e1c1a, 0x4a5a34, 0x9a5a28, 0xd8cdb4, 0x3a2a4a, 0x6a6a64];
   for (const y of [0.1, 0.49]) for (let x = sx0 + 0.03; x < sx1 - 0.04; ) { const w = 0.008 + R() * 0.014, h = 0.3 + R() * 0.02; if (Math.abs(x - (sx0 + sx1) / 2) > 0.035 && R() > 0.04) put(new THREE.BoxGeometry(w * 0.9, h, 0.3).translate(x, y + h / 2, sz + 0.02), spine[Math.floor(R() * 9)], { gloss: 0.15 }); x += w; }
-  put(rb(0.46, 0.1, 0.35, 0.015, -3.1, 0.935, sz), 0x5a3018, { ph: PH.wood, gloss: 0.4 }); put(cy(0.15, 0.15, 0.012, -3.15, 0.985, sz, 40), 0x0c0b0b, { ph: PH.disc, gloss: 0.8 });
-  put(rodI(V(-2.93, 1.02, sz - 0.1), V(-3.05, 1.005, sz + 0.09), 0.006, 6), 0xb0b0b0, { gloss: 0.8 });
+  put(rb(0.46, 0.1, 0.35, 0.015, -3.1, 0.935, sz), 0x5a3018, { ph: PH.wood, gloss: 0.4 }); R(); R(); R(); R(); // (the changer itself: turntable(), last of all, so the rest of the room keeps its luck)
   put(cy(0.06, 0.09, 0.14, -2.05, 0.878, sz, 18), 0x9a5a3a, { gloss: 0.2 });
   for (let k = 0; k < 26; k++) { const a = R() * 6.3, l = 0.16 + R() * 0.2, g = new THREE.SphereGeometry(0.5, 6, 5).scale(0.045, 0.012, 0.13).translate(0, 0, 0.06).rotateX(-0.9 + R() * 0.9).rotateY(a).translate(-2.05 + Math.sin(a) * 0.05, 0.98 + l * 0.6, sz + Math.cos(a) * 0.05); put(g, 0x3f5e34, { gloss: 0.2, jitter: 0.3 }); }
   block(sx0, sx1, 0.06, 0.88, -9.05, -8.67);
@@ -445,14 +451,19 @@ vec3 fvBeam(vec3 p){
   float g = max(dot(v, SD), 0.); return SE*${SUN ? "vec3(1.,.93,.8)*" : ""}sum*dt*(.0007 + .0042*pow(g, 4.))*${HAZE.toFixed(1)}; }
 `;
 const VERT = `${WIND_GLSL}
+uniform vec2 uArm; uniform float uDrop[5];
 attribute vec3 aCol; attribute vec4 aM; attribute vec2 aUv; attribute vec4 aBake;
 varying vec3 vW, vN, vC; varying vec4 vM; varying vec2 vU; varying vec3 vB; varying float vS;
 void main(){ vS = aBake.w; vec4 w = modelMatrix * vec4(position, 1.0);
   // the curtains stir with the wind through the open door
   if (floor(aM.x + .01) == 6. && position.y > .5) { float g = fvGust(vec2(position.x, -2.)), low = (1. - smoothstep(1., 2.35, position.y)); vec3 k = abs(position.x) > 3.4 ? vec3(-sign(position.x), 0., .25) : vec3(.25, 0., 1.); w.xyz += k*low*(.012 + .13*g)*(.45 + .55*sin(uWTime*1.6 + position.x*2.1 + position.z*3.3 + position.y*1.4))*(position.z > -8. || abs(position.x) > 3.4 ? 1. : .6); }
-  vW = w.xyz; vN = normal; vC = aCol; vM = aM; vU = aUv; vB = vec3(aBake.x*aBake.x, aBake.y*aBake.y, aBake.z)*vec3(1.6,1.6,1.0); gl_Position = projectionMatrix * viewMatrix * w; }`;
+  vN = normal; vU = aUv;
+  // the record changer: a record on its way down, and the tone arm round its post
+  if (floor(aM.x + .01) == 7.) { float d = uDrop[int(aUv.x + .5)]; w.y += d; vU.y = d > .0005 ? 1. : 0.; }
+  if (floor(aM.x + .01) == 8.) { vec3 o = vec3(${TURN.pivot.map((v) => v.toFixed(4)).join(",")}), q = w.xyz - o; float c = cos(uArm.x), s = sin(uArm.x); q.xz = mat2(c, s, -s, c)*q.xz; q.y += (uArm.y)*length(q.xz)/${TURN.reach.toFixed(4)}*(dot(q.xz, vec2(-.9, .43)) > -.02 ? 1. : -1.); w.xyz = o + q; vN.xz = mat2(c, s, -s, c)*vN.xz; }
+  vW = w.xyz; vC = aCol; vM = aM; vB = vec3(aBake.x*aBake.x, aBake.y*aBake.y, aBake.z)*vec3(1.6,1.6,1.0); gl_Position = projectionMatrix * viewMatrix * w; }`;
 const lampGLSL = [...LAMPS.map((L) => ({ ...L })), { ...HEARTH, c: [1, 0.5, 0.18] }];
-const FRAG = `uniform sampler2D tWood, tBoards, tRock, tArt; uniform float uTime, uGain, uSpin; uniform bool uMapped;
+const FRAG = `uniform sampler2D tWood, tBoards, tRock, tArt; uniform float uTime, uGain, uSpin, uSong[5]; uniform bool uMapped;
 varying vec3 vW, vN, vC; varying vec4 vM; varying vec2 vU; varying vec3 vB; varying float vS;
 const vec3 LP[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.p.map((v) => v.toFixed(3))})`)});
 const vec3 LC[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.c.map((v) => (v * L.k).toFixed(3))})`)});
@@ -474,8 +485,10 @@ void main(){
   else if (id == 5.0) alb = texture2D(tArt, vU).rgb;
   else if (id == 6.0) { vec2 c = ax == 1 ? vW.xz*2.6 : vec2(vW.x+vW.z, vW.y)*5.0; vec2 k = abs(fract(c)-.5), t = smoothstep(.27,.29,k); vec2 l = smoothstep(.03,.045,k);
     alb *= mix(1.0,.42,t.x*.6+t.y*.6); alb = mix(vec3(.62,.5,.3), alb, clamp(l.x*l.y+.35,0.,1.)); }
-  else if (id == 7.0) { vec2 d = vW.xz - vec2(-3.15, -8.86); float r = length(d), a = atan(d.y, d.x) + uSpin;
-    if (r < .052) alb = mix(vec3(.5,.1,.05), vec3(.75,.62,.42), step(.5, fract(a/6.2832*2.0)) * step(.02, r)*.55); else alb *= .8 + .5*step(.6, sin(r*900.0)) + .5*pow(abs(cos(a)), 40.0); }
+  else if (id == 7.0) { vec2 d = vW.xz - vec2(-3.15, -8.86); float r = length(d), a = atan(d.y, d.x) + (vU.y > .5 ? 0. : uSpin);
+    // (its label is the song's own cover, cut round)
+    if (n.y > .5 && r < .051) { vec2 k = vec2(cos(a), sin(a))*r/.051*.47; k = vec2(.5 + k.x, .5 - k.y); alb = texture2D(tArt, vec2((uSong[int(vU.x + .5)] + .003 + k.x*.994)/5., .502 + k.y*.496)).rgb*(1. - .5*smoothstep(.0485, .0505, r))*step(.0036, r); gloss = .25; }
+    else { float g = .8 + .35*sin(r*2600.)*(1. - smoothstep(.0002, .001, fwidth(r))); for (int i = 0; i < 4; i++) g -= .4*(1. - smoothstep(.0006, .0016, abs(r - .064 - .0213*float(i)))); alb *= g + .5*pow(abs(cos(atan(d.y, d.x) + .8)), 40.0); } }
   // what years of living leave: dust on what is high and flat, dirt where the
   // room closes in, and the boards worn pale and smooth where he walks
   { float shut = 1. - vB.z, speck = fract(sin(dot(floor(vW.xz*90.), vec2(12.9898,78.233)))*43758.5453);
@@ -598,6 +611,35 @@ async function probes() {
   return [lamps, fire].map((d) => { const t = new THREE.Data3DTexture(d, nx * 6, ny, nz); t.format = THREE.RGBAFormat; t.type = THREE.HalfFloatType; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; });
 }
 
+/** The record changer on the shelf: a platter, a tall spindle with the records
+ *  that wait on it, the arm that holds them level, and the tone arm. */
+function turntable() {
+  const [x, z] = TURN.at, y = TURN.plate, [px, py, pz] = TURN.pivot, steel = 0xb4b2ac;
+  put(rb(0.43, 0.006, 0.32, 0.002, -3.1, 0.987, z), 0x2a2622, { gloss: 0.35 });
+  put(cy(0.153, 0.153, 0.013, x, y - 0.015, z, 48), 0x8d8a84, { gloss: 0.7, jitter: 0 });
+  put(cy(0.147, 0.147, 0.003, x, y - 0.003, z, 40), 0x17151a, { gloss: 0.1 });
+  for (let k = 0; k < 5; k++) put(new THREE.CylinderGeometry(0.15, 0.15, 0.0026, 48, 1).translate(x, y + (k + 0.5) * TURN.thick, z), 0x0c0b0b, { ph: PH.disc, gloss: 0.8, jitter: 0, uv: [k, 0, 0, 0] });
+  put(cy(0.0036, 0.0036, 0.112, x, y, z, 8), steel, { gloss: 0.9 });
+  // the arm that rests on the waiting records
+  put(cy(0.009, 0.007, 0.122, x - 0.13, 0.988, z - 0.142, 12), steel, { gloss: 0.8 });
+  put(rodI(V(x - 0.13, 1.108, z - 0.142), V(x, 1.112, z), 0.0045, 8), steel, { gloss: 0.8 });
+  put(cy(0.016, 0.018, 0.012, x, 1.106, z, 16), 0x1a1816, { gloss: 0.5 });
+  // the tone arm, drawn at its rest: along the changer's side, off the record
+  put(cy(0.022, 0.02, 0.03, px, 0.988, pz, 18), 0x35312d, { gloss: 0.6 }); put(cy(0.011, 0.011, py - 1.006, px, 1.012, pz, 14), steel, { gloss: 0.8 });
+  const d = V(x - px, 0, z - pz).normalize().applyAxisAngle(V(0, 1, 0), -TURN.rest), at = (r, h = 0) => V(px + d.x * r, py + h, pz + d.z * r), part = { ph: PH.arm, gloss: 0.8, jitter: 0 };
+  put(rodI(at(-0.03), at(TURN.reach - 0.018), 0.0042, 8), 0xc4c1ba, part);
+  put(rodI(at(-0.052), at(-0.026), 0.0125, 14), 0x2c2927, part);
+  put(rb(0.036, 0.009, 0.018, 0.002, 0, 0, 0, -Math.atan2(d.z, d.x)).translate(at(TURN.reach - 0.008).x, py - 0.003, at(TURN.reach - 0.008).z), 0x1b1917, part);
+  put(rodI(at(TURN.reach, -0.006), at(TURN.reach + 0.001, -0.013), 0.0012, 5), 0xd8d2c4, part);
+  put(rodI(at(TURN.reach + 0.008, 0), at(TURN.reach + 0.022, 0.006), 0.0012, 5), 0xc4c1ba, part);
+  // its rest, and two knobs
+  put(cy(0.005, 0.004, 0.05, at(0.13).x, 0.988, at(0.13).z, 8), 0x2a2622, { gloss: 0.4 });
+  for (const k of [0, 1]) put(cy(0.013, 0.012, 0.014, -2.925 + k * 0.0, 0.99, z + 0.1 + k * 0.036, 16), k ? 0xd9d2c2 : 0x2f2b28, { gloss: 0.6 });
+}
+/** How far round the tone arm stands when its needle is r metres from the spindle (0: straight at it). */
+export const armAt = (r) => { const D = Math.hypot(TURN.at[0] - TURN.pivot[0], TURN.at[1] - TURN.pivot[2]), L = TURN.reach; return Math.acos(Math.max(-1, Math.min(1, (D * D + L * L - r * r) / (2 * D * L)))); };
+TURN.rest = armAt(0.187);
+
 /** The room as bare triangles with their mean colours, and its lights, for bake/bake.mjs. */
 function dumpRoom(list) {
   const P = [], A = [], cv = document.createElement("canvas"); cv.width = cv.height = 1; const c2 = cv.getContext("2d", { willReadFrequently: true });
@@ -623,12 +665,12 @@ export async function buildHouse({ scene, uniforms }) {
   const [tWood, tBoards, tRock, ...pics] = await Promise.all([tex("./textures/photo/wood.jpg"), tex("./textures/photo/boards.jpg"), tex("./textures/photo/rock.jpg"), ...covers.map((c) => fetch(new URL(`./art/${c}.webp`, import.meta.url)).then((r) => r.blob()).then(createImageBitmap))]);
   const cv = document.createElement("canvas"); cv.width = 1280; cv.height = 512; await drawMap(cv.getContext("2d")); pics.forEach((b, i) => cv.getContext("2d").drawImage(b, i * 256, 0, 256, 256));
   const tArt = new THREE.CanvasTexture(cv); tArt.colorSpace = THREE.SRGBColorSpace; tArt.anisotropy = 8;
-  shell(); for (const [w, list] of Object.entries(WINDOWS)) for (const o of list) windowIn(w, ...o); hearth(); furnish();
+  shell(); for (const [w, list] of Object.entries(WINDOWS)) for (const o of list) windowIn(w, ...o); hearth(); furnish(); turntable();
   const [still, fire] = await probes();
-  const vol = { tStill: { value: still }, tFire: { value: fire }, uMoonGain: DAY ? { value: 1 } : NIGHT.uMoonGain, uSteps: { value: matchMedia("(pointer: coarse)").matches ? 6 : 16 } };
+  const vol = { tStill: { value: still }, tFire: { value: fire }, uMoonGain: DAY ? { value: 1 } : NIGHT.uBeam, uSteps: { value: matchMedia("(pointer: coarse)").matches ? 6 : 16 } };
   const scans = await furniture(); // (first: what it shades is baked into the room)
   const g = mergeGeometries(parts); bake(g);
-  const mat = (map) => new THREE.ShaderMaterial({ uniforms: { tWood: { value: tWood }, tBoards: { value: tBoards }, tRock: { value: tRock }, tArt: { value: map ?? tArt }, uTime: uniforms.uTime, uSpin: SPIN, uWindG: WIND.uWindG, uWTime: WIND.uWTime, ...vol, uGain: { value: GAIN * FILL }, uMapped: { value: !!map } }, vertexShader: VERT, fragmentShader: FRAG, side: map ? THREE.DoubleSide : THREE.FrontSide });
+  const mat = (map) => new THREE.ShaderMaterial({ uniforms: { tWood: { value: tWood }, tBoards: { value: tBoards }, tRock: { value: tRock }, tArt: { value: map ?? tArt }, uTime: uniforms.uTime, uSpin: SPIN, uArm: TURN.uArm, uDrop: TURN.uDrop, uSong: TURN.uSong, uWindG: WIND.uWindG, uWTime: WIND.uWTime, ...vol, uGain: { value: GAIN * FILL }, uMapped: { value: !!map } }, vertexShader: VERT, fragmentShader: FRAG, side: map ? THREE.DoubleSide : THREE.FrontSide });
   const add = (geo, m, name) => { const o = new THREE.Mesh(geo, m); o.name = name; o.userData.indoor = true; scene.add(o); return o; };
   add(g, mat(), "house inside");
   for (const s of scans) { bake(s.geo); for (const t of [s.map, s.nor, s.arm]) if (t) t.anisotropy = 4;

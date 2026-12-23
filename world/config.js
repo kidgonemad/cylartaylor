@@ -135,11 +135,16 @@ export const SOUNDSCAPE = {
   beds: [
     { name: "night", voice: "crickets", level: 0.4, cue: true },
     { name: "hearth", voice: "crackle", level: 0.55, at: [0, 0.5, -8.8], near: 1.2 },
-    { name: "campfire", voice: "crackle", level: 0.95, at: [4, 0.3, 20], near: 1.8 },
+    { name: "campfire", voice: "crackle", level: 0.95, at: [4, 0.3, 20], near: 1.8, cue: true },
     { name: "lake", voice: "lap", level: 0.6, at: [2, 0, 27], near: 5 },
+    { name: "drips", voice: "drips", level: 0.5, cue: true },
+    { name: "eaves", voice: "gutter", level: 0.8, at: [0, 0.6, -0.2], near: 2.2, cue: true },
   ],
   shots: { fish: { voice: "plop", level: 0.1 } },
-  calls: [{ name: "owl", voice: "hoot", level: 0.16, every: [40, 95], dist: [50, 110], high: [8, 18] }],
+  calls: [{ name: "owl", voice: "hoot", level: 0.16, every: [40, 95], dist: [50, 110], high: [8, 18] },
+    { name: "shutter", voice: "shutter", level: 0.32, dist: [7, 7], cue: true },
+    { name: "hiss", voice: "hiss", level: 0.2, dist: [7, 7], cue: true },
+  ],
   grounds: { boards: { voice: "boards" }, stones: { voice: "gravel" }, earth: { voice: "earth" }, litter: { voice: "leaves" } },
 };
 

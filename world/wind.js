@@ -19,6 +19,8 @@ export const WIND = {
   uFlare: { value: 0 },
   /** how windy the night is: 0 still, 1 a storm */
   level: 0.6,
+  /** the campfire's size: 1 as built (moods.js) */
+  uFire: { value: 1 },
 };
 
 export const POP = [43, 19]; // how often a log settles, and when the first does

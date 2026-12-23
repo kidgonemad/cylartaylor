@@ -19,6 +19,7 @@ import { NOISE, LENS_GLSL, AIR_AT } from "./glsl.js";
 import { LENS_K, shakeOffsets, MIDDLE, PICTURE, middleDrawing, narrowed } from "./engine.js";
 import { captureMode } from "./_shared/stage.js";
 import { BODY, WEATHER, DAY } from "./config.js";
+import { NIGHT } from "./night.js";
 import { LIGHT_GLSL } from "./lights.js";
 import { HM_GLSL, SUN_AIR_GLSL } from "./shadows.js";
 import { AIR_GLSL, airLodBias, MEDIA } from "./air.js";
@@ -1267,7 +1268,7 @@ uniform sampler2D tHist; uniform sampler2D tDrops; uniform sampler2D tDepth;
 uniform sampler2D tBloom; uniform sampler2D tBloomMid; uniform sampler2D tBloomWide; uniform sampler2D tAdapt;
 uniform sampler2D tStar; uniform sampler2D tStreak; uniform sampler2D tLens;
 uniform vec2 uRes; uniform vec2 uJit; uniform float uTime; uniform float uFrame; uniform float uWetLens;
-uniform float uEV; uniform float uBloom; uniform float uFlash; uniform float uLensDust;
+uniform float uEV; uniform float uBloom; uniform float uFlash; uniform float uLensDust; uniform float uSat;
 uniform mat4 uInvViewProj; uniform mat4 uPrevViewProj; uniform vec2 uSkew; uniform float uBlur; uniform float uGrain; uniform vec2 uSharpen;
 uniform float uNvg; uniform float uNvgWarm;${NVG ? " uniform sampler2D tTube;" : ""}
 varying vec2 vUv;
@@ -1526,7 +1527,7 @@ ${
   // white balance under mixed lamps: the shadows drift (teal-green here)
   float l2 = luma(tm);
   tm = mix(tm, tm * vec3(${BODY.shadows.map(f).join(", ")}), 1.0 - smoothstep(0.0, 0.35, l2));
-  tm = mix(vec3(l2), tm, ${f(BODY.saturation)});
+  tm = mix(vec3(l2), tm, ${f(BODY.saturation)} * uSat);
   // the sensor's black level: deep shadows crush to black instead of
   // sitting on a grey veil
   tm = max(tm - ${f(BODY.black)}, 0.0) / (1.0 - ${f(BODY.black)});
@@ -1559,6 +1560,7 @@ ${
       uEV: { value: 0 },
       uBloom: { value: BODY.bloom },
       uLensDust: { value: WEATHER.lensDust ?? 0 },
+      uSat: NIGHT.uSat,
       uFlash: uniforms.uFlash,
       uInvViewProj: { value: new THREE.Matrix4() },
       uPrevViewProj: uniforms.uPrevVP,

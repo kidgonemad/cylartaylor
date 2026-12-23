@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { WIND } from "./wind.js";
 import { NIGHT } from "./night.js";
+import { MOOD, setMood, followSong } from "./moods.js";
 import { marks } from "./kit.js";
 import { createStage, captureMode, reducedMotion, seeded, hashSeed, fontsReady } from "./_shared/stage.js";
 import { BRIEF, BODY, WEATHER, WORLD, DAY, SOUNDSCAPE, ASKED } from "./config.js";
@@ -15,7 +16,7 @@ import { createMirror, buildGround, buildSnowGround } from "./ground.js";
 import { lightList, buildLights, lightUniforms, buildGlare, buildFlames, MAX_VOL_LIGHTS } from "./lights.js";
 import { bakeAirLight, MEDIA } from "./air.js";
 import { buildSky, bakeEnvironment, createLightning, buildSun, DAY_AIR, DAY_SNOW, SUN } from "./sky.js";
-import { buildRain, buildCinders, buildSplashes, buildStreams, buildSnow } from "./rain.js";
+import { buildCinders, buildStorm, buildSnow } from "./rain.js";
 import { createSound } from "./sound.js";
 import { createRecord } from "./record.js";
 import { createPost } from "./post.js";
@@ -126,6 +127,7 @@ const TERRAIN = !!WORLD.terrain;
 // dome takes no more rain and sheds what it has
 const ROOFS = BLOCKERS.filter((b) => b.y0 > 0 && b.h > 0);
 let lensWet = WEATHER.lensWater;
+const NONE = [], FLASH_AT = new THREE.Vector3(0.12, 0.42, 1).normalize();
 const NO_AIR = DAY ? new THREE.DataTexture(new Float32Array([...DAY_AIR, WEATHER.air * 0.9]), 1, 1, THREE.RGBAFormat, THREE.FloatType) : new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
 NO_AIR.needsUpdate = true;
 const windDir = new THREE.Vector2(WEATHER.wind[0], WEATHER.wind[1]).normalize();
@@ -359,25 +361,22 @@ async function build() {
   if (place.fires?.length) buildFlames({ scene, uniforms, fires: place.fires, radiance: PLACE.flames ?? 420 });
   mark("air");
   // the weather: all of it drawn on the picture, after the lens
-  let rain = null, splash = null, streams = null;
+  let rain = null, splash = null, storm = null;
   if (SNOWY) {
     // (the blowing snow takes the rain's place: vr.js thins it the same way)
     setStep("Turning on the wind");
     rain = buildSnow({ scene: drops, uniforms, lightU, rand, quality });
     if (params.has("sng")) rain.setGain(Number(params.get("sng")));
-  } else if (WEATHER.rain > 0) {
-    setStep("Turning on the rain");
-    rain = buildRain({ scene: drops, uniforms, lightU, rand, quality });
-    if (params.has("rg")) rain.setGain(Number(params.get("rg")));
-    splash = buildSplashes({ scene: drops, uniforms, lightU, rand, quality });
-    if (params.has("sg")) splash.mesh.material.uniforms.uGain.value = Number(params.get("sg"));
-    if (place.spouts?.length) streams = buildStreams({ scene: drops, uniforms, lightU, spots: place.spouts, rand });
-  } else if (WEATHER.ash > 0 || place.embers?.length) {
-    // a dry night by a great fire: ash coming down, embers going up off the
-    // fires (rain.js buildCinders; a wet one has rain instead)
-    setStep("Stoking the fires");
-    rain = buildCinders({ scene: drops, uniforms, lightU, rand, quality, ash: WEATHER.ash ?? 0, embers: place.embers ?? [] });
-    if (params.has("cg")) rain.setGain(Number(params.get("cg")));
+  } else {
+    // a dry night with its fires, and the storm one song brings (moods.js):
+    // both are here from the start, and what is not on is not drawn
+    if (WEATHER.ash > 0 || place.embers?.length) {
+      setStep("Stoking the fires");
+      rain = buildCinders({ scene: drops, uniforms, lightU, rand, quality, ash: WEATHER.ash ?? 0, embers: place.embers ?? [] });
+      if (params.has("cg")) rain.setGain(Number(params.get("cg")));
+    }
+    { const f = place.fires?.[0]; uniforms.uHot = { value: new THREE.Vector3(f?.x ?? 0, f ? f.y : -99, f?.z ?? 0) }; }
+    if (!DAY) storm = buildStorm({ scene: drops, uniforms, lightU, rand, quality, spouts: place.spouts ?? [] });
   }
   // (lookdev: ?air=haze or ?air=rain swaps what fills the air)
   let medium = MEDIA[params.get("air")] ?? PLACE.medium ?? (SNOWY ? MEDIA.blizzard : WEATHER.rain > 0 ? MEDIA.rain : MEDIA.haze);
@@ -394,11 +393,11 @@ async function build() {
     const c = params.get("cam").split(",").map(Number);
     if (c.length === 6 && c.every(Number.isFinite)) player.setShot({ pos: c.slice(0, 3), look: c.slice(3), roll: 0 });
   }
-  const lightning = createLightning({ rand, every: WEATHER.lightning, duration: 600 });
+  const lightning = createLightning({ rand, every: WEATHER.lightning || 11, duration: 900 });
   const sound = createSound({ rain: WEATHER.rain, gusts: GUSTS.sound, wet: WEATHER.wet, snow: SNOWY ? WEATHER.snow : 0, rand: seeded(hashSeed(BRIEF.seed + " sound")), scape: SOUNDSCAPE });
   // a silent page, as asked: nothing ever starts it
   if (SILENT) sound.start = () => {};
-  return { place, mirror, ground, snowGround, list, movers, lightU, shadowMaps, lights, headlamp, sun, rain, splash, streams, post, player, lightning, sound };
+  return { place, mirror, ground, snowGround, list, movers, lightU, shadowMaps, lights, headlamp, sun, rain, splash, storm, post, player, lightning, sound };
 }
 
 // ---- the walker's own lights (config.js BODY.headlamp, BODY.nvg)
@@ -892,6 +891,8 @@ function render(t, dt, draws) {
     // its shadow map follows it every frame (the lamps' only when they change)
     renderer.shadowMap.needsUpdate = true;
   }
+  // the weather the song has brought (moods.js), before anything reads it
+  setMood(T, dt, uniforms, fixedSize);
   // the place's own moving parts (steady: a capture or a lookdev frame,
   // where nothing may depend on the frames before)
   // (headlamp: the walker's lights, for animals that see them; sound: to
@@ -902,13 +903,20 @@ function render(t, dt, draws) {
   // no flashes for people who asked for reduced motion
   const fl = world.lightning.at(T);
   if (reducedMotion && !captureMode) fl.v = 0;
+  if (MOOD.flash !== null) { fl.v = MOOD.flash; fl.dir = FLASH_AT; fl.bolt = 2; } // (lookdev: ?flash=)
+  else fl.v *= Math.max(MOOD.now.flash, WEATHER.lightning > 0 ? 1 : 0);
+  NIGHT.uBolt.value = fl.bolt ?? 0;
+  NIGHT.uBeam.value = NIGHT.uDirect.value + fl.v * 15;
   uniforms.uFlash.value = fl.v;
   uniforms.uFlashDir.value.copy(fl.dir);
   world.lights.flash.intensity = fl.v * 1.4;
+  world.lights.flash.position.copy(fl.dir).multiplyScalar(180);
   world.rain?.update(camera.position);
   world.splash?.update(camera.position);
+  world.storm?.update(camera.position, uniforms.uRain.value);
+  world.rain?.setFire?.(MOOD.now.fire * (1 - 0.6 * MOOD.now.rain));
   if (ROOFS.length) {
-    const c = camera.position, under = ROOFS.some((b) => c.x > b.x0 && c.x < b.x1 && c.z > b.z0 && c.z < b.z1 && c.y < b.y0);
+    const c = camera.position, under = (world.place.openness?.(c) ?? 1) < 0.2 || ROOFS.some((b) => c.x > b.x0 && c.x < b.x1 && c.z > b.z0 && c.z < b.z1 && c.y < b.y0);
     // (a lookdev frame or a capture takes the dome as it would be after a while there)
     lensWet += ((under ? 0.12 : 1) * WEATHER.lensWater - lensWet) * (captureMode || shotParam !== null ? 1 : 1 - Math.exp(-dt / 5));
     world.post.final.uniforms.uWetLens.value = lensWet;
@@ -921,7 +929,11 @@ function render(t, dt, draws) {
       gust: Math.max(world.player.gust, WIND.uWindG.value.z), // (the same gust that bends the trees: wind.js)
       speed: world.player.speed,
       stepPhase: world.player.stepPhase,
-      strikes: world.lightning.strikes,
+      strikes: MOOD.now.flash > 0.3 || WEATHER.lightning > 0 ? world.lightning.strikes : NONE,
+      strikeTime: T % world.lightning.span,
+      rain: uniforms.uRain.value,
+      storm: Math.max(0, WIND.level - 0.6) / 0.4,
+      fire: MOOD.now.fire,
       openness,
       pos: camera.position,
       yaw: world.player.yaw,
@@ -937,7 +949,8 @@ function render(t, dt, draws) {
   // (a lake with dry land before it can show nothing that stands on this side:
   // the sky, the range and the far trees are its whole mirror, and with none
   // of it before the lens there is nothing to draw)
-  const lake = uniforms.uWet.value > 0.01 ? null : world.place.lake;
+  // (on wet ground it is the whole place; a phone keeps to the lake's)
+  const lake = uniforms.uWet.value > 0.01 && quality !== "low" ? null : world.place.lake;
   if (!SNOWY && !TERRAIN && (!lake || lake.seenBy(camera))) {
     uniforms.uTarget.value.set(world.mirror.rt.width, world.mirror.rt.height);
     uniforms.uLitGain.value = LIT_MIRROR;
@@ -1220,7 +1233,7 @@ function setupUI() {
   // a gamepad that took over before the card was there
   if (world.player.engaged) card.hidden = true;
   const song = document.getElementById("song");
-  record = SILENT ? null : createRecord({ onChange: (s) => { song.textContent = s.title; song.hidden = !s.wanted; song.setAttribute("aria-label", `Playing ${s.title}. Next song`); } });
+  record = SILENT ? null : createRecord({ onChange: (s) => { followSong(s.wanted ? s.title : null); song.textContent = s.title; song.hidden = !s.wanted; song.setAttribute("aria-label", `Playing ${s.title}. Next song`); } });
   song.addEventListener("click", () => record.next());
   // the first tap or key anywhere starts the sound; later ones may land on a cover
   const wake = (e) => {

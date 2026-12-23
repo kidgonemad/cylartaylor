@@ -4,7 +4,7 @@
 // out as lights on a rough surface (a disc that small in a picture of the sky
 // only flickers), and near the edge the stones show through it.
 import * as THREE from "three";
-import { NOISE, VR_VERT, VR_VERT_END, VR_FRAG, VR_SURFACE } from "./glsl.js";
+import { NOISE, VR_VERT, VR_VERT_END, VR_FRAG, VR_SURFACE, RIPPLES } from "./glsl.js";
 import { WIND, WIND_GLSL } from "./wind.js";
 import { NIGHT, MOON_DIR } from "./night.js";
 
@@ -59,7 +59,7 @@ export function buildLake({ scene, uniforms, light = false }) {
   const u = {
     uTime: uniforms.uTime, tFvAir: uniforms.tFvAir, uFvProjInv: uniforms.uFvProjInv,
     tMirror: { value: null }, uTexMatrix: { value: new THREE.Matrix4() }, tWaves: { value: waveTile() },
-    uWindG: WIND.uWindG, uWTime: WIND.uWTime, uMoonGain: NIGHT.uMoonGain,
+    uWindG: WIND.uWindG, uWTime: WIND.uWTime, uMoonGain: NIGHT.uMoonGain, uDirect: NIGHT.uDirect, uRain: uniforms.uRain, uWet: uniforms.uWet, uFlash: uniforms.uFlash,
     uRing: { value: new THREE.Vector3(0, 0, -1) }, // where a fish rose, and how long ago
   };
   const mat = new THREE.ShaderMaterial({
@@ -70,10 +70,11 @@ varying vec3 vWp;
 void main() { vec4 wp = modelMatrix * vec4(position, 1.0); vWp = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; ${VR_VERT_END} }`,
     fragmentShader: /* glsl */ `
 ${NOISE}
+${RIPPLES}
 ${VR_FRAG}
 ${WIND_GLSL}
 ${SHORE_GLSL}
-uniform sampler2D tMirror, tWaves; uniform mat4 uTexMatrix; uniform float uTime, uMoonGain; uniform vec3 uRing;
+uniform sampler2D tMirror, tWaves; uniform mat4 uTexMatrix; uniform float uTime, uMoonGain, uDirect, uRain, uWet, uFlash; uniform vec3 uRing;
 varying vec3 vWp;
 const vec3 MOON = ${vec([M.x, M.y, M.z])};
 float hg(float c, float g) { return (1.0 - g * g) / (12.566 * pow(1.0 + g * g - 2.0 * g * c, 1.5)); }
@@ -127,6 +128,12 @@ void main() {
     vec2 r = p - uRing.xy; float l = length(r), e = l - 0.1 - uRing.z * 0.42;
     s += (l > 1e-3 ? r / l : vec2(0.0)) * 0.34 * exp(-uRing.z * 0.34) * sin(e * 11.0) * exp(-e * e * 5.0) * (1.0 - smoothstep(0.1, 0.35, max(foot.x, foot.y * 0.25)));
   }
+  // rain on it: rings where they can be told apart, and past that a roughness
+  if (uRain > 0.01) {
+    float near = 1.0 - smoothstep(5.0, 15.0, dist);
+    if (near > 0.0) s += (fv_ripples(p * 4.6, uTime) + fv_ripples(p * 7.0 + 3.0, uTime * 1.13)) * 0.3 * uRain * near;
+    var += 0.006 * uRain * (1.0 - 0.7 * near);
+  }
   var += 2e-5;
   // ---- what the facets show of the sky: a few of them, spread as the waves too small to see are
   float sg = sqrt(var * 0.5), j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uTime * 7.31), a0 = j * 6.2832, wsum = 0.0;
@@ -141,6 +148,8 @@ void main() {
     vec3 r = reflect(-V, n); r.y = abs(r.y) + 0.002;
     vec4 m = uTexMatrix * vec4(vWp + r * 260.0, 1.0);
     vec3 c = m.w > 0.0 ? textureLod(tMirror, clamp(m.xy / m.w, 0.003, 0.997), lod).rgb : vec3(0.0);
+    // (on a wet night the mirror holds the whole place, for the puddles: what burns on this side of the water is no sky)
+    if (uWet > 0.01) c = min(c, vec3(0.02 + 0.5 * uFlash));
     // the mist it goes through on its way (the mirror has none)
     float o = 1.0 - exp(-0.02 / (r.y + 0.03)), k = dot(r, MOON);
     c = mix(c, mist * 2.6 * (0.0052 + 0.026 * hg(k, 0.55) + 0.02 * hg(k, 0.2)), o);
@@ -153,7 +162,7 @@ void main() {
   // ---- the moon's path, and the window's
   float fr, g = mix(1.0, glint(p, foot * vec2(1.6, 1.3)), 0.8 * smoothstep(3.0, 12.0, dist));
   float path = facets(V, MOON, s, var, fr) * fr;
-  col += min(vec3(1.0, 0.95, 0.86) * 0.03 * uMoonGain * path * g, vec3(1.7));
+  col += min(vec3(1.0, 0.95, 0.86) * 0.03 * uDirect * path * g, vec3(1.7));
   vec3 w = ${vec(FAR_WINDOW)} - vWp; float dw = length(w);
   path = facets(V, w / dw, s, var, fr) * fr;
   col += vec3(2.6, 1.15, 0.34) * (9.0 / (dw * dw)) * min(path, 60.0) * mix(1.0, g, 0.6);

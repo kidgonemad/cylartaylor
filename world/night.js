@@ -10,30 +10,65 @@ export const NIGHT = {
   uMoonGain: { value: 1 },
   /** the moon's own disc: left out of the lake's mirror, where it is worked out instead (lake.js) */
   uDisc: { value: 1 },
+  /** the moon's straight light alone (nothing, once the sky has shut), and that with any lightning, for the windows */
+  uDirect: { value: 1 },
+  uBeam: { value: 1 },
+  /** the mood's share (moods.js): how shut the sky is, how much cloud drifts, how far it has gone, fireflies; mist on the lake, the meadow, among the trees; colour */
+  uSkyM: { value: new THREE.Vector4(0, 1, 0, 1) },
+  uMistM: { value: new THREE.Vector3(1, 0, 1) },
+  uSat: { value: 1 },
+  uBolt: { value: 0 },
+  drift: 1, moon: 1, run: 0,
 };
 const M = new THREE.Vector3(...MOON_DIR).normalize(), glv = (v) => `vec3(${[v.x, v.y, v.z].map((c) => c.toFixed(5)).join(", ")})`;
 const fold = new URLSearchParams(location.search).get("cover"); // (lookdev: ?cover=0..1 holds the cloud)
 
 /** The clock's part: a bank of cloud comes over the moon every minute and a
  *  half or so, takes ten seconds to close and as long to go. */
-export function setNight(t) {
+export function setNight() {
+  const t = NIGHT.run, over = NIGHT.uSkyM.value.x;
   const s = 0.5 + 0.32 * Math.sin(t * 0.071 - 1.9) + 0.22 * Math.sin(t * 0.0293 - 0.6), k = Math.min(1, Math.max(0, (s - 0.62) / 0.3));
-  NIGHT.uCover.value = fold !== null ? Number(fold) : k * k * (3 - 2 * k);
-  NIGHT.uMoonGain.value = 1 - 0.45 * NIGHT.uCover.value;
+  NIGHT.uCover.value = fold !== null ? Number(fold) : Math.min(1, k * k * (3 - 2 * k) * NIGHT.drift);
+  const open = (1 - 0.45 * NIGHT.uCover.value) * NIGHT.moon;
+  NIGHT.uMoonGain.value = open * (1 - 0.55 * over);
+  NIGHT.uDirect.value = open * Math.max(0, 1 - over) ** 1.6;
 }
 
 /** In the sky's shader, after its photograph and before its moon: two thin
  *  sheets of cloud going over at their own speeds, lit where they pass near
  *  the moon; stars that tremble low down; now and then one that falls. */
-export const CLOUD_GLSL = `float fvCloud = 0.0;
+export const CLOUD_GLSL = `float fvCloud = 0.0, fvOver = 0.0;
   {
     vec3 mn = ${glv(M)}; float md = acos(clamp(dot(d, mn), -1.0, 1.0));
-    vec2 q = d.xz / (up + 0.14), dr = vec2(${WIND.uWindG.value.x.toFixed(3)}, ${WIND.uWindG.value.y.toFixed(3)}) * (uTime * (1.0 - uStatic));
+    vec2 q = d.xz / (up + 0.14), dr = vec2(${WIND.uWindG.value.x.toFixed(3)}, ${WIND.uWindG.value.y.toFixed(3)}) * (uSkyM.z * (1.0 - uStatic));
     float a = fv_fbm(q * vec2(0.55, 0.8) + 3.0 - dr * 0.0045), b = fv_fbm(q * vec2(1.5, 3.1) + a * 1.7 - dr * 0.011);
-    float c = smoothstep(0.4 - 0.34 * uCover * exp(-md * md * 7.0), 0.86, a * 0.72 + b * 0.42) * smoothstep(0.015, 0.16, d.y);
+    float c = smoothstep(0.4 - 0.34 * uCover * exp(-md * md * 7.0), 0.86, a * 0.72 + b * 0.42) * smoothstep(0.015, 0.16, d.y) * uSkyM.y;
     vec3 lit = vec3(0.62, 0.74, 1.0) * (0.0062 + 0.026 * exp(-md / 0.32) + 0.1 * exp(-md / 0.07)) * (0.7 + 0.6 * b);
     col = mix(col, lit, c * 0.8);
     fvCloud = c;
+    // the storm's deck: it shuts from the lake's side, and the stars go out under it
+    fvOver = smoothstep(0.0, 1.0, uSkyM.x * 2.0 - (0.5 - 0.5 * d.z));
+    if (fvOver > 0.0) {
+      float c1 = fv_fbm(q * 0.5 - dr * 0.006 + 11.0), c2 = fv_fbm(q * vec2(1.3, 1.9) + c1 * 2.2 - dr * 0.012);
+      vec3 dk = vec3(0.62, 0.74, 1.0) * (0.0021 + 0.0066 * smoothstep(0.25, 0.8, c1 * 0.6 + c2 * 0.5) + 0.004 * exp(-md / 0.4) * c2) * (0.7 + 0.8 * exp(-up * 4.0));
+      if (uFlash > 0.002) {
+        // lightning, from inside the cloud: bright round the strike, a breath of it all over
+        float f = max(dot(d, normalize(uFlashDir)), 0.0), f2 = f * f, f8 = f2 * f2; f8 *= f8;
+        dk += vec3(0.66, 0.76, 1.0) * uFlash * (0.34 * f8 * f2 + 0.07 * f8 + 0.012) * (0.25 + 1.5 * smoothstep(0.2, 0.75, c2));
+      }
+      col = mix(col, dk, fvOver);
+      if (uFlash > 0.03 && uBolt > 0.5 && d.y > 0.0) {
+        // and now and then the stroke itself, down to the far shore
+        float e = d.y / max(uFlashDir.y, 0.2), k = uBolt * 7.13, y = d.y * 34.0;
+        float jag = (fv_noise(vec2(y * 0.35, k)) - 0.5) * 0.16 + (fv_noise(vec2(y, k + 3.0)) - 0.5) * 0.06 + (fv_noise(vec2(y * 3.1, k + 9.0)) - 0.5) * 0.022;
+        float x = atan(d.x, d.z) - atan(uFlashDir.x, uFlashDir.z) - jag * min(1.0, 3.0 * abs(1.05 - e)), w = max(fp * 0.9, 0.0011);
+        float b = exp(-abs(x) / w) * step(e, 1.05) * min(1.0, 0.0016 / w + 0.4);
+        // a branch that leaves it and dies in the air
+        float e0 = 0.55 + 0.25 * fract(k), bx = x - (e0 - e) * (fract(k * 3.7) > 0.5 ? 0.3 : -0.3) - (fv_noise(vec2(y * 1.7, k + 21.0)) - 0.5) * 0.05;
+        b += 0.4 * exp(-abs(bx) / w) * step(e, e0) * smoothstep(e0 - 0.4, e0 - 0.05, e);
+        col += vec3(0.8, 0.87, 1.0) * uFlash * (2.6 * b + 0.05 * exp(-abs(x) / 0.02) * step(e, 1.05));
+      }
+    }
     // a star that falls: one in a minute or so, gone in under a second
     float n = floor(uTime / 47.0), s = uTime - n * 47.0 - 20.0;
     if (uStatic < 0.5 && s > 0.0 && s < 0.7) {
@@ -51,7 +86,7 @@ export const CLOUD_GLSL = `float fvCloud = 0.0;
  *  over the shingle in tongues; three sheets hung among the trees behind the
  *  house. */
 export const MIST_GLSL = /* glsl */ `
-uniform float uMoonGain; uniform vec4 uWindG;
+uniform float uMoonGain; uniform vec4 uWindG; uniform vec3 uMistM;
 float fvBank(vec2 p, float k) {
   vec2 dr = uWindG.xy * uWindG.w * 0.09;
   return fv_vnoise(vec3((p - dr) * 0.05, k + uTime * 0.012)) * 0.62 + fv_vnoise(vec3((p - dr * 1.8) * 0.16 + 7.0, k - uTime * 0.02)) * 0.38;
@@ -64,8 +99,21 @@ void fv_after(vec3 ro, vec3 rd, float tMax, float jitter, inout vec3 sum, inout 
     float z = i == 0 ? -12.5 : i == 1 ? -24.0 : -42.0, t = (z - ro.z) / rd.z;
     if (t <= 0.0 || t > tMax) continue;
     vec3 p = ro + rd * t;
-    float a = (0.2 + 0.09 * float(i)) * smoothstep(0.34, 0.72, fvBank(p.xz * vec2(1.6, 1.0), 3.0 + float(i))) * exp(-max(p.y, 0.0) / (1.7 + float(i))) * smoothstep(0.0, 2.5, tMax - t);
+    float a = min(0.75, (0.2 + 0.09 * float(i)) * uMistM.z) * smoothstep(0.34, 0.72, fvBank(p.xz * vec2(1.6, 1.0), 3.0 + float(i))) * exp(-max(p.y, 0.0) / (1.7 + float(i))) * smoothstep(0.0, 2.5, tMax - t);
     sum += trans * L * 3.6 * a; trans *= 1.0 - a;
+  }
+  // mist lying over the meadow, up to the porch and round it (one song's)
+  if (uMistM.y > 0.01) {
+    float a1 = min(tMax, 42.0), last = 0.0; if (rd.y > 1e-4) a1 = min(a1, max(0.0, (3.2 - ro.y) / rd.y));
+    int n = uSteps > 14.0 ? 9 : 6;
+    for (int s = 0; s < 9; s++) {
+      if (s >= n) break;
+      float f = (float(s) + jitter) / float(n), t = a1 * f * f, dt = t - last; last = t;
+      vec3 p = ro + rd * t; float b = fvBank(p.xz * 1.9, 5.0), h = 0.3 + 1.1 * b;
+      float roofed = step(abs(p.x), 4.5) * step(-9.6, p.z) * step(p.z, -0.35);
+      float dens = 0.3 * uMistM.y * (1.0 - roofed) * (0.22 + smoothstep(0.24, 0.66, b)) * exp(-max(p.y, 0.0) / h) * smoothstep(0.6, 4.0, t) * (1.0 - smoothstep(20.0, 25.0, p.z)), a = 1.0 - exp(-dens * dt);
+      sum += trans * (L * 3.0 + fv_airLight(p, rd, 0.5, 1.5) * 0.55) * a; trans *= 1.0 - a;
+    }
   }
   // the lake's
   float t0 = 0.0, t1 = tMax;
@@ -79,7 +127,7 @@ void fv_after(vec3 ro, vec3 rd, float tMax, float jitter, inout vec3 sum, inout 
       vec3 p = ro + rd * t; float out_ = p.z - 25.5, b = fvBank(p.xz, 0.0);
       float far = smoothstep(2.0, 62.0, out_), h = mix(0.28, 1.05, far) * (0.5 + 1.0 * b);
       float w = smoothstep(-1.0, 5.0, out_) * mix(0.3, 1.0, far) * smoothstep(0.26, 0.7, b), tongue = smoothstep(-5.0, -1.0, out_) * (1.0 - smoothstep(-1.0, 6.0, out_)) * smoothstep(0.5, 0.72, b);
-      float dens = (0.1 * w + 0.09 * tongue) * exp(-max(p.y, 0.0) / h), a = 1.0 - exp(-dens * dt);
+      float dens = (0.1 * w + 0.09 * tongue) * uMistM.x * exp(-max(p.y, 0.0) / h), a = 1.0 - exp(-dens * dt);
       sum += trans * (L * 2.6 + fv_airLight(p, rd, 0.5, 1.5) * 0.6) * a; trans *= 1.0 - a;
     }
   }

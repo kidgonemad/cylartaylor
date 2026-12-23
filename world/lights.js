@@ -69,7 +69,7 @@ export function lightList(lamps) {
     if (throwKind === "pools" && Math.hypot(aim.x - pos.x, aim.z - pos.z) > 0.02 * Math.abs(aim.y - pos.y)) throw new Error('a "pools" head points straight down');
     const mount = Math.max(0.3, l.mount ?? pos.y * (throwKind === "pools" ? 0.5 : 0.1));
     if (l.move && throwKind === "pools") throw new Error('a lamp that moves is a "cone" or a "beam"');
-    return { pos, aim, color: rgb(l.color), cd: l.cd, angle: l.angle ?? 1.0, penumbra: l.penumbra ?? 0.6, head: l.head ?? 0.5, throw: throwKind, mount, flicker: Math.max(0, Math.min(1, l.flicker ?? 0)), move: typeof l.move === "function" ? l.move : null, air: Math.max(0, Math.min(1, l.air ?? 1)), sway: l.sway ?? 0, glare: l.glare !== false };
+    return { pos, aim, color: rgb(l.color), cd: l.cd, angle: l.angle ?? 1.0, penumbra: l.penumbra ?? 0.6, head: l.head ?? 0.5, throw: throwKind, mount, flicker: Math.max(0, Math.min(1, l.flicker ?? 0)), move: typeof l.move === "function" ? l.move : null, air: Math.max(0, Math.min(1, l.air ?? 1)), sway: l.sway ?? 0, fire: !!l.fire, glare: l.glare !== false };
   }).map((info, i, all) => {
     if (info.move && all.slice(0, i).filter((o) => o.move).length >= MOVERS) throw new Error(`at most ${MOVERS} lamps move`);
     return info;
@@ -273,10 +273,10 @@ export function buildLights({ scene, list, quality, channels, ambient = {} }) {
       if (!flames) return redraw;
       for (let k = 0; k < assigned.length; k++) {
         const ix = assigned[k], info = list[ix];
-        if (info.flicker > 0) lights[k].intensity = info.cd * flameAt(t, ix, info.flicker) * (1 + 0.5 * WIND.uFlare.value);
+        if (info.flicker > 0) lights[k].intensity = info.cd * flameAt(t, ix, info.flicker) * (1 + 0.5 * WIND.uFlare.value) * (info.fire ? 0.12 + 0.88 * WIND.uFire.value : 1);
       }
       const col = lightU?.uLCol.value;
-      if (col) for (let i = 0; i < Math.min(list.length, col.length); i++) if (list[i].flicker > 0) col[i].set(list[i].color.r, list[i].color.g, list[i].color.b).multiplyScalar(list[i].cd * flameAt(t, i, list[i].flicker) * (1 + 0.5 * WIND.uFlare.value));
+      if (col) for (let i = 0; i < Math.min(list.length, col.length); i++) if (list[i].flicker > 0) col[i].set(list[i].color.r, list[i].color.g, list[i].color.b).multiplyScalar(list[i].cd * flameAt(t, i, list[i].flicker) * (1 + 0.5 * WIND.uFlare.value) * (list[i].fire ? 0.12 + 0.88 * WIND.uFire.value : 1));
       return redraw;
     },
   };
@@ -480,7 +480,7 @@ export function buildFlames({ scene, uniforms, fires, radiance = 420 }) {
   });
   const geo = mergeBoxes(parts);
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uTime: uniforms.uTime, uWind: WIND.uLean, uFlare: WIND.uFlare, uRad: { value: radiance }, tFvAir: uniforms.tFvAir, uFvProjInv: uniforms.uFvProjInv },
+    uniforms: { uTime: uniforms.uTime, uWind: WIND.uLean, uFlare: WIND.uFlare, uFire: WIND.uFire, uRad: { value: radiance }, tFvAir: uniforms.tFvAir, uFvProjInv: uniforms.uFvProjInv },
     vertexShader: /* glsl */ `
 ${VR_VERT}
 attribute vec4 aFire; attribute vec4 aFire2; attribute float aGain; varying float vG;
@@ -495,7 +495,7 @@ void main() {
     fragmentShader: /* glsl */ `
 ${NOISE}
 ${VR_FRAG}
-uniform float uTime; uniform vec2 uWind; uniform float uRad, uFlare; varying float vG;
+uniform float uTime; uniform vec2 uWind; uniform float uRad, uFlare, uFire; varying float vG;
 varying vec3 vWp; varying vec4 vF; varying vec4 vF2;
 float fl_n(vec3 p) { return fv_noise3(p) * 0.65 + fv_noise3(p * 2.1 + 7.3) * 0.35; }
 void main() {
@@ -512,7 +512,7 @@ void main() {
   float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uTime * 7.31);
   // tongues, each off its own coal: it stretches, tears and dies on its own
   // beat, leans in to the draught of the rest and over with the wind
-  float sway = seed < 3.0 ? 1.0 + 0.45 * uFlare : 1.0;
+  float sway = seed < 3.0 ? (1.0 + 0.45 * uFlare) * uFire : 1.0; if (seed < 3.0) r *= 0.55 + 0.45 * min(uFire, 1.1);
   vec4 tg[6]; vec2 bend[6];
   for (int i = 0; i < 6; i++) {
     float f = float(i), beat = fv_noise(vec2(uTime * (1.5 + 0.23 * f) + seed, f * 5.3)), a = f * 2.39996 + seed;

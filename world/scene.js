@@ -18,11 +18,12 @@ import { DAY } from "./config.js";
 import { buildHouse, HOUSE, DOOR, WINDOWS, HEARTH_FIRE, courses, gable, stones } from "./house.js";
 import { carSolid, porchSolids, placeScans, buildFence, plantNear, ROAD } from "./yard.js";
 import { guitarParts } from "./guitar.js";
-import { WIND, WIND_GLSL, setWind, swayAt } from "./wind.js";
+import { WIND, WIND_GLSL, setWind, swayAt, gustAt } from "./wind.js";
 import { buildEmbers, buildSmoke, buildFireflies, buildMoths } from "./fire.js";
 import { SHORE_Z, SHORE_GLSL, edgeAt, buildLake } from "./lake.js";
 import { meadowMap, buildMeadow, buildPrints, MEADOW_GLSL } from "./grass.js";
 import { NIGHT, MOON_DIR, MIST_GLSL, setNight, buildRange } from "./night.js";
+import { MOOD } from "./moods.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 const V = (a, b, c) => new THREE.Vector3(a, b, c);
@@ -50,6 +51,7 @@ const BULB = [1.0, 0.7, 0.42], WINDOW = [1.0, 0.62, 0.3], FIRE = [1.0, 0.48, 0.1
 // The cabin: a one-room log cabin, its door facing the lake (+z), a small
 // roofed porch in front of the door.
 const CABIN = HOUSE; // ridge height
+const SHUTTER = { x: 3.47, z: -2.16 }; // the hinge of each front shutter (x either side)
 const PORCH = { x0: -4.4, x1: 4.4, z0: -2.2, z1: -0.4, y0: 2.45, h: 2.65 }; // a roof on two posts, open underneath
 const STEP = { x0: -0.7, x1: 0.7, z0: -0.4, z1: 0.05, h: 0.18 }; // a flat stone at the door
 const WOODPILE = { x0: -6.6, x1: -5.2, z0: -7.6, z1: -3.6, h: 1.3 }; // on the walker's right, against the cabin's side
@@ -103,7 +105,7 @@ export const LAMPS = [
   { pos: [-2.4, 1.55, -2.08], aim: [-2.4, 0, 1.2], color: WINDOW, cd: candelaFor(4, 1.55), angle: 0.9, penumbra: 0.9, head: 0.3, glare: false },
   { pos: [2.4, 1.55, -2.08], aim: [2.4, 0, 1.2], color: WINDOW, cd: candelaFor(4, 1.55), angle: 0.9, penumbra: 0.9, head: 0.3, glare: false },
   // the campfire: low, wide, flickering
-  { pos: [FIRE_AT.x, 0.55, FIRE_AT.z], aim: [FIRE_AT.x, 0, FIRE_AT.z], color: FIRE, cd: 180, angle: 1.5, penumbra: 0.9, head: 0.3, flicker: 0.8, glare: false, air: 0 },
+  { pos: [FIRE_AT.x, 0.55, FIRE_AT.z], aim: [FIRE_AT.x, 0, FIRE_AT.z], color: FIRE, cd: 180, angle: 1.5, penumbra: 0.9, head: 0.3, flicker: 0.8, glare: false, air: 0, fire: true },
   // the freight's headlight, which moves (train.js): one comes through every four minutes
   headlightLamp(),
   // the porch bulb's light thrown back on the front of the house
@@ -298,12 +300,19 @@ export const PLACE = {
   medium: {
     g: 0.6,
     halo: 0,
-    ...(DAY ? {} : { after: MIST_GLSL, uniforms: { uMoonGain: NIGHT.uMoonGain, uWindG: WIND.uWindG } }),
+    ...(DAY ? {} : { after: MIST_GLSL, uniforms: { uMoonGain: NIGHT.uMoonGain, uWindG: WIND.uWindG, uMistM: NIGHT.uMistM } }),
     glsl: /* glsl */ `
 float fv_density(vec3 p, float t) {
   vec3 q = p * vec3(0.04, 0.1, 0.04) - uWindV * uTime * 0.02;
   float banks = fv_vnoise(q) * 0.6 + fv_vnoise(q * 2.3 + 5.0) * 0.4;
-  return uDensity * (0.4 + 1.0 * smoothstep(0.35, 0.8, banks)) * exp(-max(p.y, 0.0) / 6.0);
+  float d = uDensity * (0.4 + 1.0 * smoothstep(0.35, 0.8, banks)) * exp(-max(p.y, 0.0) / 6.0);
+  // rain: sheets of it blown through, streaked along its fall, and none under a roof
+  if (uRain > 0.01 && !(abs(p.x) < 4.45 && p.z > -9.5 && p.z < -0.4 && p.y < 6.4)) {
+    vec3 r = p * vec3(0.06, 0.1, 0.06) - uWindV * uTime * 0.06, qq = p - uRainV * uTime;
+    float sh = fv_vnoise(r) * 0.65 + fv_vnoise(r * 2.7 + 3.0) * 0.35, al = dot(qq, uRainDir), cur = fv_vnoise((qq - uRainDir * al) * 0.3 + uRainDir * al * 0.05);
+    d += uRain * 0.0034 * (0.35 + 1.4 * smoothstep(0.35, 0.8, sh)) * (0.15 + 1.9 * smoothstep(0.35, 0.75, cur)) * (1.0 - smoothstep(40.0, 70.0, p.y));
+  }
+  return d;
 }`,
   },
   surface: {
@@ -480,6 +489,16 @@ function buildCabin(P) {
   for (const o of WINDOWS.back) frame("x", z0, -1, o);
   for (const o of WINDOWS.left) frame("z", x0, -1, o);
   for (const o of WINDOWS.right) frame("z", x1, 1, o);
+  // a plank shutter hung on the outer side of each front window, folded back on the logs
+  for (const s of [-1, 1]) {
+    const W = 0.82, y0 = 0.86, H1 = 1.43, x = s * SHUTTER.x, name = s < 0 ? "shutter" : "shutterhung", ir = s < 0 ? "shutteriron" : "dark", z = SHUTTER.z;
+    for (let k = 0; k < 5; k++) P.add(name, rbox(W / 5 - 0.008, H1 - (k % 2) * 0.012, 0.026, 0.004, x + s * (W * (k + 0.5)) / 5, y0 + H1 / 2, z));
+    for (const y of [y0 + 0.2, y0 + H1 - 0.2]) {
+      P.add(name, rbox(W - 0.06, 0.1, 0.024, 0.004, x + (s * W) / 2, y, z + 0.025));
+      P.add(ir, box(0.34, 0.03, 0.006, x + s * 0.15, y, z + 0.04), cyl(0.011, 0.011, 0.07, x - s * 0.012, y - 0.035, z + 0.03, 8));
+    }
+    P.add(name, at(box(Math.hypot(W - 0.12, H1 - 0.52), 0.09, 0.022, 0, 0, 0), x + (s * W) / 2, y0 + H1 / 2, z + 0.025, 0, 0, s * Math.atan2(H1 - 0.52, W - 0.12)));
+  }
   // the porch: a deck of planks, log posts with braces, a rail either side of the step, its own steel roof
   const { x0: px0, x1: px1, z0: pz0, z1: pz1, y0: py0 } = PORCH;
   for (let x = px0; x < px1; x += 0.15) P.add("planks", box(0.144, 0.04, pz1 - pz0 + 0.02, x + 0.075, 0.03, (pz0 + pz1) / 2));
@@ -1286,7 +1305,25 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   if (!new URLSearchParams(location.search).has("glow")) uniforms.uGlow.value.x = 0;
   const [tGd, tGn] = await Promise.all([loadLayers("g", 7, 1024, true), loadLayers("n", 7, 512, false)]);
   PLACE.surface.textures = { tGd, tGn };
-  let hemi = null;
+  let hemi = null, range = null, nextHiss = 0;
+  // the shutter on the left window has lost its catch: a windy night swings it
+  // out and knocks it back on the logs
+  const loose = { a: 0, w: 0, t: null, last: 0, parts: null };
+  const shutter = (t, sound, steady) => {
+    loose.parts ??= ["shutter", "shutteriron"].map((n) => meshes[n]).filter(Boolean);
+    const k = MOOD.now.shutter, dt = Math.min(0.05, Math.max(0, t - (loose.t ?? t))); loose.t = t;
+    if (steady) loose.a = 0.42 * k;
+    else if (k > 0.02 || loose.a > 0.001) {
+      const g = gustAt(-3.8, -1.9), pull = Math.max(0, Math.sin(t * 1.7) * 0.6 + Math.sin(t * 2.9 + 1.3) * 0.5 + Math.sin(t * 0.63) * 0.4);
+      for (let i = 0; i < 2; i++) {
+        loose.w += (k * (3 + 34 * g) * pull - 5.5 * loose.a - 3.2 - 0.9 * loose.w) * dt * 0.5; loose.a += loose.w * dt * 0.5;
+        if (loose.a > 1.25) { loose.a = 1.25; loose.w = Math.min(0, loose.w); }
+        if (loose.a < 0) { if (loose.w < -0.9 && t - loose.last > 0.4) { loose.last = t; sound?.callAt?.("shutter", [-3.9, 1.6, -2.1]); } loose.a = 0; loose.w = loose.w < -0.5 ? -0.28 * loose.w : 0; }
+      }
+    }
+    const c = Math.cos(loose.a), s = Math.sin(loose.a), x = -SHUTTER.x, z = SHUTTER.z;
+    for (const m of loose.parts) { m.rotation.y = loose.a; m.position.set(x - (x * c + z * s), 0, z - (-x * s + z * c)); }
+  };
   const P = new Parts();
   const train = buildTrain({ scene, env, uniforms });
   const house = await buildHouse({ scene, uniforms });
@@ -1397,6 +1434,9 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     floor: paint(0x4d3a2a, 0.7, 0, 0, KIND.wood),
     trim: paint(0x4a3626, 0.75, 0, 0, KIND.wood),
     planks: paint(0x5c4c3a, 0.85, 0, 0, KIND.wood),
+    shutter: paint(0x36423a, 0.85, 0, 0, KIND.wood), // an old green, gone grey
+    shutterhung: paint(0x36423a, 0.85, 0, 0, KIND.wood),
+    shutteriron: paint(0x1c1a18, 0.6, 0.4, 0.5, KIND.metal),
     sleeper: paint(0x352b24, 0.9, 0, 0, KIND.wood),
     roof: paint(0x2f3b34, 0.45, 0.4, 0.4, KIND.metal),
     rail: paint(0x4b4038, 0.66, 0.6, 1.4, KIND.metal),
@@ -1494,6 +1534,7 @@ uniform float uWet;`,
       if (/^(logs|split|chink)$/.test(name) || /^(trim|planks|handle)$/.test(name)) photo(m, "wood", { size: 0.9, k: name.startsWith("chink") ? 0.8 : 1.8 });
       else if (/^(bark|twig|logbark)$/.test(name)) photo(m, "bark", name === "logbark" ? { size: 0.75, k: 1.5 } : { size: 1.4, axis: 1 });
       else if (/^(stone|pebble|wetstone)$/.test(name)) photo(m, "rock", { size: 0.9, k: 1.3, axis: 1 });
+      else if (/^shutter(hung)?$/.test(name)) photo(m, "wood", { size: 0.7, k: 1.5, axis: 1 });
       else if (name === "door" || name === "floor") photo(m, "boards", { size: 1.6, axis: 1 });
       else if (name === "sleeper") photo(m, "boards", { size: 1.2, axis: 2 });
       else if (name === "roof") photo(m, "roof", { size: 1.6, k: 0.9, axis: 2 });
@@ -1588,24 +1629,34 @@ uniform float uWet;`,
     embers: [{ at: [FIRE_AT.x, 0.45, FIRE_AT.z], size: [0.18, 0.12, 0.18], count: 26, rise: 1.2, life: 2.2, hot: 1 }, { at: [FIRE_AT.x, 0.3, FIRE_AT.z], size: [0.16, 0.08, 0.16], count: PHONE ? 26 : 60, rise: 2.3, life: 2.6, hot: 1.3, burst: true }],
     // the boot's ground: boards in the house and on the porch, ballast, shingle, earth, litter
     groundAt: ({ x, z }) => (z < -0.4 && z > -9.4 && Math.abs(x) < 4.4 ? "boards" : Math.abs(z - RAIL.z) < 1.6 && !(x > CROSSING.x0 && x < CROSSING.x1) ? "stones" : z > SHORE_Z - 2 ? "stones" : wornAt(x, z) ? "earth" : "litter"),
-    update({ time, camera, sound }) {
+    update({ time, camera, sound, steady }) {
       setWind(time);
-      setNight(time);
+      setNight();
       lake?.update(time, sound);
       // the porch bulb on its cord (its lamp goes with it: lights.js)
       if (meshes.bulb) { const [sx, sz] = swayAt(time); meshes.bulb.position.set(sx * 0.09, 0, sz * 0.09); }
-      moon.intensity = 0.8 * NIGHT.uMoonGain.value;
+      shutter(time, sound, steady);
+      // the storm's own sounds: rain on the coals, off the eaves, and the last of it dripping
+      { const m = MOOD.now, wet = uniforms.uWet.value;
+        if (sound?.started) { sound.bed("eaves", Math.min(1, m.rain * 1.2)); sound.bed("drips", Math.min(1, wet * 2.5) * (1 - Math.min(1, m.rain * 2))); }
+        if (m.rain > 0.25 && time > nextHiss) { if (nextHiss > 0) sound?.callAt?.("hiss", [FIRE_AT.x, 0.4, FIRE_AT.z]); nextHiss = time + 2.5 + 7 * Math.abs(Math.sin(time * 12.9)); } }
+      moon.intensity = 0.8 * NIGHT.uDirect.value;
+      // (the far range by that moon too: almost gone when the sky shuts, but for the lightning)
+      if (!DAY) (range ??= scene.getObjectByName("range"))?.material.color.setScalar(Math.min(1.5, 0.12 + 0.88 * NIGHT.uDirect.value + 5 * uniforms.uFlash.value));
       hemi ??= scene.getObjectByProperty("isHemisphereLight", true);
       if (hemi && !DAY) hemi.intensity = PLACE.ambient.strength * (0.35 + 0.65 * NIGHT.uMoonGain.value);
       // the night outside, a little of it through the walls
       const inside = camera.position.z < -2.2 && camera.position.z > -9.4 && Math.abs(camera.position.x) < 4.4;
-      if (sound?.started) sound.bed("night", inside ? 0.16 : 1);
+      if (sound?.started) { sound.bed("night", (inside ? 0.16 : 1) * MOOD.now.calls); sound.bed("campfire", 0.25 + 0.75 * MOOD.now.fire); }
       thinPlants(camera);
       meadow?.update(time, camera, inside);
       prints(time, camera);
       train.update(time);
     },
     openness: (pos) => (pos.z < -2.2 && pos.z > -9.4 && Math.abs(pos.x) < 4.4 ? 0.08 : pos.z < -0.2 && Math.abs(pos.x) < 4.4 ? 0.5 : 1), // under the porch roof the wind drops
+    // where the rain runs off the porch: [x, height, z]
+    spouts: DAY ? [] : Array.from({ length: PHONE ? 14 : 24 }, (_, k) => [-4.45 + (8.9 * (k + 0.5 + 0.5 * Math.sin(k * 5.3))) / (PHONE ? 14 : 24), 2.42, -0.2]),
+    callFrom: () => (MOOD.now.calls > 0.3 ? undefined : null), // (no owl calls in the rain)
     facts: () => ({ meshes: Object.keys(meshes).length, pines: PINES.length }),
   };
 }

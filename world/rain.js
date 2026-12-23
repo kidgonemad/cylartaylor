@@ -55,6 +55,7 @@ function rainLayer({ scene, uniforms, lightU, rand, count, box, far }) {
       uFar: { value: far },
       uFlash: uniforms.uFlash,
       uAmbient: { value: new THREE.Vector3(0.006, 0.004, 0.003) },
+      uHot: uniforms.uHot ?? { value: new THREE.Vector3(0, -99, 0) },
       uRain: uniforms.uRain,
       uGain: { value: 2.0 },
       tCeil0: uniforms.tCeil0,
@@ -72,7 +73,7 @@ ${DROPS_VERT}
 attribute vec4 aRnd;
 uniform float uFvNear;
 uniform float uTime; uniform vec3 uWindV; uniform vec3 uCam; uniform vec3 uBox; uniform vec2 uOut;
-uniform float uShutter; uniform float uFlash; uniform vec3 uAmbient; uniform float uRain; uniform float uGain; uniform float uFar;
+uniform float uShutter; uniform float uFlash; uniform vec3 uAmbient; uniform float uRain; uniform float uGain; uniform float uFar; uniform vec3 uHot;
 uniform mat4 uPrevVP;
 varying float vA; varying vec3 vC; varying float vU; varying float vL; varying float vZ;
 void main() {
@@ -96,7 +97,7 @@ void main() {
   // light: every lamp that reaches the drop, strongest when the drop sits
   // between the camera and the light
   vec3 view = normalize(p - cameraPosition);
-  vec3 lit = uAmbient * 0.15 + vec3(0.6, 0.7, 0.9) * uFlash * 0.4;
+  vec3 lit = vec3(0.034, 0.042, 0.058) + vec3(0.6, 0.7, 0.9) * uFlash * 0.4; // (what the shut sky gives)
   vec4 cA, cB, cC;
   fv_ceilings(p.xz, cA, cB, cC);
   for (int i = 0; i < FV_MAXL; i++) {
@@ -109,7 +110,7 @@ void main() {
     // a drop is a tiny lens: almost all it sends to the camera is light from
     // a lamp right behind it, so rain glows in a cone around each lamp and
     // a drop lit from the side barely registers
-    lit += e * (fv_hg(cosT, 0.95) * 2.0 + fv_hg(cosT, 0.75) * 0.3 + fv_hg(cosT, 0.3) * 0.012);
+    lit += e * (fv_hg(cosT, 0.95) * 2.0 + fv_hg(cosT, 0.75) * 0.3 + fv_hg(cosT, 0.3) * 0.12);
   }
   float dist = length(p - cameraPosition);
   // head and tail on the picture, through the lens (ta.z: how many times
@@ -127,13 +128,15 @@ void main() {
   float widthPx = (0.0035 * size) / px * uOut.y * projectionMatrix[1][1] * 0.5 * ta.z;
   // drops right in front of the lens are out of focus: wide and faint
   // (uFvNear: how much of this a headset's eye shows, which is no dome)
-  float drawW = max(widthPx, 1.5) + max(0.0, 1.2 - dist) * 34.0 * ta.z * uOut.y / ${REF_H} * uFvNear;
+  float drawW = max(widthPx, 1.5) + max(0.0, 1.2 - dist) * 9.0 * ta.z * uOut.y / ${REF_H} * uFvNear;
   // a drop passing a hand's breadth from the dome is a big soft smear
   float nearLens = smoothstep(1.2, 0.45, dist);
-  vA = max(clamp(widthPx / drawW, 0.0, 1.0), nearLens * 0.1) * smoothstep(0.25, 0.5, dist) * (1.0 - smoothstep(uFar * 0.8, uFar, dist)) * uRain;
+  vA = max(clamp(widthPx / drawW, 0.0, 1.0), nearLens * 0.05) * smoothstep(0.4, 0.85, dist) * (1.0 - smoothstep(uFar * 0.8, uFar, dist)) * uRain;
   vA *= step(0.0, p.y);
   // nor under a roof, or inside anything else that stands in the rain
   vA *= step(fv_hmH(p.xz), p.y);
+  // over a fire it is gone before it lands
+  vA *= mix(1.0, 0.12 + 0.88 * smoothstep(0.3, 1.9, distance(p.xz, uHot.xz)), 1.0 - smoothstep(2.5, 5.0, p.y - uHot.y));
   // gusts drive the rain in sheets
   float sheet = fv_noise3(p * 0.16 - uWindV * uTime * 0.1);
   vA *= 0.06 + 2.6 * smoothstep(0.45, 0.8, sheet);
@@ -189,8 +192,8 @@ void main() {
  *  streaks are wide enough to read, and a sparse one out to 17 m. */
 export function buildRain({ scene, uniforms, lightU, rand, quality }) {
   const low = quality === "low";
-  const near = rainLayer({ scene, uniforms, lightU, rand, count: low ? 7000 : 22000, box: new THREE.Vector3(9, 7, 9), far: 4.5 });
-  const wide = rainLayer({ scene, uniforms, lightU, rand, count: low ? 6000 : 20000, box: new THREE.Vector3(34, 24, 34), far: 17 });
+  const near = rainLayer({ scene, uniforms, lightU, rand, count: low ? 4200 : 11000, box: new THREE.Vector3(9, 7, 9), far: 4.5 });
+  const wide = rainLayer({ scene, uniforms, lightU, rand, count: low ? 4200 : 12000, box: new THREE.Vector3(34, 24, 34), far: 17 });
   const meshes = [near, wide];
   return {
     meshes,
@@ -209,7 +212,7 @@ export function buildRain({ scene, uniforms, lightU, rand, quality }) {
 // them. On camera a heavy downpour makes lit concrete "boil" with these, and
 // flat roofs smoke with them; dark ground shows none.
 export function buildSplashes({ scene, uniforms, lightU, rand, quality }) {
-  const count = quality === "low" ? 4000 : 12000;
+  const count = quality === "low" ? 1800 : 7000;
   const base = new THREE.PlaneGeometry(1, 1);
   const geo = new THREE.InstancedBufferGeometry();
   geo.index = base.index;
@@ -783,6 +786,28 @@ void main() {
 }`);
 }
 
+/** All of a storm that comes and goes: its rain, its splashes, and what runs
+ *  off the porch. None of it is drawn while none falls. */
+export function buildStorm({ scene, uniforms, lightU, rand, quality, spouts }) {
+  const rain = buildRain({ scene, uniforms, lightU, rand, quality }), splash = buildSplashes({ scene, uniforms, lightU, rand, quality });
+  const streams = spouts.length ? buildStreams({ scene, uniforms, lightU, spots: spouts, rand }) : null;
+  const all = [...rain.meshes, splash.mesh, ...(streams ? [streams.mesh] : [])];
+  const show = (on) => { for (const m of all) m.visible = on; };
+  // (drawn, with nothing falling, for its first frames: so its programs are
+  // built behind the loading card and not as the storm breaks)
+  let warm = 4;
+  return {
+    meshes: all,
+    update(camPos, fall) {
+      show(fall > 0.004 || warm > 0);
+      if (warm > 0) warm--;
+      else if (fall <= 0.004) return;
+      rain.update(camPos);
+      splash.update(camPos);
+    },
+  };
+}
+
 /** Ash in the air (WEATHER.ash: 1 is a steady fall, as under a smoking
  *  mountain) and embers off the place's fires (place.embers, emberLayer).
  *  The same shape as buildRain's, so a headset thins it the same way. */
@@ -793,11 +818,19 @@ export function buildCinders({ scene, uniforms, lightU, rand, quality, ash = 0, 
     meshes.push(ashLayer({ scene, uniforms, lightU, rand, count: low ? 3000 : 9000, box: new THREE.Vector3(34, 22, 34), far: 17, amount: ash }));
   }
   const ashCount = meshes.length;
+  let gain0 = null; // (as built)
   if (embers.length) meshes.push(emberLayer({ scene, uniforms, rand, sources: embers }));
   return {
     meshes,
     setGain(v) {
       for (const m of meshes) m.material.uniforms.uGain.value = v;
+    },
+    /** How much of the fire is left to throw them: 1 as built. */
+    setFire(k) {
+      const m = meshes[ashCount]; if (!m) return;
+      gain0 ??= m.material.uniforms.uGain.value;
+      m.material.uniforms.uGain.value = gain0 * Math.min(1, k) ** 3;
+      m.visible = k > 0.15;
     },
     update(camPos) {
       for (let i = 0; i < ashCount; i++) meshes[i].material.uniforms.uCam.value.copy(camPos);

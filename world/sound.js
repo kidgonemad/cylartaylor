@@ -143,7 +143,6 @@ function noiseBuffer(ctx, seconds, color, rand) {
 
 /** rain, gusts, wet, snow: 0..1 (config.js WEATHER; snow only by day); scape: config.js SOUNDSCAPE, or null. */
 export function createSound({ rain: rainFall = 0, gusts = 0, wet = 0, snow = 0, rand, scape: scapeOf = null }) {
-  const rainLevel = rainFall > 0 ? 0.4 + rainFall * 0.6 : 0;
   let ctx = null;
   let nodes = null;
   let muted = false;
@@ -193,8 +192,9 @@ export function createSound({ rain: rainFall = 0, gusts = 0, wet = 0, snow = 0, 
     const brown = noiseBuffer(ctx, 6, "brown", rand);
     const white = noiseBuffer(ctx, 3, "white", rand);
     // rain on concrete: broad hiss
-    const rain = gain(0.42 * rainLevel);
-    loop(pink).connect(filter("highpass", 380)).connect(filter("lowpass", 8500)).connect(rain).connect(master);
+    const rain = gain(0);
+    const rainBand = filter("lowpass", 8500);
+    loop(pink).connect(filter("highpass", 380)).connect(rainBand).connect(rain).connect(master);
     // rain drumming on sheet roofs: brighter, grainy
     const drum = gain(0.12 * rainFall);
     const drumAm = gain(0.6);
@@ -215,7 +215,7 @@ export function createSound({ rain: rainFall = 0, gusts = 0, wet = 0, snow = 0, 
     const buffet = gain(0);
     const buffetAm = gain(0.5);
     loop(brown, 1.7).connect(filter("lowpass", 240)).connect(buffetAm).connect(buffet).connect(master);
-    nodes = { master, rain, drum, drumAm, wind, windBand, whistle, whistleBand, drift, buffet, buffetAm, white, brown, pink };
+    nodes = { master, rain, rainBand, rumble, drum, drumAm, wind, windBand, whistle, whistleBand, drift, buffet, buffetAm, white, brown, pink };
     // the place's own beds, calls, shots and grounds (scape.js)
     if (scapeOf) scape = createScape(ctx, master, scapeOf, rand);
     if (SOUND_PACK)
@@ -250,18 +250,38 @@ export function createSound({ rain: rainFall = 0, gusts = 0, wet = 0, snow = 0, 
   }
 
   function thunder(delay, power) {
-    const t = ctx.currentTime + delay;
-    const src = ctx.createBufferSource();
+    const t = ctx.currentTime + delay, pan = ctx.createStereoPanner();
+    pan.pan.value = rand() * 1.2 - 0.6;
+    pan.connect(nodes.master);
+    // the roll: the stroke's length heard end after end, three to six swells
+    // that sink and darken, thrown back late off the far side of the lake
+    const src = ctx.createBufferSource(), env = gain(0), lp = filter("lowpass", 130 + power * 330, 0.6);
     src.buffer = nodes.brown;
-    const env = gain(0);
-    const lp = filter("lowpass", 160 + power * 200, 0.8);
-    src.connect(lp).connect(env).connect(nodes.master);
-    env.gain.setValueAtTime(0, t);
-    env.gain.linearRampToValueAtTime(power * 1.4, t + 0.25);
-    env.gain.setTargetAtTime(power * 0.6, t + 0.4, 0.5);
-    env.gain.setTargetAtTime(0.0001, t + 1.6, 1.4);
+    src.loop = true;
+    src.connect(lp).connect(env).connect(pan);
+    env.gain.setValueAtTime(0.0001, t);
+    let at = t, a = power * 1.5;
+    for (let k = 0, n = 3 + Math.floor(rand() * 4); k < n; k++) {
+      env.gain.setTargetAtTime(a * (0.6 + rand() * 0.6), at, k ? 0.16 : 0.05 + 0.16 * (1 - power));
+      env.gain.setTargetAtTime(a * 0.22, at + 0.25 + rand() * 0.3, 0.34);
+      at += 0.6 + rand() * 0.9;
+      a *= 0.72;
+    }
+    env.gain.setTargetAtTime(0.0001, at, 1.3);
+    lp.frequency.setTargetAtTime(95, t + 0.5, 1.6);
     src.start(t, rand() * 3);
-    src.stop(t + 9);
+    src.stop(at + 7);
+    // a near one tears the air first
+    if (power > 0.62) {
+      const c = ctx.createBufferSource(), ce = gain(0), k = (power - 0.62) * 1.3;
+      c.buffer = nodes.white;
+      c.connect(filter("bandpass", 1300, 0.5)).connect(ce).connect(pan);
+      ce.gain.setValueAtTime(0, t);
+      for (let i = 0, u = t; i < 5; i++, u += 0.03 + rand() * 0.06) { ce.gain.linearRampToValueAtTime(k * (0.5 + rand() * 0.5), u + 0.004); ce.gain.setTargetAtTime(k * 0.06, u + 0.008, 0.02); }
+      ce.gain.setTargetAtTime(0.0001, t + 0.4, 0.1);
+      c.start(t, rand());
+      c.stop(t + 1.2);
+    }
   }
 
   function step(speed, right) {
@@ -375,32 +395,39 @@ export function createSound({ rain: rainFall = 0, gusts = 0, wet = 0, snow = 0, 
     },
     /** gust: 0..1 wind strength now; stepPhase: the walker's stride phase;
      *  strikes: sky.js lightning strikes; openness: 0 sheltered .. 1 in the open;
+     *  rain: 0..1 falling now; storm: 0..1 how much harder than usual it blows;
      *  pos, yaw: where the walker's head is and which way it faces (the place's
      *  calls come from fixed points); ground: scene.js PLACE.groundAt's name;
      *  from: the place's callFrom (where its animals are), or null. */
-    update(t, { gust, speed, stepPhase, strikes = [], openness = 1, pos = null, yaw = 0, ground: under = null, from = null }) {
+    update(t, { gust, speed, stepPhase, strikes = [], strikeTime = t, openness = 1, rain = rainFall, storm = 0, pos = null, yaw = 0, ground: under = null, from = null }) {
       if (!ctx || ctx.state !== "running") return;
       const now = ctx.currentTime;
       ground = under;
       scape?.update(t, { pos, yaw, gust, from });
       const g = Math.max(0, Math.min(1, gust));
-      nodes.wind.gain.setTargetAtTime((0.18 + g * 0.55) * Math.min(1, gusts * 1.2) * (0.6 + openness * 0.5) * (1 + snow * 0.35), now, 0.25);
+      nodes.wind.gain.setTargetAtTime((0.18 + g * 0.55) * Math.min(1, gusts * 1.2) * (0.6 + openness * 0.5) * (1 + snow * 0.35) * (1 + storm * 1.6), now, 0.25);
+      nodes.rumble.gain.setTargetAtTime((0.35 * gusts * (1 + snow * 0.6) + 0.12 * storm * (0.4 + g)) * (0.45 + 0.55 * openness), now, 0.5);
       nodes.windBand.frequency.setTargetAtTime((260 + g * 520) * (1 - snow * 0.25), now, 0.4);
       nodes.drift.gain.setTargetAtTime(snow * (0.04 + g * 0.14) * (0.45 + openness * 0.6), now, 0.2);
       nodes.buffet.gain.setTargetAtTime(snow * (0.08 + g * 0.3) * (0.3 + openness * 0.7), now, 0.15);
       nodes.buffetAm.gain.setTargetAtTime(0.3 + 0.7 * Math.abs(Math.sin(t * 8.7 + Math.sin(t * 2.3) * 3)), now, 0.03);
-      nodes.whistle.gain.setTargetAtTime(Math.max(0, g - 0.45) * 0.1 * gusts, now, 0.3);
+      nodes.whistle.gain.setTargetAtTime(Math.max(0, g - 0.45) * 0.1 * Math.max(gusts, storm * 0.35), now, 0.3);
       nodes.whistleBand.frequency.setTargetAtTime(1150 + g * 500, now, 0.5);
-      nodes.rain.gain.setTargetAtTime(0.42 * rainLevel * (0.75 + g * 0.4), now, 0.3);
+      // rain: all round in the open; under a roof, dull, and drumming on it
+      const wetness = rain > 0 ? 0.25 + rain * 0.75 : 0, roofed = 1 - Math.min(1, openness);
+      nodes.rain.gain.setTargetAtTime(0.42 * wetness * (0.75 + g * 0.4) * (1 - 0.35 * roofed), now, 0.3);
+      nodes.rainBand.frequency.setTargetAtTime(8500 * (1 - roofed) ** 2 + 1100, now, 0.25);
+      nodes.drum.gain.setTargetAtTime(0.12 * rain * (0.25 + 1.1 * roofed), now, 0.3);
       nodes.drumAm.gain.setTargetAtTime(0.4 + 0.6 * Math.abs(Math.sin(t * 7.3)) * g, now, 0.05);
       if (gusts > 0.2 && t > nextBang) {
         if (nextBang > 0) bang(rand() * 1.6 - 0.8, (0.08 + rand() * 0.25) * gusts);
         nextBang = t + 2.5 + rand() * 7 * (1.2 - gusts);
       }
       for (const s of strikes) {
-        if (thunderAt.has(s.t) || t < s.t || t > s.t + 0.5) continue;
+        if (strikeTime < s.t || strikeTime > s.t + 0.5) { if (strikeTime > s.t + 1) thunderAt.delete(s.t); continue; }
+        if (thunderAt.has(s.t)) continue;
         thunderAt.add(s.t);
-        thunder(s.dist * 0.6, Math.min(1, 1.3 / Math.sqrt(s.dist)));
+        thunder(0.3 + s.dist * 0.36, Math.min(1, 1.15 / Math.sqrt(s.dist)) * (0.55 + 0.45 * openness));
       }
       // one boot for every bounce of the camera; the right one lands while the body sways right
       const fall = footfalls(stepPhase);

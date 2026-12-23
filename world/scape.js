@@ -590,6 +590,27 @@ export const VOICES = {
     const thump = tone(rate, 0.12, (t) => 80 - 110 * t, (t) => Math.exp(-t / 0.02) * Math.min(1, t / 0.003));
     return bootTo(mix([stones, 1], [thump, 0.4]), rate);
   },
+  // a plank shutter swinging back on its hinges and hitting the logs: the
+  // knock, and the loose one after it
+  shutter(rate, rand) {
+    const hit = (g) => { const f0 = 150 + rand() * 40; return mix([tone(rate, 0.3, (t) => f0 - 60 * t, (t) => Math.exp(-t / 0.045) * Math.min(1, t / 0.0015), 3, 1.1), g], [tone(rate, 0.2, () => f0 * 2.76, (t) => Math.exp(-t / 0.02)), g * 0.5], [biquad(noise(Math.floor(rate * 0.06), rand), "band", 1500, 0.9, rate).map((v, i) => v * Math.exp(-i / rate / 0.007)), g * 1.1]); };
+    return peakTo(echo(mix([hit(1), 1], [hit(0.45), 1, Math.floor(rate * (0.13 + rand() * 0.05))]), rate, [[0.21, 0.16], [0.52, 0.07]]), 0.708);
+  },
+  // rain on hot coals: a hiss that jumps up and sinks away, spitting
+  hiss(rate, rand) {
+    const L = 2.6, x = biquad(biquad(noise(Math.floor(rate * L), rand), "high", 2200, 0.7, rate), "low", 8000, 0.7, rate).map((v, i) => { const t = i / rate; return v * Math.min(1, t / 0.05) * Math.exp(-t / 0.75); });
+    return peakTo(mix([x, 1], [biquad(grains(rate, L, 90, (t) => Math.exp(-t / 0.9), 1500, 6000, rand), "high", 900, 0.7, rate), 0.6]), 0.5);
+  },
+  // the last of the rain coming off roof and trees: single fat drops, near and far
+  drips(rate, rand) {
+    const L = 9, n = rate * L, out = new Float32Array(n);
+    for (let k = 0; k < 46; k++) {
+      const i0 = Math.floor(rand() * n), f0 = 700 + rand() * 1900, g = 0.15 + rand() ** 3, d = tone(rate, 0.07, (t) => f0 * (1 + 7 * t), (t) => Math.exp(-t / 0.011) * Math.min(1, t / 0.0008));
+      const p = biquad(noise(Math.floor(rate * 0.02), rand), "band", 2600, 0.8, rate).map((v, i) => v * Math.exp(-i / rate / 0.003));
+      for (let i = 0; i < d.length; i++) out[(i0 + i) % n] += (d[i] + (p[i] ?? 0) * 0.7) * g;
+    }
+    return rmsTo(out, 0.03);
+  },
   // ---- a walled city at night in fog (foggy-royal-capital)
   // rainwater still running off a roof: a downpipe spilling onto the setts, a trickle and its drops
   gutter(rate, rand) {
