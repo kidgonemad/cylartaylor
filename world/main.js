@@ -5,6 +5,7 @@
 // them on the host site's shared stage clock. A new scene should not need to
 // change this file; what it does need is listed in references/kit.md.
 import * as THREE from "three";
+import { WIND } from "./wind.js";
 import { marks } from "./kit.js";
 import { createStage, captureMode, reducedMotion, seeded, hashSeed, fontsReady } from "./_shared/stage.js";
 import { BRIEF, BODY, WEATHER, WORLD, DAY, SOUNDSCAPE, ASKED } from "./config.js";
@@ -915,7 +916,7 @@ function render(t, dt, draws) {
     // how much of the wind reaches the visitor here (1: open ground)
     const openness = world.place.openness?.(camera.position) ?? 1;
     world.sound.update(T, {
-      gust: world.player.gust,
+      gust: Math.max(world.player.gust, WIND.uWindG.value.z), // (the same gust that bends the trees: wind.js)
       speed: world.player.speed,
       stepPhase: world.player.stepPhase,
       strikes: world.lightning.strikes,

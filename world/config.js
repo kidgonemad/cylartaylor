@@ -81,7 +81,7 @@ export const WEATHER = {
   wet: 0, // how wet the ground is (it can be soaked with no rain falling)
   wind: [0.34, 0.94], // which way the wind blows, as (x, z)
   windSpeed: 2, // metres a second at chest height
-  gusts: 0.1, // 0..1: how hard the wind gusts: its sound, how it shoves the camera about, and how it drives the rain and the ground's ripples. Or one each, { sound, shake, drive }: in air a hundredth as dense as ours a storm is seen and neither heard nor felt ({ sound: 0, shake: 0, drive: 1 })
+  gusts: { sound: 0.19, shake: 0.1, drive: 0.1 }, // 0..1: how hard the wind gusts: its sound, how it shoves the camera about, and how it drives the rain and the ground's ripples. Or one each, { sound, shake, drive }: in air a hundredth as dense as ours a storm is seen and neither heard nor felt ({ sound: 0, shake: 0, drive: 1 })
   lightning: 0, // seconds between strikes on average (0: none)
   lensWater: 0, // water on the lens dome (0: dry)
   lensSnow: 1, // by day in snow: snow packed onto the dome's cold windward rim, beads frozen white near it (0: none)

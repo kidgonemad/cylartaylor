@@ -37,7 +37,7 @@ export function meadowMap({ worn, trees, things }) {
       sky *= 1 - (t.k ?? 0.62) * Math.exp(-d / (0.12 + 0.35 * Math.min(1.6, t.h)));
     }
     const drift = 0.62 * noise(x * 0.42 + 3, z * 0.42) + 0.38 * noise(x * 1.3, z * 1.3 + 9);
-    const thick = Math.max(0, 1 - bare * 1.7) * (1 - 0.85 * Math.max(0, shade)) * (0.42 + 0.75 * Math.min(1, Math.max(0, (drift - 0.18) / 0.45)));
+    const thick = Math.min(1, Math.max(0, 1.25 - bare * 1.45)) * (1 - 0.85 * Math.max(0, shade)) * (0.42 + 0.75 * Math.min(1, Math.max(0, (drift - 0.18) / 0.45)));
     const tall = (0.28 + 0.72 * Math.min(1, Math.max(0, (drift - 0.25) / 0.45))) * (1 - 0.55 * bare) * (1 - 0.5 * Math.max(0, shade));
     px.set([Math.min(255, thick * 255), Math.min(255, tall * 255), Math.max(0, shade) * 255, Math.max(0.12, sky) * 255], (j * W + i) * 4);
   }
@@ -82,7 +82,7 @@ float fvH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33
   float gu = fvGust(root); vec2 off = dir * (0.18 + 0.55 * r3) + uWindG.xy * gu * (0.5 + 0.3 * sin(uWTime * (2.0 + r1) - dot(root, uWindG.xy) * 1.9 + r2 * 2.0));
   float flat_ = 0.0;
   for (int i = 0; i < ${TREADS}; i++) { vec2 e = root - uTread[i].xy; float k = uTread[i].z * (1.0 - smoothstep(0.1, 0.36, length(e))); if (k > flat_) { flat_ = k; off = mix(off, normalize(e + 1e-3) * 1.1, k); } }
-  float up = position.y, bend = up * up; vec2 sd = vec2(-dir.y, dir.x);
+  hh *= mix(1.0, 0.8, step(0.9, r3)); float up = position.y, bend = up * up; vec2 sd = vec2(-dir.y, dir.x);
   float wd = max(${wide.toFixed(4)} * (0.7 + 0.6 * r3), dist * 0.0011) * (1.0 - up * up * 0.75) * step(0.001, hh);
   vec3 fvPos = vec3(root.x + off.x * hh * bend, hh * up * (1.0 - 0.3 * min(1.0, dot(off, off))) * (1.0 - 0.82 * flat_), root.y + off.y * hh * bend);
   fvPos.xz += sd * position.x * wd;

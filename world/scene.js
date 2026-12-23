@@ -184,6 +184,7 @@ vec2 fv_tn(float L, vec2 p, float s) {
   return vec2(-n.x, n.y) / max(n.z, 0.35);
 }
 ${MEADOW_GLSL}
+${WIND_GLSL}
 vec4 fv_base(vec2 p, float grain, float fine) {
   vec4 field = fvMeadow(p);
   float n1 = FV_F(p * 0.23 + 3.0).r, n2 = FV_F(p * 0.9 + 11.0).a, n3 = FV_N(p * 3.1).b, n4 = FV_N(p * 11.0).g;
@@ -205,6 +206,7 @@ vec4 fv_base(vec2 p, float grain, float fine) {
   // worn earth
   float d = 1e3;
   for (int i = 0; i < ${TRAIL.length - 1}; i++) d = min(d, fv_segd(p, FVPATH[i], FVPATH[i + 1]));
+  d += (n3 - 0.5) * 0.26 + (n4 - 0.5) * 0.1; // (a trodden edge is ragged)
   float wear = 1.0 - smoothstep(0.22, 0.5 + n2 * 0.35, d);
   wear = max(wear, 1.0 - smoothstep(1.7, 2.9 + n1, length(p - vec2(${FIRE_AT.x.toFixed(2)}, ${FIRE_AT.z.toFixed(2)}))));
   wear = max(wear, 1.0 - smoothstep(1.0, 2.2 + n1, length((p - vec2(0.0, -0.8)) * vec2(0.75, 1.0))));
@@ -216,6 +218,9 @@ vec4 fv_base(vec2 p, float grain, float fine) {
   wear *= smoothstep(0.1, 0.4, n3 + wear * 0.6);
   // the path: trodden earth in the middle, tufts and bare patches at its edges
   vec3 dirt = mix(fv_td(2.0, p, 2.0), fv_td(3.0, p, 1.8), smoothstep(0.55, 0.95, wear)) * 0.6;
+  // up close the earth has grit and crumbs of its own, finer than the photograph holds
+  float crumb = 1.0 - smoothstep(0.004, 0.016, fwidth(p.x) + fwidth(p.y));
+  if (crumb > 0.0) dirt *= mix(1.0, clamp(texture(tGd, vec3(FV_TURN * p / 0.43, 3.0)).g / max(textureLod(tGd, vec3(0.5, 0.5, 3.0), 9.0).g, 0.02), 0.45, 1.9), 0.75 * crumb);
   // ash and charcoal trodden out round the ring
   float ash = 1.0 - smoothstep(0.6, 1.3 + n2 * 0.4, length(p - vec2(${FIRE_AT.x.toFixed(2)}, ${FIRE_AT.z.toFixed(2)})));
   dirt = mix(dirt, vec3(0.05, 0.047, 0.043), ash * 0.7);
@@ -238,14 +243,16 @@ vec4 fv_base(vec2 p, float grain, float fine) {
   // each photograph's relief, weighted as its colour is
   float wGrass = (1.0 - wear * 0.92) * (1.0 - bal) * (1.0 - shore);
   fv_tslope = (fv_tn(mix(1.0, 4.0, step(0.5, duff)), p, 2.2) * wGrass * 0.35
-    + fv_tn(3.0, p, 1.8) * wear * 0.92 * (1.0 - bal) * (1.0 - shore) * 0.5
+    + fv_tn(3.0, p, 1.8) * wear * 0.92 * (1.0 - bal) * (1.0 - shore) * 0.95
     + fv_tn(5.0, p, 1.4) * bal * (1.0 - shore) * 0.6
     + fv_tn(6.0, p, 1.5) * shore * 0.6) * (1.0 - water);
   float r = mix(0.97, 0.92, wear);
   r = mix(r, 0.55, smoothstep(edge - 0.5, edge, p.y));
   col = mix(col, vec3(0.004, 0.005, 0.006), water);
-  r = mix(r, 0.04, water);
-  fv_bgloss = water * 0.92;
+  // a gust roughs the lake in patches that run over it, and goes on
+  float paw = water > 0.0 ? smoothstep(0.25, 0.75, fvGust(p) * (0.7 + 0.6 * n2)) : 0.0;
+  r = mix(r, 0.04 + 0.09 * paw, water);
+  fv_bgloss = water * (0.92 - 0.3 * paw);
   return vec4(col, r);
 }`;
 }
@@ -288,6 +295,7 @@ float fv_density(vec3 p, float t) {
     gloss: 0.02,
     oil: 0,
     base: GROUND_GLSL(),
+    uniforms: { uWindG: WIND.uWindG, uWTime: WIND.uWTime },
   },
 };
 
@@ -682,7 +690,7 @@ function wornAt(x, z) {
     const h = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
     d = Math.min(d, Math.hypot(x - ax - vx * h, z - az - vz * h));
   }
-  if (d < 0.75) return 1;
+  if (d < 0.52) return 1; // (the grass leans in over a trodden edge)
   for (let i = 0; i < ROAD.length - 1; i++) {
     const [ax, az] = ROAD[i], [bx, bz] = ROAD[i + 1], vx = bx - ax, vz = bz - az, h = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
     if (Math.hypot(x - ax - vx * h, z - az - vz * h) < 1.15) return 1;
@@ -854,7 +862,7 @@ function buildCover(P) {
   const clear = (x, z) => !wornAt(x, z) && z < SHORE_Z - 1.7 && Math.abs(z - RAIL.z) > 2;
   const pick = (n) => Math.floor(R() * n);
   // matted dead grass: thin blades lying nearly flat in swirls, thousands of them
-  for (let k = 0; k < (PHONE ? 9000 : 26000); k++) {
+  for (let k = 0; k < (PHONE ? 3500 : 12000); k++) {
     const [cx, cz] = nearWalk(), side = R() < 0.5 ? -1 : 1, d = 0.7 + Math.pow(R(), 1.8) * 7;
     const x = cx + side * d, z = cz + (R() - 0.5) * 2.5;
     if (!clear(x, z)) continue;
@@ -864,7 +872,7 @@ function buildCover(P) {
     put("thatch" + pick(4), [x - sa * w, y, z + ca * w, x + sa * w, y, z - ca * w, x + ca * len, y + 0.01 + R() * 0.03, z + sa * len]);
   }
   // rosettes: four to eight leaves round a centre, pressed to the ground
-  for (let k = 0; k < (PHONE ? 1100 : 2600); k++) {
+  for (let k = 0; k < (PHONE ? 420 : 1600); k++) {
     const [cx, cz] = nearWalk(), side = R() < 0.5 ? -1 : 1, d = 0.75 + Math.pow(R(), 2) * 6;
     const x = cx + side * d, z = cz + (R() - 0.5) * 2.5;
     if (!clear(x, z)) continue;

@@ -13,6 +13,7 @@
 // into the scene. The build-up would smear it into ghosts, and the scene's
 // pixels are too coarse for a streak a pixel wide.
 import * as THREE from "three";
+import { WIND } from "./wind.js";
 import { LIGHT_GLSL } from "./lights.js";
 import { NOISE, LENS_GLSL, DROPS_FRAG, DROPS_VERT, VR_ADD, VR_VERT, VR_VERT_END, VR_FRAG } from "./glsl.js";
 import { HM_GLSL, SM_GLSL } from "./shadows.js";
@@ -745,7 +746,7 @@ function emberLayer({ scene, uniforms, rand, sources }) {
     }
   return moteMesh(scene, moteGeometry(count, [["aO", 3, o], ["aS", 3, sz], ["aP", 4, pr], ["aH", 1, hot]]), {
     uTime: uniforms.uTime,
-    uWindV: uniforms.uWindV,
+    uWindV: WIND.uBlow,
     ...dropUniforms(uniforms),
     uShutter: { value: 1 / 30 },
     uGain: { value: 1 },

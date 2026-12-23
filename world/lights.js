@@ -5,6 +5,7 @@
 // air and the baked shadows, so rain only shows where a lamp actually shines
 // and a shadow on a wall lines up with the shaft in the air beside it.
 import * as THREE from "three";
+import { WIND } from "./wind.js";
 import { WORLD } from "./config.js";
 import { NOISE, VR_VERT, VR_VERT_END, VR_FRAG, VR_LIGHT, VR_ADD } from "./glsl.js";
 
@@ -472,7 +473,7 @@ export function buildFlames({ scene, uniforms, fires, radiance = 420 }) {
   });
   const geo = mergeBoxes(parts);
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uTime: uniforms.uTime, uWind: uniforms.uWind, uRad: { value: radiance }, tFvAir: uniforms.tFvAir, uFvProjInv: uniforms.uFvProjInv },
+    uniforms: { uTime: uniforms.uTime, uWind: WIND.uLean, uRad: { value: radiance }, tFvAir: uniforms.tFvAir, uFvProjInv: uniforms.uFvProjInv },
     vertexShader: /* glsl */ `
 ${VR_VERT}
 attribute vec4 aFire; attribute vec4 aFire2;

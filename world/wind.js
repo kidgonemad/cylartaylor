@@ -12,6 +12,9 @@ export const WIND = {
   /** downwind (x, z), how hard now 0..1, metres the gusts have come */
   uWindG: { value: new THREE.Vector4(DIR.x, DIR.y, 0.2, 0) },
   uWTime: { value: 0 },
+  /** what it does by the campfire: the flames' lean, and the sparks' way (metres a second) */
+  uLean: { value: new THREE.Vector2() },
+  uBlow: { value: new THREE.Vector3() },
   /** how windy the night is: 0 still, 1 a storm */
   level: 0.6,
 };
@@ -35,6 +38,9 @@ export function setWind(t) {
   WIND.uWTime.value = t;
   WIND.uWindG.value.z = pressure(t);
   WIND.uWindG.value.w = t * SPEED;
+  const g = gustAt(4, 20);
+  WIND.uLean.value.copy(DIR).multiplyScalar(0.4 + 5.5 * g);
+  WIND.uBlow.value.set(DIR.x, 0, DIR.y).multiplyScalar(0.7 + 5 * g);
 }
 
 export const WIND_GLSL = /* glsl */ `
