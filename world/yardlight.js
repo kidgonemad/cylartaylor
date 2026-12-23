@@ -31,7 +31,11 @@ vec4 fvProbe(vec3 q, float which) { return textureLod(tYard, vec3(q.xy, (which *
 vec3 fvYard(vec3 p, vec3 n, float T, vec3 eye, float rough, vec3 f0, out vec3 shine) {
   // the floors stand 0.16 to 7.2 m over the ground, closer together the lower
   float h = max(0.0, p.y - (p.z > 25.3 ? 0.0 : fvYHill(p.xz)));
-  vec3 a = p + n * 0.16, uv = vec3((a.x + 40.0) / 80.0, (a.z + 32.0) / 60.0, clamp(1.93 * log2(1.0 + 2.2 * h) - 0.86, 0.0, 7.0));
+  // (a solid thing is asked for the light a little way off its face, further off
+  // where the floors lie further apart: right at a roof the next one down is the loft)
+  float off = T > 0.0 ? 0.16 : 0.16 + 0.5 * clamp(h - 1.9, 0.0, 3.2);
+  vec3 a = p + n * off; h = max(0.0, h + (T > 0.0 ? 0.0 : n.y * off));
+  vec3 uv = vec3((a.x + 40.0) / 80.0, (a.z + 32.0) / 60.0, clamp(1.93 * log2(1.0 + 2.2 * h) - 0.86, 0.0, 7.0));
   vec4 v = fvProbe(uv, 0.0), d = fvProbe(uv, 1.0) - 0.5, s = (fvProbe(uv, 2.0) - 0.5) / 0.928, f = fvProbe(uv, 3.0);
   vec3 E = mix(v.rgb * v.rgb / 0.871, vec3(1.0), smoothstep(6.5, 15.0, h));
   // the first three bands of the light round here, for a face turned to n; a

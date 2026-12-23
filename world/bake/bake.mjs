@@ -68,8 +68,9 @@ if (isMainThread) {
         // the lamps, one by one (as house.js's own direct light has them)
         for (let k = 0; k <= lamps.length; k++) {
           const L = k < lamps.length ? lamps[k] : hearth; l.set(L.p[0] + (R() - 0.5) * L.r, L.p[1] + (R() - 0.5) * L.r, L.p[2] + (R() - 0.5) * L.r).sub(p);
-          const m = l.length(), c = l.dot(n) / m; if (c <= 0) continue; l.divideScalar(m); if (!clear(p, l, m - L.r * 1.6 - 0.03)) continue;
-          const e = ((c * L.k) / (m * m + 0.08)) * 0.36, o = k < lamps.length ? 0 : 3, t = L.c; rad[o] += tr * e * t[0]; rad[o + 1] += tg * e * t[1]; rad[o + 2] += tb * e * t[2];
+          const m = l.length(), c = l.dot(n) / m; if (c <= 0) continue; l.divideScalar(m); if (!clear(p, l, m - (L.clear ?? L.r * 1.6) - 0.03)) continue;
+          const e0 = (a, b) => { const t = Math.min(1, Math.max(0, (b - a + 0.07) / 0.14)); return t * t * (3 - 2 * t); }, thr = L.throw ? L.throw[2] + (1 - L.throw[2]) * Math.min(1, e0(L.throw[0], l.y) + e0(L.throw[1], -l.y)) : 1; // (a shade lets less out at its side: roomlight.js)
+          const e = ((c * L.k * thr) / (m * m + 0.08)) * 0.36, o = k < lamps.length ? 0 : 3, t = L.c; rad[o] += tr * e * t[0]; rad[o + 1] += tg * e * t[1]; rad[o + 2] += tb * e * t[2];
         }
         const cs = sd.dot(n); if (cs > 0) { const w1 = opens(p, sd), yp = p.y + (sd.y * (-0.52 - p.z)) / sd.z; if (w1 && yp < 2.4 && clear(p, sd, Math.abs((w1.at - p[w1.axis]) / sd[w1.axis]) - 0.02)) { const e = cs * 0.36 * (yp < 0.9 && Math.abs(p.x + (sd.x * (-0.52 - p.z)) / sd.z) > 1.25 ? 0.6 : 0.93); rad[6] += tr * e * sun.e[0]; rad[7] += tg * e * sun.e[1]; rad[8] += tb * e * sun.e[2]; } }
         const y1 = R() * 2 - 1, a1 = R() * 6.2831853, w1 = Math.sqrt(1 - y1 * y1); d.set(n.x + Math.cos(a1) * w1, n.y + y1, n.z + Math.sin(a1) * w1).normalize();
