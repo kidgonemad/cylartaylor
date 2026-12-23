@@ -166,6 +166,7 @@ export function buildLights({ scene, list, quality, channels, ambient = {} }) {
       l.shadow.bias = -0.0004;
       l.shadow.normalBias = 0.04;
       l.shadow.radius = 2.5;
+      l.shadow.autoUpdate = false; // drawn when its lamp or what it holds has changed, and not else
     }
     scene.add(l, l.target);
     return l;
@@ -179,7 +180,7 @@ export function buildLights({ scene, list, quality, channels, ambient = {} }) {
   const flames = list.some((l) => l.flicker > 0), moving = list.some((l) => l.move);
   // the ranking's working space, made once: in a headset the lamps are
   // ranked every frame, and a frame makes nothing
-  let assigned = [];
+  let assigned = [], beat = false;
   const next = list.map((_, i) => i), weight = new Float64Array(list.length);
   // a stretch of `next` put in the list's order (an insertion sort: ten lamps at most)
   const ascend = (from, to) => {
@@ -198,6 +199,7 @@ export function buildLights({ scene, list, quality, channels, ambient = {} }) {
     light.intensity = info.cd * (info.gain ?? 1);
     light.angle = info.angle;
     light.penumbra = info.penumbra;
+    light.shadow.camera.userData.moves = !!info.move;
     light.shadow.camera.near = info.mount;
     light.shadow.camera.far = reach;
   };
@@ -206,7 +208,7 @@ export function buildLights({ scene, list, quality, channels, ambient = {} }) {
     hemi,
     flash,
     /** Re-rank the lamps by how much they matter at the visitor's position.
-     *  Returns true when the shadow pool changed (shadow maps then redraw). */
+     *  Returns true when the shadow pool changed (the maps that changed hands then redraw). */
     update(camPos) {
       // the lamps by how much they matter here, most first (ties keep the
       // list's order); then the ones that cast shadows, and the rest, each
@@ -214,7 +216,8 @@ export function buildLights({ scene, list, quality, channels, ambient = {} }) {
       for (let i = 0; i < list.length; i++) {
         const info = list[i];
         // (a lamp that moves always holds a shadow map: it has no baked one)
-        weight[i] = info.move ? Infinity : info.cd / (info.pos.distanceToSquared(camPos) + info.pos.y * info.pos.y * 0.33);
+        // (and a lamp that is out needs none: between trains the map is the nearest lamp's)
+        weight[i] = info.move ? (info.gain === 0 ? 0 : Infinity) : info.cd / (info.pos.distanceToSquared(camPos) + info.pos.y * info.pos.y * 0.33);
         next[i] = i;
       }
       for (let i = 1; i < next.length; i++) {
@@ -229,7 +232,10 @@ export function buildLights({ scene, list, quality, channels, ambient = {} }) {
       for (let k = 0; k < next.length && !changed; k++) changed = next[k] !== assigned[k];
       if (changed) {
         next.forEach((ix, k) => {
-          apply(lights[k], list[ix]);
+          if (ix !== assigned[k]) {
+            apply(lights[k], list[ix]);
+            if (k < shadowCount) lights[k].shadow.needsUpdate = true;
+          }
           if (channels) channels[k] = ix;
         });
         assigned = next.slice();
@@ -260,7 +266,8 @@ export function buildLights({ scene, list, quality, channels, ambient = {} }) {
           const k = assigned.indexOf(i);
           if (k >= 0) {
             apply(lights[k], info);
-            if (k < shadowCount) lights[k].shadow.needsUpdate = redraw = true;
+            // (a phone draws the headlight's map every other frame)
+            if (k < shadowCount && info.gain > 0 && (quality !== "low" || (beat = !beat))) lights[k].shadow.needsUpdate = redraw = true;
           }
         }
       }

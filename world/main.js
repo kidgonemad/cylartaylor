@@ -13,6 +13,7 @@ import { createStage, captureMode, reducedMotion, seeded, hashSeed, fontsReady }
 import { BRIEF, BODY, WEATHER, WORLD, DAY, SOUNDSCAPE, ASKED } from "./config.js";
 import { LAMPS, BLOCKERS, PLACE, PATH, SHOTS, buildPlace } from "./scene.js";
 import { createMirror, buildGround, buildSnowGround } from "./ground.js";
+import { updateBands } from "./bands.js";
 import { lightList, buildLights, lightUniforms, buildGlare, buildFlames, MAX_VOL_LIGHTS } from "./lights.js";
 import { bakeAirLight, MEDIA } from "./air.js";
 import { buildSky, bakeEnvironment, createLightning, buildSun, DAY_AIR, DAY_SNOW, SUN } from "./sky.js";
@@ -623,6 +624,18 @@ let size = { w: 0, h: 0, sw: 0, sh: 0 };
 const fixedSize = captureMode || shotParam !== null;
 const budget = params.has("mp") ? Number(params.get("mp")) * 1e6 : pixelBudget(quality);
 const FLOOR = 0.5, STEP = 0.85, LATE = 1 / 52, CALM = 1 / 57.5, TARGET = 1 / 60;
+// A phone starts where any phone can follow and climbs from there: the scene
+// up to TOP times its first size, the picture up to PIC_TOP (at its first
+// size a phone's screen shows each of its pixels three across). One that
+// falls behind gives that back first; and one still late at the floor goes
+// lean (lean, below): a thinner far field, fewer steps through the air.
+const PHONES = quality === "low" && !software && !fixedSize;
+const TOP = PHONES ? 1.45 : 1, PIC_TOP = PHONES ? 1.8 : 1, LEANEST = quality === "low" ? 2 : 0;
+function lean(k) {
+  gov.lean = k;
+  world.place.lean?.(k);
+  world.post.vol.uniforms.uSteps.value = [12, 9, 7][k];
+}
 // The scene is never under this share of the picture's size. The build-up has
 // sixteen places to put a frame, and at the picture's centre the lens already
 // shows each scene pixel twice as large: below about a third of the picture's
@@ -650,7 +663,7 @@ const heldFine = params.has("fine") ? Math.max(1, Math.min(3, Number(params.get(
 const FINE_MOST = Number(params.get("fmp")) * 1e6 || PICTURE.most;
 // how many times finer the picture could be here (set by resize)
 let fineFits = 1;
-const gov = { scale: heldScale ?? (fixedSize ? 1 : STEP), n: 0, sum: 0, skip: 1, calm: 0, wait: 3, sinceUp: 99, downs: 0, firstMean: 0, firstScale: 1, firstMiddle: false, firstFine: true, stuck: 0, fine: true };
+const gov = { scale: heldScale ?? (fixedSize ? 1 : STEP), n: 0, sum: 0, skip: 1, calm: 0, wait: 3, sinceUp: 99, downs: 0, firstMean: 0, firstScale: 1, firstMiddle: false, firstFine: true, stuck: 0, fine: true, lean: 0, firstLean: 0, roof: 9, roofLeft: 0, leanLeft: 0, hold: 60, sulk: 24 };
 function govern(dt) {
   if (fixedSize || heldScale !== null || !(dt > 0) || dt >= 0.25) return;
   gov.n++;
@@ -663,6 +676,11 @@ function govern(dt) {
     return;
   }
   gov.sinceUp++;
+  // (a phone keeps the size that was too much for it in mind, and stays a step
+  // under it for most of a minute, then twice as long: climbing to it again
+  // every few seconds was a hitch every few seconds)
+  if (gov.roofLeft > 0 && --gov.roofLeft === 0) gov.roof = 9;
+  if (gov.leanLeft > 0) gov.leanLeft--;
   // The picture at the screen's pixels (PICTURE) and the middle drawn a
   // second time (post.js FOVEA) are the top two rungs of the same ladder:
   // the first things a machine that falls behind gives up, in that order,
@@ -682,12 +700,15 @@ function govern(dt) {
       gov.firstScale = gov.scale;
       gov.firstMiddle = !!post.middle;
       gov.firstFine = gov.fine;
-    } else if (gov.scale <= FLOOR && mean > gov.firstMean * 0.9) {
-      gov.stuck = 24;
+      gov.firstLean = gov.lean;
+    } else if (gov.scale <= FLOOR && gov.lean >= LEANEST && mean > gov.firstMean * 0.9) {
+      gov.stuck = gov.sulk;
+      if (LEANEST) gov.sulk = Math.min(gov.sulk * 3, 600); // (a phone saving its battery draws thirty: no use asking every half minute)
       gov.downs = 0;
       gov.scale = gov.firstScale;
       post.setMiddle(gov.firstMiddle);
       gov.fine = gov.firstFine;
+      if (gov.lean !== gov.firstLean) lean(gov.firstLean);
       gov.skip = 1;
       return;
     }
@@ -702,7 +723,14 @@ function govern(dt) {
       gov.downs++;
       gov.skip = 1;
     } else if (gov.scale > FLOOR) {
+      if (LEANEST && gov.sinceUp < 12) (gov.roof = gov.scale * STEP * 1.01), (gov.roofLeft = gov.hold), (gov.hold = Math.min(gov.hold * 2, 960));
       gov.scale = Math.max(FLOOR, gov.scale * Math.min(STEP, Math.max(0.6, Math.sqrt(TARGET / mean))));
+      gov.downs++;
+      gov.skip = 1;
+    } else if (gov.lean < LEANEST) {
+      lean(gov.lean + 1);
+      gov.leanLeft = gov.hold;
+      gov.hold = Math.min(gov.hold * 2, 960);
       gov.downs++;
       gov.skip = 1;
     }
@@ -714,7 +742,11 @@ function govern(dt) {
     // the lens squeezes the scene anyway, and costs 1.7 ms on that laptop,
     // which close to a building left a frame 1.2 ms to spare. So the rung
     // under the top one is the scene at the picture's size with no middle.)
-    if (post.middle ? gov.scale < STEP : gov.scale < 1) gov.scale = Math.min(post.middle ? STEP : 1, gov.scale / STEP);
+    const top = Math.min(TOP, gov.roof);
+    if (gov.lean > 0) {
+      if (gov.leanLeft > 0) return;
+      lean(gov.lean - 1);
+    } else if (post.middle ? gov.scale < STEP : gov.scale < top) gov.scale = Math.min(post.middle ? STEP : top, gov.scale / STEP);
     else if (post.middleFits && !post.middle) {
       post.setMiddle(true);
       gov.scale = STEP;
@@ -731,7 +763,7 @@ function resize() {
   const full = rect.width * dpr * rect.height * dpr;
   const cap = captureMode || !(full > budget) ? 1 : Math.sqrt(budget / full);
   const scale = renderScale(quality, software) * cap;
-  const pic = scale * Math.min(1, gov.scale / SCENE_SHARE), sc = scale * gov.scale;
+  const pic = scale * Math.min(PIC_TOP, gov.scale / SCENE_SHARE), sc = scale * gov.scale;
   const bw = rect.width * dpr * pic, bh = rect.height * dpr * pic;
   const could = heldFine ?? Math.min((rect.width * (devicePixelRatio || 1)) / bw, Math.sqrt(FINE_MOST / (bw * bh)));
   fineFits = heldFine ?? (could >= PICTURE.least ? could : 1);
@@ -898,9 +930,9 @@ function render(t, dt, draws) {
   uniforms.uTime.value = T;
   world.player.update(dt, time, DURATION);
   camera.updateMatrixWorld();
+  updateBands(camera);
   if (world.lights.update(camera.position)) {
     renderer.shadowMap.needsUpdate = true;
-    for (const l of world.lights.lights) l.shadow.needsUpdate = true;
   }
   if (world.lights.flicker(T, world.lightU)) renderer.shadowMap.needsUpdate = true;
   // (the sun's shadows follow what moves in the place)
@@ -1166,6 +1198,8 @@ build()
     if (!fixedSize) Promise.resolve(w.place.more?.()).then(async () => {
       mirrorHide = lakeHide = null;
       await renderer.compileAsync(scene, camera).catch(() => {});
+      // (what has come in casts its shadows too)
+      scene.traverse((o) => o.isLight && o.castShadow && (o.shadow.needsUpdate = true));
       renderer.shadowMap.needsUpdate = true;
       if (!stage.playing) stage.render();
     }, () => {}); // (without them there is still a place)
@@ -1327,6 +1361,7 @@ function setupUI() {
     litMirror: [LIT_MIRROR, LIT_MIN_MIRROR],
     enter() {
       if (document.pointerLockElement) document.exitPointerLock();
+      updateBands(null);
       card.hidden = true;
       world.player.engage();
       syncSound();

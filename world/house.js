@@ -12,6 +12,7 @@ import { solid, solidLocal } from "./kit.js";
 import { DAY } from "./config.js";
 import { SUN, DAY_SKY, DAY_SNOW } from "./sky.js";
 import { NIGHT } from "./night.js";
+import { band } from "./bands.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), H = Math.PI / 2;
@@ -672,7 +673,7 @@ export async function buildHouse({ scene, uniforms }) {
   const g = mergeGeometries(parts); bake(g);
   const mat = (map) => new THREE.ShaderMaterial({ uniforms: { tWood: { value: tWood }, tBoards: { value: tBoards }, tRock: { value: tRock }, tArt: { value: map ?? tArt }, uTime: uniforms.uTime, uSpin: SPIN, uArm: TURN.uArm, uDrop: TURN.uDrop, uSong: TURN.uSong, uWindG: WIND.uWindG, uWTime: WIND.uWTime, ...vol, uGain: { value: GAIN * FILL }, uMapped: { value: !!map } }, vertexShader: VERT, fragmentShader: FRAG, side: map ? THREE.DoubleSide : THREE.FrontSide });
   const add = (geo, m, name) => { const o = new THREE.Mesh(geo, m); o.name = name; o.userData.indoor = true; scene.add(o); return o; };
-  add(g, mat(), "house inside");
+  band(add(g, mat(), "house inside"), { step: 0.9 });
   for (const s of scans) { bake(s.geo); for (const t of [s.map, s.nor, s.arm]) if (t) t.anisotropy = 4;
     add(s.geo, new THREE.ShaderMaterial({ uniforms: { tMap: { value: s.map }, tNor: { value: s.nor }, tArm: { value: s.arm }, uRep: { value: new THREE.Vector4(...s.rep) }, uTime: uniforms.uTime, ...vol, uGain: { value: GAIN * FILL } }, vertexShader: SVERT, fragmentShader: SFRAG, side: THREE.DoubleSide }), "scan " + s.name); }
   // (?dump: the room as the baker wants it, bake/bake.mjs)

@@ -62,6 +62,8 @@ function ring({ n, step, near, far, blades, wide, cuts, tall }) {
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   g.setIndex(idx);
+  // (in no order, so a share of them is the whole field, thinner)
+  for (let i = n * n - 1, s = 7; i > 0; i--) { s = (s * 16807) % 2147483647; const j = s % (i + 1); for (let c = 0; c < 2; c++) { const v = cell[i * 2 + c]; cell[i * 2 + c] = cell[j * 2 + c]; cell[j * 2 + c] = v; } }
   g.setAttribute("aCell", new THREE.InstancedBufferAttribute(cell, 2));
   g.instanceCount = n * n;
   const uAt = { value: new THREE.Vector2() }, m = new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0, side: THREE.DoubleSide });
@@ -96,7 +98,7 @@ float fvH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33
   const mesh = new THREE.Mesh(g, m);
   Object.assign(mesh, { name: "meadow", frustumCulled: false, receiveShadow: true });
   mesh.userData.passable = true;
-  return { mesh, uAt, reach: (n / 2) * step, far };
+  return { mesh, uAt, n, reach: (n / 2) * step, far };
 }
 
 export function buildMeadow(scene, { light }) {
@@ -108,6 +110,8 @@ export function buildMeadow(scene, { light }) {
   let k = 0;
   return {
     rings,
+    /** A thinner field, for a machine that cannot keep up: k 0..2. */
+    lean(k) { rings.forEach((r, i) => (r.mesh.geometry.instanceCount = Math.round(r.n * r.n * (i ? [1, 0.7, 0.45] : [1, 0.9, 0.75])[k]))); },
     update(t, camera, indoors) {
       // the field stands ahead of him, a little of it behind
       camera.getWorldDirection(fwd);

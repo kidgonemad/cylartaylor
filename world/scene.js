@@ -13,6 +13,7 @@ import { BODY } from "./config.js";
 import { candelaFor } from "./engine.js";
 import { box, rbox, cyl, rod, beam, extrude, lathe, at, flat, vnoise, Parts, solid, solidLocal, roundSolid, runSolid } from "./kit.js";
 import { paintMaterial, lampMaterial, decalMaterial, sign, emit, KIND } from "./materials.js";
+import { band } from "./bands.js";
 import { buildTrain, headlightLamp, noseAt, trainLength, TRAIN } from "./train.js";
 import { DAY } from "./config.js";
 import { buildHouse, HOUSE, DOOR, WINDOWS, HEARTH_FIRE, courses, gable, stones } from "./house.js";
@@ -1618,6 +1619,9 @@ uniform float uWet;`,
     m.material.envMapIntensity = /^(far|backTrees)/.test(name) ? 0 : name === "water" ? 0.6 : 0.025;
   }
   for (const n of Object.keys(meshes)) if (/^(stalk|yarrow|mullein|thatch|rosette|clover|dryleaf)/.test(n)) meshes[n].userData.passable = true; // and through weeds
+  // small things are drawn where they can be seen (bands.js): from how far off, by kind
+  const SEEN = { stone: 34, wetstone: 20, pebble: 17, stalk: 28, yarrow: 24, mullein: 28, rosette: 18, clover: 15, cone: 17, twig: 26, dryleaf: 17, thatch: 20 };
+  for (const [n, mesh] of Object.entries(meshes)) { const far = SEEN[n.replace(/\d+$/, "")]; if (far) band(mesh, { far: far * (PHONE ? 1 : 1.5), small: true }); }
   return {
     solids,
     lake,
@@ -1669,6 +1673,7 @@ uniform float uWet;`,
       train.update(time);
     },
     openness: (pos) => (pos.z < -2.2 && pos.z > -9.4 && Math.abs(pos.x) < 4.4 ? 0.08 : pos.z < -0.2 && Math.abs(pos.x) < 4.4 ? 0.5 : 1), // under the porch roof the wind drops
+    lean: (k) => meadow?.lean(k),
     // what there is to look at, for a visitor who has stood still a while: in
     // the room, the hearth, his records, the door and the night in it; outside, the
     // moon over the lake, the fire, and back at the house
