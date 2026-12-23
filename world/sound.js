@@ -9,7 +9,7 @@
 // Every layer scales with the weather it belongs to and is silent without
 // it; a scene adds its own layers (a hum, a fan, a distant road) in build()
 // the same way. Starts only after a click or tap (browsers require it).
-import { createScape } from "./scape.js";
+import { createScape, prepareVoices } from "./scape.js";
 
 // The scene's recorded sounds, where it has them: a function that imports
 // their list module, or null to play the synthesis alone. Two kinds:
@@ -120,8 +120,8 @@ function samplesOf(text) {
 }
 
 function noiseBuffer(ctx, seconds, color, rand) {
-  const len = Math.floor(ctx.sampleRate * seconds);
-  const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  const rate = 32000, len = Math.floor(rate * seconds); // (nothing in the weather is brighter than this holds)
+  const buf = ctx.createBuffer(2, len, rate);
   for (let ch = 0; ch < 2; ch++) {
     const d = buf.getChannelData(ch);
     let b0 = 0, b1 = 0, b2 = 0, last = 0;
@@ -183,7 +183,8 @@ export function createSound({ rain: rainFall = 0, gusts = 0, wet = 0, snow = 0, 
 
   function build() {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const master = gain(muted ? 0 : 0.9);
+    const master = gain(0);
+    if (!muted) master.gain.setTargetAtTime(0.9, ctx.currentTime, 0.25); // (it comes up, it does not switch on)
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14;
     comp.ratio.value = 3;
@@ -215,7 +216,12 @@ export function createSound({ rain: rainFall = 0, gusts = 0, wet = 0, snow = 0, 
     const buffet = gain(0);
     const buffetAm = gain(0.5);
     loop(brown, 1.7).connect(filter("lowpass", 240)).connect(buffetAm).connect(buffet).connect(master);
-    nodes = { master, rain, rainBand, rumble, drum, drumAm, wind, windBand, whistle, whistleBand, drift, buffet, buffetAm, white, brown, pink };
+    // the room gives a boot back: short, woody, gone in a third of a second
+    const room = ctx.createConvolver(), roomIn = gain(0), n = Math.floor(ctx.sampleRate * 0.42), ir = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let low = 0; for (let i = 0; i < n; i++) { const t = i / ctx.sampleRate; low += (rand() * 2 - 1 - low) * (0.55 * Math.exp(-t / 0.12) + 0.06); d[i] = low * Math.exp(-t / 0.075) * (t < 0.004 ? 0 : 1); } }
+    room.buffer = ir;
+    roomIn.connect(room).connect(master);
+    nodes = { master, roomIn, rain, rainBand, rumble, drum, drumAm, wind, windBand, whistle, whistleBand, drift, buffet, buffetAm, white, brown, pink };
     // the place's own beds, calls, shots and grounds (scape.js)
     if (scapeOf) scape = createScape(ctx, master, scapeOf, rand);
     if (SOUND_PACK)
@@ -310,6 +316,7 @@ export function createSound({ rain: rainFall = 0, gusts = 0, wet = 0, snow = 0, 
       const pan = ctx.createStereoPanner();
       pan.pan.value = right ? 0.15 : -0.15;
       src.connect(lv).connect(pan).connect(nodes.master);
+      pan.connect(nodes.roomIn);
       src.start(t);
       return;
     }
@@ -334,6 +341,7 @@ export function createSound({ rain: rainFall = 0, gusts = 0, wet = 0, snow = 0, 
       const pan = ctx.createStereoPanner();
       pan.pan.value = right ? 0.15 : -0.15;
       src.connect(lv).connect(pan).connect(nodes.master);
+      pan.connect(nodes.roomIn);
       src.start(t);
       return;
     }
@@ -354,6 +362,8 @@ export function createSound({ rain: rainFall = 0, gusts = 0, wet = 0, snow = 0, 
     get started() {
       return !!ctx;
     },
+    /** The place's voices made ready, before anyone has asked to hear them. */
+    prepare: () => scapeOf && prepareVoices(scapeOf),
     start() {
       if (!ctx) build();
       if (ctx.state === "suspended") ctx.resume();
@@ -365,13 +375,17 @@ export function createSound({ rain: rainFall = 0, gusts = 0, wet = 0, snow = 0, 
     get muted() {
       return muted;
     },
+    /** The page put away, and back: nothing of the place is heard meanwhile. */
+    sleep(on) {
+      if (ctx) on ? ctx.suspend() : ctx.resume();
+    },
     /** For checks: boots sounded so far, how many were recordings, and the pack's state. */
     get footsteps() {
       return { sounded: boots.sounded, recorded: boots.recorded, pack: boots.pack, grounds: scape ? { ...scape.state.grounds } : null };
     },
     /** For checks: the calls heard so far ({ name, t, d, recorded }) and the shots. */
     get heard() {
-      return scape ? { calls: scape.state.calls.slice(), shots: scape.state.shots.slice() } : null;
+      return scape ? { calls: scape.state.calls.slice(), shots: scape.state.shots.slice(), beds: scape.beds } : null;
     },
     /** One of the place's calls now, by name (for checks and recordings). */
     call(name) {
@@ -384,9 +398,9 @@ export function createSound({ rain: rainFall = 0, gusts = 0, wet = 0, snow = 0, 
       return scape.callAt(name, at);
     },
     /** How loud a bed the scene plays by hand (config.js SOUNDSCAPE beds, cue: true) is from now on: 0 silent, 1 its level. */
-    bed(name, v) {
+    bed(name, v, opt) {
       if (!ctx || ctx.state !== "running" || !scape) return false;
-      return scape.bed(name, v);
+      return scape.bed(name, v, opt);
     },
     /** One of the wearer's own sounds, by its config.js SOUNDSCAPE name (a switch, a click). */
     shot(name) {
@@ -405,6 +419,7 @@ export function createSound({ rain: rainFall = 0, gusts = 0, wet = 0, snow = 0, 
       ground = under;
       scape?.update(t, { pos, yaw, gust, from });
       const g = Math.max(0, Math.min(1, gust));
+      nodes.roomIn.gain.setTargetAtTime(openness < 0.2 ? 0.8 : 0, now, 0.15);
       nodes.wind.gain.setTargetAtTime((0.18 + g * 0.55) * Math.min(1, gusts * 1.2) * (0.6 + openness * 0.5) * (1 + snow * 0.35) * (1 + storm * 1.6), now, 0.25);
       nodes.rumble.gain.setTargetAtTime((0.35 * gusts * (1 + snow * 0.6) + 0.12 * storm * (0.4 + g)) * (0.45 + 0.55 * openness), now, 0.5);
       nodes.windBand.frequency.setTargetAtTime((260 + g * 520) * (1 - snow * 0.25), now, 0.4);

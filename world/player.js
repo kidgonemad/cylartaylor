@@ -23,6 +23,9 @@ function smoothNoise(t, seed) {
   );
 }
 
+/** An angle brought into -pi..pi. */
+const wrap = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
+
 /**
  * colliders: the scene's solids. path: the walk the page plays until someone
  * takes over, as [[x, z], ...] (also what a capture records). shots: the six
@@ -32,8 +35,10 @@ function smoothNoise(t, seed) {
  * a slope, a conveyor). onEngage: called when a gamepad takes over.
  * heightAt: (x, z) => metres, where feet stand on uneven ground (config.js
  * WORLD.terrain; flat ground at 0 without it).
+ * sights: (pos) => [[x, y, z], ...]: what there is to look at from there, for
+ * a visitor who has stood still a while (none: he looks where he looked).
  */
-export function createPlayer({ camera, canvas, colliders, path, shots = [], gusts = 0, calm = false, bounds = WORLD.walk, push = null, onEngage = null, heightAt = null }) {
+export function createPlayer({ camera, canvas, colliders, path, shots = [], gusts = 0, calm = false, bounds = WORLD.walk, push = null, onEngage = null, heightAt = null, sights = null }) {
   const floorAt = heightAt ?? (() => 0);
   // the feet's height, eased so a step down a lump does not jolt the camera
   let feet = null;
@@ -43,6 +48,8 @@ export function createPlayer({ camera, canvas, colliders, path, shots = [], gust
   let yaw = Math.atan2(-(PATH[1][0] - PATH[0][0]), -(PATH[1][1] - PATH[0][1])), pitch = -0.03;
   let yawS = yaw, pitchS = pitch;
   let speed = 0, phase = 0;
+  const vel = new THREE.Vector2(); // (metres a second over the ground: a body takes a moment to start, and to stop)
+  let roll = 0, lastYawS = yaw, still = 0, drift = [0, 0], dwell = 0, sight = -1, seen = null;
   let engaged = false;
   let shot = null;
   const keys = new Set();
@@ -250,6 +257,7 @@ export function createPlayer({ camera, canvas, colliders, path, shots = [], gust
           look.y += dz(pad.axes[3]) * 600 * dt;
           if (pad.buttons[10]?.pressed || pad.buttons[6]?.value > 0.5) run = true;
         }
+        const touched = look.x !== 0 || look.y !== 0 || !!touch.move || !!touch.look;
         yaw -= look.x * 0.0022;
         pitch -= look.y * 0.0022;
         // a chest mount turns with the torso: it can dip a long way, but it
@@ -259,14 +267,47 @@ export function createPlayer({ camera, canvas, colliders, path, shots = [], gust
         const len = Math.hypot(mx, mz);
         if (len > 1) (mx /= len), (mz /= len);
         move.set(mx, mz);
-        const target = (run ? BODY.run : BODY.walk) * Math.min(1, len);
-        speed += (target - speed) * (1 - Math.exp(-dt / 0.35));
-        if (len > 0.01) {
-          const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-          const rx = Math.cos(yaw), rz = -Math.sin(yaw);
-          const vx = (fx * mz + rx * mx) / Math.max(len, 1e-3), vz = (fz * mz + rz * mx) / Math.max(len, 1e-3);
-          pos.x += vx * speed * dt;
-          pos.z += vz * speed * dt;
+        const top = run ? BODY.run : BODY.walk;
+        {
+          const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+          const q = 1 - Math.exp(-dt / (len > 0.01 ? 0.28 : 0.17));
+          vel.x += ((fx * mz + rx * mx) * top - vel.x) * q;
+          vel.y += ((fz * mz + rz * mx) * top - vel.y) * q;
+          if (len < 0.01 && vel.length() < 0.02) vel.set(0, 0);
+          speed = vel.length();
+          const x0 = pos.x, z0 = pos.z;
+          pos.x += vel.x * dt;
+          pos.z += vel.y * dt;
+          collide(pos);
+          // (walked into something: he stops, or slides along it, and his boots with him)
+          if (dt > 0) {
+            const gx = (pos.x - x0) / dt, gz = (pos.z - z0) / dt, went = Math.hypot(gx, gz);
+            if (went < speed * 0.98) vel.set(gx, gz), (speed = went);
+          }
+        }
+        // stood still for twelve seconds, he looks about: slowly, from one
+        // thing worth seeing to the next. Any touch takes over from there.
+        still = touched || len > 0.01 || calm || !sights ? 0 : still + dt;
+        if (still <= 12) (drift[0] = drift[1] = 0), (dwell = 0), (sight = -1), (seen = null);
+        else {
+          seen ??= sights(pos);
+          if (seen?.length) {
+            if (sight < 0 || dwell > 6.5) {
+              // (first the one nearest to where he looks already, then round)
+              const off = (s) => Math.abs(wrap(Math.atan2(pos.x - s[0], pos.z - s[2]) - yaw));
+              if (sight < 0) sight = seen.reduce((b, s, i) => (off(s) < off(seen[b]) ? i : b), 0);
+              else sight = (sight + 1) % seen.length;
+              dwell = 0;
+            }
+            const s = seen[sight], dx = s[0] - pos.x, dy = s[1] - EYE, dz = s[2] - pos.z;
+            const wy = wrap(Math.atan2(-dx, -dz) - yaw), wp = Math.max(-0.35, Math.min(0.3, Math.atan2(dy, Math.hypot(dx, dz)))) - pitch;
+            const ease = (want, max) => Math.max(-max, Math.min(max, want * 0.42)), q = 1 - Math.exp(-dt / 1.3);
+            drift[0] += (ease(wy, 0.15) - drift[0]) * q;
+            drift[1] += (ease(wp, 0.05) - drift[1]) * q;
+            yaw += drift[0] * dt;
+            pitch += drift[1] * dt;
+            if (Math.abs(wy) < 0.09) dwell += dt;
+          }
         }
         if (push) push(pos, dt);
         collide(pos);
@@ -288,12 +329,19 @@ export function createPlayer({ camera, canvas, colliders, path, shots = [], gust
       // BODY.gait is the walker's: steps a second (cadence, runCadence), the
       // bounce and the sway in metres; a person in boots on Earth by default
       const G = BODY.gait ?? {};
-      const freq = speed > 2.4 ? G.runCadence ?? 2.6 : G.cadence ?? 1.85;
-      phase += dt * freq * Math.PI * 2 * Math.min(1, speed / 1.2);
+      // (a step is as long as he is quick: 72 cm at a walk, 1.05 m at a run)
+      const quick = Math.max(0, Math.min(1, (speed - BODY.walk) / (BODY.run - BODY.walk)));
+      const stride = Math.max(0.42, (G.stride ?? 0.72) * Math.min(1, 0.55 + (0.45 * speed) / BODY.walk) + ((G.runStride ?? 1.05) - (G.stride ?? 0.72)) * quick);
+      phase += (dt * speed * Math.PI * 2) / stride;
       // calm (reduced motion): no step bounce, sway or buffeting
-      const amp = calm ? 0 : Math.min(1, speed / BODY.walk) * (speed > 2.4 ? 1.7 : 1);
-      const bob = Math.cos(phase) * (G.bob ?? 0.018) * amp;
-      const sway = Math.sin(phase * 0.5) * (G.sway ?? 0.014) * amp;
+      const amp = calm ? 0 : Math.min(1, speed / BODY.walk) * (1 + 0.7 * quick);
+      // (down as the foot takes the weight, quicker than back up again)
+      const bob = (Math.cos(phase) * 0.86 + 0.14 * Math.sin(phase * 2)) * (G.bob ?? 0.0125) * amp;
+      const sway = Math.sin(phase * 0.5) * (G.sway ?? 0.018) * amp;
+      // stood still, he breathes: in, out, and a moment between
+      const rest = calm ? 0 : 1 - Math.min(1, (speed / BODY.walk) * 1.6), br = (t % 4.3) / 4.3;
+      const breath = rest * (br < 0.4 ? 0.5 - 0.5 * Math.cos((br / 0.4) * Math.PI) : 0.5 + 0.5 * Math.cos(Math.min(1, (br - 0.4) / 0.48) * Math.PI));
+      const waver = rest * smoothNoise(t * 0.31, 21);
       // body weight: the torso turns after the input, not with it
       const k = 1 - Math.exp(-dt / BODY.lag);
       yawS += (yaw - yawS) * k;
@@ -303,16 +351,20 @@ export function createPlayer({ camera, canvas, colliders, path, shots = [], gust
       gustNow = gust;
       const buffet = calm ? 0 : (smoothNoise(t * 9.7, 2) * 0.6 + smoothNoise(t * 15.3, 4) * 0.4) * gust * 0.004;
       const lean = calm ? 0 : smoothNoise(t * 0.7, 9) * storm * 0.006;
+      // and leans a little into a turn
+      const turn = dt > 0 ? wrap(yawS - lastYawS) / dt : 0;
+      lastYawS = yawS;
+      roll += ((calm ? 0 : Math.max(-0.022, Math.min(0.022, turn * 0.011)) * (0.35 + 0.65 * Math.min(1, speed / BODY.walk))) - roll) * (1 - Math.exp(-dt / 0.3));
       const right = new THREE.Vector3(Math.cos(yawS), 0, -Math.sin(yawS));
       // on uneven ground the body rides the slope: the feet follow it a
       // little behind, the way knees take up a lump
       const ground = floorAt(pos.x, pos.z);
       feet = feet === null || dt > 0.5 ? ground : feet + (ground - feet) * (1 - Math.exp(-dt / 0.12));
-      camera.position.set(pos.x, feet + EYE + bob, pos.z).addScaledVector(right, sway);
+      camera.position.set(pos.x, feet + EYE + bob + breath * 0.005, pos.z).addScaledVector(right, sway + waver * 0.004);
       eul.set(
-        pitchS + Math.sin(phase) * 0.004 * amp + buffet * 0.7,
-        yawS + Math.sin(phase * 0.5) * 0.012 * amp + buffet,
-        Math.sin(phase * 0.5) * 0.012 * amp + lean + buffet * 1.3,
+        pitchS + Math.sin(phase) * 0.0028 * amp + breath * 0.0032 + buffet * 0.7,
+        yawS + Math.sin(phase * 0.5) * 0.007 * amp + waver * 0.003 + buffet,
+        Math.sin(phase * 0.5) * 0.007 * amp + roll + lean + buffet * 1.3,
       );
       tmpQ.setFromEuler(eul);
       camera.quaternion.copy(tmpQ);

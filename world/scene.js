@@ -13,12 +13,12 @@ import { BODY } from "./config.js";
 import { candelaFor } from "./engine.js";
 import { box, rbox, cyl, rod, beam, extrude, lathe, at, flat, vnoise, Parts, solid, solidLocal, roundSolid, runSolid } from "./kit.js";
 import { paintMaterial, lampMaterial, decalMaterial, sign, emit, KIND } from "./materials.js";
-import { buildTrain, headlightLamp, TRAIN } from "./train.js";
+import { buildTrain, headlightLamp, noseAt, trainLength, TRAIN } from "./train.js";
 import { DAY } from "./config.js";
 import { buildHouse, HOUSE, DOOR, WINDOWS, HEARTH_FIRE, courses, gable, stones } from "./house.js";
 import { carSolid, porchSolids, placeScans, buildFence, plantNear, ROAD } from "./yard.js";
 import { guitarParts } from "./guitar.js";
-import { WIND, WIND_GLSL, setWind, swayAt, gustAt } from "./wind.js";
+import { WIND, WIND_GLSL, setWind, swayAt, gustAt, POP } from "./wind.js";
 import { buildEmbers, buildSmoke, buildFireflies, buildMoths } from "./fire.js";
 import { SHORE_Z, SHORE_GLSL, edgeAt, buildLake } from "./lake.js";
 import { meadowMap, buildMeadow, buildPrints, MEADOW_GLSL } from "./grass.js";
@@ -1305,7 +1305,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   if (!new URLSearchParams(location.search).has("glow")) uniforms.uGlow.value.x = 0;
   const [tGd, tGn] = await Promise.all([loadLayers("g", 7, 1024, true), loadLayers("n", 7, 512, false)]);
   PLACE.surface.textures = { tGd, tGn };
-  let hemi = null, range = null, nextHiss = 0;
+  let hemi = null, range = null, nextHiss = 0, lastHorn = -1e3, lastPop = -1e3, lastCreak = 0;
   // the shutter on the left window has lost its catch: a windy night swings it
   // out and knocks it back on the logs
   const loose = { a: 0, w: 0, t: null, last: 0, parts: null };
@@ -1628,7 +1628,7 @@ uniform float uWet;`,
     fires: [{ x: FIRE_AT.x, y: 0.06, z: FIRE_AT.z, r: 0.3, h: 0.62 }, HEARTH_FIRE],
     embers: [{ at: [FIRE_AT.x, 0.45, FIRE_AT.z], size: [0.18, 0.12, 0.18], count: 26, rise: 1.2, life: 2.2, hot: 1 }, { at: [FIRE_AT.x, 0.3, FIRE_AT.z], size: [0.16, 0.08, 0.16], count: PHONE ? 26 : 60, rise: 2.3, life: 2.6, hot: 1.3, burst: true }],
     // the boot's ground: boards in the house and on the porch, ballast, shingle, earth, litter
-    groundAt: ({ x, z }) => (z < -0.4 && z > -9.4 && Math.abs(x) < 4.4 ? "boards" : Math.abs(z - RAIL.z) < 1.6 && !(x > CROSSING.x0 && x < CROSSING.x1) ? "stones" : z > SHORE_Z - 2 ? "stones" : wornAt(x, z) ? "earth" : "litter"),
+    groundAt: ({ x, z }) => (z < -0.4 && z > -9.4 && Math.abs(x) < 4.4 ? "boards" : Math.abs(z - RAIL.z) < 1.6 && !(x > CROSSING.x0 && x < CROSSING.x1) ? "stones" : z > SHORE_Z - 2 ? "stones" : uniforms.uWet.value > 0.35 && (wornAt(x, z) || z < 0.6) ? "mud" : wornAt(x, z) ? "earth" : z > 0.2 && z < SHORE_Z - 2 && Math.abs(x) < 13 ? "grass" : "litter"),
     update({ time, camera, sound, steady }) {
       setWind(time);
       setNight();
@@ -1647,13 +1647,34 @@ uniform float uWet;`,
       if (hemi && !DAY) hemi.intensity = PLACE.ambient.strength * (0.35 + 0.65 * NIGHT.uMoonGain.value);
       // the night outside, a little of it through the walls
       const inside = camera.position.z < -2.2 && camera.position.z > -9.4 && Math.abs(camera.position.x) < 4.4;
-      if (sound?.started) { sound.bed("night", (inside ? 0.16 : 1) * MOOD.now.calls); sound.bed("campfire", 0.25 + 0.75 * MOOD.now.fire); }
+      if (sound?.started) {
+        sound.bed("night", (inside ? 0.16 : 1) * MOOD.now.calls);
+        sound.bed("campfire", 0.25 + 0.75 * MOOD.now.fire);
+        // the wind in the spruces and in the grass round his knees: the gust he can see
+        const c = camera.position, g = gustAt(c.x, c.z);
+        sound.bed("trees", (0.12 + 1.9 * g) * (inside ? 0.22 : 1), { pitch: 0.86 + 0.42 * g });
+        sound.bed("grass", inside || c.z > SHORE_Z - 3 ? 0 : 0.05 + 2.2 * g * g);
+        // the freight, from the nearest of its cars; its horn before every other one
+        const nose = noseAt(time), near = Math.min(nose + trainLength(), Math.max(nose, c.x)), far = Math.hypot(near - c.x, RAIL.z - c.z);
+        sound.bed("train", Math.max(0, 1 - far / 300) ** 1.6 * (inside ? 0.4 : 1), { at: [near, 1.5, RAIL.z] });
+        if (nose < 262 && nose > 235 && time - lastHorn > 300) { lastHorn = time; sound.callAt("horn", [170, 5, RAIL.z]); }
+        // a log gives way in the campfire as its sparks go up; the house works in a gust
+        const pop = (((time - POP[1]) % POP[0]) + POP[0]) % POP[0];
+        if (pop < 1 && time - lastPop > 5) { lastPop = time; if (MOOD.now.rain < 0.2) sound.callAt("logs", [FIRE_AT.x, 0.3, FIRE_AT.z]); }
+        if (inside && g > 0.3 && time - lastCreak > 24) { lastCreak = time + 14 * Math.abs(Math.sin(time * 3.7)); sound.callAt("beam", [3.6 * Math.sin(time * 5.1), 2.6, -5.7 + 3 * Math.cos(time * 7.3)]); }
+      }
       thinPlants(camera);
       meadow?.update(time, camera, inside);
       prints(time, camera);
       train.update(time);
     },
     openness: (pos) => (pos.z < -2.2 && pos.z > -9.4 && Math.abs(pos.x) < 4.4 ? 0.08 : pos.z < -0.2 && Math.abs(pos.x) < 4.4 ? 0.5 : 1), // under the porch roof the wind drops
+    // what there is to look at, for a visitor who has stood still a while: in
+    // the room, the hearth, his records, the door and the night in it; outside, the
+    // moon over the lake, the fire, and back at the house
+    sights: ({ x, z }) => (z < -2.2 && Math.abs(x) < 4.4
+      ? [[0, 0.8, -8.8], [-3.0, 1.25, -8.86], [-3.7, 1.35, -5.1], [0, 1.35, 3], [3.7, 1.1, -5.6]]
+      : [[x + MOON_DIR.x * 60, 9, z + MOON_DIR.z * 60], z > SHORE_Z - 3 ? [x + 9, 2.2, z + 30] : [FIRE_AT.x, 0.8, FIRE_AT.z], [0, 1.9, -2.2], [CROSSING.x0 - 14, 1.6, RAIL.z]]),
     // where the rain runs off the porch: [x, height, z]
     spouts: DAY ? [] : Array.from({ length: PHONE ? 14 : 24 }, (_, k) => [-4.45 + (8.9 * (k + 0.5 + 0.5 * Math.sin(k * 5.3))) / (PHONE ? 14 : 24), 2.42, -0.2]),
     callFrom: () => (MOOD.now.calls > 0.3 ? undefined : null), // (no owl calls in the rain)

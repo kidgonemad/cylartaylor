@@ -21,11 +21,16 @@
     </div>
     <div class="ui" id="ui"></div>
     <div class="loader" id="loader" role="status" aria-live="polite">
-      <p class="loader-mark" id="loader-mark"></p>
-      <p class="loader-step" id="loader-step"></p>
+      <picture class="arrive" aria-hidden="true"><source media="(orientation: portrait)" srcset="./art/arrive-tall.webp" /><img src="./art/arrive-wide.webp" alt="" fetchpriority="high" /></picture>
+      <div class="loader-text">
+        <p class="loader-mark hand" id="loader-mark"></p>
+        <p class="loader-step" id="loader-step"></p>
+        <span class="loader-line" aria-hidden="true"><i id="loader-line"></i></span>
+      </div>
     </div>
     <div class="fallback" id="fallback" hidden>
       <p><strong>This scene</strong> is drawn with WebGL, which this browser or device has turned off. Turn on hardware acceleration, or open the page in another browser.</p>
+      <p class="lost" hidden><strong>The picture went out.</strong> The device took the graphics back. <button type="button" class="again" onclick="location.reload()">Load it again</button></p>
     </div>
     <script type="module" src="./main.js"></script>
   </body>

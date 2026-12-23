@@ -685,9 +685,9 @@ export async function buildHouse({ scene, uniforms }) {
   { // dust hanging in the moonlight: a grain shows only where the light finds it
     const n = 1400, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) p.set([Math.random() * 8 - 4, Math.random() * 2.6, Math.random() * 6.8 - 9], i * 3);
     const dg = new THREE.BufferGeometry(); dg.setAttribute("position", new THREE.BufferAttribute(p, 3));
-    const dust = new THREE.Points(dg, new THREE.ShaderMaterial({ uniforms: { uTime: uniforms.uTime, ...vol, uGain: { value: GAIN * FILL } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: "uniform float uTime; varying vec3 vW; varying float vK; void main(){ vec3 p = position; float s = p.x*7. + p.z*13.; p += .16*vec3(sin(uTime*.13 + s), sin(uTime*.09 + s*1.7), cos(uTime*.11 + s*.6)); vW = p; vec4 v = viewMatrix*vec4(p, 1.); gl_Position = projectionMatrix*v; float z = max(-v.z, .3); gl_PointSize = clamp(5./z, 1.2, 5.); vK = (.5 + .5*sin(uTime*.7 + s*3.))*smoothstep(.3, .8, z)*smoothstep(9., 3., z); }",
-      fragmentShader: `uniform float uGain; varying vec3 vW; varying float vK; ${LIGHT}\nvoid main(){ float d = length(gl_PointCoord - .5); if (d > .5) discard; gl_FragColor = vec4(SE*fvSun(vW, .02)*vK*.09*smoothstep(.5, .1, d)*uGain, 1.); }` }));
+    const dust = new THREE.Points(dg, new THREE.ShaderMaterial({ uniforms: { uTime: uniforms.uTime, uTarget: uniforms.uTarget, ...vol, uGain: { value: GAIN * FILL } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: "uniform float uTime; uniform vec2 uTarget; varying vec3 vW; varying float vK; void main(){ vec3 p = position; float s = p.x*7. + p.z*13.; p += .16*vec3(sin(uTime*.13 + s), sin(uTime*.09 + s*1.7), cos(uTime*.11 + s*.6)); vW = p; vec4 v = viewMatrix*vec4(p, 1.); gl_Position = projectionMatrix*v; float z = max(-v.z, .3), px = uTarget.y*.0024/z; gl_PointSize = clamp(px, 1.2, 4.); vK = (.35 + .65*pow(.5 + .5*sin(uTime*.7 + s*3.), 2.))*smoothstep(.5, 1.4, z)*smoothstep(8., 3., z)*min(1., px*px/1.44); }",
+      fragmentShader: `uniform float uGain; varying vec3 vW; varying float vK; ${LIGHT}\nvoid main(){ float d = length(gl_PointCoord - .5); if (d > .5) discard; gl_FragColor = vec4(SE*fvSun(vW, .02)*vK*.075*smoothstep(.5, .1, d)*uGain, 1.); }` }));
     dust.name = "dust"; dust.frustumCulled = false; dust.userData.indoor = true; dust.renderOrder = 5; scene.add(dust);
   }
   // the walls stop a walker; the doorway does not

@@ -134,6 +134,9 @@ if (DAY) Object.assign(BODY, { key: 0.118, meter: 0.4, grain: 0.15, shadows: [0.
 export const SOUNDSCAPE = {
   beds: [
     { name: "night", voice: "crickets", level: 0.4, cue: true },
+    { name: "trees", voice: "needles", level: 0.5, cue: true },
+    { name: "grass", voice: "grass", level: 0.32, cue: true },
+    { name: "train", voice: "freight", level: 1.5, at: [300, 2, 10.2], near: 9, cue: true },
     { name: "hearth", voice: "crackle", level: 0.55, at: [0, 0.5, -8.8], near: 1.2 },
     { name: "campfire", voice: "crackle", level: 0.95, at: [4, 0.3, 20], near: 1.8, cue: true },
     { name: "lake", voice: "lap", level: 0.6, at: [2, 0, 27], near: 5 },
@@ -141,11 +144,17 @@ export const SOUNDSCAPE = {
     { name: "eaves", voice: "gutter", level: 0.8, at: [0, 0.6, -0.2], near: 2.2, cue: true },
   ],
   shots: { fish: { voice: "plop", level: 0.1 } },
-  calls: [{ name: "owl", voice: "hoot", level: 0.16, every: [40, 95], dist: [50, 110], high: [8, 18] },
+  calls: [{ name: "owl", voice: "hoot", level: 0.16, every: [40, 95], dist: [50, 110], high: [8, 18], answer: "second owl" },
+    { name: "second owl", voice: "kewick", level: 0.05, dist: [80, 150], high: [8, 18], cue: true },
+    { name: "loon", voice: "loon", level: 0.17, every: [110, 260], first: [38, 80], dist: [90, 170] },
+    { name: "dog", voice: "dog", level: 0.05, every: [170, 380], first: [90, 200], dist: [150, 260] },
+    { name: "horn", voice: "horn", level: 0.12, dist: [150, 150], cue: true },
+    { name: "logs", voice: "settle", level: 0.2, dist: [7, 7], cue: true },
+    { name: "beam", voice: "creak", level: 0.05, dist: [7, 7], cue: true },
     { name: "shutter", voice: "shutter", level: 0.32, dist: [7, 7], cue: true },
-    { name: "hiss", voice: "hiss", level: 0.2, dist: [7, 7], cue: true },
+    { name: "hiss", voice: "quench", level: 0.2, dist: [7, 7], cue: true },
   ],
-  grounds: { boards: { voice: "boards" }, stones: { voice: "gravel" }, earth: { voice: "earth" }, litter: { voice: "leaves" } },
+  grounds: { boards: { voice: "boards" }, stones: { voice: "gravel" }, earth: { voice: "earth" }, litter: { voice: "leaves" }, grass: { voice: "meadow" }, mud: { voice: "mud" } },
 };
 
 // The rectangles the baked maps cover, in metres. x runs across, z away.

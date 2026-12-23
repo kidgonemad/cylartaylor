@@ -57,11 +57,25 @@ const ui = document.getElementById("ui");
 const loader = document.getElementById("loader");
 canvas.setAttribute("aria-label", BRIEF.canvasLabel);
 document.getElementById("loader-mark").textContent = BRIEF.loader[0];
+// (the steps of the load as they come, and the last visit's)
+const STEPS = { now: [], was: null, at: 0.04 };
+try { STEPS.was = JSON.parse(localStorage.getItem("cabin-steps")); if (!Array.isArray(STEPS.was) || STEPS.was.length < 3) STEPS.was = null; } catch {}
+if (captureMode || new URLSearchParams(location.search).has("shot")) loader.classList.add("plain");
 
-function fail() {
+function fail(lost = false) {
   loader.hidden = true;
-  document.getElementById("fallback").hidden = false;
+  const f = document.getElementById("fallback");
+  f.hidden = false;
+  f.classList.toggle("gone", lost);
+  f.querySelector(".lost").hidden = !lost;
+  document.getElementById("powered").hidden = false; // (the way back to the desk)
 }
+// (a phone short of memory takes the graphics away from a page: say so, with a way back in)
+if (!captureMode) canvas.addEventListener("webglcontextlost", () => {
+  // (lost while the page was put away: it loads again as he comes back to it)
+  if (document.hidden) document.addEventListener("visibilitychange", () => location.reload(), { once: true });
+  else setTimeout(() => fail(true), 300);
+});
 
 let renderer;
 try {
@@ -386,7 +400,7 @@ async function build() {
   if (medium.uniforms?.tFlow) medium.uniforms.tFlow.value = buildFlowMap(BLOCKERS, PLACE.mounds ?? []);
   const post = createPost({ renderer, quality, uniforms, lightU, air, glow, medium, movers: place.movers });
   mark("weather and camera");
-  const player = createPlayer({ camera, canvas, colliders: place.solids, path: PATH, shots: SHOTS, gusts: GUSTS.shake, calm: reducedMotion && !captureMode, push: place.push, onEngage: padEngaged, heightAt: place.heightAt });
+  const player = createPlayer({ camera, canvas, colliders: place.solids, path: PATH, shots: SHOTS, gusts: GUSTS.shake, calm: reducedMotion && !captureMode, push: place.push, onEngage: padEngaged, heightAt: place.heightAt, sights: place.sights });
   if (shotParam !== null) player.setShot(shotParam);
   // lookdev only: ?shot=1&cam=x,y,z,lx,ly,lz frames any spot
   if (shotParam !== null && params.has("cam")) {
@@ -561,8 +575,21 @@ function relinkShaders() {
 }
 
 function setStep(text) {
-  const el = document.getElementById("loader-step");
+  const el = document.getElementById("loader-step"), line = document.getElementById("loader-line"), now = performance.now();
   if (el) el.textContent = text;
+  // the line: how far along this is, from how long each step took last time
+  STEPS.now.push([text, Math.round(now)]);
+  const was = STEPS.was, k = was ? was.findIndex(([n]) => n === text) : -1, total = k < 0 ? 0 : was.at(-1)[1];
+  const to = k >= 0 && was[k + 1] ? was[k + 1][1] / total : 1 - (1 - STEPS.at) * 0.72, s = k >= 0 && was[k + 1] ? was[k + 1][1] - was[k][1] : 1600;
+  STEPS.at = Math.max(STEPS.at, Math.min(0.99, to));
+  if (line) { line.style.transition = `transform ${Math.min(9000, Math.max(120, s))}ms linear`; line.style.transform = `scaleX(${STEPS.at.toFixed(3)})`; }
+}
+/** The place is up: the picture melts away, and how long it all took is kept for the next visit. */
+function arrived() {
+  loader.hidden = true;
+  world?.sound.prepare();
+  STEPS.now.push(["", Math.round(performance.now())]);
+  try { localStorage.setItem("cabin-steps", JSON.stringify(STEPS.now)); } catch {}
 }
 
 let world;
@@ -1131,7 +1158,7 @@ build()
     if (linksFasterTwice(gl)) relinkShaders();
     else render(stage.time, 0, onCpu ? 1 : undefined);
     mark("first frame");
-    loader.hidden = true;
+    arrived();
     setupUI();
     stage.markReady();
     stage.play();
@@ -1251,6 +1278,13 @@ function setupUI() {
     if (record.tap(camera, locked ? 0 : ((e.clientX - b.left) / b.width) * 2 - 1, locked ? 0 : 1 - ((e.clientY - b.top) / b.height) * 2) && world.sound.muted) { world.sound.setMuted(false); record.setMuted(false); }
     syncSound();
   });
+  document.addEventListener("visibilitychange", () => world.sound.sleep(document.hidden)); // (his song plays on)
+  // nothing touched for four seconds: the page's own marks step back
+  let calmer = 0;
+  const stir = () => { document.body.classList.remove("quiet"); clearTimeout(calmer); calmer = setTimeout(() => { if (world.player.engaged) document.body.classList.add("quiet"); }, 4000); };
+  for (const e of ["pointerdown", "pointerup", "keydown", "focusin"]) addEventListener(e, stir, { passive: true });
+  addEventListener("pointermove", (e) => { if (!document.pointerLockElement && e.pointerType === "mouse") stir(); }, { passive: true });
+  stir();
   const syncSound = () => {
     if (!soundBtn) return;
     const on = world.sound.started && !world.sound.muted;

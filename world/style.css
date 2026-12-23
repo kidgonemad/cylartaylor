@@ -54,10 +54,28 @@ body { font-family: "Inter Variable", system-ui, sans-serif; color: var(--ink); 
 @media (max-width: 520px) { .note { bottom: auto; top: max(58px, env(safe-area-inset-top)); } }
 .corner { position: fixed; left: max(12px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); z-index: 5; }
 .corner[hidden] { display: none; }
-.loader { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; background: #050403; }
-.loader[hidden] { display: none; }
-.loader-mark { margin: 0; font-family: "Archivo Variable", sans-serif; font-weight: 750; font-size: 28px; }
-.loader-step { margin: 8px 0 0; color: var(--dim); font-size: 14px; }
+/* arriving: a picture of the place itself, which melts into the live one */
+.loader { position: fixed; inset: 0; z-index: 4; overflow: hidden; background: #050403; transition: opacity 1.7s ease-in-out, visibility 0s 1.7s; }
+.loader[hidden] { display: block; opacity: 0; visibility: hidden; pointer-events: none; }
+.loader.plain[hidden] { display: none; }
+.loader.plain .arrive { display: none; }
+.arrive img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: arrive 24s ease-out both; }
+@keyframes arrive { from { transform: scale(1.001); } to { transform: scale(1.06); } }
+.loader::after { content: ""; position: absolute; inset: 55% 0 0; background: linear-gradient(transparent, rgba(5, 4, 3, 0.82) 72%); }
+.loader.plain::after { content: none; }
+.loader-text { z-index: 1; position: absolute; left: 0; right: 0; bottom: max(34px, env(safe-area-inset-bottom)); text-align: center; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9); transition: opacity .35s; }
+.loader[hidden] .loader-text { opacity: 0; }
+.loader-mark { margin: 0; font-size: clamp(34px, 8vw, 50px); line-height: 1; }
+.loader-step { margin: 12px 0 0; color: var(--dim); font-size: 12.5px; }
+.loader-line { display: block; width: 132px; height: 2px; margin: 12px auto 0; border-radius: 2px; background: var(--line); overflow: hidden; }
+.loader-line i { display: block; height: 100%; border-radius: 2px; background: var(--ink); transform: scaleX(0); transform-origin: left; }
+@media (prefers-reduced-motion: reduce) { .arrive img { animation: none; } }
+/* nothing touched for a while: the page's own marks step back */
+.tools, .corner, .song, .note { transition: opacity .5s; }
+.quiet .tools, .quiet .corner, .quiet .song, .quiet .note { opacity: .2; transition: opacity 1.6s; }
+.quiet .tools:focus-within, .quiet .corner:focus-within, .quiet .song:focus-visible { opacity: 1; }
 .fallback { position: fixed; inset: 0; display: grid; place-content: center; padding: 24px; background: #050403; }
 .fallback[hidden] { display: none; }
 .fallback p { max-width: 460px; line-height: 1.5; color: var(--dim); }
+.fallback.gone p:not(.lost), .fallback .lost[hidden] { display: none; }
+.again { border: 0; padding: 4px 2px; background: none; color: var(--ink); font: inherit; text-decoration: underline; cursor: pointer; }

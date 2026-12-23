@@ -26,7 +26,8 @@
 //            instead (scene.js callFrom, passed to sound.js update as `from`):
 //            a point, or null when nothing that makes it can call now (the
 //            call waits). A `cue` is never timed: the place plays it itself
-//            (sound.callAt), an alarm bark as a deer runs off
+//            (sound.callAt), an alarm bark as a deer runs off. `answer`: the
+//            name of a cue that calls back a few seconds after, from elsewhere
 //   shots:   { name: { voice, level } }     played when the scene asks: sound.shot(name)
 //   grounds: { name: { voice, level? } }    a boot on that ground
 // and scene.js PLACE.groundAt(position) names the ground underfoot (main.js
@@ -97,16 +98,25 @@ function bootTo(x, rate) {
   if (best > 0) for (let i = 0; i < x.length; i++) x[i] *= 0.12 / best;
   return x;
 }
+// one turn of a tone with its harmonics, drawn once and read many times
+const WAVES = {};
+function wave(k, tilt) {
+  return (WAVES[`${k} ${tilt}`] ??= Float32Array.from({ length: 2049 }, (_, i) => {
+    let v = 0;
+    for (let h = 1; h <= k; h++) v += Math.sin((TAU * h * i) / 2048) / h ** tilt;
+    return v;
+  }));
+}
 /** A tone through its harmonics: f(t) in Hz, amp(t), the first `k` harmonics falling as 1/h^tilt. */
 function tone(rate, seconds, f, amp, k = 1, tilt = 1, rand) {
-  const n = Math.floor(rate * seconds), out = new Float32Array(n);
+  const n = Math.floor(rate * seconds), out = new Float32Array(n), W = wave(k, tilt);
   let ph = 0;
   for (let i = 0; i < n; i++) {
     const t = i / rate;
-    ph += (TAU * f(t)) / rate;
-    let v = 0;
-    for (let h = 1; h <= k; h++) v += Math.sin(ph * h) / h ** tilt;
-    out[i] = v * amp(t) + (rand ? (rand() * 2 - 1) * amp(t) * 0.04 : 0);
+    ph += f(t) / rate;
+    ph -= Math.floor(ph);
+    const q = ph * 2048, j = q | 0, a = amp(t);
+    out[i] = (W[j] + (W[j + 1] - W[j]) * (q - j)) * a + (rand ? (rand() * 2 - 1) * a * 0.04 : 0);
   }
   return out;
 }
@@ -597,7 +607,7 @@ export const VOICES = {
     return peakTo(echo(mix([hit(1), 1], [hit(0.45), 1, Math.floor(rate * (0.13 + rand() * 0.05))]), rate, [[0.21, 0.16], [0.52, 0.07]]), 0.708);
   },
   // rain on hot coals: a hiss that jumps up and sinks away, spitting
-  hiss(rate, rand) {
+  quench(rate, rand) {
     const L = 2.6, x = biquad(biquad(noise(Math.floor(rate * L), rand), "high", 2200, 0.7, rate), "low", 8000, 0.7, rate).map((v, i) => { const t = i / rate; return v * Math.min(1, t / 0.05) * Math.exp(-t / 0.75); });
     return peakTo(mix([x, 1], [biquad(grains(rate, L, 90, (t) => Math.exp(-t / 0.9), 1500, 6000, rand), "high", 900, 0.7, rate), 0.6]), 0.5);
   },
@@ -610,6 +620,72 @@ export const VOICES = {
       for (let i = 0; i < d.length; i++) out[(i0 + i) % n] += (d[i] + (p[i] ?? 0) * 0.7) * g;
     }
     return rmsTo(out, 0.03);
+  },
+  // wind in spruce and pine: no flutter of leaves, one long breath of a hiss
+  // with a low moan under it
+  needles(rate, rand) {
+    const L = 11, n = rate * L, x = looped(biquad(biquad(noise(n + rate, rand), "band", 1500, 0.45, rate), "low", 4200, 0.7, rate), rate), y = looped(biquad(biquad(noise(n + rate, rand), "band", 310, 1.1, rate), "high", 120, 0.7, rate), rate);
+    for (let i = 0; i < n; i++) { const t = i / rate, a = 0.62 + 0.22 * Math.sin((TAU * 2 * t) / L + 1.1) + 0.16 * Math.sin((TAU * 5 * t) / L + 2.6); x[i] = x[i] * a + y[i] * 0.7 * (1.2 - a); }
+    return rmsTo(x, 0.03);
+  },
+  // dry grass brushing itself: a thin high whisper in little runs
+  grass(rate, rand) {
+    const L = 9, n = rate * L, x = looped(biquad(biquad(noise(n + rate, rand), "high", 2600, 0.6, rate), "low", 7600, 0.7, rate), rate);
+    for (let i = 0; i < n; i++) { const t = i / rate; x[i] *= 0.4 + 0.35 * Math.sin((TAU * 3 * t) / L) * Math.sin((TAU * 7 * t) / L + 1) + 0.25 * Math.sin((TAU * 13 * t) / L + 2) ** 2; }
+    return rmsTo(x, 0.03);
+  },
+  // a loon's wail over the water: low, up a fifth, held, and down again; the far shore gives it back twice
+  loon(rate, rand) {
+    const f0 = 540 + rand() * 50, up = 1.46 + rand() * 0.06, s = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
+    const f = (t) => f0 * (1 + (up - 1) * (s(0.42, 0.62, t) - s(1.55, 1.8, t)) + 0.01 * Math.sin(TAU * 4.6 * t)), a = (t) => bell(t, 0, 0.9) * 0.6 * (t < 0.45 ? 1 : 0.55) + s(0.4, 0.65, t) * (1 - s(1.5, 2.35, t));
+    const one = tone(rate, 2.5, f, a, 3, 2.4, rand);
+    return peakTo(echo(mix([one, 1], [one, 0.8, Math.floor(rate * 3.5)]), rate, [[0.42, 0.34], [0.95, 0.2], [1.7, 0.11], [2.5, 0.05]]), 0.708);
+  },
+  // somebody's dog, a long way off: a few low barks and their echo
+  dog(rate, rand) {
+    const parts = [];
+    for (let k = 0, t = 0, n = 3 + Math.floor(rand() * 4); k < n; k++, t += 0.34 + rand() * (k % 3 === 2 ? 1.1 : 0.16)) {
+      const f0 = 330 + rand() * 50, x = tone(rate, 0.16, (s) => f0 * (1 + 0.5 * Math.sin(Math.PI * Math.min(1, s / 0.12))), (s) => bell(s, 0, 0.15), 9, 0.7, rand);
+      parts.push([biquad(x, "band", 700, 1.1, rate), 0.7 + rand() * 0.3, Math.floor(t * rate)]);
+    }
+    return peakTo(biquad(echo(mix(...parts), rate, [[0.24, 0.36], [0.55, 0.2], [1.1, 0.1]]), "low", 1500, 0.7, rate), 0.708);
+  },
+  // a freight's horn for the crossing, five chimes: long, long, short, long,
+  // come over the trees and off the far side of the lake
+  horn(rate, rand) {
+    const blow = (L) => { const x = mix(...[311, 370, 415, 494, 622].map((f, i) => [tone(rate, L + 0.3, (t) => f * (1 - 0.035 * Math.exp(-t / 0.05)) * (1 + 0.0014 * Math.sin(TAU * (3 + i) * t)), (t) => Math.min(1, t / 0.09) * (t > L ? Math.exp(-(t - L) / 0.07) : 1), 9, 0.75), 0.9 - 0.08 * i])); return x; };
+    const L = [2.3, 2.3, 0.7, 3.4], parts = [];
+    let t = 0;
+    for (const l of L) { parts.push([blow(l), 1, Math.floor(t * rate)]); t += l + 0.85; }
+    return peakTo(biquad(echo(mix(...parts), rate, [[0.3, 0.3], [0.8, 0.22], [1.6, 0.13], [2.6, 0.07]]), "low", 1300, 0.6, rate), 0.708);
+  },
+  // the freight going by: the engine's beat, the wheels' roar, and every
+  // wheel over every joint in the rail
+  freight(rate, rand) {
+    const L = 9.6, n = Math.floor(rate * L), low = looped(biquad(noise(n + rate, rand), "low", 120, 0.8, rate), rate), roll = looped(biquad(biquad(noise(n + rate, rand), "low", 900, 0.6, rate), "high", 130, 0.7, rate), rate), ring = looped(biquad(noise(n + rate, rand), "band", 2700, 2.5, rate), rate);
+    const out = new Float32Array(n), beat = Math.round(L * 13.5) / L;
+    for (let i = 0; i < n; i++) { const t = i / rate; out[i] = low[i] * 2.4 * (0.6 + 0.4 * Math.sin(TAU * beat * t) ** 2) + roll[i] * 1.5 * (0.85 + 0.15 * Math.sin((TAU * 7 * t) / L)) + ring[i] * 0.12 * (0.5 + 0.5 * Math.sin((TAU * 3 * t) / L)) ** 3; }
+    for (let j = 0; j < 12; j++) for (const [d, g] of [[0, 1], [0.12, 0.9], [0.31, 0.6], [0.43, 0.55]]) { // (two trucks a car, two axles a truck)
+      const i0 = Math.floor((j * 0.8 + d + rand() * 0.012) * rate), f0 = 210 + rand() * 60, m = Math.floor(rate * 0.09), c = biquad(noise(m, rand), "band", 1100, 0.9, rate);
+      for (let k = 0; k < m; k++) out[(i0 + k) % n] += (Math.sin((TAU * f0 * k) / rate) * 0.09 * Math.exp(-k / (rate * 0.02)) + c[k] * 0.34 * Math.exp(-k / (rate * 0.008))) * g;
+    }
+    return rmsTo(out, 0.06);
+  },
+  // a burnt log giving way: a soft tumble, a scatter of sparks
+  settle(rate, rand) {
+    const thud = (g, f0) => mix([tone(rate, 0.22, (t) => f0 - 120 * t, (t) => Math.exp(-t / 0.03) * Math.min(1, t / 0.003), 2, 1.4), g], [biquad(noise(Math.floor(rate * 0.12), rand), "low", 900, 0.7, rate).map((v, i) => v * Math.exp(-i / rate / 0.025)), g * 0.9]);
+    return peakTo(mix([thud(1, 120), 1], [thud(0.5, 150), 1, Math.floor(rate * 0.16)], [thud(0.3, 170), 1, Math.floor(rate * 0.29)], [biquad(grains(rate, 1.6, 150, (t) => Math.exp(-t / 0.4), 1800, 8000, rand), "high", 1200, 0.7, rate), 0.7]), 0.708);
+  },
+  // boots in long grass (a swish and a soft tread), and on wet ground (a suck and a spatter)
+  meadow(rate, rand) {
+    const swish = biquad(biquad(noise(Math.floor(rate * 0.36), rand), "high", 1500, 0.6, rate), "low", 6500, 0.7, rate).map((v, i) => { const t = i / rate; return v * (bell(t, 0, 0.2) + 0.7 * bell(t, 0.14, 0.35)); });
+    const stems = biquad(grains(rate, 0.34, 700, (t) => bell(t, 0, 0.3), 1500, 5000, rand), "high", 1000, 0.7, rate), thump = tone(rate, 0.14, (t) => 74 - 100 * t, (t) => Math.exp(-t / 0.03) * Math.min(1, t / 0.005));
+    return bootTo(mix([swish, 0.55], [stems, 0.35], [thump, 0.8]), rate);
+  },
+  mud(rate, rand) {
+    const n = Math.floor(rate * 0.4), suck = tone(rate, 0.12, (t) => 180 + 900 * t, (t) => bell(t, 0, 0.11)), slap = biquad(noise(n, rand), "band", 850 + rand() * 300, 0.8, rate).map((v, i) => v * bell(i / rate, 0, 0.13));
+    const spat = biquad(grains(rate, 0.4, 420, (t) => bell(t, 0.03, 0.36), 1200, 5200, rand), "high", 900, 0.7, rate), thump = tone(rate, 0.12, (t) => 80 - 110 * t, (t) => Math.exp(-t / 0.025) * Math.min(1, t / 0.003));
+    return bootTo(mix([slap, 0.7], [spat, 0.6], [thump, 0.7], [suck, 0.25, Math.floor(rate * 0.2)]), rate);
   },
   // ---- a walled city at night in fog (foggy-royal-capital)
   // rainwater still running off a roof: a downpipe spilling onto the setts, a trickle and its drops
@@ -715,22 +791,65 @@ async function packFiles(list) {
  * { load, update(t, { pos, yaw, gust }), shot(name),
  *   boot(ground, foot) -> { pool | buffer, level, recorded } | null, state }.
  */
+// ---- the making of them, away from the picture (voices.js)
+const RATE = 32000;
+const SHOP = { worker: null, wait: new Map(), n: 0, takes: {}, busy: false };
+/** The next of the waiting voices made here, one a turn, for a browser that gives the page no worker. */
+function makeHere() {
+  if (SHOP.busy || !SHOP.wait.size) return;
+  SHOP.busy = true;
+  setTimeout(() => {
+    SHOP.busy = false;
+    const [id, w] = SHOP.wait.entries().next().value;
+    SHOP.wait.delete(id);
+    w.done(VOICES[w.v](RATE, Math.random));
+    makeHere();
+  }, 20);
+}
+/** One take of a voice, as a promise of its samples. */
+function make(v) {
+  return new Promise((done) => {
+    const id = ++SHOP.n;
+    SHOP.wait.set(id, { v, done });
+    if (SHOP.worker) SHOP.worker.postMessage([id, v, RATE, 1 + Math.floor(Math.random() * 2e9)]);
+    else makeHere();
+  });
+}
+/**
+ * Set every voice of the place going (config.js SOUNDSCAPE), before there is
+ * anything to play them with: the beds first, a boot on each ground, the
+ * calls, then three more boots of each. Asked twice, it goes on as it was.
+ */
+export function prepareVoices(scape) {
+  if (SHOP.n || !scape) return;
+  try {
+    const w = (SHOP.worker = new Worker(new URL("./voices.js", import.meta.url), { type: "module" }));
+    w.onmessage = ({ data: [id, x] }) => {
+      SHOP.wait.get(id)?.done(x);
+      SHOP.wait.delete(id);
+      if (!SHOP.wait.size) w.terminate(), (SHOP.worker = null);
+    };
+    w.onerror = () => { SHOP.worker = null; makeHere(); };
+  } catch {}
+  const beds = (scape.beds ?? []).map((b) => b.voice), boots = Object.values(scape.grounds ?? {}).map((g) => g.voice), rest = [...(scape.calls ?? []), ...Object.values(scape.shots ?? {})].map((c) => c.voice);
+  for (const v of [...new Set(beds), ...boots, ...new Set(rest.filter((v) => !beds.includes(v))), ...boots, ...boots, ...boots]) (SHOP.takes[v] ||= []).push(make(v));
+}
+
 export function createScape(ctx, out, scape, rand) {
-  const RATE = Math.min(ctx.sampleRate, 32000);
-  const made = {};
-  const voice = (v, again) => {
-    // a ground's voice is made afresh for each of its first four boots
-    const list = (made[v] ||= []);
-    if (again && list.length < 4) list.push(null);
-    const i = again ? (list.length < 4 ? list.length - 1 : Math.floor(rand() * list.length)) : 0;
-    if (!list[i]) {
-      const x = VOICES[v](RATE, rand);
-      const b = ctx.createBuffer(1, x.length, RATE);
-      b.copyToChannel(x, 0);
-      list[i] = b;
-    }
-    return list[i];
+  prepareVoices(scape);
+  const made = {}; // (each voice's takes, as they come in)
+  const came = {};
+  const buffer = (x) => {
+    const b = ctx.createBuffer(1, x.length, RATE);
+    b.copyToChannel(x, 0);
+    return b;
   };
+  for (const [v, list] of Object.entries(SHOP.takes)) {
+    made[v] = [];
+    came[v] = list.map((p) => p.then((x) => { const b = buffer(x); made[v].push(b); return b; }));
+  }
+  // one take of a voice, or null while there is none yet
+  const voice = (v) => (made[v]?.length ? made[v][Math.floor(rand() * made[v].length)] : null);
   const taken = { beds: {}, takes: {}, steps: {} };
   const state = { calls: [], shots: [], grounds: {}, recorded: 0, made: 0 };
   const gain = (v) => {
@@ -774,14 +893,20 @@ export function createScape(ctx, out, scape, rand) {
       // from where it is, and a little of it everywhere: a brook in a gully fills the gully
       const p = panner();
       place(p, b.at);
+      b.panner = p;
       level.connect(p).connect(out);
       level.connect(gain(0.35)).connect(out);
     } else level.connect(out);
-    const synth = play(voice(b.voice), level);
-    synth.fade.gain.value = SYNTH_BEDS;
+    const bed = { ...b, base: b.level, level, synth: null, rec: null, drive: b.cue ? 0 : 1 };
+    came[b.voice][0].then((x) => {
+      if (bed.rec) return;
+      bed.synth = play(x, level);
+      bed.synth.fade.gain.setTargetAtTime(SYNTH_BEDS, ctx.currentTime, 0.4);
+      if (bed.pitch) bed.synth.s.playbackRate.value = bed.pitch;
+    });
     // (base: the level asked for; level is the bed's own gain from here on)
     // (drive: a bed the scene plays by hand, cue: true, is silent until the scene says how loud: bed(name, v))
-    return { ...b, base: b.level, level, synth, rec: null, drive: b.cue ? 0 : 1 };
+    return bed;
   });
   const bedLevel = (b, gust) => {
     let v = b.base * b.drive * (1 + (b.gust ?? 0) * (gust - 0.3));
@@ -794,12 +919,13 @@ export function createScape(ctx, out, scape, rand) {
 
   // calls: when each comes next, and nothing over another
   const calls = (scape.calls ?? []).map((c) => ({ ...c, next: -1 }));
-  let quietTill = 0;
+  let quietTill = 0, reply = null;
   // (from: where the place says the call comes from, or none for anywhere `dist` away)
   function playCall(c, t, from) {
     const takes = taken.takes[c.name];
     const recorded = !!takes?.length;
     const buffer = recorded ? takes[Math.floor(rand() * takes.length)] : voice(c.voice);
+    if (!buffer) return void (c.cue || (c.next = t + 4)); // (not made yet)
     let d, at;
     if (from) (at = from), (d = Math.max(1, Math.hypot(at[0] - here.x, at[1] - here.y, at[2] - here.z)));
     else {
@@ -821,6 +947,7 @@ export function createScape(ctx, out, scape, rand) {
     s.start(ctx.currentTime + 0.02);
     state.calls.push({ name: c.name, t, d: Math.round(d), recorded, placed: !!from });
     if (!c.cue) quietTill = t + buffer.duration + 1.5;
+    if (c.answer && rand() < 0.7) reply = { t: t + buffer.duration + 1.2 + rand() * 3.5, c: calls.find((x) => x.name === c.answer) };
   }
 
   return {
@@ -851,8 +978,8 @@ export function createScape(ctx, out, scape, rand) {
             if (!f) continue;
             b.rec = play(f.buffer, b.level, f.loop, f.pre);
             b.rec.fade.gain.setTargetAtTime(1, now, 0.4);
-            b.synth.fade.gain.setTargetAtTime(0, now, 0.4);
-            b.synth.s.stop(now + 3);
+            b.synth?.fade.gain.setTargetAtTime(0, now, 0.4);
+            b.synth?.s.stop(now + 3);
           }
         });
     },
@@ -869,6 +996,7 @@ export function createScape(ctx, out, scape, rand) {
         L.setOrientation(fx, 0, fz, 0, 1, 0);
       }
       for (const b of beds) b.level.gain.setTargetAtTime(bedLevel(b, gust), now, b.cue ? 0.12 : 0.3);
+      if (reply && t > reply.t) { const c = reply.c; reply = null; if (c && (!from || from(c.name, here) !== null)) playCall(c, t); }
       for (const c of calls) {
         if (c.cue) continue;
         if (c.next < 0) {
@@ -886,20 +1014,23 @@ export function createScape(ctx, out, scape, rand) {
           c.next = t + 2 + rand() * 4;
           continue;
         }
-        playCall(c, t, at);
         c.next = t + c.every[0] + rand() * (c.every[1] - c.every[0]);
+        playCall(c, t, at);
       }
     },
-    /** How loud a bed the scene plays by hand is now (0: silent; 1: its level in config.js); false for a name the scene lacks. */
-    bed(name, v) {
+    /** How loud a bed the scene plays by hand is now (0: silent; 1: its level in config.js); false for a name the scene lacks.
+     *  opt.at: where it has got to, for one that moves; opt.pitch: how fast its loop runs. */
+    bed(name, v, opt) {
       const b = beds.find((x) => x.name === name && x.cue);
       if (!b) return false;
       b.drive = Math.max(0, v);
+      if (opt?.at && b.panner) { b.at = opt.at; place(b.panner, opt.at); }
+      if (opt?.pitch) (b.pitch = opt.pitch), b.synth?.s.playbackRate.setTargetAtTime(opt.pitch, ctx.currentTime, 0.4);
       return true;
     },
     /** For checks: each bed's name and how loud the scene has it. */
     get beds() {
-      return beds.map((b) => ({ name: b.name, drive: b.drive, recorded: !!b.rec }));
+      return beds.map((b) => ({ name: b.name, drive: +b.drive.toFixed(3), playing: !!(b.synth || b.rec), recorded: !!b.rec }));
     },
     /** A call from a point the place names ([x, y, z]): a cue as an animal runs off; false for a name the scene lacks. */
     callAt(name, at, t = ctx.currentTime) {
@@ -921,7 +1052,7 @@ export function createScape(ctx, out, scape, rand) {
       if (!s) return false;
       const takes = taken.takes[name];
       const src = ctx.createBufferSource();
-      src.buffer = takes?.length ? takes[Math.floor(rand() * takes.length)] : voice(s.voice);
+      src.buffer = takes?.length ? takes[Math.floor(rand() * takes.length)] : voice(s.voice) ?? buffer(VOICES[s.voice](RATE, rand));
       src.connect(gain(s.level)).connect(out);
       src.start(ctx.currentTime + 0.005);
       state.shots.push({ name, recorded: !!takes?.length });
@@ -938,7 +1069,7 @@ export function createScape(ctx, out, scape, rand) {
         return { pool, level: g.level ?? 1, recorded: true };
       }
       state.made++;
-      return { buffer: voice(g.voice, true), level: g.level ?? 1, recorded: false };
+      return { buffer: voice(g.voice) ?? buffer(VOICES[g.voice](RATE, rand)), level: g.level ?? 1, recorded: false };
     },
   };
 }
