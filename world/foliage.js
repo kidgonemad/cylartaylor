@@ -43,7 +43,7 @@ export async function leafTexture(url, { tiles = 1, cut = 0.35, anisotropy = 4 }
       const x0 = (k % tiles) * mw, y0 = Math.floor(k / tiles) * mh, as = [];
       for (let y = y0; y < y0 + mh; y++) for (let x = x0; x < x0 + mw; x++) as.push(d[(y * nw + x) * 4 + 3]);
       as.sort((p, q) => q - p);
-      const at = Math.max(4, as[Math.min(as.length - 1, Math.floor(goal[k] * (levels.length > 1 ? 0.78 : 0.9) * as.length))]), gain = Math.min(4, (cut * 255) / at);
+      const at = Math.max(4, as[Math.min(as.length - 1, Math.floor(goal[k] * (levels.length > 1 ? 0.88 : 0.95) * as.length))]), gain = Math.min(4, (cut * 255) / at);
       for (let y = y0; y < y0 + mh; y++) for (let x = x0; x < x0 + mw; x++) { const o = (y * nw + x) * 4 + 3; out[o] = Math.min(255, d[o] * gain); }
     }
     levels.push({ data: out, width: nw, height: nh });
@@ -62,8 +62,10 @@ export async function leafTexture(url, { tiles = 1, cut = 0.35, anisotropy = 4 }
 
 /** Patch a material's shaders: uniforms, and [chunk, what goes in its place]
  *  for the vertex and the fragment shader. through: how much of a light behind
- *  the leaf comes out of the side he sees, and its tint. */
-export function leafy(m, { key, uniforms = {}, vertex = [], fragment = [], through = 0, tint = [1.25, 1.15, 0.55] } = {}) {
+ *  the leaf comes out of the side he sees, and its tint. tame: how far a lamp
+ *  close by is held back (a camera set for the moon burns out a bough an
+ *  arm's length from the headlamp). */
+export function leafy(m, { key, uniforms = {}, vertex = [], fragment = [], through = 0, tint = [1.25, 1.15, 0.55], tame = 0 } = {}) {
   const before = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     before?.(sh, r);
@@ -71,10 +73,12 @@ export function leafy(m, { key, uniforms = {}, vertex = [], fragment = [], throu
     for (const [a, b] of vertex) sh.vertexShader = sh.vertexShader.replace(a, b);
     for (const [a, b] of fragment) sh.fragmentShader = sh.fragmentShader.replace(a, b);
     if (through) {
-      const c = THREE.ShaderChunk.lights_physical_pars_fragment, at = c.indexOf("void RE_IndirectDiffuse_Physical"), end = c.lastIndexOf("}", at);
-      sh.fragmentShader = sh.fragmentShader.replace("#include <lights_physical_pars_fragment>", `${c.slice(0, end)}
+      const c = THREE.ShaderChunk.lights_physical_pars_fragment, at = c.indexOf("void RE_IndirectDiffuse_Physical"), end = c.lastIndexOf("}", at), from = c.lastIndexOf("void RE_Direct_Physical", at), open = c.indexOf("{", from) + 1;
+      const held = (s) => (tame ? s.replaceAll("directLight.color", "fvLamp") : s);
+      sh.fragmentShader = sh.fragmentShader.replace("#include <lights_physical_pars_fragment>", `${c.slice(0, open)}${tame ? `
+	vec3 fvLamp = directLight.color; fvLamp /= 1.0 + ${tame.toFixed(2)} * max(fvLamp.r, max(fvLamp.g, fvLamp.b));` : ""}${held(c.slice(open, end))}
 	{ float fvB = saturate(0.25 - dot(geometryNormal, directLight.direction)), fvF = saturate(-dot(geometryViewDir, directLight.direction));
-	reflectedLight.directDiffuse += directLight.color * BRDF_Lambert(material.diffuseContribution * vec3(${tint.map((v) => v.toFixed(2))})) * (${through.toFixed(2)} * (0.6 * fvB + 0.9 * fvF * fvF * fvF)); }
+	reflectedLight.directDiffuse += ${tame ? "fvLamp" : "directLight.color"} * BRDF_Lambert(material.diffuseContribution * vec3(${tint.map((v) => v.toFixed(2))})) * (${through.toFixed(2)} * (0.6 * fvB + 0.9 * fvF * fvF * fvF)); }
 ${c.slice(end)}`);
     }
   };
