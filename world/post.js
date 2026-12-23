@@ -19,6 +19,7 @@ import { NOISE, LENS_GLSL, AIR_AT } from "./glsl.js";
 import { LENS_K, shakeOffsets, MIDDLE, PICTURE, middleDrawing, narrowed } from "./engine.js";
 import { captureMode } from "./_shared/stage.js";
 import { BODY, WEATHER, DAY } from "./config.js";
+import { FINE as COMPUTER } from "./tex.js";
 import { NIGHT } from "./night.js";
 import { LIGHT_GLSL } from "./lights.js";
 import { HM_GLSL, SUN_AIR_GLSL } from "./shadows.js";
@@ -1286,7 +1287,7 @@ uniform sampler2D tStar; uniform sampler2D tStreak; uniform sampler2D tLens;
 uniform vec2 uRes; uniform vec2 uJit; uniform float uTime; uniform float uFrame; uniform float uWetLens;
 uniform float uEV; uniform float uBloom; uniform float uFlash; uniform float uLensDust; uniform float uSat; uniform vec4 uHeat; uniform float uHeatD;
 uniform mat4 uInvViewProj; uniform mat4 uPrevViewProj; uniform vec2 uSkew; uniform float uBlur; uniform float uGrain; uniform vec2 uSharpen;
-uniform vec3 uOpen; uniform float uNvg; uniform float uNvgWarm;${NVG ? " uniform sampler2D tTube;" : ""}
+uniform vec3 uOpen; uniform vec2 uPrint; uniform float uNvg; uniform float uNvgWarm;${NVG ? " uniform sampler2D tTube;" : ""}
 varying vec2 vUv;
 ${SAFE}
 
@@ -1567,6 +1568,12 @@ ${
   float l2 = luma(tm);
   tm = mix(tm, tm * vec3(${BODY.shadows.map(f).join(", ")}), 1.0 - smoothstep(0.0, 0.35, l2));
   tm = mix(vec3(l2), tm, ${f(BODY.saturation)} * uSat);
+  // the print (config.js BODY.contrast): the middle greys go down, what is lit
+  // comes up, and near white it eases off, so a lampshade keeps its weave
+  {
+    float fvL = max(luma(tm), 1e-5), fvT = uPrint.y * pow(fvL, uPrint.x);
+    tm *= fvT / (1.0 + 0.6 * max(fvT - 0.5, 0.0)) / fvL;
+  }
   // the sensor's black level: deep shadows crush to black instead of
   // sitting on a grey veil
   tm = max(tm - ${f(BODY.black)}, 0.0) / (1.0 - ${f(BODY.black)});
@@ -1597,6 +1604,7 @@ ${
       uFrame: { value: 0 },
       uWetLens: { value: WEATHER.lensWater },
       uEV: { value: 0 },
+      uPrint: { value: new THREE.Vector2(...(params.get("print")?.split(",").map(Number) ?? (DAY ? [1, 1] : (COMPUTER ? BODY.contrast : BODY.contrastSmall) ?? [1, 1]))) },
       uOpen: { value: new THREE.Vector3(...(params.get("open")?.split(",").map(Number) ?? BODY.open ?? [0, 0, 0])) },
       uBloom: { value: BODY.bloom },
       uLensDust: { value: WEATHER.lensDust ?? 0 },

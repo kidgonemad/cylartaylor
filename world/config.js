@@ -67,6 +67,10 @@ export const BODY = {
   sharpen: 0.45, // in-camera sharpening
   shadows: [0.9, 1.03, 1.05], // what the white balance does to the shadows
   saturation: 1.02,
+  // the print: how steep, and how bright its lights (a night is mostly dark, and
+  // what is lit in it is bright; [1, 1]: as the sensor gave it)
+  contrast: [1.27, 1.74],
+  contrastSmall: [1.17, 1.44], // a phone's: read out of doors, in the hand
   black: 0.011, // the sensor's black level
   corners: 0.85, // how much light the corners keep
   shutter: 1, // motion blur, in frames of travel

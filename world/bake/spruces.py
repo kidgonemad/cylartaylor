@@ -32,6 +32,6 @@ for i in range(N):
     C[y:y+TH, x:x+TW, 3:] = np.clip((a - 0.06) * 1.35, 0, 1)
     D[y:y+TH, x:x+TW] = np.clip(spread(v, a) * 0.5 + 0.5, 0, 1)
 im = lambda a: Image.fromarray((a * 255 + 0.5).astype(np.uint8))
-im(C).save(f"{out}/forest{END}.webp", quality=78, alpha_quality=80, method=6, exact=True)
-im(D).resize((TW * COLS // 2, TH * ROWS // 2), Image.LANCZOS).save(f"{out}/forest{END}-n.webp", quality=72, method=6)
+im(C).save(f"{out}/forest{END}.webp", quality=93, alpha_quality=95, method=6, exact=True)
+im(D).resize((TW * COLS // 2, TH * ROWS // 2), Image.LANCZOS).save(f"{out}/forest{END}-n.webp", quality=90, method=6)
 json.dump({"TW": TW, "TH": TH, "COLS": COLS, "W": TW * COLS, "H": TH * ROWS, "trees": info}, open(f"{out}/forest{END}.json", "w"), separators=(",", ":"))

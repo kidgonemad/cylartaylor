@@ -836,9 +836,10 @@ function buildFar(P, rand) {
   // (and round both ends of the lake, where the range's foot stands clear of the water)
   if (!DAY) for (const s of [-1, 1]) { const line = [[-120, 0]]; for (let u = -120; u < 120; ) { const w = 2 + rand() * 3, h = 4.6 + rand() * 1.6; line.push([u, h * 0.86], [u + w * 0.5, h]); u += w; } line.push([120, 0]); P.add("farTrees", at(extrude(line, 4), s * 236, 0, 118, s * H)); }
   // the forest behind the house and to either side: black, tree by tree, so no
-  // sky shows between the trunks at the height of his eye
+  // sky shows between the trunks at the height of his eye (only behind him: from
+  // the rails round to the lake the real hills stand there, night.js)
   if (!DAY) for (const [r0, h0, lift] of [[66, 13, 0], [92, 17, 2]]) for (let k = 0; k < 11; k++) {
-    const a = Math.PI * (0.54 + (k / 10) * 0.92), w = r0 * 0.34, line = [[-w / 2, 0]];
+    const a = Math.PI * (0.61 + (k / 10) * 0.78), w = r0 * 0.34, line = [[-w / 2, 0]];
     for (let x = -w / 2; x < w / 2; ) { const s = 1.6 + rand() * 2.2, h = h0 * (0.22 + rand() * 0.24); line.push([x, h * 0.7], [x + s * 0.3, h * 0.85], [x + s * 0.5, h], [x + s * 0.7, h * 0.84]); x += s; }
     line.push([w / 2, 0]);
     const g = extrude(line, 0.2), n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0, -1);
@@ -1172,9 +1173,9 @@ async function plantTrees(scene) {
   STANDS = stands;
   const cards = stands.slice(PINES.length), n = cards.length; // (the ones by the walk are whole trees: yard.js)
   const g = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
-  const aTree = new Float32Array(n * 4), grown = info.trees.map((t, i) => [t.H, i]).filter(([h]) => h > 11).map(([, i]) => i), spires = [2, 4, 6, 8, 9, 11, 15], small = info.trees.map((t, i) => [t.H, i]).filter(([h]) => h <= 11).map(([, i]) => i);
+  const aTree = new Float32Array(n * 4), grown = info.trees.map((t, i) => [t.H, i]).filter(([h]) => h > 11).map(([, i]) => i), spires = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11], small = info.trees.map((t, i) => [t.H, i]).filter(([h]) => h <= 11).map(([, i]) => i);
   cards.forEach(([, , h], i) => {
-    const of = h < 11 ? small : R() < 0.8 ? spires : grown, t = of[Math.floor(R() * of.length)], wide = 0.78 + R() * 0.3; // (a mountain wood: spruce and fir, a pine here and there)
+    const of = h < 11 ? small : R() < 0.8 ? spires : grown, t = of[Math.floor(R() * of.length)], wide = 0.78 + R() * 0.3; // (a mountain wood: spruces, and a dead one here and there)
     aTree.set([t, R() * 6.283, h, ((h * TW) / TH) * wide * (R() < 0.5 ? -1 : 1)], i * 4);
   });
   g.setAttribute("aTree", new THREE.InstancedBufferAttribute(aTree, 4));
@@ -1182,10 +1183,10 @@ async function plantTrees(scene) {
   m.color.setRGB(0.25, 0.28, 0.27);
   m.envMapIntensity = 0.025;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash });
+    Object.assign(sh.uniforms, { uSkyLit: { value: 0.3 }, uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash });
     // (a flat card takes the moon all over: a tree keeps it for its outer
     // boughs, darker in its depths and toward its foot, each its own shade)
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vFvUp, vFvSelf; varying vec3 vFvRound;").replace("#include <map_fragment>", "#include <map_fragment>\n{ float l = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); diffuseColor.rgb = mix(vec3(l), diffuseColor.rgb, 0.6) * (0.25 + 1.5 * smoothstep(0.004, 0.03, l)) * mix(0.18, 0.75, smoothstep(0.05, 0.85, vFvUp)) * (0.55 + 0.6 * vFvSelf); { float x = clamp(vFvRound.x * 2.4, -0.98, 0.98); diffuseColor.rgb *= 0.3 + 1.15 * max(0.0, x * vFvRound.y + sqrt(1.0 - x * x) * vFvRound.z); } }"); // (and round: the side turned from the moon is dark)
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uSkyLit; varying float vFvUp, vFvSelf; varying vec3 vFvRound;").replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += fvBare * vec3(0.62, 0.74, 0.96) * uSkyLit * (0.35 + 0.65 * vFvUp) * (0.7 + 0.6 * max(0.0, normalize(vNormal).y)); // (what the sky alone gives it)").replace("#include <map_fragment>", "#include <map_fragment>\nvec3 fvBare = diffuseColor.rgb;\n{ float l = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); diffuseColor.rgb = mix(vec3(l), diffuseColor.rgb, 0.6) * (0.25 + 1.5 * smoothstep(0.004, 0.03, l)) * mix(0.18, 0.75, smoothstep(0.05, 0.85, vFvUp)) * (0.55 + 0.6 * vFvSelf); { float x = clamp(vFvRound.x * 2.4, -0.98, 0.98); diffuseColor.rgb *= 0.3 + 1.15 * max(0.0, x * vFvRound.y + sqrt(1.0 - x * x) * vFvRound.z); } }"); // (and round: the side turned from the moon is dark)
     sh.vertexShader = sh.vertexShader
       .replace(
         "#include <common>",

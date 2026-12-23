@@ -8,12 +8,12 @@ import { createRequire } from "node:module";
 import { writeFileSync } from "node:fs";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const [, , site, out] = process.argv, W = 1024, H = 3072;
-// scan: a whole scanned fir (which place in yard.js's order picks the tree); else grown of its twigs: h high, slim its spread to its height
+// h high, slim its spread to its height, old: how much of the stem is bare (yard.js: old ones hang their boughs)
 const TREES = [
-  { scan: 0, h: 19, pad: 1.1 }, { scan: 1, h: 17, pad: 1.3 }, { h: 17, slim: 0.135 }, { scan: 3, h: 16, pad: 1.3 },
-  { h: 20, slim: 0.115 }, { scan: 6, h: 20 }, { h: 15, slim: 0.145 }, { scan: 4, h: 18, pad: 1.3 },
-  { h: 18, slim: 0.145 }, { h: 14, slim: 0.15 }, { scan: 8, h: 21, pad: 1.1 }, { h: 21, slim: 0.12 },
-  { h: 8, slim: 0.17 }, { h: 6, slim: 0.2 }, { scan: 11, h: 15, pad: 1.3 }, { h: 16, slim: 0.135 },
+  { h: 19, slim: 0.115, old: 0.12 }, { h: 17, slim: 0.13, old: 0.17 }, { h: 21, slim: 0.105, old: 0.2 }, { h: 16, slim: 0.14, old: 0.1 },
+  { h: 18, slim: 0.12, old: 0.26 }, { h: 20, slim: 0.122, old: 0.14 }, { h: 15, slim: 0.142, old: 0.07 }, { h: 17, slim: 0.112, old: 0.32 },
+  { h: 22, slim: 0.1, old: 0.23 }, { h: 16, slim: 0.127, old: 0.18 }, { h: 14, slim: 0.05, old: 0.72 }, { h: 18.5, slim: 0.132, old: 0.1 },
+  { h: 8, slim: 0.17 }, { h: 6, slim: 0.2 }, { h: 10, slim: 0.165 }, { h: 4.5, slim: 0.21 },
 ];
 const b = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const p = await b.newPage(); p.on("pageerror", (e) => console.log("ERR", e.message)); p.on("console", (m) => m.type() === "error" && console.log(m.text().slice(0, 600)));
@@ -21,17 +21,16 @@ await p.route("**/firs.html", (r) => r.fulfill({ contentType: "text/html", body:
 await p.goto(site + "/firs.html");
 await p.evaluate(async ([W, H, TREES]) => {
   const THREE = await import("three"), { plantNear } = await import("./yard.js"), scene = new THREE.Scene(), uN = { value: 0 };
-  const R = new THREE.WebGLRenderer({ preserveDrawingBuffer: true, alpha: true, premultipliedAlpha: false, antialias: false }); R.setSize(W, H, false); R.setClearColor(0, 0); R.outputColorSpace = THREE.LinearSRGBColorSpace;
-  // (each in its own place, forty metres on; the scanned ones in the slots their tree is chosen by)
-  const pines = Array.from({ length: 12 }, (_, i) => { const k = TREES.findIndex((t) => t.scan === i); return [(k < 0 ? 100 + i : k) * 40, 0, 2.4, k < 0 ? 18 : TREES[k].h]; });
-  const young = TREES.map((t, k) => [k * 40, 0, t.h, true, t.slim]).filter((_, k) => TREES[k].scan === undefined);
-  await plantNear(scene, null, pines, { young, bark: () => new THREE.MeshStandardMaterial({ color: new THREE.Color(0.075, 0.056, 0.045), roughness: 1 }) });
+  const R = new THREE.WebGLRenderer({ preserveDrawingBuffer: true, alpha: true, premultipliedAlpha: false, antialias: false }); R.setSize(W, H, false); R.setClearColor(0, 0); R.outputColorSpace = THREE.LinearSRGBColorSpace; (await import("./tex.js")).packedFor(R);
+  // (each in its own place, forty metres on)
+  const young = TREES.map((t, k) => [k * 40, 0, t.h, true, t.slim, t.old ?? 0]);
+  await plantNear(scene, null, [], { dense: 1.7, young, bark: () => new THREE.MeshStandardMaterial({ color: new THREE.Color(0.075, 0.056, 0.045), roughness: 1 }) });
   scene.traverse((o) => {
     if (!o.isMesh) return;
     const m = o.material; if (m.userData.shot) return; m.userData.shot = true; m.color.multiplyScalar(o.name === "fir wood" ? 1 : 1.7);
     const ob = m.onBeforeCompile, key = m.customProgramCacheKey();
     m.alphaToCoverage = false;
-    m.onBeforeCompile = (s, r) => { ob(s, r); s.uniforms.uN = uN; s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uN;").replace(/\}\s*$/, "vec3 fvN = normal; if (fvN.z < 0.0) fvN.z = -fvN.z * 0.5; gl_FragColor = vec4(uN > 0.5 ? normalize(fvN) * 0.5 + 0.5 : pow(clamp(diffuseColor.rgb, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0); }"); };
+    m.onBeforeCompile = (s, r) => { ob(s, r); s.uniforms.uN = uN; s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uN;").replace(/\}\s*$/, "vec3 fvN = normal; if (fvN.z < 0.0) fvN.z = -fvN.z * 0.5; gl_FragColor = vec4(uN > 0.5 ? normalize(fvN) * 0.5 + 0.5 : pow(clamp(diffuseColor.rgb * mix(0.22, 1.0, smoothstep(-1.1, 1.3, 6.0 - vViewPosition.z)), 0.0, 1.0), vec3(1.0 / 2.2)), 1.0); }"); };
     m.customProgramCacheKey = () => key + "-shot"; m.needsUpdate = true;
   });
   window.shoot = (t, k) => {

@@ -29,7 +29,7 @@ const YARD = [
   ["jerry", 1.0, 6.42, 0, -0.62, 0.5], ["tyre", 1.05, 5.16, -0.01, -3.5, H, -0.2],
 ];
 /** The telegraph line along the track: where its poles stand. */
-export const POLES = [-58, -34, -12.5, 14.5, 38, 62].map((x, i) => [x, 13.1 + (i % 2) * 0.12]);
+export const POLES = [-58, -34.5, -11.2, 18, 40, 62].map((x, i) => [x, 13.1 + (i % 2) * 0.12]);
 /** The candle in the lantern on the barrel. */
 export const LANTERN_FLAME = [3.945, 1.034, -1.724, 0.042, 9]; // (fire.js buildCandles)
 export const GLOW_AT = V3(LANTERN_FLAME[0], LANTERN_FLAME[1] + 0.03, LANTERN_FLAME[2]);
@@ -258,12 +258,9 @@ export function buildFence(P, cap, fine) {
  *  are photographed shape by shape (seven there are) and every one of the
  *  three thousand twigs is a bent card of its own, in the wind with the bough
  *  it is on. [x, z, spread, height] each; bark: the material of the wood. */
-export async function plantNear(scene, P, pines, { light = false, bark, young = [] } = {}) {
+export async function plantNear(scene, P, pines, { light = false, bark, young = [], dense = light ? 1 : 1.15 } = {}) {
   const at = (f) => new URL(f, import.meta.url).href, tag = light ? "1" : "";
-  const [map, normalMap, raw] = await Promise.all([photo("trees/fir" + tag), photo("trees/fir" + tag + "-n"), fetch(at(`./models/fir${tag}.bin`)).then((r) => r.arrayBuffer())]);
-  const hl = new Uint32Array(raw, 0, 1)[0], { frames, trees } = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, hl)));
-  let o = 4 + hl;
-  for (const t of trees) { t.pos = new Float32Array(raw, o, t.n * 3); o += t.n * 12; t.twigs = new Float32Array(raw, o, t.k * 9); o += t.k * 36; t.idx = new Uint16Array(raw, o, t.m); o += (t.m + (t.m % 2)) * 2; }
+  const [map, normalMap, frames] = await Promise.all([photo("trees/fir" + tag), photo("trees/fir" + tag + "-n"), fetch(at(`./models/fir${tag}.json`)).then((r) => r.json())]);
   // one bent card to a shape: a net over its flat side, sagging as the twig does
   const card = (N) => ({ R, w, m, net }, s) => {
     const pos = [], uv = [], idx = [], out = (x, y, z) => [R[0][0] * x + R[1][0] * y + R[2][0] * z, R[0][1] * x + R[1][1] * y + R[2][1] * z, R[0][2] * x + R[1][2] * y + R[2][2] * z];
@@ -285,7 +282,7 @@ export async function plantNear(scene, P, pines, { light = false, bark, young = 
     const stick = (a, b, r0, r1, sway, n = 4) => { const g = rod(a, b, r0, n, r1); g.deleteAttribute("uv"); const p = g.attributes.position.count, s = new Float32Array(p * 4); for (let i = 0; i < p; i++) s.set(sway, i * 4); g.setAttribute("aSway", new THREE.BufferAttribute(s, 4)); wood.push(g); };
     // [x, z, height, near the walk, how wide for its height, old: bare below, its boughs hanging]
     [...young, ...pines.map(([x, z, , h], i) => [x, z, h, true, 0.15 + 0.035 * hash(i + 31), 0.13 + 0.09 * hash(i + 77)])].forEach(([x, z, h, close, slim = 0.31, old = 0], k) => {
-      const beat = hash(k + 190) * 6.283, D = (i) => hash(k * 331.7 + i * 1.913), many = old ? Math.round((h * (1 - old)) / (light ? 0.52 : 0.36)) : Math.round((light ? 9 : 13) + h * (light ? 1.6 : 2.6)), lean = old ? [(D(1) - 0.5) * 0.03, (D(2) - 0.5) * 0.03] : [(D(1) - 0.5) * 0.06, (D(2) - 0.5) * 0.06];
+      const beat = hash(k + 190) * 6.283, D = (i) => hash(k * 331.7 + i * 1.913), many = old ? Math.round((dense * h * (1 - old)) / (light ? 0.52 : 0.36)) : Math.round((light ? 9 : 13) + h * (light ? 1.6 : 2.6)), lean = old ? [(D(1) - 0.5) * 0.03, (D(2) - 0.5) * 0.03] : [(D(1) - 0.5) * 0.06, (D(2) - 0.5) * 0.06];
       let c = 5;
       const twig = (px, py, pz, az, dr, s, roll, f) => {
         const kind = D(c++) < 0.62 ? 2 : 1;

@@ -77,7 +77,10 @@ o = out.reshape(PH, SS, PW, SS, 4).mean((1, 3)); al = o[..., 3:]; c = o[..., :3]
 for y in range(PH - 2, -1, -1): c[y] = np.where(al[y] > .02, c[y], c[y + 1])  # (the sky's side of the edge takes the ridge's colour)
 np.save("pano.npy", np.dstack([c, al]).astype(np.float32))
 # (kept as brightness alone, fourth-root coded, as an ordinary picture: the small texture formats turn ground this dark to blots; night.js tints it)
-g8 = np.clip(np.clip(c @ np.array([.25, .6, .15]), 0, 1) / .16, 0, 1) ** .25 * 255; save = lambda g, q, f: Image.fromarray(np.dstack([g, g, g, q]).round().astype(np.uint8)).save(f, quality=90, alpha_quality=90, method=6)
+g8 = np.clip(np.clip(c @ np.array([.25, .6, .15]), 0, 1) / .16, 0, 1) ** .25 * 255
+xx = np.arange(PW) / PW * 8192; far = np.clip((xx - 2610) / 30, 0, 1) * np.clip((2960 - xx) / 40, 0, 1)  # (one snowfield that only just clears a wooded ridge stood there like a tent: in cloud shadow)
+g8 = g8 - far * np.maximum(g8 - 92, 0) * .8
+save = lambda g, q, f: Image.fromarray(np.dstack([g, g, g, q]).round().astype(np.uint8)).save(f, quality=90, alpha_quality=90, method=6)
 save(g8, al[..., 0] * 255, sys.argv[1]); half = lambda x: x.reshape(PH // 2, 2, PW // 2, 2).mean((1, 3)); save(half(g8), half(al[..., 0]) * 255, sys.argv[1].replace(".webp", "1.webp"))
 v = (np.clip(c * 16, 0, 1) ** .45) * al + (1 - al) * np.array([.12, .15, .25]); Image.fromarray((v * 255).astype(np.uint8)).save(sys.argv[2], quality=92)
 print("ridge highest", rowe[::SS][np.argmax(al[..., 0] > .5, axis=0).min()].round(2), "low", rowe[::SS][np.argmax(al[..., 0] > .5, axis=0).max()].round(2))
