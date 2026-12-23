@@ -141,6 +141,7 @@ const TERRAIN = !!WORLD.terrain;
 // roofs over open ground (blockers with y0, their underside): under one the
 // dome takes no more rain and sheds what it has
 const ROOFS = BLOCKERS.filter((b) => b.y0 > 0 && b.h > 0);
+const HEAT = [new THREE.Vector3(), new THREE.Vector3()];
 let lensWet = WEATHER.lensWater;
 const NONE = [], FLASH_AT = new THREE.Vector3(0.12, 0.42, 1).normalize();
 const NO_AIR = DAY ? new THREE.DataTexture(new Float32Array([...DAY_AIR, WEATHER.air * 0.9]), 1, 1, THREE.RGBAFormat, THREE.FloatType) : new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
@@ -982,6 +983,14 @@ function render(t, dt, draws) {
     // (a lookdev frame or a capture takes the dome as it would be after a while there)
     lensWet += ((under ? 0.12 : 1) * WEATHER.lensWater - lensWet) * (captureMode || shotParam !== null ? 1 : 1 - Math.exp(-dt / 5));
     world.post.final.uniforms.uWetLens.value = lensWet;
+  }
+  // the hot air over the fire, for the lens (post.js uHeat)
+  if (uniforms.uHot) {
+    const u = world.post.final.uniforms, h = uniforms.uHot.value, a = HEAT[0].set(h.x, h.y + 0.75, h.z), d = a.distanceTo(camera.position);
+    camera.updateMatrixWorld();
+    a.project(camera); const b = HEAT[1].set(h.x, h.y + 1.75, h.z).project(camera), on = a.z < 1 && d < 24 && !uniforms.uFvLite?.value;
+    u.uHeat.value.set(a.x * 0.5 + 0.5, a.y * 0.5 + 0.5, Math.max(1e-3, Math.hypot((b.x - a.x) * camera.aspect, b.y - a.y) * 0.5), on ? Math.min(1, MOOD.now.fire) * (1 - 0.7 * MOOD.now.rain) : 0);
+    u.uHeatD.value = a.z * 0.5 + 0.5;
   }
   record?.update(dt, camera);
   if (world.sound.started) {

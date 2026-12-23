@@ -1281,7 +1281,7 @@ uniform sampler2D tHist; uniform sampler2D tDrops; uniform sampler2D tDepth;
 uniform sampler2D tBloom; uniform sampler2D tBloomMid; uniform sampler2D tBloomWide; uniform sampler2D tAdapt;
 uniform sampler2D tStar; uniform sampler2D tStreak; uniform sampler2D tLens;
 uniform vec2 uRes; uniform vec2 uJit; uniform float uTime; uniform float uFrame; uniform float uWetLens;
-uniform float uEV; uniform float uBloom; uniform float uFlash; uniform float uLensDust; uniform float uSat;
+uniform float uEV; uniform float uBloom; uniform float uFlash; uniform float uLensDust; uniform float uSat; uniform vec4 uHeat; uniform float uHeatD;
 uniform mat4 uInvViewProj; uniform mat4 uPrevViewProj; uniform vec2 uSkew; uniform float uBlur; uniform float uGrain; uniform vec2 uSharpen;
 uniform float uNvg; uniform float uNvgWarm;${NVG ? " uniform sampler2D tTube;" : ""}
 varying vec2 vUv;
@@ -1347,7 +1347,17 @@ void main() {
   // the bend only shows where the blur already hides the detail, so a bead
   // never draws a sharp warped copy of what's behind it
   vec2 bend = w.xy * w.z * w.z + (vec2(fv_noise(vUv * 5.0 + uTime * 0.3), fv_noise(vUv * 5.0 + 5.0 - uTime * 0.3)) - 0.5) * 0.0018 * film;
-${snowDome ? '' : '  bend.x += sin(vUv.y * 80.0 + uTime) * 0.0015 * w.w;\n'}  base += bend;
+${snowDome ? '' : '  bend.x += sin(vUv.y * 80.0 + uTime) * 0.0015 * w.w;\n'}  // hot air over the fire: what lies behind it swims (uHeat: where on the
+  // picture the flames end, how long a metre is there, how hot; uHeatD: how deep)
+  if (uHeat.w > 0.0) {
+    vec2 hp = (base - uHeat.xy) * aspect / uHeat.z;
+    float hm = smoothstep(-0.35, 0.25, hp.y) * exp(-max(hp.y, 0.0) * 0.7) * exp(-hp.x * hp.x * 6.0 / (1.0 + 0.9 * max(hp.y, 0.0))) * uHeat.w;
+    if (hm > 0.01 && texture2D(tDepth, base).x > uHeatD) {
+      vec2 hq = hp * vec2(6.0, 3.4) - vec2(0.0, uTime * 3.6), hs = hp * vec2(13.0, 8.0) - vec2(0.0, uTime * 6.4);
+      bend += (vec2(fv_noise(hq), fv_noise(hq + 17.0)) - 0.5 + 0.5 * (vec2(fv_noise(hs + 5.0), fv_noise(hs + 29.0)) - 0.5)) * 0.075 * uHeat.z * hm / aspect;
+    }
+  }
+  base += bend;
   vec2 at;
   ON_PICTURE(at, bend)
   at += uv;
@@ -1574,6 +1584,8 @@ ${
       uBloom: { value: BODY.bloom },
       uLensDust: { value: WEATHER.lensDust ?? 0 },
       uSat: NIGHT.uSat,
+      uHeat: { value: new THREE.Vector4() },
+      uHeatD: { value: 1 },
       uFlash: uniforms.uFlash,
       uInvViewProj: { value: new THREE.Matrix4() },
       uPrevViewProj: uniforms.uPrevVP,

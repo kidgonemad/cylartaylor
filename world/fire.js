@@ -132,22 +132,6 @@ void main() {
   return add(scene, geo, mat, "embers");
 }
 
-/** The ring's stones, black with soot where they face the fire. (Its lamp is
- *  a point a hand from them, and would burn them white: a flame is as wide as
- *  they are far, so what reaches them is held to that.) */
-export function soot(mat, x, z) {
-  const before = mat.onBeforeCompile;
-  mat.onBeforeCompile = (s, r) => {
-    before?.(s, r);
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vSoot;").replace("#include <project_vertex>", "#include <project_vertex>\nvSoot = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vSoot; float fvSoot = 0.0;").replace("#include <opaque_fragment>", "outgoingLight *= mix(1.0, 0.045 + 0.09 * smoothstep(0.02, 0.2, vSoot.y), fvSoot);\n#include <opaque_fragment>").replace("#include <color_fragment>", `#include <color_fragment>
-{ vec3 fq = ${glv(x, 0.4, z)} - vSoot, fn = normalize(cross(dFdx(vSoot), dFdy(vSoot))); if (dot(fn, cameraPosition - vSoot) < 0.0) fn = -fn;
-  float in_ = smoothstep(-0.25, 0.35, dot(fn, normalize(fq))) * (1.0 - smoothstep(0.55, 0.95, length(fq.xz)));
-  fvSoot = in_; diffuseColor.rgb = mix(diffuseColor.rgb * 0.8, diffuseColor.rgb * vec3(0.2, 0.16, 0.13), in_); }`);
-  };
-  mat.customProgramCacheKey = () => "fv-soot";
-}
-
 /** Smoke: a tall soft card to each source, always turned to the eye, bent
  *  over by the wind. sources: [x, y, z, width at the foot, at the top, height,
  *  how thick, how much firelight from below]. */

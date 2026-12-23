@@ -18,7 +18,7 @@ import { band } from "./bands.js";
 import { buildTrain, headlightLamp, noseAt, trainLength, TRAIN } from "./train.js";
 import { DAY } from "./config.js";
 import { buildHouse, HOUSE, DOOR, WINDOWS, HEARTH_FIRE, courses, gable, stones } from "./house.js";
-import { carSolid, porchSolids, placeScans, buildFence, plantNear, ROAD, LANTERN_FLAME } from "./yard.js";
+import { carSolid, porchSolids, placeScans, buildFence, plantNear, ROAD, LANTERN_FLAME, GLOW_AT } from "./yard.js";
 import { guitarParts } from "./guitar.js";
 import { leafy } from "./foliage.js";
 import { WIND, WIND_GLSL, setWind, washAt, swayAt, gustAt, POP } from "./wind.js";
@@ -355,8 +355,8 @@ const COURSE = 0.285; // one course of logs to the next
 
 /** A boulder the ice left: broken along a few planes, its edges worn round,
  *  its faces dented. */
-function boulder(w, h, d, seed) {
-  const g = mergeVertices(new THREE.IcosahedronGeometry(0.5, 14).deleteAttribute("uv").deleteAttribute("normal"), 1e-4), p = g.attributes.position, v = new THREE.Vector3(), rnd = (k) => { const s = Math.sin(seed * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); }, cuts = [];
+function boulder(w, h, d, seed, fine = 14) {
+  const g = mergeVertices(new THREE.IcosahedronGeometry(0.5, fine).deleteAttribute("uv").deleteAttribute("normal"), 1e-4), p = g.attributes.position, v = new THREE.Vector3(), rnd = (k) => { const s = Math.sin(seed * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); }, cuts = [];
   for (let k = 0; k < 15; k++) { const y = 1 - (2 * (k + 0.5)) / 15, a = k * 2.39996 + rnd(k) * 1.1, r = Math.sqrt(1 - y * y); cuts.push([new THREE.Vector3(Math.cos(a) * r, y + (rnd(k + 20) - 0.5) * 0.4, Math.sin(a) * r).normalize(), 0.36 + 0.11 * rnd(k + 40)]); }
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i).normalize();
@@ -498,8 +498,8 @@ function buildCabin(P) {
   wall("z", x1 - LOG_R, z0 - over, z1 + over, LOG_R + COURSE / 2, WINDOWS.right);
   for (const x of [x0 + LOG_R, x1 - LOG_R]) gable((p, q, y) => { P.add(T("logs"), rod(V(x, y, p), V(x, y, q), LOG_R, 12)); P.add(T("chink"), box(0.18, 0.06, q - p, x, y + COURSE / 2, (p + q) / 2)); });
   // a footing of field stone all round
-  for (const z of [z0 + 0.02, z1 - 0.02]) for (let x = x0; x < x1; ) { const w = 0.3 + toneRand() * 0.35; if (Math.abs(x + w / 2) > 0.8 || z < cz) P.add(T("stone"), rbox(w - 0.02, 0.2, 0.32, 0.05, x + w / 2, 0.06, z, 0, 0, 0, 1)); x += w; }
-  for (const x of [x0 + 0.02, x1 - 0.02]) for (let z = z0; z < z1; ) { const w = 0.3 + toneRand() * 0.35; P.add(T("stone"), rbox(0.32, 0.34, w - 0.02, 0.05, x, 0.1, z + w / 2, 0, 0, 0, 1)); z += w; }
+  for (const z of [z0 + 0.02, z1 - 0.02]) for (let x = x0; x < x1; ) { const w = 0.3 + toneRand() * 0.35; if (Math.abs(x + w / 2) > 0.8 || z < cz) P.add(T("stone"), at(boulder(w * 1.16, 0.3, 0.42, x * 5.3 + z, z > cz ? 5 : 2), x + w / 2, 0.05, z)); x += w; }
+  for (const x of [x0 + 0.02, x1 - 0.02]) for (let z = z0; z < z1; ) { const w = 0.3 + toneRand() * 0.35; P.add(T("stone"), at(boulder(0.42, 0.42, w * 1.16, z * 5.3 + x, 2), x, 0.08, z + w / 2)); z += w; }
   // the roof: standing-seam steel, its ridge cap, rafter tails under the eaves
   const pitch = Math.atan2(h - eave, (z1 - z0) / 2), run = (z1 - z0) / 2 + 0.55, len = run / Math.cos(pitch), W = x1 - x0 + 1.1;
   for (const s of [1, -1]) {
@@ -564,10 +564,38 @@ function buildCabin(P) {
     for (let x = 1.42; x < px1 - 0.25; x += 0.17) P.add(T("logs"), rod(V(s * x, 0.22, zp), V(s * x, 0.88, zp), 0.022, 7));
     stops.push(solid(s * (1.25 + px1 - 0.15) / 2, zp, (px1 - 1.4) / 2, 0.07));
   }
+  buildBarrel(P, 3.95, 0.05, -1.72);
   P.add("dark", cyl(0.06, 0.05, 0.06, 0, 2.27, -1.9, 12), rod(V(0, 2.75, -2.2), V(0, 2.3, -1.9), 0.012, 6));
   P.add("bulb", cyl(0.035, 0.035, 0.07, 0, 2.2, -1.9, 10));
   P.add(T("stone"), rbox(STEP.x1 - STEP.x0, STEP.h, STEP.z1 - STEP.z0, 0.05, 0, STEP.h / 2 - 0.13, (STEP.z0 + STEP.z1) / 2 + 0.24));
   return stops;
+}
+
+/** The rain barrel at the end of the porch: two and twenty staves bent round a
+ *  bellied middle, a head let in below their ends, six iron hoops. */
+function buildBarrel(P, x, y, z) {
+  const H0 = 0.84, N = 22, R = (h) => 0.283 + 0.052 * (1 - (2 * h / H0 - 1) ** 2), h1 = (i) => { const s = Math.sin(i * 53.1 + 2) * 43758.5453; return s - Math.floor(s); };
+  for (let k = 0; k < N; k++) {
+    const a0 = (k / N) * Math.PI * 2, wide = (Math.PI * 2) / N - 0.012, out = (h1(k) - 0.5) * 0.003, g = new THREE.BoxGeometry(1, H0 - 0.004 * h1(k + 30), 1, 3, 8, 1), q = g.attributes.position;
+    for (let i = 0; i < q.count; i++) { const yy = q.getY(i) + H0 / 2, a = a0 + q.getX(i) * wide, r = R(yy) + out - (0.5 - q.getZ(i)) * 0.024 - (Math.abs(q.getX(i)) > 0.4 && q.getZ(i) > 0 ? 0.002 : 0); q.setXYZ(i, Math.sin(a) * r, yy, Math.cos(a) * r); }
+    g.computeVertexNormals();
+    P.add("barrel", at(g, x, y, z));
+  }
+  for (const [yy, s] of [[H0 - 0.042, 1], [0.05, -1]]) {
+    P.add("barrel", at(new THREE.CylinderGeometry(0.272, 0.272, 0.012, 28), x, y + yy - 0.006, z)); // (seen in the joints)
+    for (let k = 0; k < 6; k++) { // each cut to the round
+      const r = 0.27, a = (k - 3) * 0.09 + 0.0015, b = a + 0.087, p = [], w = (c) => Math.sqrt(Math.max(0, r * r - c * c));
+      for (let i = 0; i <= 6; i++) { const c = a + ((b - a) * i) / 6; p.push([w(c), c]); }
+      for (let i = 6; i >= 0; i--) { const c = a + ((b - a) * i) / 6; p.push([-w(c), c]); }
+      P.add("barrel", at(extrude(p, 0.02).rotateX(-H), x, y + yy + 0.004, z, 0.5));
+    }
+  }
+  for (const [yy, w] of [[0.022, 0.036], [0.125, 0.03], [0.25, 0.03], [0.59, 0.03], [0.715, 0.03], [0.817, 0.036]]) {
+    const o = 0.0035, p = [[R(yy - w / 2) - 0.004, yy - w / 2], [R(yy - w / 2) + o, yy - w / 2 + 0.001], [R(yy) + o, yy], [R(yy + w / 2) + o, yy + w / 2 - 0.001], [R(yy + w / 2) - 0.004, yy + w / 2]].map((v) => new THREE.Vector2(...v));
+    P.add("hoop", at(new THREE.LatheGeometry(p, 44), x, y, z));
+    for (const e of [-0.012, 0.012]) P.add("hoop", at(new THREE.SphereGeometry(0.006, 7, 4), x + Math.sin(yy * 9 + e * 3) * (R(yy) + 0.003), y + yy + e * 0.6, z + Math.cos(yy * 9 + e * 3) * (R(yy) + 0.003)));
+  }
+  P.add("barrel", at(cyl(0.02, 0.016, 0.03, 0, 0, 0, 12), x + Math.sin(0.72) * (R(0.42) + 0.006), y + 0.42, z + Math.cos(0.72) * (R(0.42) + 0.006), 0.72, H)); // the bung
 }
 
 function buildWoodpile(P, rand) {
@@ -607,16 +635,71 @@ function buildStump(P, rand) {
 function buildRailway(P) {
   const zc = RAIL.z, half = RAIL.gauge / 2 + 0.036;
   // the bed: crushed stone in a trapezoid, the sleepers half sunk in it
-  P.add("ballast", at(extrude([[-1.6, 0], [1.6, 0], [1.1, 0.1], [-1.1, 0.1]], 120), 0, 0, zc, H));
-  for (let x = -59.7; x < 60; x += 0.62) P.add("sleeper", box(0.24, 0.13, 2.6, x, 0.115, zc));
+  // (the stone packed up to the sleepers' shoulders, uneven, its edge ragged)
+  const rnd = (i) => { const s = Math.sin(i * 78.233 + 4.1) * 43758.5453; return s - Math.floor(s); }, { x0, x1 } = CROSSING;
+  const over = (x) => x > x0 - 0.12 && x < x1 + 0.12, TOP = 0.148;
+  {
+    const zs = [-1.72, -1.48, -1.3, -0.95, -0.6, -0.2, 0.2, 0.6, 0.95, 1.3, 1.48, 1.72], xs = [];
+    for (let x = -60; x < 60.01; x += Math.abs(x) < 15.9 ? 0.2 : 1) xs.push(x);
+    const p = [], id = [];
+    xs.forEach((x, i) => zs.forEach((z, j) => {
+      const e = Math.abs(z), n = vnoise(x * 2.3, z * 3.1, 11) - 0.5, wide = 0.22 * (vnoise(x * 0.9, Math.sign(z) * 9, 5) - 0.5);
+      p.push(x, e > 1.7 ? -0.01 : e > 1.4 ? 0.085 + n * 0.05 : TOP + n * 0.035, zc + z + (e > 1.4 ? Math.sign(z) * wide : 0));
+      if (i && j) { const a = (i - 1) * zs.length + j - 1, b = a + 1, c = a + zs.length, d = c + 1; id.push(a, b, c, b, d, c); }
+    }));
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((p.length / 3) * 2), 2)); g.setIndex(id); g.computeVertexNormals();
+    P.add("ballast", g);
+  }
+  // the loose stones on it, thick where the walk comes close and thinning away
+  for (let k = 0, n = PHONE ? 1300 : 3400; k < n; k++) {
+    const side = k % 2 ? 1 : -1, x = side > 0 ? x1 + 0.1 + rnd(k) ** 1.7 * 13 : x0 - 0.1 - rnd(k) ** 1.7 * 13, z = (rnd(k + 0.3) * 2 - 1) * 1.66;
+    const tie = Math.abs(((x + 59.7) / 0.62 + 0.5) % 1 - 0.5) * 0.62 < 0.125 && Math.abs(z) < 1.3;
+    if (tie && rnd(k + 0.7) > 0.07) continue;
+    if (Math.abs(Math.abs(z) - half) < 0.09) continue; // (under the rails)
+    const s = 0.019 + 0.021 * rnd(k + 0.1), g = new THREE.IcosahedronGeometry(s, 0), q = g.attributes.position, seen = {};
+    for (let i = 0; i < q.count; i++) { // broken, not rolled: each corner pushed its own way
+      const key = `${q.getX(i).toFixed(4)},${q.getY(i).toFixed(4)},${q.getZ(i).toFixed(4)}`, m = (seen[key] ??= 0.72 + 0.5 * rnd(k * 3.7 + Object.keys(seen).length));
+      q.setXYZ(i, q.getX(i) * m * 1.2, q.getY(i) * m * 0.85, q.getZ(i) * m);
+    }
+    g.computeVertexNormals();
+    const e = Math.abs(z), y = tie ? 0.18 : e < 1.3 ? TOP : TOP * Math.max(0, 1 - (e - 1.3) / 0.42);
+    P.add("crush" + (k % TONES), at(g, x, y + s * 0.3, zc + z, rnd(k + 0.5) * 6.28, rnd(k + 0.6) * 1.2, 0));
+  }
+  // the sleepers: hewn timber, no two quite alike or quite square to the rails
+  for (let x = -59.7, k = 0; x < 60; x += 0.62, k++) {
+    const w = 0.215 + 0.04 * rnd(k), l = 2.52 + 0.14 * rnd(k + 0.2), y = 0.112 + 0.012 * rnd(k + 0.4), near = Math.abs(x) < 16;
+    P.add("sleeper" + Math.floor(rnd(k + 0.8) * TONES), near ? rbox(w, 0.14, l, 0.012, x, y, zc + (rnd(k + 0.6) - 0.5) * 0.08, (rnd(k + 0.5) - 0.5) * 0.05, 0, 0, 1) : box(w, 0.14, l, x, y, zc));
+    if (!near || over(x)) continue;
+    // what holds the rails down: a plate under each, spikes through its corners
+    for (const s of [-1, 1]) {
+      const z = zc + s * half;
+      P.add("dark", box(0.18, 0.01, 0.3, x, y + 0.073, z));
+      for (const [dx, dz] of [[-0.055, -0.082], [0.055, 0.082], [0.05, -0.082], [-0.05, 0.082]]) {
+        if (rnd(k + dx * 31 + dz * 17 + s) < 0.12) continue; // (one worked out years ago)
+        P.add("rail", box(0.018, 0.03 + 0.012 * rnd(k + dx + s), 0.018, x + dx, 0.202, z + dz), box(0.03, 0.011, 0.04, x + dx, 0.216, z + dz - Math.sign(dz) * 0.009, 0, 0.12 * Math.sign(dz)));
+      }
+    }
+  }
   // the rails: foot, web and head
   for (const s of [-1, 1]) {
     const z = zc + s * half;
-    P.add("rail", box(120, 0.012, 0.14, 0, 0.186, z), box(120, 0.07, 0.017, 0, 0.227, z), box(120, 0.035, 0.07, 0, 0.277, z));
+    // (rolled steel: a foot that slopes up to the web, a head with a crown)
+    const p = [[0.07, 0.187], [0.07, 0.194], [0.022, 0.206], [0.009, 0.216], [0.009, 0.247], [0.017, 0.255], [0.035, 0.26], [0.036, 0.284], [0.031, 0.291], [0.018, 0.2945], [0, 0.295]];
+    const ring = [...p, ...p.slice(0, -1).reverse().map(([a, b]) => [-a, b])];
+    P.add("rail", at(extrude(ring, 120), 0, 0, z, H));
+    // the joints: two lengths butted together, held by a bar and four bolts a side
+    for (const x of [-9.42, 4.84, 15.1]) {
+      P.add("dark", box(0.006, 0.05, 0.0745, x + s * 0.31, 0.2715, z));
+      for (const e of [-1, 1]) {
+        P.add("rail", box(0.6, 0.036, 0.013, x + s * 0.31, 0.2315, z + e * 0.0165));
+        for (let b = 0; b < 4; b++) P.add("rail", at(cyl(0.0125, 0.0125, 0.012, 0, 0, 0, 6), x + s * 0.31 + (b - 1.5) * 0.14, 0.2315, z + e * 0.028, 0, H));
+      }
+    }
   }
   // the plank crossing: planks along the track, flush with the rail heads,
   // a gap for the flanges inside each rail
-  const { x0, x1 } = CROSSING, cx = (x0 + x1) / 2, w = x1 - x0;
+  const cx = (x0 + x1) / 2, w = x1 - x0;
   const planks = [-1.42, -1.18, -0.52, -0.26, 0, 0.26, 0.52, 1.18, 1.42];
   for (const dz of planks) P.add("planks", box(w, 0.07, 0.22, cx, 0.255, zc + dz));
   // a crossbuck on its post on the walker's right as they come to the track
@@ -644,7 +727,13 @@ function buildFire(P, rand) {
     // (the draws stay, so everything built after the ring is where it was)
     rand(), rand(), rand(), rand();
   }
-  // (the ring of stones is a scan: yard.js; the wood and the coals: fire.js)
+  // (the wood and the coals: fire.js)
+  const h = (i) => { const s = Math.sin(i * 91.7) * 43758.5453; return s - Math.floor(s); }, N = 13;
+  for (let k = 0; k < N; k++) {
+    const a = ((k + 0.35 * (h(k) - 0.5)) / N) * Math.PI * 2, w = 0.31 + 0.1 * h(k + 20), hh = 0.25 + 0.13 * h(k + 40), R0 = r - 0.02 + 0.05 * h(k + 60);
+    P.add("ringstone", at(boulder(w, hh, 0.24 + 0.08 * h(k + 80), k * 3.7 + 1, 9), x + Math.sin(a) * R0, 0.055 + 0.03 * h(k + 7), z + Math.cos(a) * R0, a, 0.25 * (h(k + 11) - 0.7), 0.3 * (h(k + 13) - 0.5)));
+  }
+  P.add("ringstone", at(boulder(0.24, 0.17, 0.2, 77, 7), x - 0.95, 0.04, z - 0.35, 0.8)); // one that was left over
   return roundSolid(x, z, r + 0.04);
 }
 
@@ -1365,7 +1454,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     const c = Math.cos(loose.a), s = Math.sin(loose.a), x = -SHUTTER.x, z = SHUTTER.z;
     for (const m of loose.parts) { m.rotation.y = loose.a; m.position.set(x - (x * c + z * s), 0, z - (-x * s + z * c)); }
   };
-  const P = new Parts({ pieces: /^(logs|split|chink|trim|planks|handle|stone)$/ });
+  const P = new Parts({ pieces: /^(logs|split|chink|trim|planks|handle|stone|ringstone|barrel|sleeper)$/ });
   const train = buildTrain({ scene, env, uniforms });
   const house = await buildHouse({ scene, uniforms });
   const solids = [
@@ -1441,6 +1530,9 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     ...tones("bark", 0x3b2f27, 0.92, KIND.wood, 0.25),
     ...tones("split", 0x9a7a55, 0.85, KIND.wood, 0.2),
     ...tones("chink", 0x6f695e, 0.95, KIND.concrete, 0.12),
+    barrel: paint(0x7d4a20, 0.72, 0, 0, KIND.wood),
+    hoop: paint(0x3c3732, 0.5, 0.75, 0.65, KIND.metal),
+    ringstone: paint(0x6e6860, 0.92, 0, 0, KIND.stone),
     ...tones("stone", 0x6a6761, 0.9, KIND.stone, 0.35),
     ...tones("pebble", 0x58544e, 0.85, KIND.stone, 0.45),
     ...tones("wetstone", 0x37322c, 0.55, KIND.stone, 0.12),
@@ -1479,9 +1571,10 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     shutter: paint(0x36423a, 0.85, 0, 0, KIND.wood), // an old green, gone grey
     shutterhung: paint(0x36423a, 0.85, 0, 0, KIND.wood),
     shutteriron: paint(0x1c1a18, 0.6, 0.4, 0.5, KIND.metal),
-    sleeper: paint(0x352b24, 0.9, 0, 0, KIND.wood),
+    ...tones("sleeper", 0x4a4036, 0.92, KIND.wood, 0.3),
+    ...tones("crush", 0x66615a, 0.92, KIND.stone, 0.4),
     roof: paint(0x2f3b34, 0.45, 0.4, 0.4, KIND.metal),
-    rail: paint(0x4b4038, 0.66, 0.6, 1.4, KIND.metal),
+    rail: paint(0x3a2a20, 0.82, 0.25, 0.35, KIND.metal),
     dark: paint(0x1c1a18, 0.6, 0.4, 0.5, KIND.metal),
     sign: paint(0xd8d4c8, 0.6, 0, 0.3),
     decal: decalMaterial(env, uniforms),
@@ -1583,12 +1676,15 @@ uniform float uWet;`,
       if (!m || Array.isArray(m)) continue;
       if (/^(logs|split|chink)$/.test(name) || /^(trim|planks|handle)$/.test(name)) photo(m, "wood", { size: 0.9, k: name.startsWith("chink") ? 0.8 : 1.8 });
       else if (/^(bark|twig|logbark)$/.test(name)) photo(m, "bark", name === "logbark" ? { size: 0.75, k: 1.5 } : { size: 1.4, axis: 1 });
-      else if (/^(stone|pebble|wetstone)$/.test(name)) photo(m, "stone", { size: 0.9, k: 1.3, axis: 1 });
+      else if (name === "barrel") photo(m, "wood", { size: 0.8, k: 1.25 });
+      else if (name === "hoop") photo(m, "rust", { size: 0.35, k: 0.7, axis: 0 });
+      else if (name === "ringstone") photo(m, "stone", { size: 0.55, k: 1.35, axis: 1 });
+      else if (/^(stone|pebble|wetstone|crush)$/.test(name)) photo(m, "stone", { size: 0.9, k: 1.3, axis: 1 });
       else if (/^shutter(hung)?$/.test(name)) photo(m, "wood", { size: 0.7, k: 1.5, axis: 1 });
       else if (name === "door" || name === "floor") photo(m, "boards", { size: 1.6, axis: 1 });
-      else if (name === "sleeper") photo(m, "boards", { size: 1.2, axis: 2 });
+      else if (name === "sleeper") photo(m, "wood", { size: 0.9, k: 1.3 });
       else if (name === "roof") photo(m, "roof", { size: 1.6, k: 0.9, axis: 2 });
-      else if (name === "rail" || name === "dark") photo(m, "rust", { size: 0.8, k: 0.55, axis: 0 });
+      else if (name === "rail" || name === "dark") photo(m, "rust", { size: 0.3, k: 0.45, axis: 0 });
     }
   // The house's age, by rule: its logs damp and dark and mossy near the
   // ground, grey and dry under the eaves, streaked below the sills; the porch
@@ -1610,6 +1706,15 @@ uniform float uWet;`,
     float n1 = fv_noise(vWp2.xz * vec2(1.7, 2.6)), n2 = fv_noise(vWp2.xz * vec2(46.0, 5.0));
     float walk = (1.0 - smoothstep(0.3, 1.05, abs(vWp2.x) + (n1 - 0.5) * 0.5)), along = (1.0 - smoothstep(0.12, 0.5, abs(vWp2.z + 1.05) + (n1 - 0.5) * 0.3)) * (1.0 - smoothstep(1.2, 3.9, abs(vWp2.x))) * 0.7;
     diffuseColor.rgb *= mix(1.0, 1.42, max(walk, along) * (0.65 + 0.5 * n2)) * mix(0.42, 1.0, smoothstep(0.0, 0.42, vWp2.z + 2.2 + (n1 - 0.5) * 0.25)) * mix(0.6, 1.0, smoothstep(0.0, 0.5, 4.4 - abs(vWp2.x)));
+  }`], ["ringstone", `
+  { // black with soot where they face the fire, licked by it over the top; ash in the hollows
+    vec2 q = vWp2.xz - vec2(${FIRE_AT.x.toFixed(2)}, ${FIRE_AT.z.toFixed(2)}); float d = length(q), n1 = fv_noise(vWp2.xz * 9.0 + vWp2.y * 7.0), n2 = fv_noise(vec2(atan(q.y, q.x) * 14.0, vWp2.y * 5.0));
+    float face = dot(normalize(vNw), vec3(-q.x, 0.25, -q.y) / max(d, 0.1)), soot = smoothstep(-0.35, 0.55, face + (n1 - 0.5) * 0.9) * (1.0 - smoothstep(0.58, 0.9, d + (n2 - 0.5) * 0.2));
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(0.2, 0.17, 0.145), soot * 0.92);
+    // (the fire's lamp is a point a hand away and would burn them white: a
+    // flame is as wide as they are far from it, and what reaches them is held to that)
+    fvHold = mix(1.0, 0.05 + 0.1 * smoothstep(0.02, 0.22, vWp2.y), smoothstep(-0.25, 0.35, face) * (1.0 - smoothstep(0.62, 0.95, d)));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.15, 0.14), 0.35 * soot * smoothstep(0.6, 0.75, fv_noise(vWp2.xz * 21.0)));
   }`]]) {
     const m = meshes[name]?.material, ob = m?.onBeforeCompile;
     if (!m) continue;
@@ -1619,20 +1724,56 @@ uniform float uWet;`,
     };
     m.customProgramCacheKey = () => "fv-aged-" + name;
   }
-  // The railway's bed, stone by stone: each its own grey, dark between them,
-  // rust brushed off the rails along the middle
+  {
+    const m = meshes.ringstone.material, ob = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => { ob(sh, r); sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nfloat fvHold = 1.0;").replace("#include <opaque_fragment>", "outgoingLight *= fvHold;\n#include <opaque_fragment>"); };
+  }
+  // the lantern's candle on the barrel it stands on (too small for a lamp of its own)
+  for (const name of ["barrel", "hoop"]) {
+    const m = meshes[name].material, ob = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => {
+      ob(sh, r);
+      sh.uniforms.uWTime = WIND.uWTime;
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uWTime;").replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+{ vec3 to = vec3(${GLOW_AT.toArray().map((v) => v.toFixed(3))}) - vWp2; float d2 = dot(to, to); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.52, 0.2) * 0.02 * max(dot(normalize(vNw), to) / sqrt(d2), 0.0) / (d2 + 0.009) * (0.9 + 0.1 * sin(uWTime * 9.0) * sin(uWTime * 5.3)); }`);
+    };
+    m.customProgramCacheKey = () => "fv-by-candle";
+  }
+  // The rails: brown with rust, their heads worn bright by the wheels
+  {
+    const m = meshes.rail.material, ob = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => {
+      ob(sh, r);
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nfloat fvWorn = 0.0;")
+        .replace("fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));", `fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));
+{ float dz = abs(abs(vWp2.z - ${RAIL.z.toFixed(2)}) - ${(RAIL.gauge / 2 + 0.036).toFixed(4)});
+  fvWorn = smoothstep(0.283, 0.291, vWp2.y) * (1.0 - smoothstep(0.024, 0.032, dz + 0.006 * (fv_noise(vec2(vWp2.x * 5.0, 3.0)) - 0.5)));
+  float drawn = fv_noise(vec2(vWp2.x * 3.0, vWp2.z * 900.0)); // (scored along by the wheels)
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.35, 0.335) * (0.8 + 0.4 * mix(0.5, drawn, 1.0 - smoothstep(0.001, 0.004, fv_fp))) * (0.85 + 0.3 * fv_noise(vWp2.xz * vec2(1.7, 40.0))), fvWorn); }`)
+        .replace("float metalnessFactor = metalness", "roughnessFactor = mix(roughnessFactor, 0.36, fvWorn);\nfloat metalnessFactor = mix(metalness, 0.85, fvWorn)");
+    };
+    m.customProgramCacheKey = () => "fv-rail";
+  }
+  // The railway's bed: the shore's scan of broken rock (Poly Haven, CC0), cut
+  // smaller, gone grey, with the rust off the rails and the sleepers' tar on it
   {
     const m = meshes.ballast?.material, ob = m?.onBeforeCompile;
     if (m) {
       m.onBeforeCompile = (sh, r) => {
         ob(sh, r);
-        sh.fragmentShader = sh.fragmentShader.replace("fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));", `fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));
-{ vec2 q = vec2(vWp2.x, vWp2.z + vWp2.y * 1.7) * 23.0, ci = floor(q), cf = q - ci, best = vec2(9.0), id = vec2(0.0), to = vec2(0.0);
-  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o = vec2(float(i), float(j)), h = fv_hash22(ci + o), d = o + 0.12 + 0.76 * h - cf; float l = max(abs(d.x * 0.9 + d.y * (h.x - 0.5)), abs(d.y - d.x * (h.y - 0.5))); if (l < best.x) { best.y = best.x; best.x = l; id = h; to = d; } else best.y = min(best.y, l); }
-  float gap = smoothstep(0.03, 0.2, best.y - best.x), seen = 1.0 - smoothstep(0.02, 0.07, fv_fp);
-  vec3 c = mix(vec3(0.075, 0.072, 0.068), vec3(0.17, 0.155, 0.135), id.x) * mix(vec3(1.0), vec3(1.25, 0.86, 0.62), 0.7 * step(0.7, id.y)) * (0.8 + 0.4 * fv_noise(vWp2.xz * 60.0));
-  c *= 1.0 + 0.75 * dot(to, normalize(id - 0.5)); // (each lies tilted its own way)
-  diffuseColor.rgb = mix(vec3(0.085, 0.079, 0.072), c * mix(0.2, 1.0, gap), seen); }`);
+        Object.assign(sh.uniforms, { tGd: { value: tGd }, tGn: { value: tGn } });
+        sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform mediump sampler2DArray tGd, tGn; vec2 fvBn = vec2(0.0);").replace("fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));", `fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));
+{ // (two cuts of it, turned, whichever stone stands higher on top: no tile shows)
+  vec2 p = vec2(vWp2.x, vWp2.z + vWp2.y * 0.9), q = mat2(0.8, 0.6, -0.6, 0.8) * p / 0.83 + 0.31;
+  vec3 a = texture(tGd, vec3(p / 0.71, 6.0)).rgb, b = texture(tGd, vec3(q, 6.0)).rgb, na = texture(tGn, vec3(p / 0.71, 6.0)).rgb * 2.0 - 1.0, nb = texture(tGn, vec3(q, 6.0)).rgb * 2.0 - 1.0;
+  float w = smoothstep(-0.12, 0.12, (fv_noise(p * 2.3) - 0.5) * 0.9 + dot(a - b, vec3(0.5)));
+  vec3 c = mix(b, a, w); nb.xy = mat2(0.8, -0.6, 0.6, 0.8) * nb.xy; fvBn = mix(nb.xy, na.xy, w);
+  float l = dot(c, vec3(0.3, 0.55, 0.15)), dz = abs(abs(vWp2.z - ${RAIL.z.toFixed(2)}) - ${(RAIL.gauge / 2 + 0.036).toFixed(3)});
+  c = mix(vec3(l), c, 0.3) * 0.36;
+  c = mix(c, c * vec3(1.05, 0.72, 0.52), 0.65 * exp(-dz * dz / 0.03)); // rust
+  float pile = fract((vWp2.x + 59.7) / 0.62 + 0.5) - 0.5; // against a sleeper the stone is dark and packed
+  if (abs(vWp2.z - ${RAIL.z.toFixed(2)}) < 1.32) c *= 0.55 + 0.45 * smoothstep(0.19, 0.3, abs(pile));
+  diffuseColor.rgb = c; }`).replace("#include <lights_physical_fragment>", "normal = normalize(normal + (viewMatrix * vec4(fvBn.x, 0.0, -fvBn.y, 0.0)).xyz * 1.1);\n#include <lights_physical_fragment>");
       };
       m.customProgramCacheKey = () => "fv-ballast";
     }
@@ -1669,7 +1810,7 @@ uniform float uWet;`,
   }
   for (const n of Object.keys(meshes)) if (/^(stalk|yarrow|mullein|thatch|rosette|clover|dryleaf)/.test(n)) meshes[n].userData.passable = true; // and through weeds
   // small things are drawn where they can be seen (bands.js): from how far off, by kind
-  const SEEN = { stone: 34, wetstone: 20, pebble: 17, stalk: 28, yarrow: 24, mullein: 28, rosette: 18, clover: 15, cone: 17, twig: 26, dryleaf: 17, thatch: 20 };
+  const SEEN = { stone: 34, wetstone: 20, pebble: 17, stalk: 28, yarrow: 24, mullein: 28, rosette: 18, clover: 15, cone: 17, twig: 26, dryleaf: 17, thatch: 20, crush: 22 };
   for (const [n, mesh] of Object.entries(meshes)) { const far = SEEN[n.replace(/\d+$/, "")]; if (far) band(mesh, { far: far * (PHONE ? 1 : 1.5), small: true }); }
   return {
     solids,

@@ -8,7 +8,7 @@ import { buildEmbers, buildCandles } from "./fire.js";
 import { WIND, WIND_GLSL } from "./wind.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { solid, solidLocal } from "./kit.js";
+import { extrude, solid, solidLocal } from "./kit.js";
 import { DAY } from "./config.js";
 import { SUN, DAY_SKY, DAY_SNOW } from "./sky.js";
 import { NIGHT } from "./night.js";
@@ -27,7 +27,7 @@ export const WINDOWS = {
   right: [[-4.6, -3.2, 1.29, 2.145]], // x1's wall
 };
 const R = (() => { let s = 7717; return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646; })();
-const PH = { none: 0, wood: 1, boards: 2, rock: 3, cloth: 4, art: 5, plaid: 6, disc: 7, arm: 8 };
+const PH = { none: 0, wood: 1, boards: 2, rock: 3, cloth: 4, art: 5, plaid: 6, disc: 7, arm: 8, shade: 9, screen: 10 };
 
 // the lamps: where, colour times strength, how big the glowing thing is
 const WARM = [1.0, 0.74, 0.48];
@@ -265,18 +265,44 @@ function hearth() {
   for (const { x, z, h } of CANDLES) { put(new THREE.LatheGeometry([[0, 0], [0.032, 0], [0.03, 0.01], [0.029, h * 0.5], [0.03, h - 0.004], [0.028, h], [0.022, h - 0.005], [0, h - 0.008]].map((p) => new THREE.Vector2(...p)), 18).translate(x, 1.565, z), 0xd8c8a4, { gloss: 0.12 }); put(cy(0.0016, 0.0012, 0.02, x, 1.557 + h, z, 5), 0x120c08, {}); }
   put(cy(0.05, 0.06, 0.16, 0.86, 1.565, zf + 0.1, 16), 0x4d6a70, { gloss: 0.7 });
   // firewood stacked by the hearth
-  for (let k = 0; k < 11; k++) put(rodI(V(1.32 + (k % 4) * 0.12, 0.13 + Math.floor(k / 4) * 0.11, -9.0), V(1.32 + (k % 4) * 0.12 + (R() - 0.5) * 0.03, 0.13 + Math.floor(k / 4) * 0.11, -8.62), 0.053, 7), [0x7a5a3a, 0x9a7a52, 0x5a4230][k % 3], { ph: PH.wood, axis: 2 });
+  for (let k = 0; k < 11; k++) R(), R(), R(); // (firewood() lays it; the draws stay, so what comes after is where it was)
   block(-w, -0.55, 0, 2, zb - 0.2, zf + 0.04, false); block(0.55, w, 0, 2, zb - 0.2, zf + 0.04, false); block(-0.75, 0.75, 1.15, 4.4, zb - 0.2, zf - 0.05, false);
   block(1.26, 1.75, 0, 0.42, -9.05, -8.58);
   boxes.push([-1.15, 1.4, zf - 0.08, 1.15, 1.56, zf + 0.28]);
   solids.push(solid(0, -8.75, 1.15, 0.5));
 }
 
+/** Firewood by the hearth: rounds split in three and four, the bark still on. */
+function firewood() {
+  const N = 13;
+  for (let k = 0; k < N; k++) {
+    const row = k < 4 ? 0 : k < 8 ? 1 : k < 11 ? 2 : 3, i = k - [0, 4, 8, 11][row], r = 0.082 + R() * 0.02, a = 1.25 + R() * 0.75, l = 0.33 + R() * 0.05;
+    const x = 1.32 + i * 0.122 + (row % 2) * 0.05 + (R() - 0.5) * 0.015, y = 0.105 + row * 0.092, turn = (i + row) % 2 ? Math.PI * 1.5 - a / 2 : H - a / 2, up = (i + row) % 2 ? 0.045 : -0.045;
+    const arc = (q, n = 7) => Array.from({ length: n + 1 }, (_, j) => { const w = turn + (a * j) / n, d = q * (1 + 0.03 * Math.sin(w * 5 + k)); return [Math.cos(w) * d, Math.sin(w) * d + up]; });
+    const ry = (R() - 0.5) * 0.09, z = -8.82 + (R() - 0.5) * 0.03, pale = [0xb08a58, 0x9c7646, 0xa8804c][k % 3];
+    for (const [g, c] of [
+      [extrude([[0, up], ...arc(r)], l), pale],
+      [extrude([...arc(r + 0.006), ...arc(r - 0.002).reverse()], l + 0.002), 0x3b2a1e],
+      [new THREE.ShapeGeometry(new THREE.Shape([[0, up], ...arc(r - 0.002)].map((p) => new THREE.Vector2(...p)))).translate(0, 0, l / 2 + 0.0015), 0xc4a06a],
+    ]) put(g.rotateY(ry).translate(x, y, z), c, { ph: PH.wood, axis: 2, jitter: 0.12 });
+  }
+}
+
+/** The laptop's keys, and the pad under them. */
+function keys() {
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 12; j++) {
+    if (i === 4 && j > 3 && j < 8) continue;
+    put(bx(0.0155, 0.0022, 0.0195, -3.722 + i * 0.0195, 0.8038, -4.4795 + j * 0.0235), 0x17181a, { gloss: 0.25, jitter: 0.05 });
+  }
+  put(bx(0.0155, 0.0022, 0.09, -3.644, 0.8038, -4.35), 0x17181a, { gloss: 0.25, jitter: 0 });
+  put(bx(0.062, 0.001, 0.1, -3.572, 0.8034, -4.35), 0x7c7c7f, { gloss: 0.7, jitter: 0 });
+}
+
 function lampBody(x, y0, z, y, r, h, stand = 0x1c1815) {
   put(cy(0.13 * (r / 0.2), 0.12 * (r / 0.2), 0.025, x, y0, z), stand, { gloss: 0.5 });
   put(cy(0.012, 0.012, y - y0, x, y0, z, 8), stand, { gloss: 0.5 });
   const shade = new THREE.CylinderGeometry(r * 0.68, r, h, 28, 3, true).translate(x, y, z);
-  put(shade, 0xffc27a, { emit: 0.75, jitter: 0 });
+  put(shade, 0xffc27a, { emit: 0.75, jitter: 0, ph: PH.shade, uv: [0, 0, 1, 1] });
   const inner = shade.clone(), ix = Array.from(inner.index.array); for (let i = 0; i < ix.length; i += 3) [ix[i], ix[i + 1]] = [ix[i + 1], ix[i]];
   inner.setIndex(ix); put(inner, 0xffd9a0, { emit: 1.1, jitter: 0 });
   put(new THREE.SphereGeometry(0.035, 10, 8).translate(x, y - h * 0.1, z), 0xffe0b0, { emit: 5 });
@@ -291,7 +317,7 @@ function furnish(art) {
   put(rb(0.68, 0.05, 1.7, 0.015, -3.7, 0.76, dz), 0x8c5a30, { ph: PH.wood, axis: 2, gloss: 0.4 });
   for (const a of [-3.98, -3.42]) for (const b of [dz - 0.78, dz + 0.78]) put(bx(0.06, 0.7, 0.06, a, 0.4, b), DARKW, { ph: PH.wood, axis: 1 });
   put(rb(0.24, 0.016, 0.34, 0.006, -3.62, 0.795, -4.35), 0x8a8a8c, { gloss: 0.6 }); put(rb(0.012, 0.23, 0.34, 0.005, -3.78, 0.9, -4.35, 0, 0, 0.25), 0x777779, { gloss: 0.6 });
-  put(new THREE.PlaneGeometry(0.31, 0.2).rotateY(H).rotateZ(0.25).translate(-3.768, 0.902, -4.35), 0x5a86a8, { emit: 0.35 });
+  put(new THREE.PlaneGeometry(0.31, 0.2).rotateY(H).rotateZ(0.25).translate(-3.768, 0.902, -4.35), 0x050607, { ph: PH.screen, gloss: 0.6, jitter: 0, uv: [0, 0, 1, 1] });
   put(rb(0.2, 0.012, 0.28, 0.004, -3.58, 0.792, -3.95, 0.2), 0xe6d9ba, {}); put(rodI(V(-3.52, 0.806, -3.88), V(-3.6, 0.806, -4.0), 0.004, 6), 0x1a1a1a);
   put(new THREE.TorusGeometry(0.085, 0.012, 8, 24, Math.PI).rotateX(-H).translate(-3.66, 0.81, -4.78), 0x151515, { gloss: 0.4 });
   for (const s of [-1, 1]) put(cy(0.038, 0.038, 0.035, -3.66 + s * 0.085, 0.79, -4.78, 16), 0x201d1b);
@@ -509,6 +535,7 @@ const lampGLSL = [...LAMPS.map((L) => ({ ...L })), { ...HEARTH, c: [1, 0.5, 0.18
 const FRAG = `uniform sampler2D tWood, tBoards, tRock, tArt; uniform float uTime, uGain, uSpin, uSong[5]; uniform bool uMapped;
 ${MIRROR}
 varying vec3 vW, vN, vC; varying vec4 vM; varying vec2 vU; varying vec3 vB; varying float vS;
+const float FLOOR0 = ${(HOUSE.x0 + 0.2).toFixed(3)};
 const vec3 CN[3] = vec3[3](${CANDLES.map((c) => `vec3(${c.x.toFixed(3)}, ${(c.y + 0.022).toFixed(3)}, ${c.z.toFixed(3)})`)});
 const vec3 LP[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.p.map((v) => v.toFixed(3))})`)});
 const vec3 LC[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.c.map((v) => (v * L.k).toFixed(3))})`)});
@@ -524,7 +551,13 @@ void main(){
   vec3 w = pow(abs(n), vec3(5.0)); w /= dot(w, vec3(1.0)); vec3 q = vW + vec3(vM.w, vM.w*.7, vM.w*1.3); float lum = 1.0;
   if (uMapped) alb = texture2D(tArt, vU).rgb * vC;
   else if (id == 1.0) { vec3 t = tri(tWood, q*1.1, w, ax); alb *= pow(t, vec3(.8)); lum = t.g; }
-  else if (id == 2.0) { vec3 t = tri(tBoards, q*.9, w, ax); alb *= t; lum = t.g; }
+  else if (id == 2.0) { vec3 t;
+    // (a floorboard is one board of the photograph, cut where no other is: the
+    // photo's own joints and its torn pale knots stay out of it)
+    if (ax == 2 && n.y > .9 && vW.y < .075) { float r = fract(vM.w*7.31), u = fract((vW.x - FLOOR0)/.17), j = floor(r*5.0); float s = j < 1. ? .064 : j < 2. ? .173 : j < 3. ? .286 : j < 4. ? .399 : .735;
+      vec2 k = vec2(s + .1*u, vW.z*.62 + r*17.); t = textureGrad(tBoards, k, dFdx(vW.xz)*.6, dFdy(vW.xz)*.6).rgb/max(textureLod(tBoards, vec2(.5), 12.0).rgb, vec3(.02)); }
+    else t = tri(tBoards, q*.9, w, ax);
+    t /= max(1., t.g/1.5); alb *= t; lum = t.g; }
   else if (id == 3.0) { vec3 t = tri(tRock, q*1.3, w, 1); alb *= pow(t, vec3(gloss < .001 ? .7 : 1.35)); lum = t.g*t.g; }
   else if (id == 4.0) { vec3 s = sin(vW*620.0); float f = 1.0 - smoothstep(.002,.006,fwidth(vW.x)+fwidth(vW.y)+fwidth(vW.z)); alb *= 1.0 + .12*f*(s.x*s.y + s.y*s.z + s.x*s.z); }
   else if (id == 5.0) alb = texture2D(tArt, vU).rgb;
@@ -537,6 +570,19 @@ void main(){
     // (its label is the song's own cover, cut round)
     if (n.y > .5 && r < .051) { vec2 k = vec2(cos(a), sin(a))*r/.051*.47; k = vec2(.5 + k.x, .5 - k.y); alb = texture2D(tArt, vec2((uSong[int(vU.x + .5)] + .003 + k.x*.994)/5., .502 + k.y*.496)).rgb*(1. - .5*smoothstep(.0485, .0505, r))*step(.0036, r); gloss = .25; }
     else { float g = .8 + .35*sin(r*2600.)*(1. - smoothstep(.0002, .001, fwidth(r))); for (int i = 0; i < 4; i++) g -= .4*(1. - smoothstep(.0006, .0016, abs(r - .064 - .0213*float(i)))); alb *= g + .5*pow(abs(cos(atan(d.y, d.x) + .8)), 40.0); } }
+  // the laptop: a song being put together, six tracks of it and the line that runs across
+  vec3 scr = vec3(0.); if (id == 10.0) { vec2 p = vU; float px = fwidth(p.x), row = floor((p.y - .1)*7.5), ry = fract((p.y - .1)*7.5), h = fract(sin(row*17.3)*43.7), h2 = fract(h*91.7);
+    scr = vec3(.055,.058,.064); if (p.y > .9) scr = vec3(.1,.1,.105)*(1. + step(.45, p.x)*step(p.x, .55)*step(.93, p.y)*step(p.y, .97)*3.); else if (p.y < .1) scr = vec3(.075,.077,.085);
+    else if (row < 6.) { if (p.x < .16) scr = vec3(.09,.092,.1) + step(.3, ry)*step(ry, .7)*step(.02, p.x)*step(p.x, .035)*vec3(.2);
+      else { float a = .16 + h*.2, b = .62 + h2*.36, on = step(a, p.x)*step(p.x, b)*(1. - step(abs(p.x - mix(a, b, .3 + .4*h2)), .006))*step(.08, ry)*step(ry, .92);
+        vec3 c = mix(mix(vec3(.52,.27,.12), vec3(.16,.36,.34), step(.35, h)), vec3(.42,.36,.2), step(.7, h2)); float q = floor(p.x*230.), amp = (.12 + .8*fract(sin(q*12.9 + row*7.)*437.5))*(.35 + .65*abs(sin(p.x*(9. + 14.*h) + row)));
+        scr = mix(scr, c*.55, on); scr = mix(scr, c*2.1, on*step(abs(ry - .5)*2., amp*.8)*(1. - smoothstep(.006, .02, px))); } }
+    float run = .16 + .82*fract(uTime*.013); if (p.y < .9 && p.y > .1) scr = mix(scr, vec3(.9), 1. - smoothstep(.001, .001 + px*1.4, abs(p.x - run)));
+    scr *= .42*pow(max(dot(n, v), 0.), .5); }
+  // a lampshade: linen over wire, the bulb behind it, a bound edge top and bottom
+  float lit = 1.; if (id == 9.0) { float near = 1. - smoothstep(.0008, .004, fwidth(vW.y)), t = max(dot(n, v), 0.), h = vU.y - .42;
+    lit = (.42 + 1.05*exp(-h*h*9.)*pow(t, 1.6) + .3*exp(-h*h*40.)*pow(t, 6.))*(1. + near*(.07*sin(vU.y*520. + sin(vU.x*60.)) + .06*sin(vU.x*900.)))*(.94 + .12*texture2D(tRock, vU*vec2(3., 1.)).g);
+    lit *= mix(.5, 1., smoothstep(.035, .05, vU.y)*(1. - smoothstep(.95, .965, vU.y)))*(1. - .35*(1. - smoothstep(.002, .006, abs(fract(vU.x + .1) - .5)))); alb *= .8; }
   // what years of living leave: dust on what is high and flat, dirt where the
   // room closes in, and the boards worn pale and smooth where he walks
   { float shut = 1. - vB.z, speck = fract(sin(dot(floor(vW.xz*90.), vec2(12.9898,78.233)))*43758.5453);
@@ -569,8 +615,8 @@ ${[[[0, -2.3], [0.15, -4.4]], [[0.15, -4.4], [-0.3, -7.9]], [[-0.3, -7.9], [-2.9
   // the fire's own shape in whatever is polished, drawn out by the boards
   if (gloss > .15) { vec3 r = reflect(-v, n0); if (r.z < -.02) { float t = (-8.62 - vW.z)/r.z; vec3 h = vW + r*t; float sf = .06 + .3*(1. - gloss)*min(t, 2.5);
     float k = (1. - smoothstep(.42 - .6*sf, .42 + sf, abs(h.x)))*smoothstep(.3 - sf, .42 + sf, h.y)*(1. - smoothstep(.62 - sf, .98 + 2.5*sf, h.y)); if (t > 0.) s += vec3(1.,.36,.08)*k*fl*(.05 + .95*pow(1. - max(dot(n0,v),0.), 5.))*gloss*clamp(lum, .4, 1.5)*vB.z*2.4*smoothstep(0., .03, vB.y); } }
-  vec3 c = alb*E*.36 + s*.5 + vC*vM.z*.28*(vM.z > .3 && vM.z < 1.6 ? 1.0 : 1.0);
-  c += fvBeam(vW);
+  vec3 c = alb*E*.36 + s*.5 + vC*vM.z*.28*lit*(id == 9. ? vec3(1., .93 + .07*min(lit, 1.), .82 + .18*min(lit, 1.)) : vec3(1.));
+  c += fvBeam(vW) + scr;
   gl_FragColor = vec4(c*uGain, 1.0);
   #include <colorspace_fragment>
 }`;
@@ -785,7 +831,7 @@ export async function buildHouse({ scene, uniforms }) {
   const [tWood, tBoards, tRock, ...pics] = await Promise.all([tex("./textures/photo/wood.jpg"), tex("./textures/photo/boards.jpg"), tex("./textures/photo/stone.jpg"), ...covers.map((c) => fetch(new URL(`./art/${c}.webp`, import.meta.url)).then((r) => r.blob()).then(createImageBitmap))]);
   const cv = document.createElement("canvas"); cv.width = 1280; cv.height = 512; await drawMap(cv.getContext("2d")); pics.forEach((b, i) => cv.getContext("2d").drawImage(b, i * 256, 0, 256, 256));
   const tArt = new THREE.CanvasTexture(cv); tArt.colorSpace = THREE.SRGBColorSpace; tArt.anisotropy = 8;
-  shell(); for (const [w, list] of Object.entries(WINDOWS)) for (const o of list) windowIn(w, ...o); doorIn(); hearth(); furnish(); turntable(); kitchen();
+  shell(); for (const [w, list] of Object.entries(WINDOWS)) for (const o of list) windowIn(w, ...o); doorIn(); hearth(); furnish(); turntable(); kitchen(); firewood(); keys();
   const [still, fire] = await probes();
   const vol = { tStill: { value: still }, tFire: { value: fire }, uMoonGain: DAY ? { value: 1 } : NIGHT.uBeam, tRoom: { value: null }, uRoom: { value: 0 }, uSteps: { value: matchMedia("(pointer: coarse)").matches ? 6 : 16 } };
   const scans = await furniture(); // (first: what it shades is baked into the room)
