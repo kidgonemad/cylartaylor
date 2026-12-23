@@ -4,6 +4,8 @@
 // the furniture and the dimness of corners, so drawing it costs next to
 // nothing. The hearth's share is kept apart, so it can flicker.
 import * as THREE from "three";
+import { buildEmbers } from "./fire.js";
+import { WIND, WIND_GLSL } from "./wind.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { solid, solidLocal } from "./kit.js";
@@ -36,7 +38,7 @@ const LAMPS = [
   { p: [3.6, 1.95, -3.9], c: [1.0, 0.74, 0.46], k: 0.24, r: 0.1 }, // over the counter
 ];
 const HEARTH = { p: [0, 0.72, -8.35], k: 0.85, r: 0.2 };
-export const HEARTH_FIRE = { x: 0, y: 0.34, z: -8.86, r: 0.2, h: 0.42 };
+export const HEARTH_FIRE = { x: 0, y: 0.35, z: -8.84, r: 0.26, h: 0.56, gain: DAY ? 1 : 3.4 };
 
 /** How far the record has turned (record.js turns it while a song plays). */
 export const SPIN = { value: 0 };
@@ -216,9 +218,7 @@ function hearth() {
   put(rb(2.3, 0.26, 0.6, 0.04, 0, 0.17, zf + 0.24), 0x6f675d, { ph: PH.rock, gloss: 0.1 });
   put(rb(2.3, 0.17, 0.36, 0.03, 0, 1.48, zf + 0.1), 0x7a4c28, { ph: PH.wood, gloss: 0.2 });
   for (const s of [-1, 1]) put(cy(0.018, 0.018, 0.3, s * 0.3, 0.31, zf - 0.06, 8), 0x141210, { gloss: 0.4 });
-  for (const [a, b, r] of [[V(-0.36, 0.4, -8.8), V(0.36, 0.41, -8.84), 0.06], [V(-0.32, 0.41, -8.98), V(0.34, 0.4, -8.95), 0.065], [V(-0.22, 0.51, -8.95), V(0.28, 0.5, -8.82), 0.052]])
-    put(rodI(a, b, r, 10), 0x2c1c12, { ph: PH.wood, emit: 0.5 });
-  put(bx(0.7, 0.03, 0.34, 0, 0.335, -8.88), 0xff5a14, { emit: 1.4 });
+  put(bx(0.8, 0.02, 0.4, 0, 0.325, -8.86), 0x1c1512, {}); // (the ash bed; the coals on it are fire.js)
   // on the mantel: a clock, candles, a jar, two books
   for (const [x, h] of [[-0.75, 0.2], [-0.62, 0.13], [0.66, 0.17]]) { put(cy(0.03, 0.03, h, x, 1.565, zf + 0.12, 14), 0xd8c8a4, {}); put(new THREE.SphereGeometry(0.014, 8, 8).scale(1, 2, 1).translate(x, 1.6 + h, zf + 0.12), 0xffa040, { emit: 7 }); }
   put(cy(0.05, 0.06, 0.16, 0.86, 1.565, zf + 0.1, 16), 0x4d6a70, { gloss: 0.7 });
@@ -394,7 +394,7 @@ const NL = LAMPS.length + 1; // the hearth last
 // how much more (or less) of the lamps' and the fire's light a tilted grain takes
 const RELIEF = `vec2 relief(vec3 n, vec3 b){ float p = 0.0, q = 0.0;
   for (int i=0;i<${NL - 1};i++){ vec3 d = LP[i]-vW; float l2 = dot(d,d), w = LC[i].r/((l2+.08)*sqrt(l2)); p += w*max(dot(n,d),0.0); q += w*max(dot(b,d),0.0); }
-  vec3 d = normalize(LP[${NL - 1}]-vW); return clamp(vec2((q+.012)/(p+.012), (max(dot(b,d),0.0)+.15)/(max(dot(n,d),0.0)+.15)), .25, 2.2); }`;
+  vec3 d = normalize(LP[${NL - 1}] + vec3(.07*sin(uTime*5.1) + .04*sin(uTime*11.3), .05*sin(uTime*8.7), 0.) - vW); return clamp(vec2((q+.012)/(p+.012), (max(dot(b,d),0.0)+.15)/(max(dot(n,d),0.0)+.15)), .25, 2.2); }`;
 // ---- bounced light: probes every 30 cm through the room, worked out beforehand
 // by path tracing (bake/bake.mjs) and looked up per pixel. The baker and this
 // lookup (six cosine lobes side by side in one volume) are adapted from
@@ -444,9 +444,13 @@ vec3 fvBeam(vec3 p){
   for (float i = 0.; i < uSteps; i++) { vec3 q = o + v*(a + (i + j)*dt); sum += fvSun(q, .05)*(.75 + .25*sin(q.x*3.1 + q.y*2.3 + sin(q.z*2.7))); }
   float g = max(dot(v, SD), 0.); return SE*${SUN ? "vec3(1.,.93,.8)*" : ""}sum*dt*(.0007 + .0042*pow(g, 4.))*${HAZE.toFixed(1)}; }
 `;
-const VERT = `attribute vec3 aCol; attribute vec4 aM; attribute vec2 aUv; attribute vec4 aBake;
+const VERT = `${WIND_GLSL}
+attribute vec3 aCol; attribute vec4 aM; attribute vec2 aUv; attribute vec4 aBake;
 varying vec3 vW, vN, vC; varying vec4 vM; varying vec2 vU; varying vec3 vB; varying float vS;
-void main(){ vS = aBake.w; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normal; vC = aCol; vM = aM; vU = aUv; vB = vec3(aBake.x*aBake.x, aBake.y*aBake.y, aBake.z)*vec3(1.6,1.6,1.0); gl_Position = projectionMatrix * viewMatrix * w; }`;
+void main(){ vS = aBake.w; vec4 w = modelMatrix * vec4(position, 1.0);
+  // the curtains stir with the wind through the open door
+  if (floor(aM.x + .01) == 6. && position.y > .5) { float g = fvGust(vec2(position.x, -2.)), low = (1. - smoothstep(1., 2.35, position.y)); vec3 k = abs(position.x) > 3.4 ? vec3(-sign(position.x), 0., .25) : vec3(.25, 0., 1.); w.xyz += k*low*(.012 + .13*g)*(.45 + .55*sin(uWTime*1.6 + position.x*2.1 + position.z*3.3 + position.y*1.4))*(position.z > -8. || abs(position.x) > 3.4 ? 1. : .6); }
+  vW = w.xyz; vN = normal; vC = aCol; vM = aM; vU = aUv; vB = vec3(aBake.x*aBake.x, aBake.y*aBake.y, aBake.z)*vec3(1.6,1.6,1.0); gl_Position = projectionMatrix * viewMatrix * w; }`;
 const lampGLSL = [...LAMPS.map((L) => ({ ...L })), { ...HEARTH, c: [1, 0.5, 0.18] }];
 const FRAG = `uniform sampler2D tWood, tBoards, tRock, tArt; uniform float uTime, uGain, uSpin; uniform bool uMapped;
 varying vec3 vW, vN, vC; varying vec4 vM; varying vec2 vU; varying vec3 vB; varying float vS;
@@ -472,21 +476,36 @@ void main(){
     alb *= mix(1.0,.42,t.x*.6+t.y*.6); alb = mix(vec3(.62,.5,.3), alb, clamp(l.x*l.y+.35,0.,1.)); }
   else if (id == 7.0) { vec2 d = vW.xz - vec2(-3.15, -8.86); float r = length(d), a = atan(d.y, d.x) + uSpin;
     if (r < .052) alb = mix(vec3(.5,.1,.05), vec3(.75,.62,.42), step(.5, fract(a/6.2832*2.0)) * step(.02, r)*.55); else alb *= .8 + .5*step(.6, sin(r*900.0)) + .5*pow(abs(cos(a)), 40.0); }
+  // what years of living leave: dust on what is high and flat, dirt where the
+  // room closes in, and the boards worn pale and smooth where he walks
+  { float shut = 1. - vB.z, speck = fract(sin(dot(floor(vW.xz*90.), vec2(12.9898,78.233)))*43758.5453);
+    if (!uMapped && id != 5.0) { alb *= 1. - .5*smoothstep(.25, .8, shut); if (n.y > .75 && vW.y > 1.9) alb = mix(alb, vec3(.2,.17,.135), .3 + .12*speck); }
+    // soot: the firebox black, a tongue of it up the stones over the opening
+    if (abs(vW.x) < .6 && vW.y > .3 && vW.y < 1.16 && vW.z < -8.58) alb *= vec3(.1,.085,.075)*(.6 + .8*(1. - smoothstep(.3, 1.1, vW.y)));
+    else if (id == 3.0 && vW.z < -8.3) alb *= 1. - .7*(1. - smoothstep(.15, .62, abs(vW.x) + .1*sin(vW.y*9.)))*smoothstep(1.08, 1.16, vW.y)*(1. - smoothstep(1.2, 1.75, vW.y));
+    if (id == 2.0 && n.y > .9 && vW.y < .075) { vec2 p = vW.xz; float d = 9.;
+${[[[0, -2.3], [0.15, -4.4]], [[0.15, -4.4], [-0.3, -7.9]], [[-0.3, -7.9], [-2.9, -8.4]], [[0.15, -4.4], [2.9, -3.9]]].map(([a, b]) => `      { vec2 a = vec2(${a.map((v) => v.toFixed(2))}), b = vec2(${b.map((v) => v.toFixed(2))}) - a; d = min(d, length(p - a - b*clamp(dot(p - a, b)/dot(b, b), 0., 1.))); }`).join("\n")}
+      float worn = 1. - smoothstep(.12, .62, d + .12*sin(p.x*7. + sin(p.y*5.)));
+      alb = mix(alb*mix(.78, 1., smoothstep(0., .5, min(4.1 - abs(p.x), min(-2.45 - p.y, p.y + 9.1)))), alb*vec3(1.5,1.42,1.3) + vec3(.012,.009,.006), worn*.75); gloss = mix(gloss, .55, worn); } }
   // the grain and the grit stand up a little
   vec3 n0 = n;
   if (id >= 1.0 && id <= 3.0) { float h = min(lum, 2.0) * (id == 3.0 ? .016 : id == 1.0 ? .006 : .0022);
     vec3 px = dFdx(vW), py = dFdy(vW), r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1); vec3 gr = sign(det)*(dFdx(h)*r1 + dFdy(h)*r2);
     float far = 1.0 - smoothstep(.002, .009, max(length(px), length(py))); n = normalize(mix(n, normalize(abs(det)*n - gr + n*1e-9), far*.8)); }
-  float fl = .82 + .1*sin(uTime*7.3) + .07*sin(uTime*12.9+1.7) + .05*sin(uTime*23.1);
-  vec3 warm = vec3(1.,.765,.63), fire = vec3(1.,.56,.27)*fl;
+  float fl = .82 + .1*sin(uTime*7.3) + .07*sin(uTime*12.9+1.7) + .05*sin(uTime*23.1), fs = .84 + .085*sin(uTime*7.3 - .9) + .04*sin(uTime*12.9 + .5) + .05*sin(uTime*1.9);
+  vec3 red = mix(vec3(1.12,.86,.7), vec3(.97,1.03,1.08), smoothstep(.68, 1., fs));
+  vec3 warm = vec3(1.,.765,.63), fire = vec3(1.,.56,.27)*fl*red;
   vec2 rl = relief(n0, n);
   vec3 E = (warm*vB.x*rl.x + fire*vB.y*rl.y)*mix(.7, 1.0, vB.z);
-  E += (fvLobe(tStill, vW, n) + fvLobe(tFire, vW, n)*fl)*${DAY ? "5.4" : "7.0"}*mix(.35, 1.0, vB.z); { float c = max(dot(n, SD), 0.); if (c > 0.) E += SE*c*fvSun(vW + n0*.02, .006 + (-2.05 - vW.z)*.003)*smoothstep(.25, .75, vS); }
+  E += (fvLobe(tStill, vW, n) + fvLobe(tFire, vW, n)*fs*red)*${DAY ? "5.4" : "7.0"}*mix(.35, 1.0, vB.z); { float c = max(dot(n, SD), 0.); if (c > 0.) E += SE*c*fvSun(vW + n0*.02, .006 + (-2.05 - vW.z)*.003)*smoothstep(.25, .75, vS); }
   vec3 s = vec3(0.0); float pw = mix(12.0, 260.0, gloss), kg = gloss * clamp(lum, .5, 1.5);
   if (gloss > .01) { vec3 r = reflect(-v, n); float fr = .04 + .96*pow(1.0 - max(dot(n,v),0.0), 5.0);
     for (int i=0;i<${NL};i++){ vec3 d = LP[i]-vW; float l2 = dot(d,d); float sp = pow(max(dot(r, d/sqrt(l2)),0.0), pw)*(pw+2.0)/8.0; s += (i==${NL - 1}?fl:1.0)*LC[i]*sp*fr/(l2+.3); }
     s *= kg*2.0; vec3 e = fvLobe(tStill, vW + r*.6, r) + fvLobe(tFire, vW + r*.6, r)*fl;
     vec2 a; float w0 = fvOut(vW, r, mix(.35, .03, gloss), a); e = mix(e, fvSkyAt(r), w0); s += min(fr,.6)*e*2.0*vB.z*smoothstep(.0, .35, gloss)*clamp(lum, .6, 1.3); }
+  // the fire's own shape in whatever is polished, drawn out by the boards
+  if (gloss > .15) { vec3 r = reflect(-v, n0); if (r.z < -.02) { float t = (-8.62 - vW.z)/r.z; vec3 h = vW + r*t; float sf = .06 + .3*(1. - gloss)*min(t, 2.5);
+    float k = (1. - smoothstep(.42 - .6*sf, .42 + sf, abs(h.x)))*smoothstep(.3 - sf, .42 + sf, h.y)*(1. - smoothstep(.62 - sf, .98 + 2.5*sf, h.y)); if (t > 0.) s += vec3(1.,.36,.08)*k*fl*(.05 + .95*pow(1. - max(dot(n0,v),0.), 5.))*gloss*clamp(lum, .4, 1.5)*vB.z*2.4*smoothstep(0., .03, vB.y); } }
   vec3 c = alb*E*.36 + s*.5 + vC*vM.z*.28*(vM.z > .3 && vM.z < 1.6 ? 1.0 : 1.0);
   c += fvBeam(vW);
   gl_FragColor = vec4(c*uGain, 1.0);
@@ -506,10 +525,11 @@ void main(){
   vec3 px = dFdx(vW), py = dFdy(vW); vec2 ux = dFdx(vU), uy = dFdy(vU); vec3 a = cross(py, n0), b = cross(n0, px), T = a*ux.x + b*uy.x, B = a*ux.y + b*uy.y;
   float k = inversesqrt(max(max(dot(T,T), dot(B,B)), 1e-20)); vec3 t = texture2D(tNor, vU).xyz*2.0 - 1.0; vec3 n = normalize(T*k*t.x + B*k*t.y + n0*t.z);
   vec4 arm = texture2D(tArm, vU); float ro = clamp(arm.g, .12, 1.0), me = arm.b;
-  float fl = .82 + .1*sin(uTime*7.3) + .07*sin(uTime*12.9+1.7) + .05*sin(uTime*23.1);
+  float fl = .82 + .1*sin(uTime*7.3) + .07*sin(uTime*12.9+1.7) + .05*sin(uTime*23.1), fs = .84 + .085*sin(uTime*7.3 - .9) + .04*sin(uTime*12.9 + .5) + .05*sin(uTime*1.9);
+  vec3 red = mix(vec3(1.12,.86,.7), vec3(.97,1.03,1.08), smoothstep(.68, 1., fs));
   vec2 rl = relief(n0, n);
-  vec3 E = vec3(1.,.765,.63)*vB.x*rl.x + vec3(1.,.56,.27)*fl*vB.y*rl.y; E *= mix(.7, 1.0, vB.z);
-  E += (fvLobe(tStill, vW, n) + fvLobe(tFire, vW, n)*fl)*${DAY ? "5.4" : "7.0"}*mix(.35, 1.0, vB.z); { float c = max(dot(n, SD), 0.); if (c > 0.) E += SE*c*fvSun(vW + n0*.02, .006 + (-2.05 - vW.z)*.003)*smoothstep(.25, .75, vS); }
+  vec3 E = vec3(1.,.765,.63)*vB.x*rl.x + vec3(1.,.56,.27)*fl*red*vB.y*rl.y; E *= mix(.7, 1.0, vB.z);
+  E += (fvLobe(tStill, vW, n) + fvLobe(tFire, vW, n)*fs*red)*${DAY ? "5.4" : "7.0"}*mix(.35, 1.0, vB.z); { float c = max(dot(n, SD), 0.); if (c > 0.) E += SE*c*fvSun(vW + n0*.02, .006 + (-2.05 - vW.z)*.003)*smoothstep(.25, .75, vS); }
   vec3 F0 = mix(vec3(.04), alb, me), s = vec3(0.0), r = reflect(-v, n); float pw = 2.0/(ro*ro*ro*ro) - 1.0; pw = clamp(pw, 2.0, 700.0); vec3 fr = F0 + (1.0-F0)*pow(1.0 - max(dot(n,v),0.0), 5.0)*(1.0-ro*.7);
   float open = clamp((vB.x + vB.y)*4.0, .15, 1.0);
   for (int i=0;i<${NL};i++){ vec3 d = LP[i]-vW; float l2 = dot(d,d); s += (i==${NL - 1}?fl:1.0)*LC[i]*pow(max(dot(r, d/sqrt(l2)),0.0), pw*.25)*(pw*.25+2.0)/8.0/(l2+.3); }
@@ -608,13 +628,14 @@ export async function buildHouse({ scene, uniforms }) {
   const vol = { tStill: { value: still }, tFire: { value: fire }, uMoonGain: DAY ? { value: 1 } : NIGHT.uMoonGain, uSteps: { value: matchMedia("(pointer: coarse)").matches ? 6 : 16 } };
   const scans = await furniture(); // (first: what it shades is baked into the room)
   const g = mergeGeometries(parts); bake(g);
-  const mat = (map) => new THREE.ShaderMaterial({ uniforms: { tWood: { value: tWood }, tBoards: { value: tBoards }, tRock: { value: tRock }, tArt: { value: map ?? tArt }, uTime: uniforms.uTime, uSpin: SPIN, ...vol, uGain: { value: GAIN * FILL }, uMapped: { value: !!map } }, vertexShader: VERT, fragmentShader: FRAG, side: map ? THREE.DoubleSide : THREE.FrontSide });
+  const mat = (map) => new THREE.ShaderMaterial({ uniforms: { tWood: { value: tWood }, tBoards: { value: tBoards }, tRock: { value: tRock }, tArt: { value: map ?? tArt }, uTime: uniforms.uTime, uSpin: SPIN, uWindG: WIND.uWindG, uWTime: WIND.uWTime, ...vol, uGain: { value: GAIN * FILL }, uMapped: { value: !!map } }, vertexShader: VERT, fragmentShader: FRAG, side: map ? THREE.DoubleSide : THREE.FrontSide });
   const add = (geo, m, name) => { const o = new THREE.Mesh(geo, m); o.name = name; o.userData.indoor = true; scene.add(o); return o; };
   add(g, mat(), "house inside");
   for (const s of scans) { bake(s.geo); for (const t of [s.map, s.nor, s.arm]) if (t) t.anisotropy = 4;
     add(s.geo, new THREE.ShaderMaterial({ uniforms: { tMap: { value: s.map }, tNor: { value: s.nor }, tArm: { value: s.arm }, uRep: { value: new THREE.Vector4(...s.rep) }, uTime: uniforms.uTime, ...vol, uGain: { value: GAIN * FILL } }, vertexShader: SVERT, fragmentShader: SFRAG, side: THREE.DoubleSide }), "scan " + s.name); }
   // (?dump: the room as the baker wants it, bake/bake.mjs)
   if (new URLSearchParams(location.search).has("dump")) window.__room = dumpRoom([{ geo: g }, ...scans]);
+  { const e = buildEmbers({ scene, uniforms, at: { x: 0, y: 0.32, z: -8.86 }, k: 0.82, gain: 2.6 }); e.userData.indoor = true; }
   // the glass
   const pg = mergeGeometries(PANES.map(({ alongX, u, y, w, h, at, s }) => { const q = new THREE.PlaneGeometry(w, h); if (alongX) { if (s < 0) q.rotateY(Math.PI); q.translate(u, y, at); } else { q.rotateY(s * H); q.translate(at, y, u); } return q; }));
   const glass = add(pg, new THREE.ShaderMaterial({ uniforms: { uTime: uniforms.uTime, uGain: { value: GAIN * FILL } }, vertexShader: "varying vec3 vW, vN; varying vec2 vQ; void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; vN = normal; vQ = vec2(abs(normal.z)>.5?w.x:w.z, w.y); gl_Position = projectionMatrix*viewMatrix*w; }", fragmentShader: GLASS, transparent: true, premultipliedAlpha: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), "house glass");

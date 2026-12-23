@@ -48,6 +48,9 @@ export function setWind(t) {
   WIND.uBlow.value.set(DIR.x, 0, DIR.y).multiplyScalar(0.7 + 5 * g);
 }
 
+/** How far a lamp on a cord has swung, as a share of its reach (x, z). */
+export const swayAt = (t) => { const g = gustAt(0, -1.9); return [DIR.x * g + Math.sin(t * 2.6) * (0.06 + 0.5 * g), DIR.y * g * 0.6 + Math.sin(t * 2.3 + 1) * (0.05 + 0.4 * g)]; };
+
 export const WIND_GLSL = /* glsl */ `
 uniform vec4 uWindG; uniform float uWTime;
 float fvGust(vec2 p) {

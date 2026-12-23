@@ -18,7 +18,7 @@ import { DAY } from "./config.js";
 import { buildHouse, HOUSE, DOOR, WINDOWS, HEARTH_FIRE, courses, gable, stones } from "./house.js";
 import { carSolid, porchSolids, placeScans, buildFence, plantNear, ROAD } from "./yard.js";
 import { guitarParts } from "./guitar.js";
-import { WIND, WIND_GLSL, setWind } from "./wind.js";
+import { WIND, WIND_GLSL, setWind, swayAt } from "./wind.js";
 import { buildEmbers, buildSmoke, buildFireflies, buildMoths } from "./fire.js";
 import { SHORE_Z, SHORE_GLSL, edgeAt, buildLake } from "./lake.js";
 import { meadowMap, buildMeadow, buildPrints, MEADOW_GLSL } from "./grass.js";
@@ -98,7 +98,7 @@ export const PLAN = [
  *  train's headlight, a lamp that moves, comes with the models. */
 export const LAMPS = [
   // the porch bulb over the door: a bare warm bulb, down onto the step
-  { pos: [0, 2.2, -1.9], aim: [0, 0, 0.6], color: BULB, cd: candelaFor(20, 2.2), angle: 1.5, penumbra: 0.7, head: 0.08 },
+  { pos: [0, 2.2, -1.9], aim: [0, 0, 0.6], color: BULB, cd: candelaFor(20, 2.2), angle: 1.5, penumbra: 0.7, head: 0.08, sway: 0.09 },
   // the two front windows, lit from inside: light falls out onto the ground in front
   { pos: [-2.4, 1.55, -2.08], aim: [-2.4, 0, 1.2], color: WINDOW, cd: candelaFor(4, 1.55), angle: 0.9, penumbra: 0.9, head: 0.3, glare: false },
   { pos: [2.4, 1.55, -2.08], aim: [2.4, 0, 1.2], color: WINDOW, cd: candelaFor(4, 1.55), angle: 0.9, penumbra: 0.9, head: 0.3, glare: false },
@@ -912,6 +912,12 @@ function buildCover(P) {
     const len = 0.03 + R() * 0.04;
     leaf("dryleaf" + pick(4), x, z, 0.003 + R() * 0.006, len, len * (0.6 + R() * 0.3), R() * 6.28, (R() - 0.3) * 0.6, (R() - 0.3) * 0.9);
   }
+  // and blown up onto the porch, lying where the wind leaves them: along the wall and in its corners
+  if (!DAY) for (let k = 0; k < 150; k++) {
+    const c = k % 3, sx = R() < 0.5 ? -1 : 1, x = c ? sx * (4.3 - R() * R() * 2.6) : -4.3 + R() * 8.6, z = c === 2 ? -2.12 + R() * 1.6 * R() : -2.12 + R() * R() * 0.5, len = 0.035 + R() * 0.045;
+    if (Math.abs(x) < 0.85) continue;
+    leaf("dryleaf" + pick(4), x, z, 0.055 + R() * 0.018, len, len * (0.6 + R() * 0.3), R() * 6.28, (R() - 0.3) * 0.8, (R() - 0.3) * 0.9);
+  }
   for (const [name, b] of Object.entries(B)) {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(b.p, 3));
@@ -1493,6 +1499,35 @@ uniform float uWet;`,
       else if (name === "roof") photo(m, "roof", { size: 1.6, k: 0.9, axis: 2 });
       else if (name === "rail" || name === "dark") photo(m, "rust", { size: 0.8, k: 0.55, axis: 0 });
     }
+  // The house's age, by rule: its logs damp and dark and mossy near the
+  // ground, grey and dry under the eaves, streaked below the sills; the porch
+  // worn pale from the step to the door, and dirty along the wall
+  for (const [name, code] of [["logs", `
+  if (abs(vWp2.x) < 4.95 && vWp2.z > -9.9 && vWp2.z < -0.3) {
+    float y = vWp2.y, n1 = fv_noise(vec2(vWp2.x + vWp2.z, y) * vec2(1.3, 2.2)), n2 = fv_noise(vec2(vWp2.x + vWp2.z, y) * vec2(9.0, 17.0)), front = step(-2.4, vWp2.z);
+    float damp = 1.0 - smoothstep(0.25, 1.15, y + (n1 - 0.5) * 0.7), dry = smoothstep(1.5, 2.9, y + (n1 - 0.5) * 0.6);
+    float joint = abs(fract((y - 0.15) / 0.285) - 0.5) * 2.0;
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(0.42, 0.39, 0.35), damp * 0.85);
+    float gl = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+    diffuseColor.rgb = mix(diffuseColor.rgb, gl * vec3(1.16, 1.12, 1.06), dry * 0.55);
+    float moss = smoothstep(0.55, 0.8, n2 * 0.55 + n1 * 0.35 + 0.35 * joint) * (1.0 - smoothstep(0.35, 1.9, y)) * mix(1.0, 0.35, front);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.06, 0.018) * (0.6 + 0.8 * n2), moss * 0.8);
+    float under = front * smoothstep(0.86, 0.8, y) * smoothstep(0.1, 0.7, y) * step(1.4, abs(vWp2.x)) * step(abs(vWp2.x), 3.42);
+    diffuseColor.rgb *= 1.0 - 0.5 * under * smoothstep(0.45, 0.8, fv_noise(vec2(vWp2.x * 34.0, y * 1.1)));
+  }`.replace("smoothstep(0.86, 0.8, y)", "(1.0 - smoothstep(0.8, 0.86, y))")], ["planks", `
+  if (vWp2.z < -0.2) {
+    float n1 = fv_noise(vWp2.xz * vec2(1.7, 2.6)), n2 = fv_noise(vWp2.xz * vec2(46.0, 5.0));
+    float walk = (1.0 - smoothstep(0.3, 1.05, abs(vWp2.x) + (n1 - 0.5) * 0.5)), along = (1.0 - smoothstep(0.12, 0.5, abs(vWp2.z + 1.05) + (n1 - 0.5) * 0.3)) * (1.0 - smoothstep(1.2, 3.9, abs(vWp2.x))) * 0.7;
+    diffuseColor.rgb *= mix(1.0, 1.42, max(walk, along) * (0.65 + 0.5 * n2)) * mix(0.42, 1.0, smoothstep(0.0, 0.42, vWp2.z + 2.2 + (n1 - 0.5) * 0.25)) * mix(0.6, 1.0, smoothstep(0.0, 0.5, 4.4 - abs(vWp2.x)));
+  }`]]) {
+    const m = meshes[name]?.material, ob = m?.onBeforeCompile;
+    if (!m) continue;
+    m.onBeforeCompile = (sh, r) => {
+      ob(sh, r);
+      sh.fragmentShader = sh.fragmentShader.replace("fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));", `fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));${code}`);
+    };
+    m.customProgramCacheKey = () => "fv-aged-" + name;
+  }
   // The railway's bed, stone by stone: each its own grey, dark between them,
   // rust brushed off the rails along the middle
   {
@@ -1557,6 +1592,8 @@ uniform float uWet;`,
       setWind(time);
       setNight(time);
       lake?.update(time, sound);
+      // the porch bulb on its cord (its lamp goes with it: lights.js)
+      if (meshes.bulb) { const [sx, sz] = swayAt(time); meshes.bulb.position.set(sx * 0.09, 0, sz * 0.09); }
       moon.intensity = 0.8 * NIGHT.uMoonGain.value;
       hemi ??= scene.getObjectByProperty("isHemisphereLight", true);
       if (hemi && !DAY) hemi.intensity = PLACE.ambient.strength * (0.35 + 0.65 * NIGHT.uMoonGain.value);

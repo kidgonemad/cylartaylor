@@ -5,7 +5,7 @@
 // air and the baked shadows, so rain only shows where a lamp actually shines
 // and a shadow on a wall lines up with the shaft in the air beside it.
 import * as THREE from "three";
-import { WIND } from "./wind.js";
+import { WIND, swayAt } from "./wind.js";
 import { WORLD } from "./config.js";
 import { NOISE, VR_VERT, VR_VERT_END, VR_FRAG, VR_LIGHT, VR_ADD } from "./glsl.js";
 
@@ -69,7 +69,7 @@ export function lightList(lamps) {
     if (throwKind === "pools" && Math.hypot(aim.x - pos.x, aim.z - pos.z) > 0.02 * Math.abs(aim.y - pos.y)) throw new Error('a "pools" head points straight down');
     const mount = Math.max(0.3, l.mount ?? pos.y * (throwKind === "pools" ? 0.5 : 0.1));
     if (l.move && throwKind === "pools") throw new Error('a lamp that moves is a "cone" or a "beam"');
-    return { pos, aim, color: rgb(l.color), cd: l.cd, angle: l.angle ?? 1.0, penumbra: l.penumbra ?? 0.6, head: l.head ?? 0.5, throw: throwKind, mount, flicker: Math.max(0, Math.min(1, l.flicker ?? 0)), move: typeof l.move === "function" ? l.move : null, air: Math.max(0, Math.min(1, l.air ?? 1)), glare: l.glare !== false };
+    return { pos, aim, color: rgb(l.color), cd: l.cd, angle: l.angle ?? 1.0, penumbra: l.penumbra ?? 0.6, head: l.head ?? 0.5, throw: throwKind, mount, flicker: Math.max(0, Math.min(1, l.flicker ?? 0)), move: typeof l.move === "function" ? l.move : null, air: Math.max(0, Math.min(1, l.air ?? 1)), sway: l.sway ?? 0, glare: l.glare !== false };
   }).map((info, i, all) => {
     if (info.move && all.slice(0, i).filter((o) => o.move).length >= MOVERS) throw new Error(`at most ${MOVERS} lamps move`);
     return info;
@@ -263,6 +263,12 @@ export function buildLights({ scene, list, quality, channels, ambient = {} }) {
             if (k < shadowCount) lights[k].shadow.needsUpdate = redraw = true;
           }
         }
+      }
+      // (a lamp on a cord: its light swings over what is near; its shadows, a
+      // few centimetres out, are not worth drawing again every frame)
+      for (let k = 0; k < assigned.length; k++) {
+        const info = list[assigned[k]];
+        if (info?.sway) { const [sx, sz] = swayAt(t); lights[k].position.set(info.pos.x + sx * info.sway, info.pos.y, info.pos.z + sz * info.sway); }
       }
       if (!flames) return redraw;
       for (let k = 0; k < assigned.length; k++) {
@@ -469,6 +475,7 @@ export function buildFlames({ scene, uniforms, fires, radiance = 420 }) {
     }
     g.setAttribute("aFire", new THREE.BufferAttribute(a, 4));
     g.setAttribute("aFire2", new THREE.BufferAttribute(b, 4));
+    g.setAttribute("aGain", new THREE.BufferAttribute(new Float32Array(n).fill(f.gain ?? 1), 1)); // (a fire in a lit room is seen by an eye set for the room)
     return g;
   });
   const geo = mergeBoxes(parts);
@@ -476,10 +483,10 @@ export function buildFlames({ scene, uniforms, fires, radiance = 420 }) {
     uniforms: { uTime: uniforms.uTime, uWind: WIND.uLean, uFlare: WIND.uFlare, uRad: { value: radiance }, tFvAir: uniforms.tFvAir, uFvProjInv: uniforms.uFvProjInv },
     vertexShader: /* glsl */ `
 ${VR_VERT}
-attribute vec4 aFire; attribute vec4 aFire2;
+attribute vec4 aFire; attribute vec4 aFire2; attribute float aGain; varying float vG;
 varying vec3 vWp; varying vec4 vF; varying vec4 vF2;
 void main() {
-  vF = aFire; vF2 = aFire2;
+  vF = aFire; vF2 = aFire2; vG = aGain;
   vec4 wp = modelMatrix * vec4(position, 1.0);
   vWp = wp.xyz;
   gl_Position = projectionMatrix * viewMatrix * wp;
@@ -488,7 +495,7 @@ void main() {
     fragmentShader: /* glsl */ `
 ${NOISE}
 ${VR_FRAG}
-uniform float uTime; uniform vec2 uWind; uniform float uRad, uFlare;
+uniform float uTime; uniform vec2 uWind; uniform float uRad, uFlare; varying float vG;
 varying vec3 vWp; varying vec4 vF; varying vec4 vF2;
 float fl_n(vec3 p) { return fv_noise3(p) * 0.65 + fv_noise3(p * 2.1 + 7.3) * 0.35; }
 void main() {
@@ -534,7 +541,7 @@ void main() {
     A += dens;
   }
   vec3 sum = A > 1e-4 ? tint / A * (1.0 - exp(-A * 1.7)) : vec3(0.0);
-  gl_FragColor = vec4(sum * uRad, 0.0);
+  gl_FragColor = vec4(sum * uRad * vG, 0.0);
   ${VR_LIGHT}
   ${VR_ADD}
   #include <colorspace_fragment>
@@ -556,7 +563,7 @@ void main() {
 // boxes with the same attributes, as one geometry
 function mergeBoxes(list) {
   const out = new THREE.BufferGeometry();
-  for (const name of ["position", "aFire", "aFire2"]) {
+  for (const name of ["position", "aFire", "aFire2", "aGain"]) {
     const size = list[0].attributes[name].itemSize, n = list.reduce((a, g) => a + g.attributes[name].count, 0);
     const arr = new Float32Array(n * size);
     let at = 0;

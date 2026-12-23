@@ -20,7 +20,7 @@ const add = (scene, geo, mat, name, order = 0) => {
 
 /** The wood and the bed: burnt logs leaned together, checked into scales and
  *  lit in the cracks, over coals that breathe with the wind. */
-export function buildEmbers({ scene, uniforms, at: { x, z } }) {
+export function buildEmbers({ scene, uniforms, at: { x, y = 0, z }, k: S = 1, gain = 1 }) {
   const parts = [], V = (a, b, c) => new THREE.Vector3(a, b, c);
   const put = (g, id, kind) => {
     const n = g.attributes.position.count, a = new Float32Array(n * 4), uv = g.attributes.uv;
@@ -46,7 +46,7 @@ export function buildEmbers({ scene, uniforms, at: { x, z } }) {
     g.scale(1 + hash(k + 1), 0.8, 1).rotateY(a * 3).rotateX(hash(k + 5) * 3).translate(Math.cos(a) * d, 0.045 + (0.42 - d) * 0.09, Math.sin(a) * d);
     put(g, 100 + k, 1);
   }
-  const geo = mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))).translate(x, 0, z);
+  const geo = mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))).scale(S, S, S).translate(x, y, z);
   const mat = new THREE.ShaderMaterial({
     uniforms: { ...air(uniforms), uWindG: WIND.uWindG, uWTime: WIND.uWTime, uFlare: WIND.uFlare, uMoonGain: NIGHT.uMoonGain },
     vertexShader: /* glsl */ `
@@ -59,7 +59,7 @@ ${VR_FRAG}
 ${WIND_GLSL}
 uniform float uTime, uFlare, uMoonGain; varying vec4 vL; varying vec3 vP, vN;
 void main() {
-  vec3 q = vP - ${glv(x, 0, z)}, n = normalize(vN); float d = length(q - vec3(0.0, 0.1, 0.0)), heat = 1.0 - smoothstep(0.1, 0.46, d);
+  vec3 q = (vP - ${glv(x, y, z)}) / ${num(S)}, n = normalize(vN); float d = length(q - vec3(0.0, 0.1, 0.0)), heat = 1.0 - smoothstep(0.1, 0.46, d);
   float draught = 0.75 + 0.9 * fvGust(vP.xz) + 0.5 * uFlare, beat = fv_noise(vec2(uTime * 0.55, vL.z * 3.7)) * draught;
   // the flames' light on it, from the middle of the bed upward
   vec3 to = vec3(0.0, 0.24, 0.0) - q; float lit = (0.25 + 0.75 * max(dot(n, normalize(to)), 0.0)) / (1.0 + 7.0 * dot(to, to));
@@ -77,7 +77,7 @@ void main() {
     em = mix(vec3(0.9, 0.07, 0.006), vec3(1.0, 0.3, 0.045), beat) * (7.0 * own * beat * heat * (1.0 - 0.5 * max(n.y, 0.0)) + 0.05 * heat);
   }
   vec3 col = alb * (vec3(1.0, 0.45, 0.14) * 26.0 * lit * (0.8 + 0.5 * uFlare) + vec3(0.62, 0.74, 1.0) * 0.12 * uMoonGain * max(n.y, 0.1)) + em;
-  gl_FragColor = vec4(col, 1.0);
+  gl_FragColor = vec4(col * ${num(gain)}, 1.0);
   ${VR_SURFACE}
   #include <colorspace_fragment>
 }`.replace("void main() {\n  vec3 q", "float hashOf(float n) { return fract(sin(n * 12.9898) * 43758.5453); }\nvoid main() {\n  vec3 q"),
