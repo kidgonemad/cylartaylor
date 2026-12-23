@@ -1732,7 +1732,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     // moon over the lake, the fire, and back at the house
     sights: ({ x, z }) => (z < -2.2 && Math.abs(x) < 4.4
       ? [[0, 0.8, -8.8], [-3.0, 1.25, -8.86], [-3.7, 1.35, -5.1], [0, 1.35, 3], [3.7, 1.1, -5.6]]
-      : [[x + MOON_DIR.x * 60, 9, z + MOON_DIR.z * 60], z > SHORE_Z - 3 ? [x + 9, 2.2, z + 30] : [FIRE_AT.x, 0.8, FIRE_AT.z], [0, 1.9, -2.2], [CROSSING.x0 - 14, 1.6, RAIL.z]]),
+      : [[x + MOON_DIR[0] * 60, 9, z + MOON_DIR[2] * 60], z > SHORE_Z - 3 ? [x + 9, 2.2, z + 30] : [FIRE_AT.x, 0.8, FIRE_AT.z], [0, 1.9, -2.2], [CROSSING.x0 - 14, 1.6, RAIL.z]]),
     // where the rain runs off the porch: [x, height, z]
     spouts: DAY ? [] : Array.from({ length: PHONE ? 14 : 24 }, (_, k) => [-4.45 + (8.9 * (k + 0.5 + 0.5 * Math.sin(k * 5.3))) / (PHONE ? 14 : 24), 2.42, -0.2]),
     callFrom: () => (MOOD.now.calls > 0.3 ? undefined : null), // (no owl calls in the rain)

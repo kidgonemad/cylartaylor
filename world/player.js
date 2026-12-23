@@ -291,7 +291,7 @@ export function createPlayer({ camera, canvas, colliders, path, shots = [], gust
         still = touched || len > 0.01 || calm || !sights ? 0 : still + dt;
         if (still <= 12) (drift[0] = drift[1] = 0), (dwell = 0), (sight = -1), (seen = null);
         else {
-          seen ??= sights(pos);
+          seen ??= sights(pos)?.filter((s) => s.every(Number.isFinite)); // (a look at nowhere would take the whole view with it)
           if (seen?.length) {
             if (sight < 0 || dwell > 6.5) {
               // (first the one nearest to where he looks already, then round)
