@@ -2,7 +2,7 @@
 // and the spruces near the walk as whole trees rather than cards.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { cyl, rod, solidLocal, runSolid, V3 } from "./kit.js";
+import { cyl, rod, timber, solidLocal, runSolid, V3 } from "./kit.js";
 import { WIND, WIND_GLSL } from "./wind.js";
 import { leafy, cutout } from "./foliage.js";
 import { photo, slopes } from "./tex.js";
@@ -22,20 +22,26 @@ const YARD = [
   ["crate", 0.95, 2.72, 0.1, -1.9, 0.06], ["can", 1.0, 2.62, 0.432, -1.88, 1.9],
   ["bucket", 0.9, -3.86, 0.1, -1.86, 0.5],
   ["broom", 0.95, -1.12, 0.1, -1.86, 0.1, -0.13],
-  ["enamel", 1.0, 4.86, 0.13, 19.42, 0.7],
+  ["brasspot", 0.95, 4.86, 0.0, 19.42, 0.7],
+  ["pit", 0.93, 4.0, -0.03, 20.0, 0.4],
+  ["axe", 1.05, -5.2, 0.81, -2.05, -1.01, 2.0], // (bitten into the chopping block)
+  ["spade", 1.05, -5.48, -0.05, -5.38, 0.1, -0.15],
+  ["jerry", 1.0, 6.42, 0, -0.62, 0.5], ["tyre", 1.05, 5.16, -0.01, -3.5, H, -0.2],
 ];
+/** The telegraph line along the track: where its poles stand. */
+export const POLES = [-58, -34, -12.5, 14.5, 38, 62].map((x, i) => [x, 13.1 + (i % 2) * 0.12]);
 /** The candle in the lantern on the barrel. */
 export const LANTERN_FLAME = [3.945, 1.034, -1.724, 0.042, 9]; // (fire.js buildCandles)
 export const GLOW_AT = V3(LANTERN_FLAME[0], LANTERN_FLAME[1] + 0.03, LANTERN_FLAME[2]);
 export const carSolid = () => solidLocal(TRUCK.x, TRUCK.z, TRUCK.ry, -2.5, 2.5, -1.02, 1.02);
-export const porchSolids = () => [solidLocal(2.72, -1.9, 0.06, -0.42, 0.42, -0.22, 0.22), solidLocal(-3.86, -1.86, 0, -0.18, 0.18, -0.18, 0.18), solidLocal(-2.35, -1.5, 0.35, -0.36, 0.36, -0.4, 0.4), solidLocal(3.95, -1.72, 0, -0.33, 0.33, -0.33, 0.33)];
+export const porchSolids = () => [...POLES.slice(2, 4).map(([x, z]) => solidLocal(x, z, 0, -0.18, 0.18, -0.18, 0.18)), solidLocal(6.42, -0.62, 0.5, -0.22, 0.22, -0.13, 0.13), solidLocal(5.16, -3.5, 0, -0.16, 0.16, -0.33, 0.33), solidLocal(2.72, -1.9, 0.06, -0.42, 0.42, -0.22, 0.22), solidLocal(-3.86, -1.86, 0, -0.18, 0.18, -0.18, 0.18), solidLocal(-2.35, -1.5, 0.35, -0.36, 0.36, -0.4, 0.4), solidLocal(3.95, -1.72, 0, -0.33, 0.33, -0.33, 0.33)];
 export async function placeScans(scene) {
   const { head, shape } = await pack();
   await Promise.all(YARD.map(async ([f, s, x, y, z, ry, tip = 0]) => {
     const h = head[f], hold = new THREE.Group();
     // (its panes were scanned black; the candle's light falls on the lantern itself, on its frame and the wood round it)
     await Promise.all(h.parts.filter((q) => !/glass/.test(q.m)).map(async (q) => {
-      const m = new THREE.Mesh(shape(h, q), await coat(q.m, f === "car" ? canvas : f === "lantern" ? (m) => glow(m, GLOW_AT) : null));
+      const m = new THREE.Mesh(shape(h, q), await coat(q.m, f === "car" ? canvas : f === "pit" ? sooty : f === "lantern" ? (m) => glow(m, GLOW_AT) : null));
       m.castShadow = m.receiveShadow = m.userData.passable = true; hold.add(m);
     }));
     hold.position.set(x, y, z); hold.rotation.set(tip, ry, 0, "YXZ"); hold.scale.setScalar(s);
@@ -44,6 +50,40 @@ export async function placeScans(scene) {
     scene.add(hold);
     if (f === "car") { hold.children.forEach(inward); scene.add(fallen(hold), ropes(hold)); }
   }));
+  await telegraph(scene, head.pole, shape);
+}
+/** Its poles, and two wires that sag from one to the next. */
+async function telegraph(scene, h, shape) {
+  const M = POLES.map(([x, z], i) => new THREE.Matrix4().makeRotationY(H + 0.05 * Math.sin(i * 7)).premultiply(new THREE.Matrix4().makeRotationZ(0.018 * Math.sin(i * 5 + 1))).setPosition(x, -0.1, z).multiply(new THREE.Matrix4().makeScale(1.12, 1.12, 1.12)));
+  for (const q of h.parts) {
+    const m = new THREE.InstancedMesh(shape(h, q), await coat(q.m), M.length);
+    M.forEach((k, i) => m.setMatrixAt(i, k)); m.castShadow = m.receiveShadow = m.userData.passable = true; m.frustumCulled = false; m.name = "poles"; scene.add(m);
+  }
+  const wire = [], N = 14, y = h.b[4] * 1.12 - 0.16;
+  for (const off of [-0.52, 0.52]) for (let i = 0; i + 1 < POLES.length; i++) {
+    const [x0, z0] = POLES[i], [x1, z1] = POLES[i + 1], sag = ((x1 - x0) / 24) ** 2 * 0.62 + (off > 0 ? 0.07 : 0), pts = Array.from({ length: N + 1 }, (_, k) => { const t = k / N; return V3(x0 + (x1 - x0) * t, y - sag * 4 * t * (1 - t), z0 + (z1 - z0) * t + off); });
+    wire.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), N * 2, 0.0075, 4));
+  }
+  const w = new THREE.Mesh(mergeGeometries(wire), new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.6, metalness: 0.4, envMapIntensity: 0.02 }));
+  w.name = "wires"; w.userData.passable = true; scene.add(w);
+}
+/** The stones round the campfire: black where they face it, ash in the
+ *  hollows. (The fire's lamp is a point a hand away and would burn them
+ *  white: a flame is as wide as they are far from it.) */
+function sooty(m) {
+  const before = m.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => {
+    before?.(s, r);
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vPit, vPitN;").replace("#include <project_vertex>", "#include <project_vertex>\nvPit = (modelMatrix * vec4(transformed, 1.0)).xyz; vPitN = mat3(modelMatrix) * objectNormal;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vPit, vPitN; float fvHold = 1.0;")
+      .replace("#include <map_fragment>", `#include <map_fragment>
+{ vec2 q = vPit.xz - vec2(4.0, 20.0); float d = length(q), l = dot(diffuseColor.rgb, vec3(0.33)), face = dot(normalize(vPitN), vec3(-q.x, 0.25, -q.y) / max(d, 0.1));
+  float soot = smoothstep(-0.3, 0.5, face + (l - 0.18) * 1.6) * (1.0 - smoothstep(0.5, 0.74, d)), bed = 1.0 - smoothstep(0.3, 0.5, d);
+  diffuseColor.rgb = mix(vec3(l), diffuseColor.rgb, 0.8) * vec3(1.06, 0.96, 0.82) * mix(vec3(1.0), vec3(0.24, 0.2, 0.17), soot * 0.9);
+  fvHold = mix(1.0, 0.07 + 0.1 * smoothstep(0.02, 0.24, vPit.y), smoothstep(-0.25, 0.35, face) * (1.0 - smoothstep(0.56, 0.86, d))); }`)
+      .replace("#include <opaque_fragment>", "outgoingLight *= fvHold;\n#include <opaque_fragment>");
+  };
+  m.customProgramCacheKey = () => "fv-sooty";
 }
 
 // noise, and how far the cloth hangs out at a point s along the hem, y up: folds
@@ -190,18 +230,22 @@ function glow(m, at) {
 }
 
 /** A pole fence along the meadow's railway side, open where the path goes through. */
-export function buildFence(P) {
-  const out = [], z = 7.7;
+export function buildFence(P, cap, fine) {
+  const out = [], z = 7.7, cut = fine ? { around: 14, step: 0.09, wild: 1.6 } : { around: 8, step: 0.4, wild: 1.4 };
   for (const [a, b] of [[-19, -1.1], [2.9, 20]]) {
     const n = Math.round((b - a) / 2.5), at_ = (i) => [a + ((b - a) * i) / n, z + Math.sin(i * 2.1 + a) * 0.12];
     for (let i = 0; i <= n; i++) {
-      const [x, zz] = at_(i), top = 1.12 + hash(i + a) * 0.12;
-      P.add("logs" + (i % 4), rod(V3(x, -0.1, zz), V3(x + (hash(i) - 0.5) * 0.06, top, zz + (hash(i + 5) - 0.5) * 0.08), 0.065, 8, 0.055));
+      const [x, zz] = at_(i), top = 1.1 + hash(i + a) * 0.16, X = x + (hash(i) - 0.5) * 0.12, Z = zz + (hash(i + 5) - 0.5) * 0.12, r = 0.062 + 0.018 * hash(i * 7 + a);
+      P.add("fence", timber(V3(x, -0.1, zz), V3(X, top, Z), r, { ...cut, r1: r * 0.92 }));
+      P.add("sawn", cap(r * 0.93, 1, i * 3.3 + a, 16).rotateZ(H).translate(X, top + 0.002, Z));
       if (i === n) break;
       const [x2, z2] = at_(i + 1);
       for (const [k, y] of [0.42, 0.72, 1.0].entries()) {
-        const d = (hash(i * 3 + k) - 0.5) * 0.09, e = (hash(i * 3 + k + 50) - 0.5) * 0.09;
-        P.add("logs" + ((i + k) % 4), rod(V3(x - 0.16, y + d, zz + 0.075), V3(x2 + 0.16, y + e, z2 + 0.075), 0.042, 7, 0.034));
+        // (one in seven has come down at one end)
+        const d = (hash(i * 3 + k) - 0.5) * 0.12, down = hash(i * 5.7 + k * 1.9 + a) < 0.14 ? 0.3 + 0.08 * k : 0, e = (hash(i * 3 + k + 50) - 0.5) * 0.12 - down, q = 0.034 + 0.018 * hash(i * 11 + k), over = 0.1 + 0.2 * hash(i * 13 + k), flip = hash(i * 17 + k) < 0.5;
+        const p0 = V3(x - over, y + d, zz + 0.09 + 0.02 * k), p1 = V3(x2 + 0.1 + 0.2 * hash(i * 19 + k), y + e, z2 + 0.09 + 0.02 * k);
+        P.add("fence", timber(p0, p1, flip ? q : q * 0.72, { ...cut, r1: flip ? q * 0.72 : q }));
+        for (const [w, s] of [[p0, -1], [p1, 1]]) P.add("sawn", cap((s < 0) === flip ? q : q * 0.72, s, i * 7.1 + k + s, 12).translate(w.x + s * 0.002, w.y, w.z));
       }
     }
     out.push(runSolid([a, z + 0.03], [b, z + 0.03], 0.13));
@@ -209,8 +253,8 @@ export function buildFence(P) {
   return out;
 }
 
-/** The spruces near the walk: three real trees (Poly Haven's scanned fir, CC0),
- *  each twig standing where it grew. The needles, five million corners of them,
+/** The spruces near the walk, grown from the twigs of a real tree (Poly Haven's scanned fir, CC0),
+ *  set in whorls as a spruce sets them. The needles, five million corners of them,
  *  are photographed shape by shape (seven there are) and every one of the
  *  three thousand twigs is a bent card of its own, in the wind with the bough
  *  it is on. [x, z, spread, height] each; bark: the material of the wood. */
@@ -234,31 +278,14 @@ export async function plantNear(scene, P, pines, { light = false, bark, young = 
   };
   // (the young ones further off: a net of four to a card)
   const cards = [...frames.map(card(light ? 2 : 4)), ...frames.map(card(2))], lists = cards.map(() => []), wood = [], up = V3(0, 1, 0), M = new THREE.Matrix4(), T = new THREE.Matrix4(), Q = new THREE.Quaternion();
-  pines.forEach(([x, z, , h], k) => {
-    const t = trees[[0, 1, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1][k % 12]], s = h / t.h, wide = 0.86 + hash(k + 31) * 0.24;
-    T.compose(V3(x, -0.06, z), Q.setFromAxisAngle(up, hash(k + 3) * 6.283), V3(s * wide, s, s * wide));
-    const p = V3(0, 0, 0), beat = hash(k + 90) * 6.283;
-    const g = new THREE.BufferGeometry(), pos = new Float32Array(t.n * 3), sway = new Float32Array(t.n * 4);
-    for (let i = 0; i < t.n; i++) {
-      p.fromArray(t.pos, i * 3).applyMatrix4(T); pos.set([p.x, p.y, p.z], i * 3);
-      sway.set([x, z, beat, Math.min(1, Math.max(0, Math.hypot(p.x - x, p.z - z) - 0.25) / 3)], i * 4);
-    }
-    g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("aSway", new THREE.BufferAttribute(sway, 4)); g.setIndex(new THREE.BufferAttribute(t.idx, 1)); g.computeVertexNormals();
-    wood.push(g);
-    for (let i = 0; i < t.k; i++) {
-      const v = t.twigs.subarray(i * 9, i * 9 + 9), keep = hash(k * 977 + i * 1.37);
-      if (light && keep < 0.42) continue; // (a phone: fewer, larger)
-      M.compose(V3(v[0], v[1], v[2]), Q.set(v[3], v[4], v[5], v[6]), V3(v[7], v[7], v[7]).multiplyScalar(light ? 1.3 : 1)).premultiply(T);
-      const e = M.elements, d = Math.hypot(e[12] - x, e[14] - z);
-      lists[v[8]].push([M.clone(), [x, z, beat, Math.min(1, Math.max(0, d - 0.25) / 3)], hash(i * 3.1 + k), (0.42 + 0.58 * Math.min(1, d / (0.35 + 2.4 * Math.max(0.12, 1 - e[13] / h)))) * (0.82 + 0.36 * hash(i + k * 7))]);
-    }
-  });
-  // the young ones, green to the ground: the same twigs set in whorls, a long
+  // each is grown: the scanned twigs set in whorls, a long
   // bough of several, a short one of one, each spring's ring a little over the last
   {
     const X = V3(0, 0, 0), Y = V3(0, 0, 0), Z = V3(0, 0, 0), B = new THREE.Matrix4(), F = frames.map(({ R: r }) => new THREE.Matrix4().set(r[0][0], r[0][1], r[0][2], 0, r[1][0], r[1][1], r[1][2], 0, r[2][0], r[2][1], r[2][2], 0, 0, 0, 0, 1));
-    young.forEach(([x, z, h, close, slim = 0.31], k) => {
-      const beat = hash(k + 190) * 6.283, D = (i) => hash(k * 331.7 + i * 1.913), many = Math.round((light ? 9 : 13) + h * (light ? 1.6 : 2.6)), lean = [(D(1) - 0.5) * 0.06, (D(2) - 0.5) * 0.06];
+    const stick = (a, b, r0, r1, sway, n = 4) => { const g = rod(a, b, r0, n, r1); g.deleteAttribute("uv"); const p = g.attributes.position.count, s = new Float32Array(p * 4); for (let i = 0; i < p; i++) s.set(sway, i * 4); g.setAttribute("aSway", new THREE.BufferAttribute(s, 4)); wood.push(g); };
+    // [x, z, height, near the walk, how wide for its height, old: bare below, its boughs hanging]
+    [...young, ...pines.map(([x, z, , h], i) => [x, z, h, true, 0.15 + 0.035 * hash(i + 31), 0.13 + 0.09 * hash(i + 77)])].forEach(([x, z, h, close, slim = 0.31, old = 0], k) => {
+      const beat = hash(k + 190) * 6.283, D = (i) => hash(k * 331.7 + i * 1.913), many = old ? Math.round((h * (1 - old)) / (light ? 0.52 : 0.36)) : Math.round((light ? 9 : 13) + h * (light ? 1.6 : 2.6)), lean = old ? [(D(1) - 0.5) * 0.03, (D(2) - 0.5) * 0.03] : [(D(1) - 0.5) * 0.06, (D(2) - 0.5) * 0.06];
       let c = 5;
       const twig = (px, py, pz, az, dr, s, roll, f) => {
         const kind = D(c++) < 0.62 ? 2 : 1;
@@ -266,25 +293,34 @@ export async function plantNear(scene, P, pines, { light = false, bark, young = 
         const L = frames[kind].w[0] * 0.47 * s;
         B.makeBasis(X, Y, Z).multiply(F[kind]).scale(V3(s, s, s)).setPosition(px + X.x * L, py + X.y * L, pz + X.z * L);
         const d = Math.hypot(B.elements[12] - x, B.elements[14] - z), v = (0.5 + 0.5 * f) * (0.85 + 0.3 * D(c++));
-        lists[kind + (close ? 0 : 7)].push([B.clone(), [x, z, beat, Math.min(1, d / 2.4)], D(c++), v]);
+        lists[kind + (close && B.elements[13] < 5 ? 0 : 7)].push([B.clone(), [x, z, beat, Math.min(1, d / 2.4)], D(c++), v]);
         return L * 2;
       };
       for (let i = 0; i < many; i++) {
-        const t = Math.pow(i / many, 0.92), y = h * (0.035 + 0.93 * t), reach = (slim * h * Math.pow(1 - t, 0.85) + 0.07) * (0.8 + 0.4 * D(c++)), m = t > 0.86 ? 4 : light ? 5 : 6, a0 = i * 2.4 + D(c++);
+        const t = Math.pow(i / many, 0.92), y = old ? h * (old + (0.965 - old) * t) : h * (0.035 + 0.93 * t), reach = (slim * h * Math.pow(1 - t, 0.85) * (old ? Math.min(1, 0.55 + t * 4) : 1) + 0.07) * (old ? 0.72 + 0.5 * D(c++) : 0.8 + 0.4 * D(c++)), m = t > 0.86 ? 4 : light ? 5 : 6, a0 = i * 2.4 + D(c++);
         for (let j = 0; j < m; j++) {
-          const az = a0 + ((j + (D(c++) - 0.5) * 0.5) / m) * 6.283, L = reach * (0.7 + 0.5 * D(c++)), dr = 0.62 * t - 0.16 + (D(c++) - 0.5) * 0.24, ox = x + lean[0] * y, oz = z + lean[1] * y;
+          const az = a0 + ((j + (D(c++) - 0.5) * 0.5) / m) * 6.283, L = reach * (0.7 + 0.5 * D(c++)), dr = (old ? 0.95 * t - 0.42 : 0.62 * t - 0.16) + (D(c++) - 0.5) * 0.24, ox = x + lean[0] * y, oz = z + lean[1] * y;
           // out along the bough, a twig to either side in turn, the last one its tip
           const s0 = Math.min(1.15, Math.max(0.22, L / 0.98)), n = L > 1.15 ? Math.ceil((L - 0.75) / 0.42) : 0;
           for (let e = 0; e < n; e++) { const q = 0.12 + (e / n) * (1 - 0.7 / L), d = L * q; twig(ox + Math.cos(az) * Math.cos(dr) * d, y + Math.sin(dr) * d - 0.05 * d * d, oz + Math.sin(az) * Math.cos(dr) * d, az + (e % 2 ? 0.7 : -0.7), dr - 0.08, 0.72 + 0.25 * D(c++), (D(c++) - 0.5) * 0.5, 0.3 + q * 0.6); }
           const d = Math.max(0, L - 0.94 * s0); twig(ox + Math.cos(az) * Math.cos(dr) * d, y + Math.sin(dr) * d - 0.05 * d * d, oz + Math.sin(az) * Math.cos(dr) * d, az, dr, s0, (D(c++) - 0.5) * 0.6, 1);
+          if (old && !light && L > 0.7) stick(V3(ox, y, oz), V3(ox + Math.cos(az) * Math.cos(dr) * L * 0.86, y + Math.sin(dr) * L * 0.86 - 0.037 * L * L, oz + Math.sin(az) * Math.cos(dr) * L * 0.86), 0.007 + 0.009 * L, 0.004, [x, z, beat, 0.25]);
           // what hangs from it: an old bough is a curtain, a young one a comb
           const hang = Math.round((light ? 0.6 : 1.1) * L * Math.min(1.6, 0.5 + h * 0.09) + D(c++) * 0.8);
           for (let e = 0; e < hang; e++) { const q = 0.2 + 0.72 * D(c++), k2 = L * q; twig(ox + Math.cos(az) * Math.cos(dr) * k2, y + Math.sin(dr) * k2 - 0.05 * k2 * k2, oz + Math.sin(az) * Math.cos(dr) * k2, az + (D(c++) - 0.5) * 1.5, dr - 0.55 - 0.5 * D(c++), 0.42 + 0.34 * D(c++), (D(c++) < 0.5 ? -1 : 1) * (0.8 + D(c++)), 0.25 + q * 0.5); }
         }
       }
       for (let j = 0; j < 3; j++) twig(x + lean[0] * h, h * 0.93, z + lean[1] * h, j * 2.1, 1.25, Math.min(0.8, 0.12 * h + 0.12), 0, 1);
-      const g = new THREE.CylinderGeometry(0.006, 0.012 + h * 0.0085, h, light ? 5 : 7, 3, true).translate(0, h / 2, 0), p = g.attributes.position, sway = new Float32Array(p.count * 4);
-      for (let i = 0; i < p.count; i++) { p.setXYZ(i, p.getX(i) + x + lean[0] * p.getY(i), p.getY(i), p.getZ(i) + z + lean[1] * p.getY(i)); sway.set([x, z, beat, 0], i * 4); }
+      // the stem: an old one spreads into its roots, and keeps the dead stubs of the boughs it has lost
+      const r0 = old ? 0.03 + h * 0.0098 : 0.012 + h * 0.0085, N = old ? (light ? 10 : 18) : light ? 5 : 7;
+      const g = new THREE.CylinderGeometry(0.006, r0, h, N, old ? (light ? 14 : 30) : 3, true).translate(0, h / 2, 0), p = g.attributes.position, sway = new Float32Array(p.count * 4);
+      for (let i = 0; i < p.count; i++) {
+        const f = p.getY(i) / h, y = old ? h * Math.pow(f, 1.7) : p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i));
+        let q = Math.hypot(p.getX(i), p.getZ(i)); if (old) q = (0.006 + (r0 - 0.006) * Math.pow(1 - y / h, 0.85)) * (1 + Math.exp(-y / 0.3) * (0.55 + 0.4 * Math.sin(a * 4 + beat) + 0.25 * Math.sin(a * 7 + beat * 3)) + 0.035 * Math.sin(a * 3 + y * 1.3) + 0.03 * Math.sin(y * 5 + a * 2 + beat));
+        p.setXYZ(i, Math.cos(a) * q + x + lean[0] * y, y - (old ? 0.08 : 0), Math.sin(a) * q + z + lean[1] * y); sway.set([x, z, beat, 0], i * 4);
+      }
+      if (old) g.computeVertexNormals();
+      if (old) for (let i = 0, n = light ? 7 : 20; i < n; i++) { const y = 0.9 + (h * old * 1.5 - 0.4) * D(c++), az = D(c++) * 6.283, L = 0.18 + 0.75 * D(c++) ** 2, ox = x + lean[0] * y, oz = z + lean[1] * y, dr = -0.1 - 0.35 * D(c++); stick(V3(ox, y, oz), V3(ox + Math.cos(az) * (L + r0), y + Math.sin(dr) * L, oz + Math.sin(az) * (L + r0)), 0.011, 0.004, [x, z, beat, 0.1]); }
       g.deleteAttribute("uv"); g.setAttribute("aSway", new THREE.BufferAttribute(sway, 4)); wood.push(g);
     });
   }

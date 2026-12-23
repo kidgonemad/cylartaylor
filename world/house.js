@@ -434,7 +434,8 @@ const SCANS = [
   { f: "books", s: 1, at: [-2.42, 0.878, -8.86], ry: 0 },
   { f: "basket", s: 1.15, at: [1.42, 0.06, -8.5], ry: 0.3 },
   { f: "brasspot", s: 0.72, at: [0.98, 0.3, -8.28], ry: 0.8 },
-  { f: "bowl", s: 1, at: [3.66, 0.926, -4.35], ry: 0.4 },
+  { f: "bowl", s: 1, at: [3.66, 0.926, -4.35], ry: 0.4 }, { f: "apple", s: 0.9, at: [3.63, 0.945, -4.31], ry: 0.4, tip: 0.2 }, { f: "apple", s: 0.86, at: [3.7, 0.945, -4.37], ry: 2.4, tip: -0.3 }, { f: "apple", s: 0.88, at: [3.65, 0.985, -4.38], ry: 4.1, tip: 0.5 },
+  { f: "pan", s: 1, at: [3.62, 0.926, -3.98], ry: 1.9 }, { f: "board", s: 0.9, at: [3.61, 0.926, -3.44], ry: 1.67 },
   { f: "lamp", s: 0.62, at: [3.78, 0.926, -4.82], ry: 0.9 },
   { f: "boots", s: 0.95, at: [1.02, 0.06, -2.7], ry: Math.PI - 0.12 },
   { f: "hat", s: 1, at: [0.78, 1.7, -2.62], ry: 0, tip: -H },
@@ -860,11 +861,10 @@ function kitchen() {
   put(new THREE.TorusGeometry(0.075, 0.0055, 8, 24, Math.PI).rotateY(0.9).translate(kx, 1.055, kz), 0x17130f, { gloss: 0.4 }); put(rodI(V(kx - 0.026, 1.13, kz + 0.033), V(kx + 0.026, 1.13, kz - 0.033), 0.0105, 10), 0x6a4024, { ph: PH.wood });
   // the board against the wall, the loaf and its knife on the other
   put(rb(0.02, 0.34, 0.22, 0.008, 3.965, 1.1, -4.42, 0, 0, -0.16), 0x9a6a3c, { ph: PH.wood, axis: 1, gloss: 0.15 });
-  put(rb(0.22, 0.02, 0.36, 0.008, 3.6, 0.936, -3.42, 0.12), 0xb08450, { ph: PH.wood, axis: 2, gloss: 0.15 });
   const loaf = new THREE.SphereGeometry(0.1, 24, 16).scale(0.62, 0.5, 1.15), lp = loaf.attributes.position;
   for (let i = 0; i < lp.count; i++) { const z = lp.getZ(i), u = lp.getY(i); lp.setY(i, Math.max(-0.028, u * (1 - 0.1 * Math.max(0, Math.sin(z * 62)) * (u > 0 ? 1 : 0)))); }
-  loaf.computeVertexNormals(); put(loaf.rotateY(0.25).translate(3.6, 0.973, -3.44), 0x9a5f2c, { ph: PH.rock, gloss: 0.06 });
-  put(rb(0.016, 0.004, 0.17, 0.0015, 3.51, 0.949, -3.44, 0.1), 0xb4b2ac, { gloss: 0.85 }); put(rb(0.02, 0.014, 0.1, 0.005, 3.5, 0.953, -3.305, 0.1), 0x3a2416, { ph: PH.wood, gloss: 0.3 });
+  loaf.computeVertexNormals(); put(loaf.rotateY(0.25).translate(3.6, 0.989, -3.44), 0x9a5f2c, { ph: PH.rock, gloss: 0.06 });
+  put(rb(0.016, 0.004, 0.17, 0.0015, 3.52, 0.966, -3.44, 0.1), 0xb4b2ac, { gloss: 0.85 }); put(rb(0.02, 0.014, 0.1, 0.005, 3.51, 0.97, -3.305, 0.1), 0x3a2416, { ph: PH.wood, gloss: 0.3 });
   // the shelf over the kettle: jars above, mugs on hooks below, plates standing at the end
   const o = -2.12, a = -3.42 + o, b = -2.72 + o, sy = 1.62;
   put(rb(0.19, 0.026, b - a, 0.006, 3.9, sy, (a + b) / 2), 0x8a5a32, { ph: PH.wood, axis: 2, gloss: 0.2 });

@@ -2,6 +2,7 @@
 // that drifts over the moon, and the mist on the water, all in one moonlight.
 import * as THREE from "three";
 import { WIND } from "./wind.js";
+import { FINE } from "./tex.js";
 
 export const MOON_DIR = [-0.35, 0.36, 1]; // from here to the moon: over the lake, a little to the visitor's right
 export const NIGHT = {
@@ -139,48 +140,25 @@ void fv_after(vec3 ro, vec3 rd, float tMax, float jitter, inout vec3 sum, inout 
 
 /** The mountains over the far shore: the real ones round Lake McDonald in
  *  Montana, off the public survey of the land, worked out and coloured
- *  beforehand (bake/range.py), and one lit window under them. */
+ *  beforehand (bake/pano.py), and one lit window under them. */
 export async function buildRange(scene) {
-  const b = await (await fetch(new URL("./textures/range.bin", import.meta.url).href)).arrayBuffer(), [n, m] = new Uint32Array(b, 0, 2);
-  const at = 8 + n * 6, g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), col = new Float32Array(n * 3), p = new Int16Array(b, 8, n * 3), c = new Uint8Array(b, at + m * 2, n * 3);
-  for (let i = 0; i < n * 3; i++) { pos[i] = p[i] / 20; col[i] = (c[i] / 255) ** 2 * 0.16 * 1.7; }
-  // (the survey's faces stop where a nearer one hid them; to either side of
-  // the lake nothing does: their foot is brought down to the water)
-  const foot = new Map();
-  for (let i = 0; i < n; i++) {
-    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], k = Math.round((Math.atan2(x, z) * 57.29578) / 0.32), t = y / Math.hypot(x, z), f = foot.get(k);
-    if (!f || t < f[0]) foot.set(k, [t, i]);
+  // (one long picture out of the survey's heights and photographs, bake/pano.py:
+  // 208 degrees round, from a little under the water to over the highest top)
+  const FAR = 620, E0 = -0.9, E1 = 13.73, NX = 160, NY = 20, map = await new THREE.TextureLoader().loadAsync(new URL(`./textures/range${FINE ? "" : "1"}.webp`, import.meta.url).href);
+  const P = [], UV = [], ix = [];
+  for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
+    const u = i / NX, v = j / NY, a = ((-104 + 208 * u) * Math.PI) / 180;
+    P.push(-Math.sin(a) * FAR, Math.tan(((E0 + (E1 - E0) * v) * Math.PI) / 180) * FAR, Math.cos(a) * FAR); UV.push(u, v);
+    if (i && j) { const k = j * (NX + 1) + i; ix.push(k, k - 1, k - NX - 1, k - 1, k - NX - 2, k - NX - 1); }
   }
-  const ks = [...foot.keys()].sort((p, q) => p - q), P = Array.from(pos), C = Array.from(col), ix = Array.from(new Uint16Array(b, at, m));
-  ks.forEach((k, j) => {
-    const i = foot.get(k)[1];
-    P.push(pos[i * 3], -6, pos[i * 3 + 2]); C.push(col[i * 3] * 0.8, col[i * 3 + 1] * 0.8, col[i * 3 + 2] * 0.8);
-    if (j && k - ks[j - 1] < 4) { const h = foot.get(ks[j - 1])[1]; ix.push(h, i, n + j - 1, i, n + j, n + j - 1); }
-  });
-  g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
-  g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3));
-  g.setIndex(new THREE.Uint32BufferAttribute(ix, 1));
-  const stuff = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false });
-  // (finer than the survey: gullies and bare rock through the snow, the
-  // stands and clearings of the forest below it; fixed to the land)
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(ix);
+  const stuff = new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide, fog: false, transparent: true, alphaTest: 0.02 });
   stuff.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vLand;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLand = position;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-varying vec3 vLand;
-float lh(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float ln(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(lh(i), lh(i + vec2(1, 0)), f.x), mix(lh(i + vec2(0, 1)), lh(i + 1.), f.x), f.y); }
-float lr(vec2 p) { return 1. - abs(2. * ln(p) - 1.); }`).replace("#include <color_fragment>", `#include <color_fragment>
-{
-  float r = length(vLand.xz); vec2 q = vec2(atan(vLand.x, vLand.z), vLand.y / r) * 57.3; // degrees
-  float px = fwidth(q.x) + fwidth(q.y), snow = smoothstep(.018, .07, diffuseColor.b), k = 1. + step(600., r);
-  vec2 w = q + (vec2(ln(q * 1.1), ln(q * 1.1 + 9.)) - .5) * .9;
-  float gully = lr(vec2(w.x * 1.5 + w.y * .55, w.y * .5)) * .55 + lr(vec2(w.x * 3.4 - w.y * 1.1, w.y * 1.2 + 4.)) * .3 + ln(w * vec2(7., 4.)) * .25 * smoothstep(.5, .15, px);
-  float stand = ln(w * vec2(1.6, 3.) * k) * .6 + ln(w * vec2(5., 8.)) * .4;
-  diffuseColor.rgb *= mix(.62 + .76 * stand, mix(.2, 1.25, smoothstep(.42, .74, gully)), snow);
-}`);
+    s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", "vec4 land = texture2D(map, vMapUv); float l = land.g * land.g; l *= l * 0.272; diffuseColor *= vec4(l * mix(vec3(0.7, 1.005, 1.46), vec3(0.84, 0.985, 1.32), smoothstep(0.015, 0.1, l)), land.a); // (fourth-root coded, brightness alone)");
   };
   const mesh = new THREE.Mesh(g, stuff);
-  mesh.name = "range";
+  mesh.name = "range"; mesh.renderOrder = -5;
   // (a brighter moon finds the snow on them)
   mesh.onBeforeRender = () => mesh.material.color.setScalar(NIGHT.moon ** 1.8 * (1 - 0.8 * NIGHT.uSkyM.value.x));
   mesh.userData.passable = true;

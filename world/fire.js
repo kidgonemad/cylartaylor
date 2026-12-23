@@ -72,21 +72,22 @@ export function buildEmbers({ scene, uniforms, at: { x, y = 0, z }, k: S = 1, ga
   // [from, to, thickness]: three leaning, two lying with their ends in it
   const logs = [[V(-0.4, 0.05, 0.12), V(0.08, 0.4, -0.04), 0.055], [V(0.34, 0.05, 0.24), V(-0.06, 0.43, -0.03), 0.048], [V(0.1, 0.05, -0.4), V(-0.03, 0.38, 0.08), 0.052], [V(0.44, 0.09, -0.16), V(-0.12, 0.08, 0.06), 0.06], [V(-0.36, 0.08, -0.26), V(0.12, 0.13, 0.13), 0.046]];
   logs.forEach(([a, b, r], k) => {
-    const d = b.clone().sub(a), l = d.length(), g = new THREE.CylinderGeometry(r * 0.72, r, l, 11, 12), q = g.attributes.position;
+    const d = b.clone().sub(a), l = d.length(), g = new THREE.CylinderGeometry(r * 0.72, r, l, 22, 16), q = g.attributes.position;
     for (let i = 0; i < q.count; i++) {
-      const t = q.getY(i) / l + 0.5, an = Math.atan2(q.getZ(i), q.getX(i)), s = 1 - 0.22 * hash(Math.round(an * 9) + Math.round(t * 12) * 13 + k * 71) - 0.12 * Math.sin(an * 3 + t * 9 + k);
+      const t = q.getY(i) / l + 0.5, an = Math.atan2(q.getZ(i), q.getX(i)), u = ((Math.round(((an + Math.PI) / 6.28319) * 22) % 22) + 22) % 22, s = 1 - 0.13 * hash(u + Math.round(t * 16) * 23 + k * 71) - 0.1 * Math.sin(an * 3 + t * 9 + k) - 0.05 * Math.sin(an * 5 - t * 21 + k);
       q.setXYZ(i, q.getX(i) * s, q.getY(i), q.getZ(i) * s);
     }
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
     g.computeVertexNormals();
     put(g, k + 1, 0);
   });
-  { const g = new THREE.CylinderGeometry(0.27, 0.45, 0.05, 36, 3).translate(0, 0.02, 0), p = g.attributes.position; // (the ash, run out unevenly)
+  { const g = new THREE.CylinderGeometry(0.25, 0.375, 0.05, 36, 3).translate(0, 0.02, 0), p = g.attributes.position; // (the ash, run out unevenly)
     for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), s = 1 + 0.13 * Math.sin(a * 3 + 1) + 0.08 * Math.sin(a * 7 + 2) + 0.05 * Math.sin(a * 13); p.setX(i, p.getX(i) * s); p.setZ(i, p.getZ(i) * s); }
     g.computeVertexNormals(); put(g, 50, 2); }
   for (let k = 0; k < 110; k++) {
-    const a = hash(k) * 6.283, d = Math.sqrt(hash(k + 200)) * 0.42, s = (0.02 + 0.024 * hash(k + 300)) * (1.15 - d), g = new THREE.IcosahedronGeometry(s, 0);
-    g.scale(1 + hash(k + 1), 0.8, 1).rotateY(a * 3).rotateX(hash(k + 5) * 3).translate(Math.cos(a) * d, 0.045 + (0.42 - d) * 0.09, Math.sin(a) * d);
+    const a = hash(k) * 6.283, d = Math.sqrt(hash(k + 200)) * 0.42, s = (0.02 + 0.024 * hash(k + 300)) * (1.15 - d), g = new THREE.IcosahedronGeometry(s, 1), q = g.attributes.position;
+    for (let i = 0; i < q.count; i++) { const h = 0.78 + 0.4 * hash(Math.round((q.getX(i) * 7 + q.getY(i) * 13 + q.getZ(i) * 29) / s * 8) + k * 37); q.setXYZ(i, q.getX(i) * h, q.getY(i) * h, q.getZ(i) * h); }
+    g.computeVertexNormals(); g.scale(1 + hash(k + 1), 0.8, 1).rotateY(a * 3).rotateX(hash(k + 5) * 3).translate(Math.cos(a) * d, 0.045 + (0.42 - d) * 0.09, Math.sin(a) * d);
     put(g, 100 + k, 1);
   }
   const geo = mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))).scale(S, S, S).translate(x, y, z);
@@ -108,12 +109,19 @@ void main() {
   vec3 to = vec3(0.0, 0.24, 0.0) - q; float lit = (0.25 + 0.75 * max(dot(n, normalize(to)), 0.0)) / (1.0 + 7.0 * dot(to, to));
   vec3 alb = vec3(0.016, 0.014, 0.013), em = vec3(0.0);
   if (vL.w < 0.5) {
-    // burnt wood: scales with cracks between them, along and across the grain
-    vec2 g = vec2(vL.x * 9.0, vL.y * 11.0); g += (vec2(fv_noise(g * 1.3 + vL.z * 9.0), fv_noise(g * 1.3 + 40.0)) - 0.5) * 0.9;
-    vec2 f = abs(fract(g + vec2(0.5 * mod(floor(g.y), 2.0), 0.0)) - 0.5); float crack = smoothstep(0.36, 0.49, max(f.x, f.y));
-    float ashy = smoothstep(0.5, 0.75, fv_noise(g * 0.6 + 7.0)) * smoothstep(0.2, 0.9, n.y) * (0.3 + heat);
-    alb = mix(alb * (1.0 - 0.6 * crack), vec3(0.16, 0.15, 0.14), ashy * 0.7);
-    em = vec3(1.0, 0.19, 0.022) * (6.5 * crack * heat * smoothstep(0.15, 0.75, beat + heat * 0.3) + 0.35 * heat * heat * beat);
+    // charred wood: plates of char, no two alike, drawn apart by the heat; the
+    // glow is down between them, white hot where the draught gets in and
+    // nothing at all where it does not; grey ash lies on the plates' backs
+    vec2 g = vec2(vL.x * 14.0, vL.y * 17.0 + vL.z * 5.0); g.y += 0.5 * fv_noise(g * 0.7);
+    vec2 c0 = floor(g); float f1 = 9.0, f2 = 9.0, id = 0.0;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 c = c0 + vec2(i, j), h = vec2(mod(c.x, 14.0), c.y); float r = hashOf(h.x * 7.1 + h.y * 31.7 + vL.z), s = hashOf(h.x * 17.3 + h.y * 3.9 + vL.z * 2.0); vec2 e = c + 0.5 + 0.42 * (vec2(r, s) * 2.0 - 1.0) - g; float m = max(abs(e.x), abs(e.y)) * 0.55 + length(e) * 0.45; if (m < f1) { f2 = f1; f1 = m; id = r; } else f2 = min(f2, m); }
+    float gap = f2 - f1, wide = 0.04 + 0.17 * pow(fv_noise(g * 0.45 + 11.0), 1.6), fine = fv_noise(g * vec2(7.0, 3.0)), crack = 1.0 - smoothstep(wide * 0.35, wide, gap + 0.07 * (fine - 0.5));
+    float open = smoothstep(0.42, 0.78, fv_noise(g * 0.33 + vec2(uTime * 0.03, vL.z * 5.0)) * 0.75 + 0.5 * heat - 0.22 * n.y), hot = heat * open * (0.45 + 0.75 * beat);
+    float ashy = smoothstep(0.42, 0.72, fv_noise(g * 1.7 + 7.0) * 0.6 + 0.4 * fine) * smoothstep(-0.1, 0.8, n.y) * (0.35 + 0.75 * heat) * (1.0 - crack);
+    alb = mix(vec3(0.021, 0.018, 0.0165) * (0.55 + 0.9 * id) * (0.6 + 0.8 * fine) * (1.0 - 0.85 * crack), vec3(0.17, 0.158, 0.145), ashy * 0.8);
+    n = normalize(n + 0.5 * (vec3(hashOf(id * 91.0), hashOf(id * 57.0), hashOf(id * 23.0)) - 0.5));
+    lit = (0.25 + 0.75 * max(dot(n, normalize(to)), 0.0)) / (1.0 + 7.0 * dot(to, to));
+    float deep = crack * hot; em = mix(vec3(0.7, 0.035, 0.002), vec3(1.0, 0.36, 0.06), smoothstep(0.25, 0.9, deep)) * (9.0 * deep * deep + 1.1 * hot * exp(-gap * 9.0)) + vec3(0.8, 0.07, 0.006) * 0.3 * heat * heat * beat * (0.4 + fine);
   } else {
     // coals: black where they are cold, a skin of ash on their backs, red under
     // it; what lies between them is ash, darker toward the edge, lit from below
