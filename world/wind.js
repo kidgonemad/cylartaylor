@@ -17,6 +17,8 @@ export const WIND = {
   uBlow: { value: new THREE.Vector3() },
   /** a log settling in the fire: 1 as it falls, gone in a second or two (every POP seconds) */
   uFlare: { value: 0 },
+  /** the air a train drags with it: from x, to x (its nose, its tail), along z, how hard */
+  uWash: { value: new THREE.Vector4(1e4, 1e4, 0, 0) },
   /** how windy the night is: 0 still, 1 a storm */
   level: 0.6,
   /** the campfire's size: 1 as built (moods.js) */
@@ -37,7 +39,13 @@ export function pressure(t) {
 export function gustAt(x, z) {
   const u = WIND.uWindG.value, a = x * u.x + z * u.y - u.w, c = -x * u.y + z * u.x;
   const f = 0.5 + 0.5 * Math.sin(a * 0.105 + 1.3 * Math.sin(c * 0.061 + a * 0.017)), g = 0.5 + 0.5 * Math.sin(a * 0.37 + c * 0.19 + 2 * Math.sin(c * 0.11));
-  return u.z * (0.3 + f * f * (0.45 + 0.45 * g));
+  return u.z * (0.3 + f * f * (0.45 + 0.45 * g)) + washAt(x, z);
+}
+const step3 = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** The train's own wind at (x, z): a slap at its nose, a drag along it, a tail of eddies. */
+export function washAt(x, z) {
+  const w = WIND.uWash.value;
+  return w.w <= 0 ? 0 : w.w * step3(w.x - 9, w.x + 2, x) * (1 - step3(w.y, w.y + 38, x)) * Math.exp(-Math.max(0, Math.abs(z - w.z) - 1.6) / 2.6);
 }
 
 export function setWind(t) {
@@ -54,11 +62,15 @@ export function setWind(t) {
 export const swayAt = (t) => { const g = gustAt(0, -1.9); return [DIR.x * g + Math.sin(t * 2.6) * (0.06 + 0.5 * g), DIR.y * g * 0.6 + Math.sin(t * 2.3 + 1) * (0.05 + 0.4 * g)]; };
 
 export const WIND_GLSL = /* glsl */ `
-uniform vec4 uWindG; uniform float uWTime;
+uniform vec4 uWindG, uWash; uniform float uWTime;
+float fvWash(vec2 p) {
+  if (uWash.w <= 0.0) return 0.0;
+  return uWash.w * smoothstep(uWash.x - 9.0, uWash.x + 2.0, p.x) * (1.0 - smoothstep(uWash.y, uWash.y + 38.0, p.x)) * exp(-max(0.0, abs(p.y - uWash.z) - 1.6) / 2.6) * (0.75 + 0.25 * sin(p.x * 0.9 + uWTime * 11.0));
+}
 float fvGust(vec2 p) {
   float a = dot(p, uWindG.xy) - uWindG.w, c = dot(p, vec2(-uWindG.y, uWindG.x));
   float f = 0.5 + 0.5 * sin(a * 0.105 + 1.3 * sin(c * 0.061 + a * 0.017)), g = 0.5 + 0.5 * sin(a * 0.37 + c * 0.19 + 2.0 * sin(c * 0.11));
-  return uWindG.z * (0.3 + f * f * (0.45 + 0.45 * g));
+  return uWindG.z * (0.3 + f * f * (0.45 + 0.45 * g)) + fvWash(p);
 }
 // a tree in it: s holds where the tree stands, its own beat, and how far out
 // along a bough the point is (0 the trunk, 1 the tip)

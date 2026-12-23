@@ -105,7 +105,7 @@ export async function plantNear(scene, P, pines, { light = false } = {}) {
     const mesh = new THREE.InstancedMesh(geo, mat, list.length), sway = new Float32Array(list.length * 4), leaf = new Float32Array(list.length * 2);
     list.forEach(([x, y, z, az, L, droop, k, f = 0.5, keep = 0], i) => {
       Q.setFromEuler(E.set(0, az, -droop));
-      mesh.setMatrixAt(i, M.compose(T.set(x, y, z), Q, S.set(L, L, L)));
+      mesh.setMatrixAt(i, M.compose(T.set(x, y, z), Q, S.set(L, L, geo === g ? L * (light ? 0.58 : 0.82) : L))); // (a spray is longer than wide: square ones, few pixels across, read as leaves)
       sway.set([pines[k][0], pines[k][1], hash(k + 90) * 6.283, f], i * 4);
       leaf.set([Math.floor(hash(i + 5) * 4), keep], i * 2);
       if (geo === g) { const v = (0.75 + hash(i) * 0.45) * (0.32 + 0.68 * f); mesh.setColorAt(i, C.setRGB(v, v * (0.96 + hash(i + 7) * 0.08), v * 0.98)); }
@@ -138,10 +138,10 @@ export async function plantNear(scene, P, pines, { light = false } = {}) {
   m.alphaToCoverage = !light;
   m.envMapIntensity = 0.025;
   m.color.setRGB(0.62, 0.74, 0.7); // (a spruce is bluer and duller than the sapling in the photograph)
-  leafy(m, { key: "spruce", uniforms: { uWindG: WIND.uWindG, uWTime: WIND.uWTime }, through: 0.55, tame: 0.9, vertex: [pars, tile, place(true)] });
-  const shade = leafy(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.3, side: THREE.DoubleSide }), { key: "spruce-shade", uniforms: { uWindG: WIND.uWindG, uWTime: WIND.uWTime }, vertex: [pars, tile, place(true)] });
+  leafy(m, { key: "spruce", uniforms: { uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash }, through: 0.55, tame: 0.9, vertex: [pars, tile, place(true)] });
+  const shade = leafy(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.3, side: THREE.DoubleSide }), { key: "spruce-shade", uniforms: { uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash }, vertex: [pars, tile, place(true)] });
   stand(g, m, sprays, "near spruces").customDepthMaterial = shade;
-  const wood = leafy(new THREE.MeshStandardMaterial({ color: 0x241d19, roughness: 0.95, metalness: 0 }), { key: "spruce-wood", through: 0.01, tame: 0.9, uniforms: { uWindG: WIND.uWindG, uWTime: WIND.uWTime }, vertex: [pars, place(false)] });
+  const wood = leafy(new THREE.MeshStandardMaterial({ color: 0x241d19, roughness: 0.95, metalness: 0 }), { key: "spruce-wood", through: 0.01, tame: 0.9, uniforms: { uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash }, vertex: [pars, place(false)] });
   wood.envMapIntensity = 0.025;
   const limbs = stand(w, wood, boughs, "spruce boughs");
   limbs.castShadow = false;

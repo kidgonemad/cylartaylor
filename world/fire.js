@@ -48,7 +48,7 @@ export function buildEmbers({ scene, uniforms, at: { x, y = 0, z }, k: S = 1, ga
   }
   const geo = mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))).scale(S, S, S).translate(x, y, z);
   const mat = new THREE.ShaderMaterial({
-    uniforms: { ...air(uniforms), uWindG: WIND.uWindG, uWTime: WIND.uWTime, uFlare: WIND.uFlare, uMoonGain: NIGHT.uMoonGain },
+    uniforms: { ...air(uniforms), uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, uFlare: WIND.uFlare, uMoonGain: NIGHT.uMoonGain },
     vertexShader: /* glsl */ `
 ${VR_VERT}
 attribute vec4 aLog; varying vec4 vL; varying vec3 vP, vN;
@@ -114,7 +114,7 @@ export function buildSmoke({ scene, uniforms, sources }) {
     return g;
   });
   const mat = new THREE.ShaderMaterial({
-    uniforms: { ...air(uniforms), uWindG: WIND.uWindG, uWTime: WIND.uWTime, uFlare: WIND.uFlare, uMoonGain: NIGHT.uMoonGain },
+    uniforms: { ...air(uniforms), uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, uFlare: WIND.uFlare, uMoonGain: NIGHT.uMoonGain },
     vertexShader: /* glsl */ `
 ${VR_VERT}
 ${WIND_GLSL}
@@ -160,7 +160,7 @@ export function buildFireflies({ scene, uniforms, at }) {
   g.index = b.index; g.setAttribute("position", b.attributes.position);
   g.setAttribute("aAt", new THREE.InstancedBufferAttribute(new Float32Array(at.flat()), 3)); g.instanceCount = at.length;
   const mat = new THREE.ShaderMaterial({
-    uniforms: { ...air(uniforms), uWindG: WIND.uWindG, uWTime: WIND.uWTime, uSkyM: NIGHT.uSkyM, uFvNear: uniforms.uFvNear ?? { value: 0 } },
+    uniforms: { ...air(uniforms), uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, uSkyM: NIGHT.uSkyM, uFvNear: uniforms.uFvNear ?? { value: 0 } },
     vertexShader: /* glsl */ `
 ${VR_VERT}
 ${WIND_GLSL}

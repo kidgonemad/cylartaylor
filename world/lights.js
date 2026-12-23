@@ -471,7 +471,7 @@ void main() {
 export function buildFlames({ scene, uniforms, fires, radiance = 420 }) {
   if (!fires?.length) return null;
   const parts = fires.map((f, i) => {
-    const w = f.r * 2.6, hh = f.h * 1.35;
+    const w = f.r * 2.7, hh = f.h * 1.6;
     const g = new THREE.BoxGeometry(w, hh, w);
     g.translate(f.x, f.y + hh / 2 - 0.02, f.z);
     const n = g.attributes.position.count;
@@ -514,41 +514,47 @@ void main() {
   vec3 t0v = min(ta, tb), t1v = max(ta, tb);
   float t0 = max(max(max(t0v.x, t0v.y), t0v.z), 0.0), t1 = min(min(t1v.x, t1v.y), t1v.z);
   if (t1 <= t0) discard;
-  const int N = 14;
+  const int N = 16;
   float dt = (t1 - t0) / float(N);
   float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uTime * 7.31);
-  // tongues, each off its own coal: it stretches, tears and dies on its own
-  // beat, leans in to the draught of the rest and over with the wind
   float sway = seed < 3.0 ? (1.0 + 0.45 * uFlare) * uFire : 1.0; if (seed < 3.0) r *= 0.55 + 0.45 * min(uFire, 1.1);
-  vec4 tg[6]; vec2 bend[6];
-  for (int i = 0; i < 6; i++) {
-    float f = float(i), beat = fv_noise(vec2(uTime * (1.5 + 0.23 * f) + seed, f * 5.3)), a = f * 2.39996 + seed;
-    float hi = h * (i == 0 ? 1.12 : 0.9) * (0.4 + 0.9 * beat) * sway, rd_ = i == 0 ? 0.08 : 0.42 + 0.22 * fract(f * 0.618);
-    tg[i] = vec4(vec2(cos(a), sin(a)) * rd_ * r, hi, r * (i == 0 ? 0.5 : 0.42) * (0.75 + 0.4 * beat));
-    bend[i] = vec2(uTime * 5.6 + f * 2.1, uTime * 4.7 + f * 1.3);
+  // tongues, each off its own coal: it stretches, tears and dies on its own beat
+  vec4 tg[7]; vec3 bend[7];
+  for (int i = 0; i < 7; i++) {
+    float f = float(i), beat = fv_noise(vec2(uTime * (1.3 + 0.21 * f) + seed, f * 5.3)), a = f * 2.39996 + seed;
+    float hi = h * (i == 0 ? 1.15 : 0.55 + 0.6 * fract(f * 0.371 + 0.2)) * (0.35 + 1.05 * beat) * sway, off = i == 0 ? 0.08 : 0.5 + 0.42 * fract(f * 0.618);
+    tg[i] = vec4(vec2(cos(a), sin(a)) * off * r, hi, r * (i == 0 ? 0.5 : 0.36) * (0.7 + 0.45 * beat));
+    bend[i] = vec3(uTime * 4.9 + f * 2.1, uTime * 4.1 + f * 1.3, 0.6 + 0.5 * fract(f * 0.77));
   }
-  float A = 0.0; vec3 tint = vec3(0.0);
+  vec3 sum = vec3(0.0);
   for (int k = 0; k < N; k++) {
     vec3 p = ro + rd * (t0 + (float(k) + j) * dt) - base;
     float y = p.y / h;
-    if (y < -0.02 || y > 1.7) continue;
-    float n = fl_n(vec3(p.x / r * 1.5, p.y / h * 2.6 - uTime * 2.9, p.z / r * 1.5) + seed), body = 0.0, up = 0.0;
+    if (y < -0.02 || y > 1.75) continue;
+    // the fire's own draught: slow folds low down, thin fast shreds at the tips
+    float n = fl_n(vec3(p.x / r * 1.35, y * 2.1 - uTime * 2.7, p.z / r * 1.35) + seed), m = fv_noise3(vec3(p.x / r * 4.4, y * 3.6 - uTime * 4.8, p.z / r * 4.4) + seed * 1.7);
+    float body = -1.0, up = 1.0;
     vec2 lean = uWind * 0.12 * y * y * h;
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 7; i++) {
       float v = p.y / tg[i].z;
-      if (v > 1.12) continue;
-      vec2 c = tg[i].xy * (1.0 - 0.6 * v) + lean + r * 0.3 * v * vec2(sin(y * 6.0 - bend[i].x), cos(y * 5.0 - bend[i].y));
-      float w = tg[i].w * sqrt(max(1.0 - v, 0.0)) * (0.55 + 1.5 * v * (1.0 - v)) + 1e-4, q = 1.0 - length(p.xz - c) / w + (n - 0.5) * (0.5 + 1.1 * v);
+      if (v > 1.3) continue;
+      vec2 c = tg[i].xy * (1.0 - 0.6 * smoothstep(0.0, 1.1, v)) + lean + r * 0.34 * bend[i].z * v * vec2(sin(y * 5.2 - bend[i].x), cos(y * 4.4 - bend[i].y));
+      // a narrow foot, a belly a quarter of the way up, a long thin tip
+      float w = tg[i].w * (0.5 + 2.1 * v) * pow(max(1.0 - v / 1.3, 0.0), 1.55) + 0.004;
+      float q = 1.0 - length(p.xz - c) / w + (n - 0.5) * (0.5 + 1.7 * v) + (m - 0.5) * (0.2 + 1.3 * v);
       if (q > body) { body = q; up = v; }
     }
-    // a flame is a skin: brightest just inside its edge, thinner within
-    float dens = smoothstep(0.0, 0.3, body) * (1.0 - 0.45 * smoothstep(0.35, 0.9, body)) * smoothstep(-0.02, 0.1, y) * (1.0 - smoothstep(0.75, 1.1, up)) * dt / r;
-    float T = clamp((1.0 - up) * 0.75 + 0.45 * body - 0.15 * (1.0 - smoothstep(0.0, 0.25, y)), 0.0, 1.0);
-    tint += mix(mix(vec3(0.85, 0.09, 0.008), vec3(1.0, 0.27, 0.03), smoothstep(0.1, 0.42, T)), vec3(1.0, 0.47, 0.1), smoothstep(0.45, 0.95, T)) * (0.3 + 0.9 * T) * dens;
-    A += dens;
+    if (body <= 0.0) continue;
+    // hot where the gas is thick and low, cooling to a red edge and a red tip
+    float thick = smoothstep(0.0, 0.75, body), T = clamp(thick * (1.15 - 0.75 * up) * (0.72 + 0.56 * m), 0.0, 1.0);
+    vec3 c = mix(vec3(0.7, 0.05, 0.003), vec3(1.0, 0.22, 0.016), smoothstep(0.05, 0.4, T));
+    c = mix(c, vec3(1.0, 0.43, 0.065), smoothstep(0.4, 0.9, T));
+    float glow = 0.05 + 0.5 * smoothstep(0.08, 0.5, T) + 1.5 * smoothstep(0.5, 1.0, T);
+    sum += c * glow * smoothstep(0.0, 0.16, body) * smoothstep(-0.02, 0.07, y) * (1.0 - smoothstep(1.0, 1.3, up)) * smoothstep(hh - 0.03, hh * 0.78, p.y) * dt / r;
+    // the blue at its foot, where it burns clean
+    sum += vec3(0.02, 0.05, 0.2) * smoothstep(0.13, 0.02, y) * thick * 0.35 * dt / r;
   }
-  vec3 sum = A > 1e-4 ? tint / A * (1.0 - exp(-A * 1.7)) : vec3(0.0);
-  gl_FragColor = vec4(sum * uRad * vG, 0.0);
+  gl_FragColor = vec4(sum * 0.4 * uRad * vG, 0.0);
   ${VR_LIGHT}
   ${VR_ADD}
   #include <colorspace_fragment>

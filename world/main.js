@@ -375,6 +375,9 @@ async function build() {
   // open fires: the flames over each (lights.js buildFlames; their light is the lamps')
   if (place.fires?.length) buildFlames({ scene, uniforms, fires: place.fires, radiance: PLACE.flames ?? 420 });
   mark("air");
+  // what the polished things in the room reflect (house.js)
+  place.mirror?.(renderer);
+  mark("mirror");
   // the weather: all of it drawn on the picture, after the lens
   let rain = null, splash = null, storm = null;
   if (SNOWY) {
@@ -401,7 +404,7 @@ async function build() {
   if (medium.uniforms?.tFlow) medium.uniforms.tFlow.value = buildFlowMap(BLOCKERS, PLACE.mounds ?? []);
   const post = createPost({ renderer, quality, uniforms, lightU, air, glow, medium, movers: place.movers });
   mark("weather and camera");
-  const player = createPlayer({ camera, canvas, colliders: place.solids, path: PATH, shots: SHOTS, gusts: GUSTS.shake, calm: reducedMotion && !captureMode, push: place.push, onEngage: padEngaged, heightAt: place.heightAt, sights: place.sights });
+  const player = createPlayer({ camera, canvas, colliders: place.solids, path: PATH, shots: SHOTS, gusts: GUSTS.shake, calm: reducedMotion && !captureMode, push: place.push, onEngage: padEngaged, heightAt: place.heightAt, sights: place.sights, tremble: place.tremble });
   if (shotParam !== null) player.setShot(shotParam);
   // lookdev only: ?shot=1&cam=x,y,z,lx,ly,lz frames any spot
   if (shotParam !== null && params.has("cam")) {

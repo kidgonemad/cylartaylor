@@ -36,12 +36,12 @@ export const trainLength = () => TRAIN.loco + TRAIN.cars * TRAIN.car;
 
 /** The headlight, as a LAMPS entry with `move`. */
 export function headlightLamp() {
-  const y = TRAIN.top + 3.85;
+  const y = TRAIN.top + 3.07; // the pair on the nose (buildLoco)
   return {
     pos: [TRAIN.start, y, TRAIN.z],
     aim: [TRAIN.start - 40, 0, TRAIN.z],
     color: [1.0, 0.86, 0.66],
-    cd: 160000, // a road engine's sealed-beam pair: a couple of hundred thousand candela on the axis
+    cd: 110000, // a road engine's sealed-beam pair: a couple of hundred thousand candela on the axis
     angle: 0.22,
     penumbra: 0.6,
     head: 0.25,
@@ -62,7 +62,23 @@ function truck(P, x, wheelR, wb, gauge) {
       P.add("wheel", at(cyl(wheelR, wheelR, 0.14, 0, 0, 0, 18), x + dx, y + wheelR, s * (gauge / 2 + 0.04), 0, H));
       P.add("wheel", at(cyl(wheelR * 0.45, wheelR * 0.45, 0.05, 0, 0, 0, 12), x + dx, y + wheelR, s * (gauge / 2 + 0.13), 0, H));
     }
-  for (const s of [-1, 1]) P.add("under", box(Math.abs(wb[wb.length - 1] - wb[0]) + 0.9, 0.42, 0.18, x + (wb[0] + wb[wb.length - 1]) / 2, y + wheelR + 0.05, s * (gauge / 2 + 0.26)));
+  // the cast side frame: an arch over each axle end, a sprung window between
+  const mid = x + (wb[0] + wb[wb.length - 1]) / 2, half = Math.abs(wb[wb.length - 1] - wb[0]) / 2, zf = gauge / 2 + 0.3;
+  for (const s of [-1, 1]) {
+    const out = new THREE.Shape();
+    out.moveTo(-half - 0.34, 0.02).lineTo(-half - 0.3, 0.2).lineTo(-half + 0.1, 0.27).lineTo(-half * 0.45, 0.4).lineTo(half * 0.45, 0.4).lineTo(half - 0.1, 0.27).lineTo(half + 0.3, 0.2).lineTo(half + 0.34, 0.02);
+    out.lineTo(half + 0.17, -0.08).lineTo(half - 0.2, -0.06).lineTo(half * 0.42, -0.3).lineTo(-half * 0.42, -0.3).lineTo(-half + 0.2, -0.06).lineTo(-half - 0.17, -0.08).closePath();
+    for (const k of [-1, 1]) {
+      const o = new THREE.Path(), e = half - 0.18, i = half * 0.42;
+      o.moveTo(k * e, 0.06).lineTo(k * i, 0.27).lineTo(k * i, -0.13).closePath();
+      out.holes.push(o);
+    }
+    const g = new THREE.ExtrudeGeometry(out, { depth: 0.13, bevelEnabled: false, curveSegments: 1 });
+    g.translate(mid, y + wheelR + 0.02, s * zf - 0.065);
+    P.add("under", g);
+    for (const k of [-0.17, 0, 0.17]) P.add("wheel", cyl(0.07, 0.07, 0.3, mid + k * Math.min(1, half), y + wheelR - 0.02, s * (zf + 0.075), 8));
+    for (const dx of wb) P.add("wheel", at(cyl(0.11, 0.13, 0.12, 0, 0, 0, 10), x + dx, y + wheelR, s * (zf + 0.1), 0, H));
+  }
   P.add("under", box(0.5, 0.36, gauge + 0.6, x + (wb[0] + wb[wb.length - 1]) / 2, y + wheelR + 0.2, 0));
 }
 
@@ -110,8 +126,12 @@ function buildHopper(P, x0) {
   // a covered hopper: a body of slope-sheeted bays over three chutes,
   // posts down its side, a roof walk with its hatches
   P.add("car", rbox(L, 3.5, 3.1, 0.12, x0 + L / 2, by + 1.75, 0));
-  for (let x = 0.9; x < L - 0.5; x += 1.35) for (const s of [-1, 1]) P.add("car", box(0.12, 3.3, 0.06, x0 + x, by + 1.7, s * 1.57));
-  for (let k = 0; k < 3; k++) P.add("car", at(cyl(0.9, 0.3, 0.7, 0, 0, 0, 4), x0 + L * (0.25 + k * 0.25), by - 0.6, 0, Math.PI / 4));
+  for (let x = 0.9; x < L - 0.5; x += 1.35) for (const s of [-1, 1]) P.add("car", box(0.1, 3.3, 0.09, x0 + x, by + 1.72, s * 1.59));
+  for (const s of [-1, 1]) {
+    P.add("car", box(L, 0.2, 0.12, x0 + L / 2, by + 0.1, s * 1.58)); // side sill and top chord
+    P.add("car", box(L, 0.13, 0.1, x0 + L / 2, by + 3.4, s * 1.57));
+  }
+  for (let k = 0; k < 3; k++) P.add("car", at(cyl(0.42, 2.05, 0.78, 0, 0, 0, 4), x0 + L * (0.27 + k * 0.23), by - 0.37, 0, Math.PI / 4));
   P.add("roof", box(L - 0.6, 0.06, 0.55, x0 + L / 2, by + 3.53, 0));
   for (let k = 0; k < 6; k++) P.add("under", cyl(0.32, 0.32, 0.08, x0 + 1.6 + k * ((L - 3.2) / 5), by + 3.5, 0.95, 14));
   // ends: the end sheet, the ladder, the coupler
@@ -129,15 +149,59 @@ export function buildTrain({ scene, env, uniforms }) {
   const P = new Parts();
   buildLoco(P);
   for (let k = 0; k < TRAIN.cars; k++) buildHopper(P, TRAIN.loco + 0.9 + k * TRAIN.car);
-  const paint = (color, rough, metal = 0, rust = 0, kind = KIND.paint) => paintMaterial({ env, uniforms, color, rough, metal, rust, kind });
+  // Its paint rides with it: the finish is worked out in the train's own
+  // metres (in the world's, the rust stood still and the cars slid past
+  // under it). `more`: a part's own wear, over the finish.
+  const uTime = uniforms.uTime;
+  const paint = (color, rough, metal = 0, rust = 0, kind = KIND.paint, more = null) => {
+    const m = paintMaterial({ env, uniforms, color, rough, metal, rust, kind }), ob = m.onBeforeCompile;
+    m.onBeforeCompile = (s, r) => {
+      ob(s, r);
+      s.uniforms.uTrainT = uTime;
+      s.vertexShader = s.vertexShader
+        .replace("#include <common>", "#include <common>\nuniform float uTrainT;")
+        // (each car rocks on its springs, a beat of its own)
+        .replace("#include <begin_vertex>", `#include <begin_vertex>
+  { float car = floor((position.x - ${(TRAIN.loco + 0.45).toFixed(2)}) / ${TRAIN.car.toFixed(2)}), up = max(position.y - 1.0, 0.0);
+    transformed.z += up * (0.0045 * sin(uTrainT * 4.1 + car * 2.3) + 0.0025 * sin(uTrainT * 9.7 + car * 5.1)); transformed.y += step(0.001, up) * 0.007 * sin(uTrainT * 6.3 + car * 1.7); }`)
+        .replace(/vWp2 = \(modelMatrix \* vec4\((?:position|transformed), 1\.0\)\)\.xyz;/, "vWp2 = position.xyz;");
+      if (more) s.fragmentShader = s.fragmentShader.replace("float roughnessFactor = fv_r;", `${more}\nfloat roughnessFactor = fv_r;`);
+    };
+    m.customProgramCacheKey = () => "fv-train" + (more ? "-worn" : "");
+    return m;
+  };
+  // a hopper's years: each car its own paint, rust run down from the roof's
+  // edge and the seams of the bays, the road's dirt thrown up its lower half,
+  // and a patch where the numbers were painted over
+  const WORN = /* glsl */ `{
+  float x = vWp2.x - ${(TRAIN.loco + 0.9).toFixed(2)}, car = floor(x / ${TRAIN.car.toFixed(2)}), at = x - car * ${TRAIN.car.toFixed(2)}, y = vWp2.y - ${(TRAIN.top + 1.25).toFixed(3)};
+  float side = 1.0 - step(0.85, vNw.y), flat_ = step(0.8, abs(vNw.z)), pick = fract(sin(car * 12.9898 + 4.1) * 43758.5453);
+  vec3 coat = pick < 0.34 ? vec3(0.2, 0.185, 0.16) : pick < 0.56 ? vec3(0.1, 0.036, 0.024) : pick < 0.8 ? vec3(0.06, 0.08, 0.083) : vec3(0.19, 0.145, 0.072);
+  float bay = at / 1.35 - 0.667, seam = abs(fract(bay + 0.5) - 0.5) * 1.35 + 9.0 * (1.0 - flat_);
+  float run = fv_fbm(vec2(vWp2.x * 9.0, y * 0.55 + car * 7.0)), low = fv_fbm(vec2(vWp2.x * 1.3, y * 1.9 + 11.0));
+  coat *= 0.72 + 0.5 * fv_fbm(vec2(vWp2.x * 0.7, y * 0.9 + car * 3.0));
+  // painted over
+  float patch_ = smoothstep(0.06, 0.0, max(abs(at - 4.4 - pick) - 1.5, abs(y - 2.35) - 0.36));
+  coat = mix(coat, coat * 0.55 + 0.035, patch_ * 0.8);
+  float rust = smoothstep(0.52, 0.8, run + 0.24 * exp(-seam * 14.0) + 0.2 * smoothstep(1.9, 3.4, y) - 0.05);
+  rust = max(rust, 0.8 * smoothstep(0.56, 0.72, fv_fbm(vWp2.xy * 2.1 + car * 5.0)) * smoothstep(0.5, 0.66, low));
+  coat = mix(coat, mix(vec3(0.055, 0.02, 0.009), vec3(0.17, 0.062, 0.02), fv_noise(vWp2.xy * 23.0)), rust * 0.85);
+  // the road's dirt, thrown up in a ragged edge and washed down in runs
+  float dirt = smoothstep(0.85, 0.05, y - 2.4 * (low - 0.42) - 1.9 * (run - 0.45)) * (0.62 + 0.3 * fv_noise(vWp2.xy * vec2(3.1, 5.3)));
+  coat = mix(coat, vec3(0.052, 0.044, 0.035), dirt);
+  // (and the shade in the corner by each post and under the chord)
+  coat *= (1.0 - 0.45 * exp(-max(seam - 0.05, 0.0) * 22.0)) * (1.0 - 0.4 * smoothstep(3.12, 3.34, y) * flat_);
+  diffuseColor.rgb = mix(diffuseColor.rgb, coat, side);
+  fv_r = mix(fv_r, 0.62 + 0.3 * max(rust, dirt), side);
+}`;
   const holder = new THREE.Scene();
   const meshes = emit(holder, P, {
     loco: paint(0x2b2e31, 0.55, 0.3, 1.2), // faded black-grey, grimy
     stripe: paint(0xb08a1c, 0.6, 0.2, 1.0),
     roof: paint(0x3a3c3d, 0.6, 0.3, 1.4),
-    car: paint(0x8f8a80, 0.6, 0.25, 1.6, KIND.metal), // weathered grey hoppers
-    under: paint(0x1b1a19, 0.7, 0.5, 1.5, KIND.metal),
-    wheel: paint(0x2a2522, 0.5, 0.7, 1.8, KIND.metal),
+    car: paint(0x8f8a80, 0.6, 0.1, 1.2, KIND.paint, WORN), // weathered hoppers
+    under: paint(0x1d1916, 0.95, 0, 0.8),
+    wheel: paint(0x2b211b, 0.85, 0.15, 1),
     rail: paint(0xb6a560, 0.5, 0.3, 1.0),
     glass: paint(0x0c0e10, 0.12, 0.1, 0, KIND.glass),
     number: lampMaterial(uniforms, new THREE.Color(1.0, 0.9, 0.7), 40),
@@ -146,9 +210,10 @@ export function buildTrain({ scene, env, uniforms }) {
   });
   const group = new THREE.Group();
   group.userData.moves = true;
-  for (const m of Object.values(meshes)) {
+  for (const [name, m] of Object.entries(meshes)) {
     m.userData.moves = true;
     m.castShadow = true;
+    if (m.material.envMapIntensity !== undefined) m.material.envMapIntensity = name === "glass" ? 0.5 : 0.03; // (scene.js: the probe's lamps have no place, and lit its wheels like day)
     group.add(m);
   }
   group.position.set(TRAIN.start, 0, TRAIN.z);

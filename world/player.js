@@ -37,8 +37,9 @@ const wrap = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
  * WORLD.terrain; flat ground at 0 without it).
  * sights: (pos) => [[x, y, z], ...]: what there is to look at from there, for
  * a visitor who has stood still a while (none: he looks where he looked).
+ * tremble: (pos) => 0..1, how hard the ground shakes under him (a train).
  */
-export function createPlayer({ camera, canvas, colliders, path, shots = [], gusts = 0, calm = false, bounds = WORLD.walk, push = null, onEngage = null, heightAt = null, sights = null }) {
+export function createPlayer({ camera, canvas, colliders, path, shots = [], gusts = 0, calm = false, bounds = WORLD.walk, push = null, onEngage = null, heightAt = null, sights = null, tremble = null }) {
   const floorAt = heightAt ?? (() => 0);
   // the feet's height, eased so a step down a lump does not jolt the camera
   let feet = null;
@@ -351,6 +352,7 @@ export function createPlayer({ camera, canvas, colliders, path, shots = [], gust
       gustNow = gust;
       const buffet = calm ? 0 : (smoothNoise(t * 9.7, 2) * 0.6 + smoothNoise(t * 15.3, 4) * 0.4) * gust * 0.004;
       const lean = calm ? 0 : smoothNoise(t * 0.7, 9) * storm * 0.006;
+      const shake = calm || !tremble ? 0 : Math.min(1, tremble(pos)), jar = shake * smoothNoise(t * 41, 3), jolt = shake * smoothNoise(t * 33, 8);
       // and leans a little into a turn
       const turn = dt > 0 ? wrap(yawS - lastYawS) / dt : 0;
       lastYawS = yawS;
@@ -360,11 +362,11 @@ export function createPlayer({ camera, canvas, colliders, path, shots = [], gust
       // little behind, the way knees take up a lump
       const ground = floorAt(pos.x, pos.z);
       feet = feet === null || dt > 0.5 ? ground : feet + (ground - feet) * (1 - Math.exp(-dt / 0.12));
-      camera.position.set(pos.x, feet + EYE + bob + breath * 0.005, pos.z).addScaledVector(right, sway + waver * 0.004);
+      camera.position.set(pos.x, feet + EYE + bob + breath * 0.005 + jar * 0.0022, pos.z).addScaledVector(right, sway + waver * 0.004);
       eul.set(
-        pitchS + Math.sin(phase) * 0.0028 * amp + breath * 0.0032 + buffet * 0.7,
+        pitchS + Math.sin(phase) * 0.0028 * amp + breath * 0.0032 + buffet * 0.7 + jolt * 0.0016,
         yawS + Math.sin(phase * 0.5) * 0.007 * amp + waver * 0.003 + buffet,
-        Math.sin(phase * 0.5) * 0.007 * amp + roll + lean + buffet * 1.3,
+        Math.sin(phase * 0.5) * 0.007 * amp + roll + lean + buffet * 1.3 + jar * 0.0014,
       );
       tmpQ.setFromEuler(eul);
       camera.quaternion.copy(tmpQ);

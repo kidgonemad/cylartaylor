@@ -59,7 +59,7 @@ export function buildLake({ scene, uniforms, light = false }) {
   const u = {
     uTime: uniforms.uTime, tFvAir: uniforms.tFvAir, uFvProjInv: uniforms.uFvProjInv,
     tMirror: { value: null }, uTexMatrix: { value: new THREE.Matrix4() }, tWaves: { value: waveTile() },
-    uWindG: WIND.uWindG, uWTime: WIND.uWTime, uMoonGain: NIGHT.uMoonGain, uDirect: NIGHT.uDirect, uRain: uniforms.uRain, uWet: uniforms.uWet, uFlash: uniforms.uFlash,
+    uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, uMoonGain: NIGHT.uMoonGain, uDirect: NIGHT.uDirect, uRain: uniforms.uRain, uWet: uniforms.uWet, uFlash: uniforms.uFlash,
     uRing: { value: new THREE.Vector3(0, 0, -1) }, // where a fish rose, and how long ago
   };
   const mat = new THREE.ShaderMaterial({

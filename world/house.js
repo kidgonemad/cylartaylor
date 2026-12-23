@@ -12,7 +12,7 @@ import { solid, solidLocal } from "./kit.js";
 import { DAY } from "./config.js";
 import { SUN, DAY_SKY, DAY_SNOW } from "./sky.js";
 import { NIGHT } from "./night.js";
-import { band } from "./bands.js";
+import { band, updateBands } from "./bands.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), H = Math.PI / 2;
@@ -181,6 +181,19 @@ function windowIn(wall, a0, a1, y0, y1) {
     back.setIndex(idx); back.computeVertexNormals();
     for (const k of [g, back]) put(k, 0x7c2f22, { ph: PH.plaid, jitter: 0 });
   }
+}
+
+/** The doorway from inside: jambs, casings and head like the windows', and a worn sill. */
+function doorIn() {
+  const [a0, a1, , y1] = DOOR, z = HOUSE.z1, w = a1 - a0, wood = { ph: PH.wood, axis: 1, gloss: 0.15 }, flat = { ph: PH.wood, axis: 0, gloss: 0.2 };
+  for (const s of [-1, 1]) {
+    put(bx(0.014, y1, 0.4, s * (w / 2 - 0.032), y1 / 2 + 0.05, z - 0.21, 0, 0.2), TRIMC, wood); // jamb
+    put(bx(0.02, y1, 0.035, s * (w / 2 - 0.045), y1 / 2 + 0.05, z - 0.14, 0, 0.2), 0x5a3820, wood); // the strip the door shuts on
+    put(bx(0.14, y1 + 0.02, 0.03, s * (w / 2 + 0.055), y1 / 2 + 0.05, z - 0.375, 0, 0.2), TRIMC, wood);
+  }
+  put(bx(w, 0.014, 0.4, 0, y1 - 0.03, z - 0.21, 0, 0.2), TRIMC, flat);
+  put(bx(w + 0.36, 0.15, 0.036, 0, y1 + 0.08, z - 0.378, 0, 0.2), TRIMC, flat);
+  put(bx(w - 0.05, 0.024, 0.3, 0, 0.062, z - 0.17, 0, 0.12), 0x7a5a3c, { ph: PH.wood, axis: 0, gloss: 0.3 });
 }
 
 /** Field stones laid in courses over a box's faces. */
@@ -451,6 +464,14 @@ vec3 fvBeam(vec3 p){
   for (float i = 0.; i < uSteps; i++) { vec3 q = o + v*(a + (i + j)*dt); sum += fvSun(q, .05)*(.75 + .25*sin(q.x*3.1 + q.y*2.3 + sin(q.z*2.7))); }
   float g = max(dot(v, SD), 0.); return SE*${SUN ? "vec3(1.,.93,.8)*" : ""}sum*dt*(.0007 + .0042*pow(g, 4.))*${HAZE.toFixed(1)}; }
 `;
+// ---- the room in what shines: the finished room is photographed once, all
+// round, from its middle (buildHouse mirror), and looked up where the line off
+// a polished thing meets the walls. Farther off means softer.
+const EYE_AT = [1.0, 1.55, -4.7];
+const MIRROR = `uniform samplerCube tRoom; uniform float uRoom;
+vec3 fvRoom(vec3 p, vec3 r, float soft){
+  vec3 t = (mix(vec3(-3.98, .06, -9.), vec3(3.98, 4.1, -2.6), step(vec3(0.), r)) - p)/r; float d = max(min(t.x, min(t.y, t.z)), 0.);
+  return textureLod(tRoom, p + r*d - ${glv(EYE_AT)}, soft*clamp(.3 + .35*d, .3, 1.)).rgb/uGain; }`;
 const VERT = `${WIND_GLSL}
 uniform vec2 uArm; uniform float uDrop[5];
 attribute vec3 aCol; attribute vec4 aM; attribute vec2 aUv; attribute vec4 aBake;
@@ -465,6 +486,7 @@ void main(){ vS = aBake.w; vec4 w = modelMatrix * vec4(position, 1.0);
   vW = w.xyz; vC = aCol; vM = aM; vB = vec3(aBake.x*aBake.x, aBake.y*aBake.y, aBake.z)*vec3(1.6,1.6,1.0); gl_Position = projectionMatrix * viewMatrix * w; }`;
 const lampGLSL = [...LAMPS.map((L) => ({ ...L })), { ...HEARTH, c: [1, 0.5, 0.18] }];
 const FRAG = `uniform sampler2D tWood, tBoards, tRock, tArt; uniform float uTime, uGain, uSpin, uSong[5]; uniform bool uMapped;
+${MIRROR}
 varying vec3 vW, vN, vC; varying vec4 vM; varying vec2 vU; varying vec3 vB; varying float vS;
 const vec3 LP[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.p.map((v) => v.toFixed(3))})`)});
 const vec3 LC[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.c.map((v) => (v * L.k).toFixed(3))})`)});
@@ -515,7 +537,7 @@ ${[[[0, -2.3], [0.15, -4.4]], [[0.15, -4.4], [-0.3, -7.9]], [[-0.3, -7.9], [-2.9
   vec3 s = vec3(0.0); float pw = mix(12.0, 260.0, gloss), kg = gloss * clamp(lum, .5, 1.5);
   if (gloss > .01) { vec3 r = reflect(-v, n); float fr = .04 + .96*pow(1.0 - max(dot(n,v),0.0), 5.0);
     for (int i=0;i<${NL};i++){ vec3 d = LP[i]-vW; float l2 = dot(d,d); float sp = pow(max(dot(r, d/sqrt(l2)),0.0), pw)*(pw+2.0)/8.0; s += (i==${NL - 1}?fl:1.0)*LC[i]*sp*fr/(l2+.3); }
-    s *= kg*2.0; vec3 e = fvLobe(tStill, vW + r*.6, r) + fvLobe(tFire, vW + r*.6, r)*fl;
+    s *= kg*2.0; vec3 e = fvLobe(tStill, vW + r*.6, r) + fvLobe(tFire, vW + r*.6, r)*fl; if (uRoom > .5) e = mix(e, fvRoom(vW, normalize(mix(r, reflect(-v, n0), .6)), 6.4*(1. - gloss)), smoothstep(.12, .35, gloss));
     vec2 a; float w0 = fvOut(vW, r, mix(.35, .03, gloss), a); e = mix(e, fvSkyAt(r), w0); s += min(fr,.6)*e*2.0*vB.z*smoothstep(.0, .35, gloss)*clamp(lum, .6, 1.3); }
   // the fire's own shape in whatever is polished, drawn out by the boards
   if (gloss > .15) { vec3 r = reflect(-v, n0); if (r.z < -.02) { float t = (-8.62 - vW.z)/r.z; vec3 h = vW + r*t; float sf = .06 + .3*(1. - gloss)*min(t, 2.5);
@@ -529,7 +551,8 @@ ${[[[0, -2.3], [0.15, -4.4]], [[0.15, -4.4], [-0.3, -7.9]], [[-0.3, -7.9], [-2.9
 // the scans: their own colour, relief and roughness, in the same baked light
 const SVERT = `attribute vec4 aBake; uniform vec4 uRep; varying vec3 vW, vN; varying vec2 vU; varying vec3 vB; varying float vS;
 void main(){ vS = aBake.w; vW = position; vN = normal; vU = uv*uRep.xy + uRep.zw; vB = vec3(aBake.x*aBake.x, aBake.y*aBake.y, aBake.z)*vec3(1.6,1.6,1.0); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
-const SFRAG = `uniform sampler2D tMap, tNor, tArm; uniform float uTime, uGain; varying vec3 vW, vN; varying vec2 vU; varying vec3 vB; varying float vS;
+const SFRAG = `uniform sampler2D tMap, tNor, tArm; uniform float uTime, uGain; ${MIRROR}
+varying vec3 vW, vN; varying vec2 vU; varying vec3 vB; varying float vS;
 const vec3 LP[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.p.map((v) => v.toFixed(3))})`)});
 const vec3 LC[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.c.map((v) => (v * L.k).toFixed(3))})`)});
 ${RELIEF}
@@ -547,13 +570,14 @@ void main(){
   vec3 F0 = mix(vec3(.04), alb, me), s = vec3(0.0), r = reflect(-v, n); float pw = 2.0/(ro*ro*ro*ro) - 1.0; pw = clamp(pw, 2.0, 700.0); vec3 fr = F0 + (1.0-F0)*pow(1.0 - max(dot(n,v),0.0), 5.0)*(1.0-ro*.7);
   float open = clamp((vB.x + vB.y)*4.0, .15, 1.0);
   for (int i=0;i<${NL};i++){ vec3 d = LP[i]-vW; float l2 = dot(d,d); s += (i==${NL - 1}?fl:1.0)*LC[i]*pow(max(dot(r, d/sqrt(l2)),0.0), pw*.25)*(pw*.25+2.0)/8.0/(l2+.3); }
-  s = s*fr*open; { vec3 e = fvLobe(tStill, vW + r*.4, r) + fvLobe(tFire, vW + r*.4, r)*fl; vec2 a; e = mix(e, fvSkyAt(r), fvOut(vW, r, ro*.6, a)*vS); s += fr*e*1.6*vB.z*(1.0-ro*.6); }
+  s = s*fr*open; { vec3 e = fvLobe(tStill, vW + r*.4, r) + fvLobe(tFire, vW + r*.4, r)*fl; if (uRoom > .5) e = mix(e, fvRoom(vW, r, 7.*ro), smoothstep(.75, .4, ro)); vec2 a; e = mix(e, fvSkyAt(r), fvOut(vW, r, ro*.6, a)*vS); s += fr*e*1.6*vB.z*(1.0-ro*.6); }
   vec3 c = alb*(1.0-me)*E*.36*1.25 + s*.6; c += fvBeam(vW);
   gl_FragColor = vec4(c*uGain, 1.0);
   #include <colorspace_fragment>
 }`;
 
-const GLASS = `uniform float uTime, uGain; varying vec3 vW, vN; varying vec2 vQ;
+const GLASS = `uniform float uTime, uGain; ${MIRROR}
+varying vec3 vW, vN; varying vec2 vQ;
 const vec3 LP[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.p.map((v) => v.toFixed(3))})`)});
 const vec3 LC[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.c.map((v) => (v * L.k).toFixed(3))})`)});
 void main(){
@@ -562,15 +586,15 @@ void main(){
   vec2 pane = floor(vQ * vec2(1.6, 1.5)); vec3 wob = vec3(sin(vQ.x*5.0+vQ.y*3.1), sin(vQ.y*6.3+vQ.x*2.0), 0.0)*.006 + vec3(sin(pane.x*7.1+pane.y*3.3), sin(pane.y*5.7+pane.x), 0.0)*.008;
   n = normalize(n + (abs(n.z) > .5 ? wob.xyz : wob.zyx));
   float fr = .08 + .92*pow(1.0 - max(dot(n, v), 0.0), 5.0); vec3 r = reflect(-v, n), c;
-  if (inside) { c = vec3(.012,.009,.007)*(.8+.5*r.y); // the room, on dark glass
-    for (int i=0;i<${NL};i++){ vec3 d = LP[i]-vW; float l = length(d), a = acos(clamp(dot(r, d/l),-1.,1.))*l; c += LC[i]*(1.6*exp(-a*a*60.0) + .006*exp(-a*2.2)); } c *= uGain; }
+  if (inside) { c = uRoom > .5 ? fvRoom(vW, r, .4) : vec3(.012,.009,.007)*(.8+.5*r.y); // the room, on dark glass
+    { vec3 d = LP[${NL - 1}]-vW; float l = length(d); vec3 q = r*l - d; q.y = q.y*.6 + .06; c += vec3(1.,.42,.1)*.7*exp(-dot(q,q)*34.)*(.85 + .15*sin(uTime*9.)); } c *= uGain; }
   else { // the night: sky over a black treeline, the moon, the campfire
     float sky = smoothstep(.12, .34, r.y + .05*sin(r.x*31.)*sin(r.x*13.+1.)); c = mix(vec3(.0006,.0008,.0012), vec3(.012,.018,.032)*(1.3-r.y*.6), sky);
     vec3 m = normalize(vec3(-.35,.36,1.)); c += vec3(.8,.9,1.)*(.8*smoothstep(.99985,.99995,dot(r,m)) + .03*pow(max(dot(r,m),0.),180.));
     vec3 f = vec3(4.,.45,20.)-vW; float a = acos(clamp(dot(r,normalize(f)),-1.,1.))*length(f); c += vec3(1.,.42,.12)*.9*exp(-a*a*3.0); }
   ${SUN ? `if (!inside) { c = mix(vec3(.02,.02,.022), ${SUNGL.sky}*.36*vec3(1.1,.95,.9), smoothstep(-.02,.1,r.y)); c += ${SUNGL.e}*.05*pow(max(dot(r,${SUNGL.dir}),0.),40.); c *= uGain; }` : ""}
   // a little dust at the edges of the panes
-  gl_FragColor = vec4(c*fr*1.4, 0.0);
+  gl_FragColor = vec4(c*fr*(inside ? 2.5 : 1.4), 0.0); // (two faces to a pane, and a dark night behind it)
   #include <colorspace_fragment>
 }`;
 
@@ -666,12 +690,12 @@ export async function buildHouse({ scene, uniforms }) {
   const [tWood, tBoards, tRock, ...pics] = await Promise.all([tex("./textures/photo/wood.jpg"), tex("./textures/photo/boards.jpg"), tex("./textures/photo/rock.jpg"), ...covers.map((c) => fetch(new URL(`./art/${c}.webp`, import.meta.url)).then((r) => r.blob()).then(createImageBitmap))]);
   const cv = document.createElement("canvas"); cv.width = 1280; cv.height = 512; await drawMap(cv.getContext("2d")); pics.forEach((b, i) => cv.getContext("2d").drawImage(b, i * 256, 0, 256, 256));
   const tArt = new THREE.CanvasTexture(cv); tArt.colorSpace = THREE.SRGBColorSpace; tArt.anisotropy = 8;
-  shell(); for (const [w, list] of Object.entries(WINDOWS)) for (const o of list) windowIn(w, ...o); hearth(); furnish(); turntable();
+  shell(); for (const [w, list] of Object.entries(WINDOWS)) for (const o of list) windowIn(w, ...o); doorIn(); hearth(); furnish(); turntable();
   const [still, fire] = await probes();
-  const vol = { tStill: { value: still }, tFire: { value: fire }, uMoonGain: DAY ? { value: 1 } : NIGHT.uBeam, uSteps: { value: matchMedia("(pointer: coarse)").matches ? 6 : 16 } };
+  const vol = { tStill: { value: still }, tFire: { value: fire }, uMoonGain: DAY ? { value: 1 } : NIGHT.uBeam, tRoom: { value: null }, uRoom: { value: 0 }, uSteps: { value: matchMedia("(pointer: coarse)").matches ? 6 : 16 } };
   const scans = await furniture(); // (first: what it shades is baked into the room)
   const g = mergeGeometries(parts); bake(g);
-  const mat = (map) => new THREE.ShaderMaterial({ uniforms: { tWood: { value: tWood }, tBoards: { value: tBoards }, tRock: { value: tRock }, tArt: { value: map ?? tArt }, uTime: uniforms.uTime, uSpin: SPIN, uArm: TURN.uArm, uDrop: TURN.uDrop, uSong: TURN.uSong, uWindG: WIND.uWindG, uWTime: WIND.uWTime, ...vol, uGain: { value: GAIN * FILL }, uMapped: { value: !!map } }, vertexShader: VERT, fragmentShader: FRAG, side: map ? THREE.DoubleSide : THREE.FrontSide });
+  const mat = (map) => new THREE.ShaderMaterial({ uniforms: { tWood: { value: tWood }, tBoards: { value: tBoards }, tRock: { value: tRock }, tArt: { value: map ?? tArt }, uTime: uniforms.uTime, uSpin: SPIN, uArm: TURN.uArm, uDrop: TURN.uDrop, uSong: TURN.uSong, uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, ...vol, uGain: { value: GAIN * FILL }, uMapped: { value: !!map } }, vertexShader: VERT, fragmentShader: FRAG, side: map ? THREE.DoubleSide : THREE.FrontSide });
   const add = (geo, m, name) => { const o = new THREE.Mesh(geo, m); o.name = name; o.userData.indoor = true; scene.add(o); return o; };
   band(add(g, mat(), "house inside"), { step: 0.9 });
   for (const s of scans) { bake(s.geo); for (const t of [s.map, s.nor, s.arm]) if (t) t.anisotropy = 4;
@@ -681,7 +705,7 @@ export async function buildHouse({ scene, uniforms }) {
   { const e = buildEmbers({ scene, uniforms, at: { x: 0, y: 0.32, z: -8.86 }, k: 0.82, gain: 2.6 }); e.userData.indoor = true; }
   // the glass
   const pg = mergeGeometries(PANES.map(({ alongX, u, y, w, h, at, s }) => { const q = new THREE.PlaneGeometry(w, h); if (alongX) { if (s < 0) q.rotateY(Math.PI); q.translate(u, y, at); } else { q.rotateY(s * H); q.translate(at, y, u); } return q; }));
-  const glass = add(pg, new THREE.ShaderMaterial({ uniforms: { uTime: uniforms.uTime, uGain: { value: GAIN * FILL } }, vertexShader: "varying vec3 vW, vN; varying vec2 vQ; void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; vN = normal; vQ = vec2(abs(normal.z)>.5?w.x:w.z, w.y); gl_Position = projectionMatrix*viewMatrix*w; }", fragmentShader: GLASS, transparent: true, premultipliedAlpha: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), "house glass");
+  const glass = add(pg, new THREE.ShaderMaterial({ uniforms: { uTime: uniforms.uTime, tRoom: vol.tRoom, uRoom: vol.uRoom, uGain: { value: GAIN * FILL } }, vertexShader: "varying vec3 vW, vN; varying vec2 vQ; void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; vN = normal; vQ = vec2(abs(normal.z)>.5?w.x:w.z, w.y); gl_Position = projectionMatrix*viewMatrix*w; }", fragmentShader: GLASS, transparent: true, premultipliedAlpha: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), "house glass");
   glass.renderOrder = 4;
   { // dust hanging in the moonlight: a grain shows only where the light finds it
     const n = 1400, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) p.set([Math.random() * 8 - 4, Math.random() * 2.6, Math.random() * 6.8 - 9], i * 3);
@@ -695,5 +719,19 @@ export async function buildHouse({ scene, uniforms }) {
   const { x0, x1, z0, z1 } = HOUSE, cz = (z0 + z1) / 2, half = 0.2, d = DOOR[1];
   for (const s of [-1, 1]) solids.push(solid(s * (d + (4.7 - d) / 2), z1 - 0.17, (4.7 - d) / 2, half), solid(s * (x1 - 0.17), cz, half, (z1 - z0) / 2 + 0.28));
   solids.push(solid(0, z0 + 0.17, 4.7, half));
-  return { solids, stats: { triangles: g.index.count / 3, corners: g.attributes.position.count } };
+  // the room photographed all round, once it stands and is lit
+  const seen = scene.children.filter((o) => o.userData.indoor && o.isMesh && !/glass|ember/.test(o.name));
+  const mirror = (renderer, size = 256) => {
+    const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    const cam = new THREE.CubeCamera(0.05, 40, rt), room = new THREE.Scene(), was = [renderer.autoClear, renderer.toneMapping, renderer.getRenderTarget()];
+    room.background = new THREE.Color(0.02, 0.03, 0.055);
+    room.children = seen; // (only looked at: they stay the place's own)
+    cam.position.set(...EYE_AT);
+    updateBands(null);
+    renderer.autoClear = true; renderer.toneMapping = THREE.NoToneMapping;
+    cam.update(renderer, room);
+    renderer.autoClear = was[0]; renderer.toneMapping = was[1]; renderer.setRenderTarget(was[2]);
+    vol.tRoom.value = rt.texture; vol.uRoom.value = 1;
+  };
+  return { solids, mirror, stats: { triangles: g.index.count / 3, corners: g.attributes.position.count } };
 }

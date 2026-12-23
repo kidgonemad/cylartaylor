@@ -48,7 +48,7 @@ export function meadowMap({ worn, trees, things }) {
 
 /** One ring of it: n by n tufts, step metres apart, seen from near to far
  *  metres off, blades a tuft, each `wide` across and cut in `cuts`. */
-function ring({ n, step, near, far, blades, wide, cuts, tall }) {
+function ring({ n, step, near, far, blades, wide, cuts, tall }, uTarget) {
   const pos = [], idx = [], cell = new Float32Array(n * n * 2);
   for (let b = 0; b < blades; b++) {
     const at = pos.length / 3;
@@ -69,10 +69,10 @@ function ring({ n, step, near, far, blades, wide, cuts, tall }) {
   const uAt = { value: new THREE.Vector2() }, m = new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0, side: THREE.DoubleSide });
   m.envMapIntensity = 0.025;
   leafy(m, {
-    key: `grass${n}-${step}-${far}`, through: 0.6, tint: [1.2, 1.1, 0.7], uniforms: { uAt, uWindG: WIND.uWindG, uWTime: WIND.uWTime, ...MEADOW },
+    key: `grass${n}-${step}-${far}`, through: 0.6, tint: [1.2, 1.1, 0.7], uniforms: { uAt, uTarget, uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, ...MEADOW },
     vertex: [["#include <common>", `#include <common>
 ${WIND_GLSL}
-attribute vec2 aCell; uniform vec2 uAt; uniform sampler2D tMeadow; uniform vec4 uTread[${TREADS}]; varying vec3 vBlade;
+attribute vec2 aCell; uniform vec2 uAt, uTarget; uniform sampler2D tMeadow; uniform vec4 uTread[${TREADS}]; varying vec3 vBlade;
 ${MEADOW_GLSL}
 float fvH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }`],
     ["#include <beginnormal_vertex>", `vec2 fc = floor(uAt / ${step.toFixed(3)} + 0.5) + aCell; float fb = position.z;
@@ -81,17 +81,23 @@ float fvH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33
   float grow = step(r0, fm.r) * ${near ? `smoothstep(${(near * 0.75).toFixed(2)}, ${near.toFixed(2)}, dist) * ` : ""}(1.0 - smoothstep(${(far * 0.72).toFixed(2)}, ${far.toFixed(2)}, dist));
   float kind = fvH(fc + 41.0), hh = (0.07 + ${tall.toFixed(2)} * fm.g * (kind > 0.9 ? 1.35 : 1.0)) * (0.55 + 0.6 * r1) * grow;
   float an = r2 * 6.2832; vec2 dir = vec2(cos(an), sin(an)), root = fw + (vec2(r3, r1) - 0.5) * ${(step * 0.95).toFixed(3)};
-  float gu = fvGust(root); vec2 off = dir * (0.18 + 0.55 * r3) + uWindG.xy * gu * (0.5 + 0.3 * sin(uWTime * (2.0 + r1) - dot(root, uWindG.xy) * 1.9 + r2 * 2.0));
+  float wa = fvWash(root), gu = fvGust(root) - wa; vec2 off = dir * (0.18 + 0.55 * r3) + uWindG.xy * gu * (0.5 + 0.3 * sin(uWTime * (2.0 + r1) - dot(root, uWindG.xy) * 1.9 + r2 * 2.0));
+  off += vec2(-1.0, 0.4 * sign(root.y - uWash.z)) * wa * (0.75 + 0.35 * sin(uWTime * (7.0 + 3.0 * r1) + r2 * 6.0));
   float flat_ = 0.0;
   for (int i = 0; i < ${TREADS}; i++) { vec2 e = root - uTread[i].xy; float k = uTread[i].z * (1.0 - smoothstep(0.1, 0.36, length(e))); if (k > flat_) { flat_ = k; off = mix(off, normalize(e + 1e-3) * 1.1, k); } }
   hh *= mix(1.0, 0.8, step(0.9, r3)); float up = position.y, bend = up * up; vec2 sd = vec2(-dir.y, dir.x);
-  float wd = max(${wide.toFixed(4)} * (0.7 + 0.6 * r3), dist * 0.0011) * (1.0 - up * up * 0.75) * step(0.001, hh);
+  // never thinner than the picture can draw it whole: narrower than a pixel, a
+  // blade broke up into dots that crawled as he walked. What is drawn wider
+  // than it grew takes on the colour of the field round it
+  float wide = ${wide.toFixed(4)} * (0.7 + 0.6 * r3), least = dist * max(0.0011, 1.15 / (projectionMatrix[1][1] * uTarget.y)), over = 1.0 - min(1.0, wide / least);
+  float wd = max(wide, least) * (1.0 - up * up * mix(0.75, 0.4, over)) * step(0.001, hh);
   vec3 fvPos = vec3(root.x + off.x * hh * bend, hh * up * (1.0 - 0.3 * min(1.0, dot(off, off))) * (1.0 - 0.82 * flat_), root.y + off.y * hh * bend);
   fvPos.xz += sd * position.x * wd;
   vec3 objectNormal = normalize(vec3(dir.x * 0.45 + sd.x * position.x * 0.5, 0.9, dir.y * 0.45 + sd.y * position.x * 0.5));
   // cured straw, olive, a little still green, dead grey; dark at the root, bleached at the tip
   vec3 tone = kind < 0.42 ? vec3(0.21, 0.155, 0.078) : kind < 0.72 ? vec3(0.105, 0.098, 0.042) : kind < 0.88 ? vec3(0.055, 0.078, 0.032) : vec3(0.15, 0.135, 0.105);
-  vBlade = tone * (0.7 + 0.6 * r1) * mix(0.16, 1.15, smoothstep(0.0, 0.85, up)) * mix(0.45, 1.0, fm.a);`],
+  tone = mix(tone, vec3(0.142, 0.119, 0.058), 0.7 * over);
+  vBlade = tone * mix(0.7 + 0.6 * r1, 0.95, 0.5 * over) * mix(mix(0.16, 1.15, smoothstep(0.0, 0.85, up)), 0.68, 0.35 * over) * mix(0.45, 1.0, fm.a);`],
     ["#include <begin_vertex>", "vec3 transformed = fvPos;"]],
     fragment: [["#include <common>", "#include <common>\nvarying vec3 vBlade;"], ["#include <color_fragment>", "diffuseColor.rgb = vBlade;"]],
   });
@@ -101,10 +107,10 @@ float fvH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33
   return { mesh, uAt, n, reach: (n / 2) * step, far };
 }
 
-export function buildMeadow(scene, { light }) {
+export function buildMeadow(scene, { light, uTarget }) {
   const rings = light
-    ? [ring({ n: 52, step: 0.2, near: 0, far: 6.5, blades: 5, wide: 0.0055, cuts: 2, tall: 0.36 }), ring({ n: 64, step: 0.46, near: 5.4, far: 23, blades: 4, wide: 0.012, cuts: 1, tall: 0.36 })]
-    : [ring({ n: 116, step: 0.125, near: 0, far: 8.5, blades: 6, wide: 0.0045, cuts: 3, tall: 0.36 }), ring({ n: 128, step: 0.32, near: 7, far: 34, blades: 5, wide: 0.009, cuts: 1, tall: 0.36 })];
+    ? [ring({ n: 52, step: 0.2, near: 0, far: 6.5, blades: 5, wide: 0.0055, cuts: 2, tall: 0.36 }, uTarget), ring({ n: 64, step: 0.46, near: 5.4, far: 23, blades: 4, wide: 0.012, cuts: 1, tall: 0.36 }, uTarget)]
+    : [ring({ n: 116, step: 0.125, near: 0, far: 8.5, blades: 6, wide: 0.0045, cuts: 3, tall: 0.36 }, uTarget), ring({ n: 128, step: 0.32, near: 7, far: 34, blades: 5, wide: 0.009, cuts: 1, tall: 0.36 }, uTarget)];
   for (const r of rings) scene.add(r.mesh);
   const fwd = new THREE.Vector3(), last = new THREE.Vector2(1e9, 0), marks = [];
   let k = 0;

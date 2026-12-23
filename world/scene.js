@@ -19,7 +19,7 @@ import { DAY } from "./config.js";
 import { buildHouse, HOUSE, DOOR, WINDOWS, HEARTH_FIRE, courses, gable, stones } from "./house.js";
 import { carSolid, porchSolids, placeScans, buildFence, plantNear, ROAD } from "./yard.js";
 import { guitarParts } from "./guitar.js";
-import { WIND, WIND_GLSL, setWind, swayAt, gustAt, POP } from "./wind.js";
+import { WIND, WIND_GLSL, setWind, washAt, swayAt, gustAt, POP } from "./wind.js";
 import { buildEmbers, buildSmoke, buildFireflies, buildMoths } from "./fire.js";
 import { SHORE_Z, SHORE_GLSL, edgeAt, buildLake } from "./lake.js";
 import { meadowMap, buildMeadow, buildPrints, MEADOW_GLSL } from "./grass.js";
@@ -320,7 +320,7 @@ float fv_density(vec3 p, float t) {
     gloss: 0.02,
     oil: 0,
     base: GROUND_GLSL(),
-    uniforms: { uWindG: WIND.uWindG, uWTime: WIND.uWTime },
+    uniforms: { uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash },
   },
 };
 
@@ -727,6 +727,7 @@ function wornAt(x, z) {
     if (Math.hypot(x - ax - vx * h, z - az - vz * h) < 1.15) return 1;
   }
   if (Math.hypot(x - FIRE_AT.x, z - FIRE_AT.z) < 2.6) return 1;
+  if (Math.hypot(x - GUITAR.x, (z - GUITAR.z + 0.5) * 0.7) < 0.75) return 1; // (trodden where he sits down to play)
   if (Math.hypot((x - 0) * 0.75, z + 0.8) < 2.0) return 1;
   if (Math.hypot(x - CHOPPING.x, z - CHOPPING.z) < 1.3) return 1;
   if (Math.abs(z - RAIL.z) < 2.0) return 1;
@@ -995,48 +996,48 @@ async function loadLayers(prefix, n, size, srgb) {
   return t;
 }
 
-/** The spruces as photographs of a scanned fir (Poly Haven fir_tree_01,
- *  CC0): three trees of the scan, each drawn from twelve sides into one
- *  sheet, colour and the way each needle faces. A tree is one card that
- *  turns about its trunk to face the walker and shows the side of the tree
- *  he would see from there; the needles' facings light it by the headlamp
- *  and the fire as the real crown would be lit. Then more of them standing
- *  back in the dark, where the code-made silhouettes thinned out. */
+/** The forest behind: sixteen spruces grown by the same rule as the ones by
+ *  the walk, each photographed once (bake/spruces.mjs) into one sheet, colour
+ *  and the way every needle faces. A tree is one card that turns about its
+ *  trunk to face the walker, some the other way round; the needles' facings
+ *  light it by the lamps, the fire and the train as a real crown would be. */
 async function plantTrees(scene) {
   const base = new URL("./textures/trees/", import.meta.url).href;
   const [info, albedo, normal] = await Promise.all([
-    fetch(base + "trees.json").then((r) => r.json()),
-    new THREE.TextureLoader().loadAsync(base + "albedo.webp"),
-    new THREE.TextureLoader().loadAsync(base + "normal.webp"),
+    fetch(base + "forest.json").then((r) => r.json()),
+    new THREE.TextureLoader().loadAsync(base + "forest.webp"),
+    new THREE.TextureLoader().loadAsync(base + "forest-n.webp"),
   ]);
   albedo.colorSpace = THREE.SRGBColorSpace;
   for (const t of [albedo, normal]) t.anisotropy = 8;
-  const { TW, TH, COLS, V, W, H } = info;
-  // where they stand: the place's spruces, and a ring further out
+  const { TW, TH, COLS, W, H } = info;
+  // where they stand: the place's spruces, and the woods further out, the
+  // young ones at the edge of it
   let seed = 4471;
   const R = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-  const stands = PINES.map(([x, z, , h]) => [x, z, h]);
-  for (let k = 0; stands.length < 60 && k < 2000; k++) {
-    const a = R() * 6.283, d = 24 + R() * 40, x = Math.cos(a) * d, z = 6 + Math.sin(a) * d;
-    if (z > SHORE_Z - 3 || Math.abs(z - RAIL.z) < 3.5) continue;
-    if (stands.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 5)) continue;
-    stands.push([x, z, 15 + R() * 10]);
+  const stands = PINES.map(([x, z, , h]) => [x, z, h]), most = PHONE ? 105 : 150;
+  const offRoad = (x, z) => ROAD.every(([ax, az], i) => { const [bx, bz] = ROAD[i + 1] ?? ROAD[i], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * t, z - az - dz * t) > 2.6; });
+  for (let k = 0; stands.length < most && k < 6000; k++) {
+    const a = R() * 6.283, d = 24 + 46 * R() ** 0.8, x = Math.cos(a) * d, z = 6 + Math.sin(a) * d, far = Math.min(1, (d - 24) / 30);
+    if (z > SHORE_Z - 3 || Math.abs(z - RAIL.z) < 3.5 || !offRoad(x, z)) continue;
+    const young = R() < 0.3 * (1 - far) + 0.06, h = young ? 4.5 + R() * 6 : 14 + R() * 10;
+    if (stands.some(([sx, sz, sh]) => Math.hypot(sx - x, sz - z) < (young || sh < 11 ? 2.2 : 3.6))) continue;
+    stands.push([x, z, h]);
   }
   STANDS = stands;
   const cards = stands.slice(PINES.length), n = cards.length; // (the ones by the walk are whole trees: yard.js)
   const g = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
-  const aTree = new Float32Array(n * 4);
-  cards.forEach(([x, z, h], i) => {
-    const t = h >= 19 ? 0 : i % 3 === 2 ? 2 : 1, tr = info.trees[t];
-    const k = h / tr.H; // the scan's height to this tree's
-    aTree.set([t, R() * 6.283, tr.halfH * 2 * k, tr.halfH * k], i * 4);
+  const aTree = new Float32Array(n * 4), grown = info.trees.map((t, i) => [t.H, i]).filter(([h]) => h > 11).map(([, i]) => i), small = info.trees.map((t, i) => [t.H, i]).filter(([h]) => h <= 11).map(([, i]) => i);
+  cards.forEach(([, , h], i) => {
+    const of = h < 11 ? small : grown, t = of[Math.floor(R() * of.length)], wide = 0.88 + R() * 0.3;
+    aTree.set([t, R() * 6.283, h, ((h * TW) / TH) * wide * (R() < 0.5 ? -1 : 1)], i * 4);
   });
   g.setAttribute("aTree", new THREE.InstancedBufferAttribute(aTree, 4));
-  const m = new THREE.MeshStandardMaterial({ map: albedo, normalMap: normal, alphaTest: 0.5, roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
-  m.color.setRGB(0.16, 0.17, 0.19);
+  const m = new THREE.MeshStandardMaterial({ map: albedo, normalMap: normal, alphaTest: 0.42, roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
+  m.color.setRGB(0.29, 0.31, 0.34);
   m.envMapIntensity = 0.025;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uWindG: WIND.uWindG, uWTime: WIND.uWTime });
+    Object.assign(sh.uniforms, { uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash });
     // (a flat card takes the moon all over: a tree keeps it for its outer
     // boughs, darker in its depths and toward its foot, each its own shade)
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vFvUp, vFvSelf;").replace("#include <map_fragment>", "#include <map_fragment>\n{ float l = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); diffuseColor.rgb = mix(vec3(l), diffuseColor.rgb, 0.6) * (0.25 + 1.5 * smoothstep(0.004, 0.03, l)) * mix(0.18, 0.75, smoothstep(0.05, 0.85, vFvUp)) * (0.55 + 0.6 * vFvSelf); }");
@@ -1046,7 +1047,7 @@ async function plantTrees(scene) {
         `#include <common>
 ${WIND_GLSL}
 varying float vFvUp, vFvSelf;
-attribute vec4 aTree; // which tree, its turn, the card's height, half its width
+attribute vec4 aTree; // which tree, its own beat, the card's height and width (less than nothing: the other way round)
 vec3 fv_face; vec3 fv_right; vec2 fv_tile;`,
       )
       .replace(
@@ -1056,17 +1057,13 @@ vec2 fv_d = cameraPosition.xz - fv_c.xz;
 fv_d = length(fv_d) > 1e-4 ? normalize(fv_d) : vec2(0.0, 1.0);
 fv_face = vec3(fv_d.x, 0.0, fv_d.y);
 fv_right = vec3(fv_d.y, 0.0, -fv_d.x);
-// the side of the scan drawn nearest the way he sees it
-float fv_a = atan(fv_d.x, fv_d.y) - aTree.y;
-float fv_v = mod(floor(fv_a / ${(Math.PI * 2 / 12).toFixed(6)} + 0.5), ${V.toFixed(1)});
-float fv_i = aTree.x * ${V.toFixed(1)} + fv_v;
-fv_tile = vec2(mod(fv_i, ${COLS.toFixed(1)}), floor(fv_i / ${COLS.toFixed(1)}));
+fv_tile = vec2(mod(aTree.x, ${COLS.toFixed(1)}), floor(aTree.x / ${COLS.toFixed(1)}));
 vec3 objectNormal = fv_face;
 #ifdef USE_TANGENT
 vec3 objectTangent = fv_right;
 #endif`,
       )
-      .replace("#include <begin_vertex>", "vec3 transformed = fv_right * position.x * aTree.w * 1.7 + vec3(0.0, position.y * aTree.z, 0.0); vFvUp = position.y; vFvSelf = fract(aTree.y * 7.3);\n{ float gu = fvGust(fv_c.xz); transformed.xz += uWindG.xy * (position.y * position.y * gu * (0.5 + 0.22 * sin(uWTime * 0.9 + aTree.y * 5.0))); }")
+      .replace("#include <begin_vertex>", "vec3 transformed = fv_right * position.x * aTree.w + vec3(0.0, position.y * aTree.z, 0.0); vFvUp = position.y; vFvSelf = fract(aTree.y * 7.3);\n{ float gu = fvGust(fv_c.xz); transformed.xz += uWindG.xy * (position.y * position.y * gu * (0.5 + 0.22 * sin(uWTime * 0.9 + aTree.y * 5.0))); }")
       .replace(
         "#include <uv_vertex>",
         `#include <uv_vertex>
@@ -1089,6 +1086,7 @@ vNormalMapUv.y = 1.0 - vNormalMapUv.y;
       sh.fragmentShader = sh.fragmentShader.replace(
         "#include <map_fragment>",
         `#include <map_fragment>
+{ vec2 fvD = max(abs(dFdx(vMapUv)), abs(dFdy(vMapUv)))*vec2(${W.toFixed(1)}, ${H.toFixed(1)}); diffuseColor.a *= 1.0 + 0.28*max(0.0, log2(max(fvD.x, fvD.y))); } // (the sheet's small levels keep their needles)
 { diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), diffuseColor.rgb, 0.55); // (needles by moonlight: hardly green)
   vec3 c = diffuseColor.rgb; float hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b));
   diffuseColor.rgb *= mix(0.4, 1.0, smoothstep(0.06, 0.2, (hi - lo) / max(hi, 1e-3))); }`,
@@ -1098,9 +1096,7 @@ vNormalMapUv.y = 1.0 - vNormalMapUv.y;
   m.customProgramCacheKey = () => "fv-tree-card";
   const mesh = new THREE.InstancedMesh(g, m, n);
   const M = new THREE.Matrix4();
-  // (sunk by the flare of the scan's foot, which on a card stands as a flat
-  //  grey wedge: the trunk goes into the ground as a trunk does)
-  cards.forEach(([x, z, h], i) => mesh.setMatrixAt(i, M.makeTranslation(x, -0.45 * (h / 18), z)));
+  cards.forEach(([x, z, h], i) => mesh.setMatrixAt(i, M.makeTranslation(x, -0.012 * h, z)));
   mesh.frustumCulled = false; // (the cards turn in the shader: their box is not where three thinks)
   mesh.receiveShadow = true;
   scene.add(mesh);
@@ -1306,7 +1302,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   if (!new URLSearchParams(location.search).has("glow")) uniforms.uGlow.value.x = 0;
   const [tGd, tGn] = await Promise.all([loadLayers("g", 7, 1024, true), loadLayers("n", 7, 512, false)]);
   PLACE.surface.textures = { tGd, tGn };
-  let hemi = null, range = null, nextHiss = 0, lastHorn = -1e3, lastPop = -1e3, lastCreak = 0;
+  let hemi = null, range = null, nextHiss = 0, clock = 0, lastHorn = -1e3, lastPop = -1e3, lastCreak = 0;
   // the shutter on the left window has lost its catch: a windy night swings it
   // out and knocks it back on the logs
   const loose = { a: 0, w: 0, t: null, last: 0, parts: null };
@@ -1373,7 +1369,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     things: [box4(CABIN, 1.6, 0.8), box4(PORCH, 0.3, 0.75), box4(WOODPILE, 1), { x: CHOPPING.x, z: CHOPPING.z, r: CHOPPING.r, h: 0.5 }, { x: FIRE_AT.x, z: FIRE_AT.z, r: FIRE_AT.r, h: 0.2, k: 0.4 },
       ...[LOG, LOG2].flatMap((L) => [-0.35, -0.12, 0.12, 0.35].map((f) => ({ x: L.x + Math.cos(L.ry) * L.w * f, z: L.z - Math.sin(L.ry) * L.w * f, r: L.d / 2, h: 0.35, k: 0.45 })))],
   });
-  const meadow = new URLSearchParams(location.search).has("nograss") ? null : buildMeadow(scene, { light: PHONE });
+  const meadow = new URLSearchParams(location.search).has("nograss") ? null : buildMeadow(scene, { uTarget: uniforms.uTarget, light: PHONE });
   const prints = buildPrints(scene, (x, z) => wornAt(x, z) && !(z < 0.1 && z > -9.6 && Math.abs(x) < 4.6) && Math.abs(z - RAIL.z) > 1.9);
   buildLitter(P);
   if (!new URLSearchParams(location.search).has("nograss")) buildCover(P); // after the litter: its draws come last
@@ -1671,9 +1667,19 @@ uniform float uWet;`,
       meadow?.update(time, camera, inside);
       prints(time, camera);
       train.update(time);
+      clock = time;
+      { const nose = noseAt(time); WIND.uWash.value.set(nose, nose + trainLength(), RAIL.z, nose < 90 && nose > -270 ? 0.95 : 0); }
     },
     openness: (pos) => (pos.z < -2.2 && pos.z > -9.4 && Math.abs(pos.x) < 4.4 ? 0.08 : pos.z < -0.2 && Math.abs(pos.x) < 4.4 ? 0.5 : 1), // under the porch roof the wind drops
     lean: (k) => meadow?.lean(k),
+    mirror: (renderer) => house.mirror(renderer, PHONE ? 128 : 256),
+    // the freight goes by: the ground shakes under his boots, and he does not
+    // stand on the track in front of it
+    tremble: ({ x, z }) => washAt(x, z) * 1.6 + Math.exp(-Math.hypot(train.gap(clock, x), z - RAIL.z) / 14),
+    push: (pos, dt) => {
+      const off = pos.z - RAIL.z, room = 2.75 - Math.abs(off);
+      if (room > 0 && train.gap(clock, pos.x) < 45) pos.z += (off < 0 ? -1 : 1) * Math.min(room, dt * 3.2);
+    },
     // what there is to look at, for a visitor who has stood still a while: in
     // the room, the hearth, his records, the door and the night in it; outside, the
     // moon over the lake, the fire, and back at the house

@@ -444,21 +444,6 @@ void main() {
       float hlProf = uHlCone.w + (1.0 - uHlCone.w) * exp(-hlTh * hlTh / (uHlCone.z * uHlCone.z));
       inS += uHlI * (smoothstep(uHlCone.x, uHlCone.y, hlCa) * hlProf / hlD2 * smoothstep(0.3, 1.5, t)) * fv_hg(dot(rd, hlN), ${f(medium.g ?? 0.55)});
     }
-    // the lamps that move (lights.js move): left out of the baked air, so
-    // their beams are worked out here, with no shadow of their own in it
-    for (int m = 0; m < 2; m++) {
-      if (m >= uMvN) break;
-      vec3 mvL = uMvPos[m] - p;
-      float mvD2 = max(dot(mvL, mvL), 0.6);
-      vec3 mvN = mvL * inversesqrt(mvD2);
-      // air far thicker than the weather's takes a moving lamp's light out
-      // on its way, counted as if half the way from the lamp were as thick as
-      // here, or as the medium says (lampShade: an expression of p, uMvPos[m],
-      // mvD2 and dens). Without it a cloud lit from inside glows evenly right
-      // through, like fog round a moon, and has no shape.
-      float mvShade = ${medium.lampShade ?? "exp(-max(dens - uDensity * 2.5, 0.0) * sqrt(mvD2) * 0.5)"};
-      inS += uMvI[m] * (smoothstep(uMvCone[m].x, uMvCone[m].y, dot(-mvN, uMvDir[m])) / mvD2) * mvShade * fv_hg(dot(rd, mvN), ${f(medium.g ?? 0.55)});
-    }
     // the cloud's own colour: the medium's lines, which tint inS
     ${medium.tint ?? ""}
     ${SUN ? `// the sun (sky.js SUN), where the blockers leave it: shafts in a haze
@@ -480,6 +465,34 @@ ${
     trans *= 1.0 - a;
     if (trans < 0.002) { trans = 0.0; break; }`
 }
+  }
+  // the lamps that move (lights.js move): left out of the baked air, so
+  // their beams are worked out here, with no shadow of their own in them. The
+  // march's steps are too long for a beam a hand wide where it starts (it
+  // began in a row of blocks): the stretch of the sight line inside the cone
+  // is found first, and the samples are spread over it by the angle the lamp
+  // sees them at, which takes the lamp's falloff out of the sum.
+  for (int m = 0; m < 2; m++) {
+    if (m >= uMvN) break;
+    if (uMvI[m].r <= 0.0) continue;
+    vec3 mo = ro - uMvPos[m], mD = uMvDir[m];
+    float c2 = uMvCone[m].x * uMvCone[m].x, rD = dot(rd, mD), oD = dot(mo, mD), ro_ = dot(rd, mo), qa = rD * rD - c2, qb = rD * oD - ro_ * c2, qc = oD * oD - c2 * dot(mo, mo), q = qb * qb - qa * qc;
+    if (q <= 0.0 && qa < 0.0) continue;
+    q = sqrt(max(q, 0.0));
+    float qx = (-qb - q) / qa, qy = (-qb + q) / qa, ta = min(qx, qy), tb = max(qx, qy);
+    if (qa > 0.0) { if (rD > 0.0) { ta = tb; tb = tMax; } else { tb = ta; ta = 0.0; } }
+    ta = max(ta, 0.0); tb = min(tb, tMax);
+    if (tb <= ta || oD + rD * 0.5 * (ta + tb) <= 0.0) continue;
+    float tc = -ro_, mh = sqrt(max(dot(mo, mo) - tc * tc, 0.01)), a0 = atan((ta - tc) / mh), a1 = atan((tb - tc) / mh), da = (a1 - a0) / 6.0;
+    for (int k = 0; k < 6; k++) {
+      float t = tc + mh * tan(a0 + (float(k) + jitter) * da);
+      vec3 p = ro + rd * t, v = p - uMvPos[m];
+      float d2 = max(dot(v, v), 0.01);
+      v *= inversesqrt(d2);
+      float dens = fv_density(p, t);
+      float mvD2 = d2, mvShade = ${medium.lampShade ?? "exp(-max(dens - uDensity * 2.5, 0.0) * sqrt(mvD2) * 0.5)"};
+      sum += uMvI[m] * (smoothstep(uMvCone[m].x, uMvCone[m].y, dot(v, mD)) * dens * mvShade * fv_hg(dot(rd, -v), ${f(medium.g ?? 0.55)}) * da / mh * pow(trans, t / max(tMax, 1e-3)));
+    }
   }
   // the air right around each lamp head glows whichever way the lamp aims.
   // Integrated in closed form along the ray: the march is too coarse far
