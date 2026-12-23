@@ -67,7 +67,7 @@ export async function buildFlora(scene, { light, place }) {
       m.envMapIntensity = 0.025; near ? m.color.setRGB(0.98, 0.94, 0.72) : m.color.setRGB(1.3, 1.2, 0.95);
       const uFar = { value: new THREE.Vector2(1, 2) };
       leafy(m, {
-        key: "thicket" + (near ? 1 : 0), through: 0.85, tame: 0.35, sheen: 0.3, silver: 0.35, uniforms: { ...wind, uFar },
+        key: "thicket" + (near ? 1 : 0), through: 0.75, tame: 0.35, sheen: 0.3, silver: 0.12, uniforms: { ...wind, uFar },
         vertex: [["#include <common>", `#include <common>\n${WIND_GLSL}\nattribute vec4 aFlex; uniform vec2 uFar;`],
         ["#include <color_vertex>", "#include <color_vertex>\n  vColor.rgb *= aFlex.z * 1.25;"],
         ["#include <project_vertex>", `vec4 mvPosition;
@@ -105,6 +105,50 @@ export async function buildFlora(scene, { light, place }) {
     }
     return T;
   };
+  /** The broadleaf trees (bake/broadleaf.mjs): each its own limbs, sprays of
+   *  leaves on them, and near by every leaf singly. All of a tree sways as
+   *  one, from the same place in the same wind; its leaves flutter besides. */
+  const broadleaves = async () => {
+    const raw = await fetch(at(`./models/broadleaf${tag}.bin`)).then((r) => r.arrayBuffer()), hl = new Uint32Array(raw, 0, 1)[0], head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, hl))), base = 4 + hl;
+    const sway = (leaf) => ({
+      uniforms: wind,
+      vertex: [["#include <common>", `#include <common>\n${WIND_GLSL}\nattribute vec4 aFlex;`], ["#include <color_vertex>", "#include <color_vertex>\n  vColor.rgb *= aFlex.z * 1.25;"],
+        ["#include <project_vertex>", `vec4 mvPosition;
+  { vec3 o = instanceMatrix[3].xyz, q = (instanceMatrix * vec4(transformed, 1.0)).xyz; float f = aFlex.y * 1.25, g = fvGust(o.xz) - fvWash(o.xz) * 0.5, beat = dot(o.xz, vec2(3.1, 5.7));
+  q += fvBough(q, beat, 1.5, f * (0.231 + 0.769 * f), g) * 0.55;
+  ${leaf ? "float ph = aFlex.x * 7.854 + beat, fl = uWTime * (5.0 + 3.0 * aFlex.x) + ph; q += vec3(sin(fl), 0.7 * sin(fl * 1.31 + 1.0), cos(fl * 0.83)) * aFlex.w * 1.25 * (0.006 + 0.022 * g);" : ""}
+  mvPosition = viewMatrix * vec4(q, 1.0); gl_Position = projectionMatrix * mvPosition; }`]],
+    });
+    const leaves = async (n, tint, key) => {
+      const map = await photo("flora/" + n + tag, { anisotropy: light ? 2 : 8 }), m = new THREE.MeshStandardMaterial({ map, roughness: 0.62, metalness: 0, side: THREE.DoubleSide, vertexColors: true, alphaTest: 0.4, alphaToCoverage: !light });
+      m.envMapIntensity = 0.025; m.color.setRGB(...tint);
+      leafy(m, { key: "crown" + key, through: 0.7, tame: 0.35, sheen: 0.3, silver: 0.05, ...sway(true) });
+      cutout(m, map.image.width);
+      return m;
+    };
+    const barkOf = async () => {
+      const turn = (t) => { const c = t.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(16, 16); return c; }, [map, normalMap] = (await Promise.all([photo("pbr/bark-c" + tag), photo("pbr/bark-n" + tag)])).map(turn);
+      const m = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(1.3, -1.3), roughness: 0.95, metalness: 0, vertexColors: true });
+      m.envMapIntensity = 0.025; m.color.setRGB(0.5, 0.52, 0.54);
+      leafy(m, { key: "crown wood", through: 0, tame: 0.35, sheen: 1, ...sway(false) });
+      slopes(m);
+      return m;
+    };
+    const mats = Object.fromEntries(await Promise.all([leaves("spray", [1.05, 1, 0.8], 0).then((m) => ["spray", m]), barkOf().then((m) => ["wood", m]), ...(light ? [] : [leaves("leaf", [0.85, 0.82, 0.66], 1).then((m) => ["tips", m])])]));
+    const geo = (h) => {
+      const g = new THREE.BufferGeometry(), inter = (T, o) => new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new T(raw, base + o, h.n * 4), 4), 3, 0, true);
+      g.setAttribute("position", inter(Int16Array, h.p)); g.setAttribute("normal", inter(Int8Array, h.q));
+      g.setAttribute("uv", new THREE.BufferAttribute(new Uint16Array(raw, base + h.u, h.n * 2), 2, true));
+      g.setAttribute("color", new THREE.BufferAttribute(new Uint8Array(raw, base + h.c, h.n * 4), 4, true));
+      g.setAttribute("aFlex", new THREE.BufferAttribute(new Uint8Array(raw, base + h.f, h.n * 4), 4, true));
+      g.setIndex(new THREE.BufferAttribute(new Uint16Array(raw, base + h.i, h.m), 1));
+      return g;
+    };
+    return head.map((e) => Object.entries(e.parts).map(([part, L]) => {
+      const g = L.map(geo), far = part === "tips" ? 17 : light ? 70 : 130, k = { name: "thicket tree " + part, part, g0: g[0], g1: g[1] ?? g[0], mat: mats[part], size: e.size, h: e.h, spots: [], near: g[1] ? 17 : 0, far, reach: far, shadow: part !== "tips" };
+      kinds.push(k); return k;
+    }));
+  };
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, "YXZ"), S = new THREE.Vector3(), T = new THREE.Vector3(), C = new THREE.Color();
   let dice = 1;
   const R = () => hash(dice++, 3.7), pick = (a) => a[Math.floor(R() * a.length)];
@@ -124,7 +168,7 @@ export async function buildFlora(scene, { light, place }) {
     stuff("rockA", { far: 60 * F, tint: [0.5, 0.63, 0.82] }), stuff("rockB", { far: 50 * F, tint: [0.58, 0.68, 0.82] }), stuff("trunk", { far: 60 * F, tint: [0.42, 0.52, 0.6] }), stuff("stump", { far: 50 * F }), stuff("stumpB", { far: 50 * F }), stuff("branch", { far: 26 * F }), stuff("bark", { far: 13 * F }), stuff("rootball", { far: 60 * F, tint: [0.42, 0.48, 0.52] }),
     stuff("roots-0", { far: 34 * F }), stuff("roots-1", { far: 34 * F }), stuff("cliffA", { far: 90, tint: [0.42, 0.5, 0.62] }), light ? null : stuff("cliffB", { far: 90, tint: [0.4, 0.48, 0.62] }),
   ]);
-  const G = await thicket();
+  const [G, BROAD] = await Promise.all([thicket(), broadleaves()]);
   const K = {
     tall: pieces("tall", turf, { near: 5 }), mid: pieces("mid", turf, { near: 4.5 }), sod: pieces("turf", turf, { near: 4 }, light ? (i) => i === 0 : undefined), blade: pieces("blade", blade, { near: 4.5 }, light ? (i) => i > 1 : undefined),
     gtall: pieces("tall", green, { near: 5 }, light ? (i) => i === 0 : undefined), gmid: pieces("mid", green, { near: 4.5 }, light ? (i) => i === 0 : undefined),
@@ -187,6 +231,11 @@ export async function buildFlora(scene, { light, place }) {
   for (let i = 0; i < (light ? 40 : 120); i++) {
     const x = x0 * 0.7 + R() * (x1 - x0) * 0.7, z = z0 * 0.6 + R() * (z1 - z0 * 0.6), d = pathAt(x, z);
     if (clearAt(x, z) && d > 0.9) stand(pick(K.rockB), x, z, (d < 3 ? 0.08 : 0.13) + R() * R() * 0.34, { sink: 0.28 + R() * 0.15, lean: 0.4, tone: 0.2 });
+  }
+  // the broadleaf trees: every part of one stands on the same spot, turned the same way
+  for (const [x, z, s, i, ry, col] of big.broad) {
+    for (const k of BROAD[i % BROAD.length]) stand(k, x, z, s, { ry, lean: 0, tone: 0, sink: 0.004, col: k.part === "wood" ? [1, 1, 1] : col });
+    hold(x, z, 0.26 * s, 3);
   }
   // the hill's own rock, breaking out of the slope: the face to the yard, its
   // back in the hill, small stones come off it lying at its foot

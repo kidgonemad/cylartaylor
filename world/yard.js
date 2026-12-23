@@ -332,7 +332,7 @@ export async function plantNear(scene, P, pines, { light = false, bark, young = 
   m.alphaToCoverage = !light;
   m.envMapIntensity = 0.025;
   m.color.setRGB(0.74, 0.62, 0.72); // (needles by moonlight: hardly green)
-  leafy(m, { key: "fir", uniforms: wind, through: 0.6, tame: 0.9, sheen: 0.6, silver: 0.3, vertex: [pars, place] }); // (needles before the moon came out as white straw)
+  leafy(m, { key: "fir", uniforms: wind, through: 0.6, tame: 0.9, sheen: 0.6, silver: 0.1, vertex: [pars, place] }); // (needles before the moon came out as white straw)
   slopes(m); cutout(m, map.image.width);
   const shade = leafy(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.35, side: THREE.DoubleSide }), { key: "fir-shade", uniforms: wind, vertex: [pars, place] });
   const C = new THREE.Color();
@@ -348,7 +348,8 @@ export async function plantNear(scene, P, pines, { light = false, bark, young = 
     mesh.userData.passable = true; mesh.computeBoundingSphere(); scene.add(mesh);
   });
   const wm = bark(), ob = wm.onBeforeCompile, key = wm.customProgramCacheKey();
-  wm.onBeforeCompile = (sh, r) => { ob(sh, r); Object.assign(sh.uniforms, wind); sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\n${WIND_GLSL}\nattribute vec4 aSway;`).replace("#include <begin_vertex>", "vec3 transformed = fvTree(position, aSway, 0.0);"); };
+  wm.onBeforeCompile = (sh, r) => { ob(sh, r); Object.assign(sh.uniforms, wind); sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\n${WIND_GLSL}\nattribute vec4 aSway;`).replace("#include <begin_vertex>", "vec3 transformed = fvTree(position, aSway, 0.0);");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.3; // (low moonlight along a branch: it stood there as if snowed on)"); };
   wm.customProgramCacheKey = () => key + "-tree";
   const trunk = new THREE.Mesh(mergeGeometries(wood), wm);
   Object.assign(trunk, { name: "fir wood", castShadow: true, receiveShadow: true }); trunk.userData.passable = true; scene.add(trunk);

@@ -75,6 +75,7 @@ export const BODY = {
   // lamps' orange held back as a camera's white balance would
   dark: -0.45, // where only the moon shines the lens stays closed that many stops more: a night, not a grey day
   room: { open: 0.5, contrast: [1.2, 1.68], saturation: 0.9, tint: [0.985, 1.005, 0.95] },
+  rods: 0.34, // how much of its colour a moonlit thing loses
   black: 0.011, // the sensor's black level
   corners: 0.85, // how much light the corners keep
   shutter: 1, // motion blur, in frames of travel

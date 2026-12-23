@@ -1345,7 +1345,7 @@ function growsAt(x, z, r = 0) {
   return !PINES.some(([px, pz]) => Math.hypot(x - px, z - pz) < 0.42 + r);
 }
 /** What is not where it may be, for a look from the console. */
-export const misplaced = () => Object.entries(BIG).filter(([n]) => n !== "cliffs").flatMap(([n, l]) => l.map(([x, z, s]) => [n, x, z, growsAt(x, z, 0.4 * s), +walkAt(x, z).toFixed(1), openView(x, z)])).filter((a) => !a[3] || a[4] < 2.4);
+export const misplaced = () => Object.entries(BIG).filter(([n]) => n !== "cliffs" && n !== "broad").flatMap(([n, l]) => l.map(([x, z, s]) => [n, x, z, growsAt(x, z, 0.4 * s), +walkAt(x, z).toFixed(1), openView(x, z)])).filter((a) => !a[3] || a[4] < 2.4);
 /** The young firs: round the old ones and along the edge of the woods. [x, z, height, whether he comes near it] */
 function youngFirs() {
   let s = 5171;
@@ -1364,6 +1364,8 @@ const BIG = {
   trunks: [[-11.6, 5.0, 1.15, 0.55], [12.6, 18.4, 1.2, 2.5], [14.6, -2.6, 1.1, 1.2], [-15.5, -4.5, 1.25, 2.0]],
   stumps: [[-7.6, 3.9, 0.8, 0], [8.4, 14.6, 0.85, 1], [-12.0, 18.0, 0.95, 0], [9.4, -9.6, 0.9, 1]],
   balls: [[-14.8, 5.6, 0.85, 0.8], [17.6, 5.2, 0.9, 2.4]],
+  // cottonwood and alder at the wood's edge and along the shore, some turning: x, z, size, which, turned, its leaves' colour
+  broad: [[13.2, 21.4, 1.0, 0, 0.6, [1.12, 1, 0.66]], [17.6, 19.6, 0.95, 1, 2.2, [0.86, 1, 0.8]], [-12.2, 21.2, 0.95, 1, 1.2, [0.95, 1, 0.78]], [-17.2, 18.8, 1.1, 0, 3.4, [1.25, 1, 0.55]], [-11.4, 1.3, 0.95, 2, 0.3, [1.1, 1, 0.68]], [13.8, -1.0, 0.95, 3, 4.1, [0.9, 1, 0.8]], [-17.4, -1.6, 1.05, 0, 5.2, [0.88, 1, 0.8]], [16.8, -5.6, 1.1, 1, 0.9, [1.3, 1, 0.52]], [-3.6, -15.4, 1.0, 2, 2.6, [0.95, 1, 0.75]], [10.6, -11.6, 1.05, 0, 1.9, [1.05, 1, 0.7]], [10.6, 13.4, 0.9, 3, 0.2, [1.22, 1, 0.58]], [20.4, 13.6, 1.05, 2, 3.1, [0.9, 1, 0.78]], [-19.6, 8.4, 1.0, 1, 4.6, [1.05, 1, 0.7]], [-10.2, 12.9, 0.85, 3, 2.9, [0.92, 1, 0.78]]],
   cliffs: [[-19.5, -7.5, 1.25, 0, 1.25, 0.06], [2.5, -18.5, 1.35, 0, 0.05, 0.08], [20.5, -10.5, 1.5, 1, -1.05, 0.08], [-12.5, -17.5, 1.3, 1, 0.6, 0.1], [25.5, 1.8, 1.3, 0, -1.9, 0.1], [-26, 4.2, 1.6, 1, 1.9, 0.1]], // x, z, size, which, the way it faces, how deep it sits
 };
 const bigSolids = () => [...BIG.rocks.map(([x, z, s]) => solid(x, z, 0.75 * s, 0.75 * s)), ...BIG.trunks.map(([x, z, s, ry]) => solid(x, z, 2.0 * s, 0.32 * s, ry)), ...BIG.stumps.map(([x, z, s]) => solid(x, z, 0.45 * s, 0.45 * s)), ...BIG.balls.map(([x, z, s]) => solid(x, z, 1.3 * s, 1.0 * s))];

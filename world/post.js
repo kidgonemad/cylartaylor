@@ -1569,6 +1569,10 @@ ${
   tm = mix(tm, tm * vec3(${BODY.shadows.map(f).join(", ")}), 1.0 - smoothstep(0.0, 0.35, l2));
   float fvIn = ${DAY ? "0.0" : `clamp(uEV / ${f(BODY.room.open)}, 0.0, 1.0)`}; // (in the house: config.js BODY.room)
   tm = mix(vec3(l2), tm, ${f(BODY.saturation)} * uSat * mix(1.0, ${f(BODY.room.saturation)}, fvIn)) * mix(vec3(1.0), vec3(${BODY.room.tint.map(f).join(", ")}), fvIn);
+  // by moonlight an eye sees hardly any colour: green and navy go to silver and
+  // slate. What a lamp or the fire lights is orange, and keeps it
+  ${DAY ? "" : `{ float fvR = (1.0 - smoothstep(0.1, 0.42, l2)) * smoothstep(1.42, 1.05, tm.r / max(tm.g, 1e-4)) * (1.0 - fvIn) * ${f(BODY.rods)};
+    tm = mix(tm, vec3(0.9, 1.0, 1.16) * luma(tm), fvR); }`}
   // the print (config.js BODY.contrast): the middle greys go down, what is lit
   // comes up, and near white it eases off, so a lampshade keeps its weave
   {
