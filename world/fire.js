@@ -206,7 +206,7 @@ void main() {
   float t = uTime * (1.0 + 0.13 * aId) + aId * 11.0;
   vec3 o = vec3(sin(t * 3.1) * 0.2 + sin(t * 7.7 + aId) * 0.09, sin(t * 4.3 + aId * 2.0) * 0.13 + sin(t * 9.1) * 0.05, cos(t * 2.7 + aId) * 0.17 + cos(t * 8.3) * 0.08);
   o += normalize(o + 1e-3) * (0.07 + 0.1 * (0.5 + 0.5 * sin(t * 0.37 + aId * 4.0)));
-  float a = 1.1 * sin(uTime * 71.0 + aId * 2.0) + 0.35, yaw = t * 2.9 + aId; vec3 q = vec3(position.x * cos(a), abs(position.x) * sin(a), position.z) * 0.017;
+  float a = 1.1 * sin(uTime * 71.0 + aId * 2.0) + 0.35, yaw = t * 2.9 + aId; vec3 q = vec3(position.x * cos(a), abs(position.x) * sin(a), position.z) * 0.025;
   q.xz = mat2(cos(yaw), sin(yaw), -sin(yaw), cos(yaw)) * q.xz;
   vB = 1.0 / (0.012 + dot(o, o)); vU = position.xz;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(${glv(x, y, z)} + o + q, 1.0); ${VR_VERT_END}
@@ -215,7 +215,7 @@ void main() {
 ${VR_FRAG}
 varying float vB; varying vec2 vU;
 void main() {
-  gl_FragColor = vec4(vec3(0.62, 0.42, 0.24) * min(vB, 40.0) * 0.12 * (0.6 + 0.4 * step(0.18, abs(fract(abs(vU.x) * 2.3) - 0.5))), 1.0);
+  gl_FragColor = vec4(vec3(0.95, 0.8, 0.6) * min(vB, 40.0) * 0.34 * (0.6 + 0.4 * step(0.18, abs(fract(abs(vU.x) * 2.3) - 0.5))), 1.0);
   ${VR_SURFACE}
   #include <colorspace_fragment>
 }`,
