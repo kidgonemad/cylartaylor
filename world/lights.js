@@ -152,7 +152,7 @@ export function buildLights({ scene, list, quality, channels, ambient = {} }) {
   // a light slot past the lamps is a light the scene adds of its own (a
   // headlamp): it carries no lamp, so no pattern and no baked shadow
   if (channels) channels.fill(-1, list.length);
-  const shadowCount = Math.min(list.length, quality === "low" ? 1 : 3);
+  const shadowCount = Math.min(list.length, quality === "low" ? 1 : 2); // (each is a picture more in every surface's shader, and many cards hold only 16)
   const mapSize = quality === "low" ? 1024 : 2048;
   const reach = Math.hypot(WORLD.shadows.w, WORLD.shadows.d);
   const lights = list.map((info, i) => {

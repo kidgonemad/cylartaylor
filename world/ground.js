@@ -244,7 +244,10 @@ export function groundMaterial({ env, mirror, uniforms, fields, grain, surface =
     ...surface,
   };
   const SLAB = look.slab.toFixed(2);
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, envMap: env, envMapIntensity: 0.6 });
+  // (a scene's own ground does without the picture of the lamps: with it, its
+  // yard light and what stands on it, it would need 17 pictures at once, and
+  // phones and many computers hold no more than 16)
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, envMap: surface.base ? null : env, envMapIntensity: 0.6 });
   m.onBeforeCompile = (s) => {
     s.uniforms.tMirror = { value: mirror.rt.texture };
     s.uniforms.tFields = { value: fields };
@@ -301,7 +304,10 @@ float fv_rough; vec3 fv_nofs; float fv_puddle; vec2 fv_hit;`,
   float joint = (1.0 - smoothstep(0.0, 0.035, min(min(sf.x, ${SLAB} - sf.x), min(sf.y, ${SLAB} - sf.y)))) * clamp(1.5 - max(fwidth(p.x), fwidth(p.y)) * uFoot * 30.0, 0.0, 1.0);
   float slabTone = fv_hash12(slab);
   // where things are, baked over the whole ground (bakeGroundFields)
-  vec4 fld = texture2D(tFields, (p - vec2(${GROUND.x0.toFixed(1)}, ${GROUND.z0.toFixed(1)})) / vec2(${GROUND.w.toFixed(1)}, ${GROUND.d.toFixed(1)}));
+  ${look.base
+    // (a scene's own ground: its hollows and its films of water from the noise at hand, for a picture less)
+    ? `vec4 fld = vec4((FV_F(p * 0.31 + 41.0).r * 0.62 + FV_F(p * 0.92 + 5.0).a * 0.38 - ${LOW_MID}) * ${LOW_GAIN.toFixed(1)} + 0.5, FV_F(p * 0.35 + 9.0).a, 0.0, 0.0);`
+    : `vec4 fld = texture2D(tFields, (p - vec2(${GROUND.x0.toFixed(1)}, ${GROUND.z0.toFixed(1)})) / vec2(${GROUND.w.toFixed(1)}, ${GROUND.d.toFixed(1)}));`}
   float asphalt = smoothstep(0.545, 0.56, (fld.a - 0.5) / ${ASPH_GAIN.toFixed(1)} + ${ASPH_MID});
   float grain = FV_F(p * 1.7).r;
   float fine = FV_N(p * 7.0).g;
