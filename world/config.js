@@ -52,7 +52,8 @@ export const BODY = {
   walk: 1.45, // metres a second
   run: 3.4,
   key: 0.05, // the grey the meter pulls a frame's average to: 0.03 is a dark night
-  meter: 0.75, // how the meter averages: 0 the log of each pixel (lamps in a town), 1 the plain average (a headlamp in the dark, post.js MEAN). Here halfway: a fire in a black frame then does not open the camera until it burns out
+  meter: 0.2, // how the meter averages: 0 the log of each pixel (lamps in a town), 1 the plain average (a headlamp in the dark, post.js MEAN). Nearer the log here: by the fire the plain average closed the camera until the lake and the sky were gone
+  meterCap: 5, // stops over the frame's middle that a small bright thing (the fire) counts for in it at most
   adapt: [1.6, 0.55], // seconds to open up into the dark, and to stop down for a lamp
   evMax: 5.0, // (here: the open meadow stays dark, the lit pools carry the frame) // the most the camera opens up, in stops (post.js EV_MAX): a lit place never gets there; with the walker's lamp off it decides what shows (the forest: 4.88, with its floor shaded by the canopy)
   white: 5.5, // where the tone curve clips

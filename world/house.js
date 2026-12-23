@@ -9,6 +9,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { solid, solidLocal } from "./kit.js";
 import { DAY } from "./config.js";
 import { SUN, DAY_SKY, DAY_SNOW } from "./sky.js";
+import { NIGHT } from "./night.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), H = Math.PI / 2;
@@ -405,7 +406,7 @@ const KEY = SUN ?? { dir: [-0.35, 0.36, 1].map((v) => v / Math.hypot(0.35, 0.36,
 const HAZE = SUN ? 1 : 2.4; // how thick the lit air in the room is drawn
 const SUNGL = { dir: glv(KEY.dir), e: glv(KEY.color.map((c) => (c * KEY.lux) / GAIN)), sky: SUN ? glv(DAY_SKY.map((c, i) => (c * [1.5, 1.15, 0.95][i]) / GAIN / 0.36)) : glv([0.0016, 0.0024, 0.0045]) };
 const RECTS = [...WINDOWS.front.map((w) => [...w, Math.max(2, Math.round((w[1] - w[0]) / 0.62))]), [DOOR[0], DOOR[1], 0, DOOR[3], 0]];
-const LIGHT = `uniform highp sampler3D tStill, tFire; uniform float uSteps;
+const LIGHT = `uniform highp sampler3D tStill, tFire; uniform float uSteps, uMoonGain;
 vec3 fvLobe(highp sampler3D t, vec3 p, vec3 n){
   const vec3 N = ${glv(PROBES.n)}; vec3 q = clamp((p + n*.17 - ${glv(PROBES.at)})/${PROBES.pitch.toFixed(2)}, vec3(0.), N - 1.) + .5; q /= N;
   vec3 w = n*n, f = vec3(n.x>=0.?0.:1., n.y>=0.?2.:3., n.z>=0.?4.:5.);
@@ -429,7 +430,7 @@ float fvSun(vec3 p, float s){
   o *= fvBar(abs(ax - 1.25), .105, s); // a post
   if (ax > 1.25) { float b = abs(fract((ax - 1.42)/.17 + .5) - .5)*.17, r = min(abs(q.y - .22), abs(q.y - .88));
     o *= fvBar(r, .045, s)*mix(1., fvBar(b, .022, s), step(.22, q.y)*step(q.y, .88)); }
-  return o; }
+  return o*uMoonGain; }
 // the last of the day as a line sees it, through a window
 vec3 fvSkyAt(vec3 d){ float g = max(dot(d, SD), 0.); return SKYC*(.55 + .6*exp(-max(d.y,0.)*3.)) + SE*(.02*pow(g, 6.) + .10*pow(g, 60.)); }
 // sunlit dust in the air between the eye and the surface
@@ -602,7 +603,7 @@ export async function buildHouse({ scene, uniforms }) {
   const tArt = new THREE.CanvasTexture(cv); tArt.colorSpace = THREE.SRGBColorSpace; tArt.anisotropy = 8;
   shell(); for (const [w, list] of Object.entries(WINDOWS)) for (const o of list) windowIn(w, ...o); hearth(); furnish();
   const [still, fire] = await probes();
-  const vol = { tStill: { value: still }, tFire: { value: fire }, uSteps: { value: matchMedia("(pointer: coarse)").matches ? 6 : 16 } };
+  const vol = { tStill: { value: still }, tFire: { value: fire }, uMoonGain: DAY ? { value: 1 } : NIGHT.uMoonGain, uSteps: { value: matchMedia("(pointer: coarse)").matches ? 6 : 16 } };
   const scans = await furniture(); // (first: what it shades is baked into the room)
   const g = mergeGeometries(parts); bake(g);
   const mat = (map) => new THREE.ShaderMaterial({ uniforms: { tWood: { value: tWood }, tBoards: { value: tBoards }, tRock: { value: tRock }, tArt: { value: map ?? tArt }, uTime: uniforms.uTime, uSpin: SPIN, ...vol, uGain: { value: GAIN * FILL }, uMapped: { value: !!map } }, vertexShader: VERT, fragmentShader: FRAG, side: map ? THREE.DoubleSide : THREE.FrontSide });

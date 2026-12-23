@@ -757,13 +757,18 @@ void main() {
 uniform sampler2D tSrc;${NVG ? " uniform sampler2D tAll;" : ""}
 varying vec2 vUv;
 void main() {
-  float s = 0.0, w = 0.0, m = 0.0;
+  float s = 0.0, w = 0.0, m = 0.0, L[64];
   for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) {
     vec2 uv = (vec2(float(x), float(y)) + 0.5) / 8.0;
     float l = dot(texture2D(tSrc, uv).rgb, vec3(0.2126, 0.7152, 0.0722));
     float cw = 1.0 - 0.6 * length(uv - 0.5);
-    s += log2(max(l, 1e-4)) * cw; w += cw; m += l * cw;
+    s += log2(max(l, 1e-4)) * cw; w += cw; L[y * 8 + x] = l;
   }
+  // (a small thing far brighter than the frame, a fire in a black field,
+  // counts only so much: BODY.meterCap, in stops over the frame's middle.
+  // Counted whole it closed the camera until the night round it was gone)
+  float top = exp2(s / w + ${f(BODY.meterCap ?? 20)});
+  for (int k = 0; k < 64; k++) m += min(L[k], top) * (1.0 - 0.6 * length((vec2(float(k % 8), float(k / 8)) + 0.5) / 8.0 - 0.5));
   float r = mix(s / w, log2(max(m / w, 1e-4)), ${MEAN}), g = r;
 ${
   NVG

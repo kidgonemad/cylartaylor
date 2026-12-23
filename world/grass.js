@@ -1,0 +1,158 @@
+// The meadow: every blade its own, round wherever he stands. One field of
+// tufts follows the camera on a fixed grid (a tuft is drawn from its place's
+// own dice, so nothing moves as he walks); a map of the clearing says where it
+// grows, how tall, and how much of the sky reaches the ground there.
+import * as THREE from "three";
+import { WIND, WIND_GLSL } from "./wind.js";
+import { leafy } from "./foliage.js";
+
+const AREA = { x: -40, z: -34, w: 80, d: 61, n: [320, 244] }; // metres, and cells of a quarter metre
+const TREADS = 14;
+export const MEADOW = { tMeadow: { value: null }, uTread: { value: Array.from({ length: TREADS }, () => new THREE.Vector4(0, 0, 0, 0)) } };
+export const MEADOW_GLSL = `vec4 fvMeadow(vec2 p) { return texture2D(tMeadow, (p - vec2(${AREA.x.toFixed(1)}, ${AREA.z.toFixed(1)})) / vec2(${AREA.w.toFixed(1)}, ${AREA.d.toFixed(1)})); }`;
+
+const noise = (x, z) => {
+  const h = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); }, X = Math.floor(x), Z = Math.floor(z), f = x - X, g = z - Z, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g);
+  return (h(X, Z) * (1 - u) + h(X + 1, Z) * u) * (1 - v) + (h(X, Z + 1) * (1 - u) + h(X + 1, Z + 1) * u) * v;
+};
+
+/** The map. worn(x, z): 1 where nothing grows. trees: [x, z, spread]. things:
+ *  what stands on the ground and keeps the sky off it, as { x0, z0, x1, z1,
+ *  h } or { x, z, r, h }. r how thick, g how tall, b needles under a tree, a
+ *  the sky's share. */
+export function meadowMap({ worn, trees, things }) {
+  const [W, H] = AREA.n, raw = new Float32Array(W * H), px = new Uint8Array(W * H * 4);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) raw[j * W + i] = worn(AREA.x + ((i + 0.5) / W) * AREA.w, AREA.z + ((j + 0.5) / H) * AREA.d);
+  const soft = (i, j) => { let s = 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) s += raw[Math.min(H - 1, Math.max(0, j + b)) * W + Math.min(W - 1, Math.max(0, i + a))]; return s / 9; };
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const x = AREA.x + ((i + 0.5) / W) * AREA.w, z = AREA.z + ((j + 0.5) / H) * AREA.d, bare = soft(i, j);
+    let shade = 0, sky = 1;
+    for (const [tx, tz, r] of trees) {
+      const d = Math.hypot(x - tx, z - tz);
+      shade = Math.max(shade, 1 - Math.max(0, d - r * 0.55) / (r * 0.6 + 0.8));
+      sky *= 1 - 0.6 * Math.exp(-Math.max(0, d - 0.2) / 0.45) - 0.28 * Math.max(0, 1 - d / (r * 1.3));
+    }
+    for (const t of things) {
+      const d = t.r ? Math.max(0, Math.hypot(x - t.x, z - t.z) - t.r) : Math.hypot(Math.max(t.x0 - x, 0, x - t.x1), Math.max(t.z0 - z, 0, z - t.z1));
+      sky *= 1 - (t.k ?? 0.62) * Math.exp(-d / (0.12 + 0.35 * Math.min(1.6, t.h)));
+    }
+    const drift = 0.62 * noise(x * 0.42 + 3, z * 0.42) + 0.38 * noise(x * 1.3, z * 1.3 + 9);
+    const thick = Math.max(0, 1 - bare * 1.7) * (1 - 0.85 * Math.max(0, shade)) * (0.42 + 0.75 * Math.min(1, Math.max(0, (drift - 0.18) / 0.45)));
+    const tall = (0.28 + 0.72 * Math.min(1, Math.max(0, (drift - 0.25) / 0.45))) * (1 - 0.55 * bare) * (1 - 0.5 * Math.max(0, shade));
+    px.set([Math.min(255, thick * 255), Math.min(255, tall * 255), Math.max(0, shade) * 255, Math.max(0.12, sky) * 255], (j * W + i) * 4);
+  }
+  const t = new THREE.DataTexture(px, W, H, THREE.RGBAFormat);
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+  return (MEADOW.tMeadow.value = t);
+}
+
+/** One ring of it: n by n tufts, step metres apart, seen from near to far
+ *  metres off, blades a tuft, each `wide` across and cut in `cuts`. */
+function ring({ n, step, near, far, blades, wide, cuts, tall }) {
+  const pos = [], idx = [], cell = new Float32Array(n * n * 2);
+  for (let b = 0; b < blades; b++) {
+    const at = pos.length / 3;
+    for (let k = 0; k < cuts; k++) pos.push(-1, k / cuts, b, 1, k / cuts, b);
+    pos.push(0, 1, b);
+    for (let k = 0; k < cuts - 1; k++) idx.push(at + k * 2, at + k * 2 + 1, at + k * 2 + 2, at + k * 2 + 1, at + k * 2 + 3, at + k * 2 + 2);
+    idx.push(at + cuts * 2 - 2, at + cuts * 2 - 1, at + cuts * 2);
+  }
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) cell.set([i - n / 2, j - n / 2], (j * n + i) * 2);
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setIndex(idx);
+  g.setAttribute("aCell", new THREE.InstancedBufferAttribute(cell, 2));
+  g.instanceCount = n * n;
+  const uAt = { value: new THREE.Vector2() }, m = new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0, side: THREE.DoubleSide });
+  m.envMapIntensity = 0.025;
+  leafy(m, {
+    key: `grass${n}-${step}-${far}`, through: 0.6, tint: [1.2, 1.1, 0.7], uniforms: { uAt, uWindG: WIND.uWindG, uWTime: WIND.uWTime, ...MEADOW },
+    vertex: [["#include <common>", `#include <common>
+${WIND_GLSL}
+attribute vec2 aCell; uniform vec2 uAt; uniform sampler2D tMeadow; uniform vec4 uTread[${TREADS}]; varying vec3 vBlade;
+${MEADOW_GLSL}
+float fvH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }`],
+    ["#include <beginnormal_vertex>", `vec2 fc = floor(uAt / ${step.toFixed(3)} + 0.5) + aCell; float fb = position.z;
+  vec2 fw = (fc + vec2(fvH(fc), fvH(fc + 17.3))) * ${step.toFixed(3)};
+  vec4 fm = fvMeadow(fw); float r0 = fvH(fc + 5.7), r1 = fvH(fc + fb * 3.17 + 1.1), r2 = fvH(fc * 1.31 + fb * 7.7), r3 = fvH(fc.yx + fb * 5.3 + 2.9), dist = distance(fw, cameraPosition.xz);
+  float grow = step(r0, fm.r) * ${near ? `smoothstep(${(near * 0.75).toFixed(2)}, ${near.toFixed(2)}, dist) * ` : ""}(1.0 - smoothstep(${(far * 0.72).toFixed(2)}, ${far.toFixed(2)}, dist));
+  float kind = fvH(fc + 41.0), hh = (0.07 + ${tall.toFixed(2)} * fm.g * (kind > 0.9 ? 1.35 : 1.0)) * (0.55 + 0.6 * r1) * grow;
+  float an = r2 * 6.2832; vec2 dir = vec2(cos(an), sin(an)), root = fw + (vec2(r3, r1) - 0.5) * ${(step * 0.95).toFixed(3)};
+  float gu = fvGust(root); vec2 off = dir * (0.18 + 0.55 * r3) + uWindG.xy * gu * (0.5 + 0.3 * sin(uWTime * (2.0 + r1) - dot(root, uWindG.xy) * 1.9 + r2 * 2.0));
+  float flat_ = 0.0;
+  for (int i = 0; i < ${TREADS}; i++) { vec2 e = root - uTread[i].xy; float k = uTread[i].z * (1.0 - smoothstep(0.1, 0.36, length(e))); if (k > flat_) { flat_ = k; off = mix(off, normalize(e + 1e-3) * 1.1, k); } }
+  float up = position.y, bend = up * up; vec2 sd = vec2(-dir.y, dir.x);
+  float wd = max(${wide.toFixed(4)} * (0.7 + 0.6 * r3), dist * 0.0011) * (1.0 - up * up * 0.75) * step(0.001, hh);
+  vec3 fvPos = vec3(root.x + off.x * hh * bend, hh * up * (1.0 - 0.3 * min(1.0, dot(off, off))) * (1.0 - 0.82 * flat_), root.y + off.y * hh * bend);
+  fvPos.xz += sd * position.x * wd;
+  vec3 objectNormal = normalize(vec3(dir.x * 0.45 + sd.x * position.x * 0.5, 0.9, dir.y * 0.45 + sd.y * position.x * 0.5));
+  // cured straw, olive, a little still green, dead grey; dark at the root, bleached at the tip
+  vec3 tone = kind < 0.42 ? vec3(0.21, 0.155, 0.078) : kind < 0.72 ? vec3(0.105, 0.098, 0.042) : kind < 0.88 ? vec3(0.055, 0.078, 0.032) : vec3(0.15, 0.135, 0.105);
+  vBlade = tone * (0.7 + 0.6 * r1) * mix(0.16, 1.15, smoothstep(0.0, 0.85, up)) * mix(0.45, 1.0, fm.a);`],
+    ["#include <begin_vertex>", "vec3 transformed = fvPos;"]],
+    fragment: [["#include <common>", "#include <common>\nvarying vec3 vBlade;"], ["#include <color_fragment>", "diffuseColor.rgb = vBlade;"]],
+  });
+  const mesh = new THREE.Mesh(g, m);
+  Object.assign(mesh, { name: "meadow", frustumCulled: false, receiveShadow: true });
+  mesh.userData.passable = true;
+  return { mesh, uAt, reach: (n / 2) * step, far };
+}
+
+export function buildMeadow(scene, { light }) {
+  const rings = light
+    ? [ring({ n: 52, step: 0.2, near: 0, far: 6.5, blades: 5, wide: 0.0055, cuts: 2, tall: 0.36 }), ring({ n: 64, step: 0.46, near: 5.4, far: 23, blades: 4, wide: 0.012, cuts: 1, tall: 0.36 })]
+    : [ring({ n: 116, step: 0.125, near: 0, far: 8.5, blades: 6, wide: 0.0045, cuts: 3, tall: 0.36 }), ring({ n: 128, step: 0.32, near: 7, far: 34, blades: 5, wide: 0.009, cuts: 1, tall: 0.36 })];
+  for (const r of rings) scene.add(r.mesh);
+  const fwd = new THREE.Vector3(), last = new THREE.Vector2(1e9, 0), marks = [];
+  let k = 0;
+  return {
+    rings,
+    update(t, camera, indoors) {
+      // the field stands ahead of him, a little of it behind
+      camera.getWorldDirection(fwd);
+      const l = Math.hypot(fwd.x, fwd.z) || 1;
+      for (const r of rings) r.uAt.value.set(camera.position.x + (fwd.x / l) * (r.reach * 0.72), camera.position.z + (fwd.z / l) * (r.reach * 0.72)), (r.mesh.visible = !indoors || r.far > 12);
+      // where he has walked the grass lies down, and gets up again in nine seconds
+      const x = camera.position.x, z = camera.position.z;
+      if (Math.hypot(x - last.x, z - last.y) > 0.3) { last.set(x, z); marks[k] = t; MEADOW.uTread.value[k].set(x, z, 1, 0); k = (k + 1) % TREADS; }
+      for (let i = 0; i < TREADS; i++) { const a = (t - (marks[i] ?? -99)) / 9; MEADOW.uTread.value[i].z = a < 1 && a >= 0 ? 1 - a * a : 0; }
+    },
+  };
+}
+
+/** His own prints in the earth: two dozen, the oldest fading, left and right
+ *  in turn as he walks, only where the ground is soft enough to take one. */
+export function buildPrints(scene, soft) {
+  const N = 24, g = new THREE.PlaneGeometry(0.115, 0.3).rotateX(-Math.PI / 2), age = new Float32Array(N).fill(-99);
+  g.setAttribute("aAge", new THREE.InstancedBufferAttribute(age, 1));
+  const uT = { value: 0 }, m = new THREE.ShaderMaterial({
+    uniforms: { uT }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    vertexShader: "attribute float aAge; uniform float uT; varying vec2 vU; varying float vK; void main(){ vU = uv; float a = uT - aAge; vK = smoothstep(0.0, 0.25, a)*(1.0 - smoothstep(35.0, 70.0, a)); gl_Position = projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position, 1.0); }",
+    // a boot: the sole, the waist, the heel, and its cleats, pressed darker, ragged at the rim
+    fragmentShader: `varying vec2 vU; varying float vK;
+void main(){ vec2 p = (vU - 0.5)*vec2(0.115, 0.3); float r = sin(p.x*410.0 + sin(p.y*230.0)*2.0)*0.0016 + sin(p.y*350.0 + p.x*190.0)*0.0014;
+  float sole = length((p - vec2(0.0, 0.055))/vec2(0.045, 0.082)), heel = length((p - vec2(0.0, -0.098))/vec2(0.034, 0.042));
+  float d = min(sole, heel) + r*14.0, k = 1.0 - smoothstep(0.86, 1.0, d);
+  float cleat = 0.65 + 0.35*smoothstep(-0.2, 0.4, sin(p.y*330.0 + abs(p.x)*90.0));
+  float rim = smoothstep(0.98, 1.06, d)*(1.0 - smoothstep(1.06, 1.3, d));
+  float a = k*cleat*0.62*vK; if (a + rim < 0.01) discard; gl_FragColor = vec4(vec3(0.0), a); }`,
+  });
+  const mesh = new THREE.InstancedMesh(g, m, N), M = new THREE.Matrix4(), last = new THREE.Vector2(1e9, 0);
+  Object.assign(mesh, { name: "prints", frustumCulled: false, count: 0 });
+  mesh.userData.passable = true;
+  scene.add(mesh);
+  let i = 0, side = 1;
+  return (t, camera) => {
+    uT.value = t;
+    const x = camera.position.x, z = camera.position.z, dx = x - last.x, dz = z - last.y, d = Math.hypot(dx, dz);
+    if (d < 0.68) return;
+    last.set(x, z);
+    if (d > 3 || !soft(x, z)) return;
+    side = -side;
+    const a = Math.atan2(-dx, -dz), px = x + Math.cos(a) * 0.1 * side, pz = z - Math.sin(a) * 0.1 * side;
+    mesh.setMatrixAt(i, M.makeRotationY(a + side * -0.09).setPosition(px, 0.008, pz));
+    age[i] = t; i = (i + 1) % N; mesh.count = Math.min(N, Math.max(mesh.count, i || N));
+    mesh.instanceMatrix.needsUpdate = g.attributes.aAge.needsUpdate = true;
+  };
+}

@@ -1,0 +1,57 @@
+// The wind: one gust that crosses the place, which everything reads. How hard
+// it blows is a slow curve of the clock (mostly calm, a real gust now and
+// then); where it blows is a pattern that travels downwind over the ground, so
+// it is seen coming: the trees, then the grass, then the water.
+import * as THREE from "three";
+import { WEATHER } from "./config.js";
+
+const DIR = new THREE.Vector2(...WEATHER.wind).normalize(), SPEED = 4.6; // metres a second the gusts travel
+const SINES = [[61, 0.34, 0.4], [37, 0.26, 2.1], [23, 0.2, 4.4], [13, 0.12, 1.2], [7, 0.08, 3.3]];
+
+export const WIND = {
+  /** downwind (x, z), how hard now 0..1, metres the gusts have come */
+  uWindG: { value: new THREE.Vector4(DIR.x, DIR.y, 0.2, 0) },
+  uWTime: { value: 0 },
+  /** how windy the night is: 0 still, 1 a storm */
+  level: 0.6,
+};
+
+/** How hard it blows at time t, 0..1, anywhere. */
+export function pressure(t) {
+  let p = 0.5;
+  for (const [T, a, k] of SINES) p += 0.5 * a * Math.sin((t * 6.28318) / T + k * 1.7);
+  const s = Math.min(1, Math.max(0, (p - 0.3) / 0.6));
+  return (0.12 + 0.88 * s * s * (3 - 2 * s)) * WIND.level;
+}
+
+/** How hard it blows at (x, z): the same sum the shaders do. */
+export function gustAt(x, z) {
+  const u = WIND.uWindG.value, a = x * u.x + z * u.y - u.w, c = -x * u.y + z * u.x;
+  const f = 0.5 + 0.5 * Math.sin(a * 0.105 + 1.3 * Math.sin(c * 0.061 + a * 0.017)), g = 0.5 + 0.5 * Math.sin(a * 0.37 + c * 0.19 + 2 * Math.sin(c * 0.11));
+  return u.z * (0.3 + f * f * (0.45 + 0.45 * g));
+}
+
+export function setWind(t) {
+  WIND.uWTime.value = t;
+  WIND.uWindG.value.z = pressure(t);
+  WIND.uWindG.value.w = t * SPEED;
+}
+
+export const WIND_GLSL = /* glsl */ `
+uniform vec4 uWindG; uniform float uWTime;
+float fvGust(vec2 p) {
+  float a = dot(p, uWindG.xy) - uWindG.w, c = dot(p, vec2(-uWindG.y, uWindG.x));
+  float f = 0.5 + 0.5 * sin(a * 0.105 + 1.3 * sin(c * 0.061 + a * 0.017)), g = 0.5 + 0.5 * sin(a * 0.37 + c * 0.19 + 2.0 * sin(c * 0.11));
+  return uWindG.z * (0.3 + f * f * (0.45 + 0.45 * g));
+}
+// a tree in it: s holds where the tree stands, its own beat, and how far out
+// along a bough the point is (0 the trunk, 1 the tip)
+vec3 fvTree(vec3 p, vec4 s, float tip) {
+  float g = fvGust(s.xy), t = uWTime, h = max(p.y, 0.0) / 18.0;
+  p.xz += uWindG.xy * (h * h * g * (0.3 + 0.16 * sin(t * 0.9 + s.z)));
+  float b = s.w * s.w;
+  p.y += b * g * (0.17 * sin(t * 1.7 + s.z * 3.0 + p.y * 0.8) - 0.06);
+  p.xz += uWindG.xy * (b * g * (0.12 + 0.09 * sin(t * 2.3 + p.y * 1.3 + s.z)));
+  p += tip * (0.004 + 0.035 * g) * vec3(sin(t * 6.1 + p.z * 5.0), sin(t * 7.3 + p.x * 4.0 + s.z), sin(t * 5.3 + p.y * 6.0));
+  return p;
+}`;

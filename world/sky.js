@@ -8,6 +8,7 @@
 import * as THREE from "three";
 import { NOISE, VR_VERT, VR_VERT_END, VR_FRAG, VR_SURFACE } from "./glsl.js";
 import { DAY, WORLD } from "./config.js";
+import { NIGHT, CLOUD_GLSL } from "./night.js";
 
 // Daylight (config.js DAY): an overcast sky, one grey-white source a little
 // brighter overhead than at the horizon, L(up) = L0 (1 + 0.6 up), which puts
@@ -144,6 +145,7 @@ function moonGlsl(m) {
     vec3 tq = normalize(cross(fvMoon, vec3(0.0, 1.0, 0.0)));
     float side = dot(d - fvMoon, tq) / ${m.r.toFixed(5)};
     disc *= smoothstep(-0.75, -0.45, side) * (0.8 + 0.2 * fv_fbm(vec2(side, dot(d - fvMoon, cross(tq, fvMoon)) / ${m.r.toFixed(5)}) * 2.5));
+    disc *= 1.0 - 0.8 * fvCloud * (0.4 + 0.6 * uCover);
     col += vec3(1.0, 0.96, 0.88) * ${m.radiance.toFixed(2)} * disc;
     col += vec3(0.75, 0.82, 1.0) * ${(m.radiance * (m.glow ?? 2e-6)).toFixed(6)} * exp(-md / 0.06);
   }`;
@@ -157,10 +159,14 @@ function moonGlsl(m) {
 function photoSkyGlsl(ph) {
   return `{
     float az = atan(d.x, d.z) + ${(ph.yaw ?? 0).toFixed(4)};
-    float el = asin(clamp(d.y, -1.0, 1.0)) * 57.2958;
+    // (floor: the photograph's own skyline ends there, and none of it may show)
+    float el = ${(ph.floor ?? 0).toFixed(2)} + asin(clamp(d.y, -1.0, 1.0)) * ${((90 - (ph.floor ?? 0)) / 1.570796).toFixed(4)};
     vec2 puv = vec2(fract(az / 6.28318 + 0.5), 1.0 - (90.0 - el) / ${(ph.span ?? 93.6).toFixed(2)});
     vec3 ph = textureGrad(tSkyPhoto, puv, dFdx(puv) * vec2(step(abs(dFdx(puv.x)), 0.5), 1.0), dFdy(puv) * vec2(step(abs(dFdy(puv.x)), 0.5), 1.0)).rgb;
     vec3 mean = max(textureLod(tSkyPhoto, vec2(0.5), 12.0).rgb, vec3(1e-4));
+    // (the stars tremble, low down more than overhead)
+    float tq = fract(sin(dot(floor(puv * vec2(360.0, 180.0)), vec2(12.9898, 78.233))) * 43758.5453);
+    ph *= 1.0 + (1.0 - uStatic) * smoothstep(3.5, 9.0, dot(ph, vec3(0.333)) / dot(mean, vec3(0.333))) * mix(0.55, 0.12, smoothstep(28.0, 60.0, el)) * sin(uTime * (4.0 + 7.0 * tq) + tq * 40.0);
     col = ph / dot(mean, vec3(0.333)) * ${v3(look_night_of(ph))} * ${(ph.gain ?? 1).toFixed(4)};
   }`;
 }
@@ -178,7 +184,7 @@ function skyPhoto(url) {
 function clearSkyFrag(look) {
   const t = Math.hypot(look.toward[0], look.toward[1]) || 1;
   return /* glsl */ `
-uniform float uTime; uniform float uStatic; uniform float uFvNvg;
+uniform float uTime; uniform float uStatic; uniform float uFvNvg; uniform float uCover;
 ${look.photo ? "uniform sampler2D tSkyPhoto;" : ""}
 varying vec3 vDir;
 ${NOISE}
@@ -233,7 +239,7 @@ void main() {
   // above), and in the near infrared the airglow is several times brighter
   // (sky.nir, 5 unless a place says)
   col *= ${(look.gain ?? 1).toFixed(4)} * (1.0 + ${((look.nir ?? 5) - 1).toFixed(4)} * uFvNvg);
-  ${look.moon ? moonGlsl(look.moon) : ""}
+  ${look.moon ? CLOUD_GLSL + moonGlsl(look.moon) : ""}
   if (d.y < 0.0) col = mix(col, ${v3(look.below)}, smoothstep(0.0, -0.05, d.y));
   gl_FragColor = vec4(col, 1.0);
   ${VR_SURFACE}
@@ -290,6 +296,7 @@ export function skyMaterial(uniforms, isStatic = false, sky = {}) {
       tFvAir: uniforms.tFvAir,
       uFvProjInv: uniforms.uFvProjInv,
       uFvNvg: uniforms.uFvNvg ?? { value: 0 },
+      uCover: NIGHT.uCover,
       ...(({ ...SKY, ...sky }).photo ? { tSkyPhoto: { value: skyPhoto(({ ...SKY, ...sky }).photo.url) } } : {}),
     },
     vertexShader: /* glsl */ `varying vec3 vDir; ${VR_VERT} void main(){ vDir = (modelMatrix * vec4(position, 0.0)).xyz; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; ${VR_VERT_END} }`,

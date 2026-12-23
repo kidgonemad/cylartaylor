@@ -3,6 +3,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { cyl, rod, solidLocal, runSolid, V3 } from "./kit.js";
+import { WIND, WIND_GLSL } from "./wind.js";
+import { leafTexture, leafy } from "./foliage.js";
 
 const H = Math.PI / 2;
 export const TRUCK = { x: 8.3, z: 0.9, ry: -0.42 };
@@ -53,48 +55,94 @@ export function buildFence(P) {
   return out;
 }
 
-/** The spruces by the walk: a trunk each, and whorls of boughs reaching out
- *  and down, every bough one bent card. [x, z, spread, height] each. */
+/** The spruces by the walk: a trunk each, whorls of boughs reaching out and
+ *  down, and on every bough a dozen life-size sprays of needles to either side,
+ *  photographed (public domain). [x, z, spread, height] each. */
 export async function plantNear(scene, P, pines, { light = false } = {}) {
-  // one bough: a strip that sags along its length, folded a little down its middle
-  const NX = light ? 3 : 5, g = new THREE.PlaneGeometry(1, 1, NX, 2).rotateX(-H).translate(0.5, 0, 0), q = g.attributes.position;
-  for (let i = 0; i < q.count; i++) {
-    const x = q.getX(i), z = q.getZ(i);
-    q.setXYZ(i, x, -0.2 * x * x + 0.05 * Math.sin(x * Math.PI) - Math.abs(z) * 0.22, z * 0.72);
-  }
-  // lit as the crown is: outward and up, not as a flat card
+  const base = new URL("./textures/trees/", import.meta.url).href;
+  const [map, normalMap] = await Promise.all([leafTexture(base + "twigs.webp", { tiles: 2, cut: 0.3 }), new THREE.TextureLoader().loadAsync(base + "twigs-n.webp")]);
+  normalMap.flipY = false; normalMap.needsUpdate = true;
+  // a spray: a square card folded a little down its stem, the stem coming in at x 0
+  const g = new THREE.PlaneGeometry(1, 1, 1, 2).rotateX(-H).translate(0.5, 0, 0), q = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < q.count; i++) { q.setY(i, -Math.abs(q.getZ(i)) * 0.3); uv.setXY(i, q.getX(i), q.getZ(i) + 0.5); }
   const n = g.attributes.normal;
-  for (let i = 0; i < n.count; i++) { const v = V3(0.65, 0.7, q.getZ(i) * 1.4).normalize(); n.setXYZ(i, v.x, v.y, v.z); }
-  const spots = [];
+  for (let i = 0; i < n.count; i++) { const v = V3(0.35, 0.9, q.getZ(i) * 1.1).normalize(); n.setXYZ(i, v.x, v.y, v.z); }
+  // a bough's wood, in lengths of the bough: it sags as it goes out
+  const w = new THREE.CylinderGeometry(0.0032, 0.0125, 1, 4, 2, true).rotateZ(-H).translate(0.5, 0, 0), wq = w.attributes.position;
+  for (let i = 0; i < wq.count; i++) { const f = wq.getX(i); wq.setXYZ(i, f * 0.86, wq.getY(i) - 0.16 * f * f, wq.getZ(i)); }
+  const sprays = [], boughs = [];
   pines.forEach(([x, z, r, h], k) => {
-    const base = 1.1 + hash(k) * 0.9, step = light ? 0.42 : 0.27;
-    P.add("bark" + (k % 4), cyl(0.13 + r * 0.055, 0.03, h, x, 0, z, 12));
+    const base = 1.1 + hash(k) * 0.9, step = light ? 0.52 : 0.4;
+    P.add("bark" + (k % 4), cyl(0.13 + r * 0.055, 0.03, h, x, 0, z, 14));
+    // dead twigs on the trunk under the lowest boughs, and among them
+    for (let i = 0; i < 16; i++) {
+      const y = 0.5 + hash(k * 61 + i) * 3.2, a = hash(k * 67 + i) * 6.283, l = 0.25 + hash(k * 71 + i) * 0.7;
+      P.add("twig" + (i % 4), rod(V3(x, y, z), V3(x + Math.cos(a) * l, y - 0.1 - hash(i + k) * 0.2, z + Math.sin(a) * l), 0.011, 3, 0.003));
+    }
     let az = hash(k + 3) * 6.28, i = 0;
     for (let y = base; y < h - 0.15; y += step * (0.8 + hash(k * 31 + i) * 0.4), i++) {
-      const t = (y - base) / (h - base), reach = (r * 1.25 * Math.pow(1 - t, 0.8) + 0.35) * (t < 0.08 ? 0.75 : 1), m = t > 0.85 ? 5 : light ? 6 : 8;
+      const t = (y - base) / (h - base), reach = (r * 1.25 * Math.pow(1 - t, 0.8) + 0.35) * (t < 0.08 ? 0.75 : 1), m = t > 0.85 ? 5 : light ? 6 : 7;
+      const broken = hash(k * 43 + i) < 0.09; // a whorl the snow took
       az += 0.9;
       for (let j = 0; j < m; j++) {
-        const s = k * 991 + i * 17 + j, L = reach * (0.5 + hash(s) * 0.72);
-        spots.push([x, y + (hash(s + 1) - 0.5) * 0.25, z, az + (j / m) * 6.283 + (hash(s + 2) - 0.5) * 0.6, L, 0.28 - t * 0.75 + (hash(s + 4) - 0.5) * 0.42]);
+        const s = k * 991 + i * 17 + j;
+        if (hash(s + 11) < (broken ? 0.6 : 0.07)) continue;
+        const L = reach * (0.5 + hash(s) * 0.72), A = az + (j / m) * 6.283 + (hash(s + 2) - 0.5) * 0.6, dr = 0.28 - t * 0.75 + (hash(s + 4) - 0.5) * 0.42, y0 = y + (hash(s + 1) - 0.5) * 0.25;
+        const ux = Math.cos(A) * Math.cos(dr), uz = -Math.sin(A) * Math.cos(dr), c = Math.max(1, Math.round(L / (light ? 0.44 : 0.29)));
+        boughs.push([x, y0, z, A, L, dr, k]);
+        for (let e = 0; e <= c; e++) {
+          const f = 0.12 + (0.88 * e) / c, d = f * L * 0.86, side = e === c ? 0 : (e % 2 ? 1 : -1) * (0.75 + hash(s + e) * 0.45);
+          sprays.push([x + ux * d, y0 - Math.sin(dr) * d - 0.16 * f * f * L, z + uz * d, A + side, (0.62 + hash(s + e + 9) * 0.36) * (1.12 - 0.3 * f) * (light ? 1.3 : 1), dr + 0.12 + (hash(s + e + 3) - 0.5) * 0.5, k, f, hash(s * 1.7 + e)]);
+        }
       }
     }
-    spots.push([x, h - 0.9, z, 0, 1.0, -1.45], [x, h - 0.9, z, 1.6, 1.0, -1.45]); // the leader
+    for (let j = 0; j < 5; j++) sprays.push([x, h - 0.5 + j * 0.03, z, j * 1.26, 0.8, -1.25, k, 0.2, 0]); // the leader
   });
-  // the bough: a young fir, scanned, seen from its side (public domain)
-  const tex = await new THREE.TextureLoader().loadAsync(new URL("./textures/trees/bough.webp", import.meta.url).href);
-  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const m = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.38, side: THREE.DoubleSide, roughness: 0.92, metalness: 0 });
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, "YZX"), S = V3(1, 1, 1), T = V3(0, 0, 0), C = new THREE.Color();
+  const stand = (geo, mat, list, name) => {
+    const mesh = new THREE.InstancedMesh(geo, mat, list.length), sway = new Float32Array(list.length * 4), leaf = new Float32Array(list.length * 2);
+    list.forEach(([x, y, z, az, L, droop, k, f = 0.5, keep = 0], i) => {
+      Q.setFromEuler(E.set(0, az, -droop));
+      mesh.setMatrixAt(i, M.compose(T.set(x, y, z), Q, S.set(L, L, L)));
+      sway.set([pines[k][0], pines[k][1], hash(k + 90) * 6.283, f], i * 4);
+      leaf.set([Math.floor(hash(i + 5) * 4), keep], i * 2);
+      if (geo === g) { const v = (0.75 + hash(i) * 0.45) * (0.32 + 0.68 * f); mesh.setColorAt(i, C.setRGB(v, v * (0.96 + hash(i + 7) * 0.08), v * 0.98)); }
+    });
+    geo.setAttribute("aSway", new THREE.InstancedBufferAttribute(sway, 4));
+    geo.setAttribute("aLeaf", new THREE.InstancedBufferAttribute(leaf, 2));
+    Object.assign(mesh, { name, castShadow: true, receiveShadow: true });
+    mesh.userData.passable = true;
+    mesh.computeBoundingSphere();
+    scene.add(mesh);
+    return mesh;
+  };
+  // where a point of it is in the wind; far off, half the sprays draw in and
+  // the rest grow to cover for them
+  const pars = ["#include <common>", `#include <common>\n${WIND_GLSL}\nattribute vec4 aSway; attribute vec2 aLeaf;`];
+  const place = (leaves) => ["#include <project_vertex>", `vec4 mvPosition;
+  { ${leaves ? "float far = smoothstep(11.0, 30.0, distance(cameraPosition.xz, aSway.xy)); transformed *= mix(1.0 + 0.38 * far, 0.0, smoothstep(0.0, 0.12, far * 0.55 - (1.0 - aLeaf.y)));" : ""}
+  vec3 fvP = (instanceMatrix * vec4(transformed, 1.0)).xyz;
+  fvP = fvTree(fvP, ${leaves ? "aSway" : "vec4(aSway.xyz, clamp(position.x, 0.0, 1.0))"}, ${leaves ? "position.x" : "0.0"});
+  mvPosition = viewMatrix * modelMatrix * vec4(fvP, 1.0); gl_Position = projectionMatrix * mvPosition; }`];
+  const tile = ["#include <uv_vertex>", `#include <uv_vertex>
+  vec2 fvUv = (vec2(mod(aLeaf.x, 2.0), floor(aLeaf.x * 0.5)) + uv) * 0.5;
+#ifdef USE_MAP
+  vMapUv = fvUv;
+#endif
+#ifdef USE_NORMALMAP
+  vNormalMapUv = fvUv;
+#endif`];
+  const m = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(0.8, -0.8), alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.8, metalness: 0 });
+  m.alphaToCoverage = !light;
   m.envMapIntensity = 0.025;
-  m.color.setRGB(0.95, 0.9, 0.86);
-  const mesh = new THREE.InstancedMesh(g, m, spots.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, "YZX"), S = V3(1, 1, 1), T = V3(0, 0, 0), C = new THREE.Color();
-  spots.forEach(([x, y, z, az, L, droop], i) => {
-    Q.setFromEuler(E.set(0, az, -droop));
-    mesh.setMatrixAt(i, M.compose(T.set(x, y, z), Q, S.set(L, L, Math.max(0.75, L * 0.95))));
-    const v = 0.75 + hash(i) * 0.45; mesh.setColorAt(i, C.setRGB(v, v * (0.96 + hash(i + 7) * 0.08), v * 0.98));
-  });
-  mesh.name = "near spruces";
-  mesh.castShadow = mesh.receiveShadow = true;
-  mesh.userData.passable = true;
-  mesh.computeBoundingSphere();
-  scene.add(mesh);
+  m.color.setRGB(0.46, 0.55, 0.53); // (a spruce is bluer and duller than the sapling in the photograph)
+  leafy(m, { key: "spruce", uniforms: { uWindG: WIND.uWindG, uWTime: WIND.uWTime }, through: 0.55, vertex: [pars, tile, place(true)],
+    // (a spray an arm's length from the headlamp burned out to a pale cut-out)
+    fragment: [["#include <alphatest_fragment>", "#include <alphatest_fragment>\n  diffuseColor.rgb *= mix(0.13, 1.0, smoothstep(1.0, 10.0, length(vViewPosition)));"]] });
+  const shade = leafy(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.3, side: THREE.DoubleSide }), { key: "spruce-shade", uniforms: { uWindG: WIND.uWindG, uWTime: WIND.uWTime }, vertex: [pars, tile, place(true)] });
+  stand(g, m, sprays, "near spruces").customDepthMaterial = shade;
+  const wood = leafy(new THREE.MeshStandardMaterial({ color: 0x241d19, roughness: 0.95, metalness: 0 }), { key: "spruce-wood", uniforms: { uWindG: WIND.uWindG, uWTime: WIND.uWTime }, vertex: [pars, place(false)] });
+  wood.envMapIntensity = 0.025;
+  const limbs = stand(w, wood, boughs, "spruce boughs");
+  limbs.castShadow = false;
 }

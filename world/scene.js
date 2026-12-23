@@ -18,6 +18,9 @@ import { DAY } from "./config.js";
 import { buildHouse, HOUSE, DOOR, WINDOWS, HEARTH_FIRE, courses, gable, stones } from "./house.js";
 import { carSolid, porchSolids, placeScans, buildFence, plantNear, ROAD } from "./yard.js";
 import { guitarParts } from "./guitar.js";
+import { WIND, WIND_GLSL, setWind } from "./wind.js";
+import { meadowMap, buildMeadow, buildPrints, MEADOW_GLSL } from "./grass.js";
+import { NIGHT, MOON_DIR, MIST_GLSL, setNight, buildRange } from "./night.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 const V = (a, b, c) => new THREE.Vector3(a, b, c);
@@ -180,7 +183,9 @@ vec2 fv_tn(float L, vec2 p, float s) {
   vec3 n = texture(tGn, vec3(p / s, L)).rgb * 2.0 - 1.0;
   return vec2(-n.x, n.y) / max(n.z, 0.35);
 }
+${MEADOW_GLSL}
 vec4 fv_base(vec2 p, float grain, float fine) {
+  vec4 field = fvMeadow(p);
   float n1 = FV_F(p * 0.23 + 3.0).r, n2 = FV_F(p * 0.9 + 11.0).a, n3 = FV_N(p * 3.1).b, n4 = FV_N(p * 11.0).g;
   // grass: late summer, mostly cured to straw, greener in swathes where the
   // ground holds water (two photographs of grass, sparse green and withered)
@@ -227,6 +232,9 @@ vec4 fv_base(vec2 p, float grain, float fine) {
   vec3 col = mix(grass, dirt, wear * 0.92);
   col = mix(col, gravel, bal);
   col = mix(col, shingle, shore);
+  // between the blades: dead stems and shade; and close to whatever stands
+  // on it, the ground sees less of the sky
+  col *= mix(vec3(1.0), vec3(0.5, 0.52, 0.42), field.r * (1.0 - shore)) * mix(0.3, 1.0, field.a);
   // each photograph's relief, weighted as its colour is
   float wGrass = (1.0 - wear * 0.92) * (1.0 - bal) * (1.0 - shore);
   fv_tslope = (fv_tn(mix(1.0, 4.0, step(0.5, duff)), p, 2.2) * wGrass * 0.35
@@ -255,10 +263,10 @@ export const PLACE = {
     night: [5e-3, 7e-3, 12e-3], // a moonlit sky: ten times the dark sky, and bluer
     gain: 1,
     below: [0.0004, 0.0005, 0.0007],
-    moon: { dir: [-0.35, 0.36, 1], r: 0.0047, radiance: 1.6, glow: 0.012 },
+    moon: { dir: MOON_DIR, r: 0.0047, radiance: 1.6, glow: 0.012 },
     // the stars and the Milky Way as a camera took them (Poly Haven
     // rogland_clear_night, CC0), its Milky Way over the lake
-    ...(new URLSearchParams(location.search).has("madesky") ? {} : { photo: { url: new URL("./textures/sky.jpg", import.meta.url).href, yaw: 0.6, gain: 2.2 } }),
+    ...(new URLSearchParams(location.search).has("madesky") ? {} : { photo: { url: new URL("./textures/sky.jpg", import.meta.url).href, yaw: 0.6, gain: 2.2, floor: 24 } }),
   },
   ambient: { sky: [0.32, 0.4, 0.62], ground: [0.02, 0.02, 0.018], strength: 0.6 }, // moonlight: a few hundredths of a lux
   flames: DAY ? 1400 : 35,
@@ -268,6 +276,7 @@ export const PLACE = {
   medium: {
     g: 0.6,
     halo: 0,
+    ...(DAY ? {} : { after: MIST_GLSL, uniforms: { uMoonGain: NIGHT.uMoonGain, uWindG: WIND.uWindG } }),
     glsl: /* glsl */ `
 float fv_density(vec3 p, float t) {
   vec3 q = p * vec3(0.04, 0.1, 0.04) - uWindV * uTime * 0.02;
@@ -352,6 +361,28 @@ function barkLog(len, r, seed, around = 56, along = 30) {
   return g.rotateZ(H);
 }
 
+/** A log's sawn end, r across, facing along x (sg: which way): rings round an
+ *  off-centre heart, drying cracks run in from the edge, a rim of bark, all
+ *  gone grey brown in the weather. */
+function sawnEnd(r, sg, seed, around = 16, rings = 6) {
+  const g = new THREE.RingGeometry(0.001, r, around, rings), q = g.attributes.position, n = q.count, col = new Float32Array(n * 3), far = new Float32Array(n * 4);
+  const cx = (vnoise(seed, 1.7, 3) - 0.5) * 0.3, cy = (vnoise(seed, 5.1, 4) - 0.5) * 0.3, age = 0.7 + 0.6 * vnoise(seed * 1.3, 2.2, 8);
+  for (let i = 0; i < n; i++) {
+    const x = q.getX(i) / r, y = q.getY(i) / r, d = Math.hypot(x, y), a = Math.atan2(y, x), e = Math.hypot(x - cx * (1 - d), y - cy * (1 - d));
+    let k = (0.72 + 0.34 * Math.sin(e * 21 + seed)) * (0.7 + 0.5 * vnoise(x * 3 + seed, y * 3, 6)) * (0.55 + 0.45 * Math.min(1, e * 2.5));
+    for (let c = 0; c < 3; c++) {
+      const w = Math.abs(Math.sin((a - c * 2.2 - seed * 3.1) / 2)); // (radial checks, wider at the rim)
+      if (w < 0.1 && d > 0.25 + 0.2 * c) k *= 0.3;
+    }
+    const c = d > 0.97 ? [0.03, 0.022, 0.017] : [0.165 * k * age, 0.122 * k * age, 0.082 * k * age + 0.004];
+    col.set(c, i * 3); far.set([...c, 0], i * 4);
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  g.setAttribute("aFar", new THREE.BufferAttribute(far, 4));
+  g.setAttribute("aLayer", new THREE.BufferAttribute(new Float32Array(n), 1));
+  return g.rotateY(sg * H);
+}
+
 /** One wall of stacked logs along x (z fixed) or along z (x fixed), cut round
  *  its openings ([a0, a1, y0, y1] along the wall). */
 function logWall(P, along, fixed, a0, a1, yFirst, top, holes) {
@@ -372,7 +403,7 @@ function logWall(P, along, fixed, a0, a1, yFirst, top, holes) {
       for (const e of [s0, s1])
         if (e === a0 || e === a1) {
           const sg = e === a0 ? -1 : 1;
-          P.add(T("endgrain"), along === "x" ? at(cyl(LOG_R * 0.93, LOG_R * 0.93, 0.008, 0, 0, 0, 14), e + sg * 0.002, y, fixed, 0, 0, H) : at(cyl(LOG_R * 0.93, LOG_R * 0.93, 0.008, 0, 0, 0, 14), fixed, y, e + sg * 0.002, 0, H));
+          P.add("sawn", along === "x" ? at(sawnEnd(LOG_R, sg, e + y * 3.7 + fixed), e + sg * 0.004, y, fixed) : at(sawnEnd(LOG_R, sg, e + y * 3.7 + fixed), fixed, y, e + sg * 0.004, -H));
         }
     }
   }
@@ -384,7 +415,7 @@ function buildCabin(P) {
     const X = along === "x";
     P.add(T("logs"), rod(X ? V(p, y, fixed) : V(fixed, y, p), X ? V(q, y, fixed) : V(fixed, y, q), LOG_R, 12));
     P.add(T("chink"), X ? box(q - p, 0.06, 0.18, (p + q) / 2, y + COURSE / 2, fixed) : box(0.18, 0.06, q - p, fixed, y + COURSE / 2, (p + q) / 2));
-    for (const [e, sg] of [[p, -1], [q, 1]]) if (e === a0 || e === a1) P.add(T("endgrain"), X ? at(cyl(LOG_R * 0.94, LOG_R * 0.94, 0.008, 0, 0, 0, 14), e + sg * 0.002, y, fixed, 0, 0, H) : at(cyl(LOG_R * 0.94, LOG_R * 0.94, 0.008, 0, 0, 0, 14), fixed, y, e + sg * 0.002, 0, H));
+    for (const [e, sg] of [[p, -1], [q, 1]]) if (e === a0 || e === a1) P.add("sawn", X ? at(sawnEnd(LOG_R, sg, e + y * 3.7 + fixed), e + sg * 0.004, y, fixed) : at(sawnEnd(LOG_R, sg, e + y * 3.7 + fixed), fixed, y, e + sg * 0.004, -H));
   });
   wall("x", z1 - LOG_R, x0 - over, x1 + over, LOG_R, [DOOR, ...WINDOWS.front]);
   wall("x", z0 + LOG_R, x0 - over, x1 + over, LOG_R, WINDOWS.back);
@@ -541,11 +572,7 @@ function buildLog(P, L) {
     for (const s of [-1, 1]) {
       // the sawn ends: pale wood in rings, a dark rim of bark
       // (an old seat log: its ends weathered grey, checked in radial cracks)
-      p.add(T("oldend"), at(fieldStone(0.03, rr * 1.82, rr * 1.82, L.x + s * 3.3), (s * L.w) / 2 - s * 0.01, rr, 0));
-      for (let c = 0; c < 4; c++) {
-        const a = c * 1.7 + L.z + s, cl = rr * (0.45 + 0.4 * ((c * 0.37 + L.x) % 1));
-        p.add("char", box(0.012, cl, 0.008, (s * L.w) / 2 + s * 0.008, rr + Math.cos(a) * cl * 0.5, Math.sin(a) * cl * 0.5, 0, a, 0));
-      }
+      p.add("sawn", at(sawnEnd(rr * 0.97, s, L.x + s * 3.3, 40, 14), (s * L.w) / 2 + s * 0.004, rr, 0));
     }
     p.add(T("bark"), rod(V(0.4, rr + 0.12, 0.05), V(0.5, rr + 0.3, 0.12), 0.03, 6)); // a sawn-off branch
   });
@@ -615,9 +642,20 @@ function buildFar(P, rand) {
   // the far shore: a black line of forest across the water; behind it a
   // nearer forested ridge, and the range standing up behind that
   const zf = 210, pts = [[-400, 0]];
-  for (let x = -400; x <= 400; x += 2.2) pts.push([x, 7 + rand() * 5 + (rand() < 0.3 ? 5 + rand() * 4 : 0)]);
+  if (DAY) for (let x = -400; x <= 400; x += 2.2) pts.push([x, 7 + rand() * 5 + (rand() < 0.3 ? 5 + rand() * 4 : 0)]);
+  // (each a spruce of its own size, foot to tip, some standing over the rest)
+  else for (let x = -400; x < 400; ) { const w = 1.3 + rand() * 1.5, h = (3.2 + rand() * 3.4 + (rand() < 0.12 ? 3 : 0)) * (0.75 + 0.5 * Math.sin(x * 0.021 + 1) ** 2); pts.push([x, h * 0.42], [x + w * 0.3, h * 0.72], [x + w * 0.5, h], [x + w * 0.7, h * 0.7]); x += w; }
   pts.push([400, 0]);
   P.add("farTrees", at(extrude(pts, 4), 0, 0, zf));
+  // the forest behind the house and to either side: black, tree by tree, so no
+  // sky shows between the trunks at the height of his eye
+  if (!DAY) for (const [r0, h0, lift] of [[66, 13, 0], [92, 17, 2]]) for (let k = 0; k < 11; k++) {
+    const a = Math.PI * (0.54 + (k / 10) * 0.92), w = r0 * 0.34, line = [[-w / 2, 0]];
+    for (let x = -w / 2; x < w / 2; ) { const s = 1.6 + rand() * 2.2, h = h0 * (0.55 + rand() * 0.6) + lift; line.push([x, h * 0.5], [x + s * 0.3, h * 0.76], [x + s * 0.5, h], [x + s * 0.7, h * 0.74]); x += s; }
+    line.push([w / 2, 0]);
+    const g = extrude(line, 0.2), n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0, -1);
+    P.add("backTrees", at(g, Math.sin(a) * r0, -0.2, 6 + Math.cos(a) * r0, a));
+  }
   const range = (z, w, step, h0, amp, seed, bucket) => {
     const r = [[-w, 0]];
     for (let x = -w; x <= w; x += step) {
@@ -631,9 +669,8 @@ function buildFar(P, rand) {
   // (they stand between him and the moon: every face he sees is its dark
   //  side. Lit, the cut-out's own edges showed as white slivers)
   const dark = (g) => { const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0, -1); return g; };
-  range(430, 1200, 6, 45, 30, 1.3, "farTrees");
-  range(1100, 2600, 14, 150, 120, 4.1, "far");
-  for (const b of ["far", "farTrees"]) P.buckets.get(b).forEach(dark);
+  if (DAY) { range(430, 1200, 6, 45, 30, 1.3, "farTrees"); range(1100, 2600, 14, 150, 120, 4.1, "far"); } // (by night the real range stands there: night.js)
+  for (const b of ["far", "farTrees"]) P.buckets.get(b)?.forEach(dark);
 }
 
 /** How worn the ground is at (x, z), 0 grass to 1 bare: the same places the
@@ -658,45 +695,6 @@ function wornAt(x, z) {
   if (x > CABIN.x0 - 0.3 && x < CABIN.x1 + 0.3 && z > CABIN.z0 - 0.3 && z < PORCH.z1) return 1;
   if (x > WOODPILE.x0 - 0.3 && x < WOODPILE.x1 + 0.3 && z > WOODPILE.z0 - 0.3 && z < WOODPILE.z1 + 0.3) return 1;
   return 0;
-}
-
-/** Dry grass in tufts, each a few thin blades leaning out from a root, as
- *  one geometry: thick near the walk, where it is seen up close. */
-function buildGrass(P, rand) {
-  const buckets = [[], [], [], []]; // straw, olive, green, grey-dead
-  let pos = buckets[0];
-  const nor = { push() {} };
-  const blade = (x, z, h, a, lean, w) => {
-    const ca = Math.cos(a), sa = Math.sin(a), tx = x + sa * lean * h, tz = z + ca * lean * h;
-    const px = -ca * w, pz = sa * w;
-    // two faces, back to back, so it shows from either side; normals mostly up
-    const tri = [[x + px, 0, z + pz], [x - px, 0, z - pz], [tx, h, tz]];
-    for (const order of [[0, 1, 2], [1, 0, 2]]) for (const k of order) pos.push(...tri[k]);
-  };
-  for (let n = 0; n < 9000; n++) {
-    // more of them near the walk, thinning out to 22 m from it
-    const r = 22 * Math.pow(rand(), 1.6), t = rand() * Math.PI * 2;
-    const k = rand() * (TRAIL.length - 1), i = Math.floor(k), f = k - i;
-    const cx = TRAIL[i][0] + (TRAIL[i + 1][0] - TRAIL[i][0]) * f, cz = TRAIL[i][1] + (TRAIL[i + 1][1] - TRAIL[i][1]) * f;
-    const x = cx + Math.cos(t) * r, z = cz + Math.sin(t) * r * 1.2;
-    if (wornAt(x, z)) continue;
-    // in drifts: thick where a slow wave over the meadow says so, thin between
-    const clump = 0.5 + 0.5 * Math.sin(x * 0.7 + Math.sin(z * 0.45) * 2.2) * Math.sin(z * 0.9 + x * 0.2);
-    if (rand() > 0.25 + clump * 0.75) continue;
-    pos = buckets[clump > 0.7 ? 2 : toneRand() < 0.15 ? 3 : toneRand() < 0.5 ? 1 : 0];
-    const blades = 4 + Math.floor(rand() * 5), tall = 0.12 + rand() * rand() * 0.45;
-    for (let b = 0; b < blades; b++) blade(x + (rand() - 0.5) * 0.06, z + (rand() - 0.5) * 0.06, tall * (0.6 + rand() * 0.6), rand() * 6.28, 0.15 + rand() * 0.45, 0.006 + rand() * 0.004);
-  }
-  buckets.forEach((b, i) => {
-    if (!b.length) return;
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(b, 3));
-    // blades lit as the meadow is, mostly from above
-    const n = new Float32Array(b.length);
-    for (let k = 0; k < n.length; k += 3) n.set([0, 1, 0], k);
-    g.setAttribute("normal", new THREE.BufferAttribute(n, 3));
-    P.add("grass" + i, g);
-  });
 }
 
 /** What lies on the ground, piece by piece, where the walk sees it up close:
@@ -911,8 +909,7 @@ function buildSeat(P) {
       const len = LOG.w - 0.08 - ((i * 0.37) % 1) * 0.16, dx = (((i * 0.61) % 1) - 0.5) * 0.1;
       p.add("logbark", at(barkLog(len, r, i * 5.3 + 2, 40, 16), dx, y, z));
       for (const s of [-1, 1]) {
-        p.add(T("oldend"), at(cyl(r * 1.02, r * 1.02, 0.012, 0, 0, 0, 22), dx + (s * len) / 2, y, z, 0, 0, H));
-        for (let c = 0; c < 3; c++) p.add("char", box(0.004, r * (0.7 + 0.3 * c), 0.004, dx + s * (len / 2 + 0.012), y, z, 0, c * 1.1 + i, 0));
+        p.add("sawn", at(sawnEnd(r * 1.02, s, i * 5.3 + s, 32, 12), dx + (s * len) / 2 + s * 0.006, y, z));
       }
     });
   });
@@ -992,10 +989,16 @@ async function plantTrees(scene) {
   m.color.setRGB(0.16, 0.17, 0.19);
   m.envMapIntensity = 0.025;
   m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uWindG: WIND.uWindG, uWTime: WIND.uWTime });
+    // (a flat card takes the moon all over: a tree keeps it for its outer
+    // boughs, darker in its depths and toward its foot, each its own shade)
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vFvUp, vFvSelf;").replace("#include <map_fragment>", "#include <map_fragment>\n{ float l = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); diffuseColor.rgb = mix(vec3(l), diffuseColor.rgb, 0.6) * (0.25 + 1.5 * smoothstep(0.004, 0.03, l)) * mix(0.18, 0.75, smoothstep(0.05, 0.85, vFvUp)) * (0.55 + 0.6 * vFvSelf); }");
     sh.vertexShader = sh.vertexShader
       .replace(
         "#include <common>",
         `#include <common>
+${WIND_GLSL}
+varying float vFvUp, vFvSelf;
 attribute vec4 aTree; // which tree, its turn, the card's height, half its width
 vec3 fv_face; vec3 fv_right; vec2 fv_tile;`,
       )
@@ -1016,7 +1019,7 @@ vec3 objectNormal = fv_face;
 vec3 objectTangent = fv_right;
 #endif`,
       )
-      .replace("#include <begin_vertex>", "vec3 transformed = fv_right * position.x * aTree.w * 2.0 + vec3(0.0, position.y * aTree.z, 0.0);")
+      .replace("#include <begin_vertex>", "vec3 transformed = fv_right * position.x * aTree.w * 1.7 + vec3(0.0, position.y * aTree.z, 0.0); vFvUp = position.y; vFvSelf = fract(aTree.y * 7.3);\n{ float gu = fvGust(fv_c.xz); transformed.xz += uWindG.xy * (position.y * position.y * gu * (0.5 + 0.22 * sin(uWTime * 0.9 + aTree.y * 5.0))); }")
       .replace(
         "#include <uv_vertex>",
         `#include <uv_vertex>
@@ -1154,9 +1157,7 @@ async function scatterScans(scene) {
     }
     return out;
   };
-  const [grassA, grassB, fern, dand, branches, rocks] = await Promise.all([
-    pieces("grass_medium_01", (n) => /small|mid|tall|large/.test(n)),
-    pieces("grass_medium_02"),
+  const [fern, dand, branches, rocks] = await Promise.all([
     pieces("fern_02"),
     pieces("dandelion_01", (n) => /_c_|_d_|_e_/.test(n)),
     pieces("dry_branches_medium_01", undefined, false),
@@ -1195,19 +1196,6 @@ async function scatterScans(scene) {
     for (const k of saplings) k.mat.color.multiplyScalar(0.5);
     plant(saplings, spots, { scale: [1.4, 3.2], shadow: true });
   }
-  // grass: clumps in drifts, thick at the path's edge
-  const drift = (x, z) => 0.5 + 0.5 * Math.sin(x * 0.7 + Math.sin(z * 0.45) * 2.2) * Math.sin(z * 0.9 + x * 0.2);
-  // (in tussocks: each spot throws a few clumps around it, so the grass
-  //  stands thick in patches with bare ground between, the way it grows)
-  const tufts = [];
-  for (const [x, z] of alongWalk(PHONE ? 300 : 850, 0.55, 6, (x, z) => clear(x, z) && !underTree(x, z) && R() < 0.3 + drift(x, z) * 0.7)) {
-    const n = 3 + Math.floor(R() * 5);
-    for (let k = 0; k < n; k++) {
-      const a = R() * 6.283, d = R() * 0.45, tx = x + Math.cos(a) * d, tz = z + Math.sin(a) * d;
-      if (clear(tx, tz) && near(tx, tz) > 0.5) tufts.push([tx, tz]);
-    }
-  }
-  plant([...grassA, ...grassB], tufts, { scale: [1.6, 3.0] });
   // ferns under and beside the spruces
   const fernSpots = [];
   for (const [px, pz, r] of PINES) for (let k = 0; k < 16; k++) {
@@ -1261,7 +1249,8 @@ function joinTones(P, mats, paint) {
 
 export async function buildPlace({ scene, uniforms, env, rand }) {
   const moon = new THREE.DirectionalLight(new THREE.Color(0.62, 0.74, 1.0), 0.8);
-  moon.position.set(-35, 36, 60); if (!DAY) scene.add(moon, moon.target); // (by day the sun is the engine's: sky.js)
+  moon.position.set(...PLACE.sky.moon.dir).multiplyScalar(60); // (from where it stands in the sky)
+  if (!DAY) scene.add(moon, moon.target); // (by day the sun is the engine's: sky.js)
   // its shadow is still: drawn once, when the page starts
   moon.castShadow = true; moon.shadow.autoUpdate = false; moon.shadow.needsUpdate = true;
   moon.shadow.mapSize.set(2048, 2048); moon.shadow.bias = -0.0008; moon.shadow.normalBias = 0.05;
@@ -1270,6 +1259,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   if (!new URLSearchParams(location.search).has("glow")) uniforms.uGlow.value.x = 0;
   const [tGd, tGn] = await Promise.all([loadLayers("g", 7, 1024, true), loadLayers("n", 7, 512, false)]);
   PLACE.surface.textures = { tGd, tGn };
+  let hemi = null;
   const P = new Parts();
   const train = buildTrain({ scene, env, uniforms });
   const house = await buildHouse({ scene, uniforms });
@@ -1292,12 +1282,20 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     ...buildShore(P, rand),
   ];
   buildFar(P, rand);
+  if (!DAY) await buildRange(scene);
   buildSeat(P);
   if (TREECARDS) {
     await plantNear(scene, P, PINES, { light: PHONE });
     await plantTrees(scene);
   }
-  if (!new URLSearchParams(location.search).has("nograss")) buildGrass(P, rand); // last, so the random draws above stay as they were drawn
+  const box4 = (b, h, k) => ({ x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, h, k });
+  PLACE.surface.textures.tMeadow = meadowMap({
+    worn: wornAt, trees: PINES,
+    things: [box4(CABIN, 1.6, 0.8), box4(PORCH, 0.3, 0.75), box4(WOODPILE, 1), { x: CHOPPING.x, z: CHOPPING.z, r: CHOPPING.r, h: 0.5 }, { x: FIRE_AT.x, z: FIRE_AT.z, r: FIRE_AT.r, h: 0.2, k: 0.4 },
+      ...[LOG, LOG2].flatMap((L) => [-0.35, -0.12, 0.12, 0.35].map((f) => ({ x: L.x + Math.cos(L.ry) * L.w * f, z: L.z - Math.sin(L.ry) * L.w * f, r: L.d / 2, h: 0.35, k: 0.45 })))],
+  });
+  const meadow = new URLSearchParams(location.search).has("nograss") ? null : buildMeadow(scene, { light: PHONE });
+  const prints = buildPrints(scene, (x, z) => wornAt(x, z) && !(z < 0.1 && z > -9.6 && Math.abs(x) < 4.6) && Math.abs(z - RAIL.z) > 1.9);
   buildLitter(P);
   if (!new URLSearchParams(location.search).has("nograss")) buildCover(P); // after the litter: its draws come last
   // plain stand-in finishes: the look is settled in lookdev, not here
@@ -1322,8 +1320,6 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     ...tones("logs", 0x5a432f, 0.8, KIND.wood, 0.22),
     ...tones("bark", 0x3b2f27, 0.92, KIND.wood, 0.25),
     ...tones("split", 0x9a7a55, 0.85, KIND.wood, 0.2),
-    ...tones("endgrain", 0xa88a62, 0.85, KIND.wood, 0.25),
-    ...tones("oldend", 0x6e665a, 0.95, KIND.wood, 0.25),
     ...tones("chink", 0x6f695e, 0.95, KIND.concrete, 0.12),
     ...tones("stone", 0x6a6761, 0.9, KIND.stone, 0.35),
     ...tones("pebble", 0x58544e, 0.85, KIND.stone, 0.45),
@@ -1335,10 +1331,6 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     ...tones("stalk", 0x6b5f3e, 0.9, KIND.cloth, 0.3),
     ...tones("yarrow", 0xb9b4a0, 0.9, KIND.cloth, 0.15),
     ...tones("mullein", 0x5f6a4e, 0.95, KIND.cloth, 0.2),
-    grass0: paint(0x5c5130, 0.95, 0, 0, KIND.cloth), // straw
-    grass1: paint(0x4a4a2a, 0.95, 0, 0, KIND.cloth), // olive
-    grass2: paint(0x34442a, 0.95, 0, 0, KIND.cloth), // still green
-    grass3: paint(0x5a5650, 0.95, 0, 0, KIND.cloth), // dead and grey
     // the ground cover: dull, a fifth of the way to grey (a warm lamp and a
     // camera's white balance turn anything saturated to orange clay)
     thatch0: paint(0x6a5f45, 0.95, 0, 0),
@@ -1370,6 +1362,11 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     dark: paint(0x1c1a18, 0.6, 0.4, 0.5, KIND.metal),
     sign: paint(0xd8d4c8, 0.6, 0, 0.3),
     decal: decalMaterial(env, uniforms),
+    sawn: (() => {
+      const m = paint(0xffffff, 0.95, 0, 0, KIND.wood);
+      m.vertexColors = true;
+      return m;
+    })(),
     logbark: (() => {
       const m = paint(0xb48f6c, 0.95, 0, 0, KIND.wood);
       m.vertexColors = true;
@@ -1395,6 +1392,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     neck: paint(0x3a2417, 0.4, 0, 0, KIND.wood),
     water: paint(0x0a1216, 0.08, 0, 0, KIND.glass),
     far: paint(DAY ? 0xc0a0a0 : 0x0d0f13, 1.0),
+    backTrees: paint(0x05070a, 1.0, 0, 0, KIND.cloth),
     farTrees: paint(DAY ? 0x6a5a58 : 0x040506, 1.0, 0, 0, KIND.cloth),
     bulb: lampMaterial(uniforms, new THREE.Color(...BULB), 4000),
   }, paint));
@@ -1464,10 +1462,10 @@ uniform float uWet;`,
   // light reached everything rough at any distance (the far mountains came
   // up tan). Matt stuff takes only a little of it, the far ridges none.
   for (const [name, m] of Object.entries(meshes)) {
+    if (name === "roof") m.material.envMapIntensity = 0.12; // (the lamps' blobs drew its ridge as a lit tube)
     if (!m.material || m.material.metalness > 0.35) continue;
-    m.material.envMapIntensity = /^far/.test(name) ? 0 : name === "water" ? 0.6 : 0.025;
+    m.material.envMapIntensity = /^(far|backTrees)/.test(name) ? 0 : name === "water" ? 0.6 : 0.025;
   }
-  if (meshes.grass) meshes.grass.userData.passable = true; // a walker goes through grass
   for (const n of Object.keys(meshes)) if (/^(stalk|yarrow|mullein|thatch|rosette|clover|dryleaf)/.test(n)) meshes[n].userData.passable = true; // and through weeds
   return {
     solids,
@@ -1480,10 +1478,17 @@ uniform float uWet;`,
     // the boot's ground: boards in the house and on the porch, ballast, shingle, earth, litter
     groundAt: ({ x, z }) => (z < -0.4 && z > -9.4 && Math.abs(x) < 4.4 ? "boards" : Math.abs(z - RAIL.z) < 1.6 && !(x > CROSSING.x0 && x < CROSSING.x1) ? "stones" : z > SHORE_Z - 2 ? "stones" : wornAt(x, z) ? "earth" : "litter"),
     update({ time, camera, sound }) {
+      setWind(time);
+      setNight(time);
+      moon.intensity = 0.8 * NIGHT.uMoonGain.value;
+      hemi ??= scene.getObjectByProperty("isHemisphereLight", true);
+      if (hemi && !DAY) hemi.intensity = PLACE.ambient.strength * (0.35 + 0.65 * NIGHT.uMoonGain.value);
       // the night outside, a little of it through the walls
       const inside = camera.position.z < -2.2 && camera.position.z > -9.4 && Math.abs(camera.position.x) < 4.4;
       if (sound?.started) sound.bed("night", inside ? 0.16 : 1);
       thinPlants(camera);
+      meadow?.update(time, camera, inside);
+      prints(time, camera);
       train.update(time);
     },
     openness: (pos) => (pos.z < -2.2 && pos.z > -9.4 && Math.abs(pos.x) < 4.4 ? 0.08 : pos.z < -0.2 && Math.abs(pos.x) < 4.4 ? 0.5 : 1), // under the porch roof the wind drops
