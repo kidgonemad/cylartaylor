@@ -86,6 +86,7 @@ export const CLOUD_GLSL = `float fvCloud = 0.0, fvOver = 0.0;
  *  at this shore and head high far out, sliding with the wind and reaching
  *  over the shingle in tongues; three sheets hung among the trees behind the
  *  house. */
+const AIR = 0.8 * (+(new URLSearchParams(location.search).get("bal")?.split(",")[2] ?? 1)); // (how thick that air stands; lookdev: ?bal=)
 export const MIST_GLSL = /* glsl */ `
 uniform float uMoonGain; uniform vec4 uWindG; uniform vec3 uMistM;
 float fvBank(vec2 p, float k) {
@@ -138,9 +139,9 @@ void fv_after(vec3 ro, vec3 rd, float tMax, float jitter, inout vec3 sum, inout 
   // permission)
   {
     float d = min(tMax, 95.0); vec3 p = ro + rd * d; float y = max(p.y, 0.0);
-    float tau = pow(max(0.0, (d - 7.0) * 0.0318), 1.54) * (0.34 + 0.86 * exp(-y / 3.4)) * exp(-max(y - 5.0, 0.0) / 11.0) * (0.55 + 0.9 * fvBank(p.xz * 0.8, 9.0));
-    tau *= (1.0 - smoothstep(9.0, 21.0, p.z)) * smoothstep(-0.2, 0.25, 0.35 - rd.z) * 0.34 * uMistM.z;
-    float a = 1.0 - exp(-tau); sum += trans * L * 2.5 * a; trans *= 1.0 - a;
+    float tau = pow(max(0.0, (d - 4.0) * 0.0318), 1.54) * (0.34 + 0.86 * exp(-y / 3.4)) * exp(-max(y - 5.0, 0.0) / 11.0) * (0.55 + 0.9 * fvBank(p.xz * 0.8, 9.0));
+    tau *= (1.0 - smoothstep(9.0, 21.0, p.z)) * smoothstep(-0.2, 0.25, 0.35 - rd.z) * ${AIR.toFixed(3)} * uMistM.z;
+    float a = 1.0 - exp(-tau); sum += trans * mix(L * 2.5, vec3(0.005, 0.0072, 0.0123) * (1.0 + 1.8 * exp(-3.5 * max(rd.y, 0.0))) * (0.4 + 0.6 * uMoonGain), 0.72) * a; trans *= 1.0 - a;
   }
   // the air
   float a = 1.0 - exp(-0.0011 * max(tMax - 6.0, 0.0));

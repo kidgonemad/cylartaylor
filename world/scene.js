@@ -26,6 +26,8 @@ import { leafy } from "./foliage.js";
 import { WIND, WIND_GLSL, setWind, washAt, swayAt, gustAt, POP } from "./wind.js";
 import { buildEmbers, buildCandles, buildSmoke, buildFireflies, buildMoths } from "./fire.js";
 import { SHORE_Z, SHORE_GLSL, edgeAt, buildLake } from "./lake.js";
+import { YARD, loadYard, lightYard } from "./yardlight.js";
+import { buildTufts, CONTACT, CONTACT_GLSL } from "./tufts.js";
 import { meadowMap, buildMeadow, buildPrints, MEADOW, MEADOW_GLSL, AREA as MEADOW_AREA } from "./grass.js";
 import { buildFlora } from "./flora.js";
 import { hillAt, hillSheet } from "./hill.js";
@@ -108,14 +110,14 @@ export const LAMPS = [
   // the porch bulb over the door: a bare warm bulb, down onto the step
   { pos: [0, 2.2, -1.9], aim: [0, 0, 0.6], color: BULB, cd: candelaFor(20, 2.2), angle: 1.5, penumbra: 0.7, head: 0.08, sway: 0.09 },
   // the two front windows, lit from inside: light falls out onto the ground in front
-  { pos: [-2.4, 1.55, -2.08], aim: [-2.4, 0, 1.2], color: WINDOW, cd: candelaFor(4, 1.55), angle: 0.9, penumbra: 0.9, head: 0.3, glare: false },
-  { pos: [2.4, 1.55, -2.08], aim: [2.4, 0, 1.2], color: WINDOW, cd: candelaFor(4, 1.55), angle: 0.9, penumbra: 0.9, head: 0.3, glare: false },
+  { pos: [-2.4, 1.55, -2.08], aim: [-2.4, 0, 1.2], color: WINDOW, cd: candelaFor(2.2, 1.55), angle: 0.9, penumbra: 0.9, head: 0.3, glare: false },
+  { pos: [2.4, 1.55, -2.08], aim: [2.4, 0, 1.2], color: WINDOW, cd: candelaFor(2.2, 1.55), angle: 0.9, penumbra: 0.9, head: 0.3, glare: false },
   // the campfire: low, wide, flickering
   { pos: [FIRE_AT.x, 0.55, FIRE_AT.z], aim: [FIRE_AT.x, 0, FIRE_AT.z], color: FIRE, cd: 180, angle: 1.5, penumbra: 0.9, head: 0.3, flicker: 0.8, glare: false, air: 0, fire: true },
   // the freight's headlight, which moves (train.js): one comes through every four minutes
   headlightLamp(),
-  // the porch bulb's light thrown back on the front of the house
-  { pos: [0, 2.15, -0.75], aim: [0, 1.0, -2.2], color: BULB, cd: 42, angle: 1.45, penumbra: 0.8, head: 0.3, glare: false, air: 0 },
+  // (the porch's light thrown back, and what falls out of the windows further
+  //  off, are in the traced light: yardlight.js)
 ];
 
 /** Upright boxes standing on the ground: what casts the baked shadows. */
@@ -195,6 +197,8 @@ vec2 fv_tn(float L, vec2 p, float s) {
 // and how high it stands there, 0 to 1
 float fv_th(float L, vec2 p, float s) { return texture(tGd, vec3(p / s, L)).a; }
 ${MEADOW_GLSL}
+uniform sampler2D tContact; uniform vec3 uPivot;
+${CONTACT_GLSL}
 ${WIND_GLSL}
 ${SHORE_GLSL}
 // the eye's line followed down between the stones and the crumbs, for the few
@@ -293,6 +297,8 @@ vec4 fv_base(vec2 p, float grain, float fine) {
   // between the blades: dead stems and shade; and close to whatever stands
   // on it, the ground sees less of the sky
   col *= mix(vec3(1.0), vec3(0.5, 0.52, 0.42), field.r * (1.0 - shore)) * mix(0.3, 1.0, field.a);
+  // the soft dark under each thing that grows there (tufts.js)
+  col *= 1.0 - 0.641 * fvContact(p);
   // (the fire's lamp is a point; the flames it stands for are as wide as this
   // ground is far from them, which holds down what falls right beside them)
   col *= mix(0.06, 1.0, smoothstep(0.5, 2.5, length(p - vec2(${FIRE_AT.x.toFixed(2)}, ${FIRE_AT.z.toFixed(2)}))));
@@ -315,7 +321,9 @@ ${DAY ? `  r = mix(r, 0.55, smoothstep(edge - 0.5, edge, p.y));
 
 /** How the place looks where the kit has to know. */
 /** How much brighter the moon itself is than the sky it stands in (ambient): the shadows it throws are as deep as that. */
-const MOONLIGHT = 2.5;
+// (lookdev: ?bal=moon,sky,air)
+const BAL = new URLSearchParams(location.search).get("bal")?.split(",").map(Number) ?? [1.8, 0.7, 1];
+const MOONLIGHT = BAL[0];
 export const PLACE = {
   duration: 23, // the walk is about 25 m at 1.45 m/s
   still: 12,
@@ -334,7 +342,7 @@ export const PLACE = {
     // rogland_clear_night, CC0), its Milky Way over the lake
     ...(new URLSearchParams(location.search).has("madesky") ? {} : { photo: { url: new URL("./textures/sky.jpg", import.meta.url).href, yaw: 0.6, gain: 2.2, floor: 24, air: [0.0021, 0.0036, 0.0076] } }),
   },
-  ambient: { sky: [0.32, 0.4, 0.62], ground: [0.02, 0.02, 0.018], strength: 0.33 }, // moonlight: a few hundredths of a lux
+  ambient: { sky: [0.32, 0.4, 0.62], ground: [0.02, 0.02, 0.018], strength: BAL[1] }, // moonlight: a few hundredths of a lux
   flames: DAY ? 1400 : 13,
   // the air: a clear, dry night's thin haze, low over the lake, and none of
   // the glowing ball the kit puts round every lamp head for damp air (a
@@ -1189,23 +1197,11 @@ function buildSeat(P) {
   GUITAR_IN.copy(m).invert();
   for (const [n, g] of guitarParts(FINE)) P.add(names[n], g.applyMatrix4(m));
 }
-/** The forest behind: sixteen spruces grown by the same rule as the ones by
- *  the walk, each photographed once (bake/firs.mjs) into one sheet, colour
- *  and the way every needle faces. A tree is one card that turns about its
- *  trunk to face the walker, some the other way round; the needles' facings
- *  light it by the lamps, the fire and the train as a real crown would be. */
-async function plantTrees(scene) {
-  const base = new URL("./textures/trees/", import.meta.url).href;
-  const [info, albedo, normal] = await Promise.all([
-    fetch(base + "forest" + (FINE ? "" : "1") + ".json").then((r) => r.json()),
-    photo("trees/forest" + (FINE ? "" : "1")),
-    photo("trees/forest" + (FINE ? "" : "1") + "-n"),
-  ]);
-  albedo.colorSpace = THREE.SRGBColorSpace;
-  for (const t of [albedo, normal]) t.anisotropy = 8;
-  const { TW, TH, COLS, W, H } = info;
-  // where they stand: the place's spruces, and the woods further out, the
-  // young ones at the edge of it
+/** Where the woods stand. The nearest of them are whole trees (yard.js), those
+ *  behind them pictures of the same trees. */
+function woods() {
+  // (where they stand: the place's spruces, and the woods further out, the
+  // young ones at the edge of it)
   let seed = 4471;
   const R = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
   const stands = PINES.map(([x, z, , h]) => [x, z, h]), most = PHONE ? 130 : 230;
@@ -1219,8 +1215,27 @@ async function plantTrees(scene) {
   }
   // the wood behind them, two rows of it all round the back
   for (const [r, step] of [[61, 2.5], [87, 3]]) for (let a = Math.PI * 0.53; a < Math.PI * 1.47; a += (step * (0.5 + R())) / r) { const d = r + R() * 7, x = Math.sin(a) * d, z = 6 + Math.cos(a) * d; if (Math.abs(z - RAIL.z) > 3.5 && z < SHORE_Z - 3 && offRoad(x, z)) stands.push([x, z, 13 + R() * 10]); }
+  const by = stands.slice(PINES.length).sort((a, b) => Math.hypot(a[0], a[1] - 6) - Math.hypot(b[0], b[1] - 6)), whole = by.slice(0, PHONE ? 16 : 72);
   STANDS = stands;
-  const cards = stands.slice(PINES.length), n = cards.length; // (the ones by the walk are whole trees: yard.js)
+  return { mid: whole, cards: by.slice(whole.length) };
+}
+/** The forest behind: sixteen spruces grown by the same rule as the ones by
+ *  the walk, each photographed once (bake/firs.mjs) into one sheet, colour
+ *  and the way every needle faces. A tree is one card that turns about its
+ *  trunk to face the walker, some the other way round; the needles' facings
+ *  light it by the lamps, the fire and the train as a real crown would be. */
+async function plantTrees(scene, cards) {
+  const base = new URL("./textures/trees/", import.meta.url).href;
+  const [info, albedo, normal] = await Promise.all([
+    fetch(base + "forest" + (FINE ? "" : "1") + ".json").then((r) => r.json()),
+    photo("trees/forest" + (FINE ? "" : "1")),
+    photo("trees/forest" + (FINE ? "" : "1") + "-n"),
+  ]);
+  albedo.colorSpace = THREE.SRGBColorSpace;
+  for (const t of [albedo, normal]) t.anisotropy = 8;
+  const { TW, TH, COLS, W, H } = info;
+  let seed = 9127;
+  const R = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646, n = cards.length; // (the ones by the walk are whole trees: yard.js)
   const g = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
   const aTree = new Float32Array(n * 4), grown = info.trees.map((t, i) => [t.H, i]).filter(([h]) => h > 11).map(([, i]) => i), spires = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11], small = info.trees.map((t, i) => [t.H, i]).filter(([h]) => h <= 11).map(([, i]) => i);
   cards.forEach(([, , h], i) => {
@@ -1346,6 +1361,9 @@ function growsAt(x, z, r = 0) {
 }
 /** What is not where it may be, for a look from the console. */
 export const misplaced = () => Object.entries(BIG).filter(([n]) => n !== "cliffs" && n !== "broad").flatMap(([n, l]) => l.map(([x, z, s]) => [n, x, z, growsAt(x, z, 0.4 * s), +walkAt(x, z).toFixed(1), openView(x, z)])).filter((a) => !a[3] || a[4] < 2.4);
+/** Half-grown firs close to the walk, clear of the house, the moon and the
+ *  fire as he sees them from the door: [x, z, height, near, how wide]. */
+const HALF = [[-5.6, 3.3, 6.6, true, 0.2], [6.4, 4.7, 8.2, true, 0.19], [-7.2, 14.4, 6.4, true, 0.21], [7.3, 14.3, 7.2, true, 0.2], [-7.4, -0.6, 7.6, true, 0.19], [8.6, 21.6, 4.6, true, 0.23], [-4.7, 6.3, 2.7, true, 0.27], [4.9, 6.4, 3.1, true, 0.26], [-4.4, 15.3, 2.2, true, 0.28]];
 /** The young firs: round the old ones and along the edge of the woods. [x, z, height, whether he comes near it] */
 function youngFirs() {
   let s = 5171;
@@ -1355,6 +1373,12 @@ function youngFirs() {
     if (openView(x, z) || !growsAt(x, z, 0.3 + h * 0.2) || walkAt(x, z) < 2.2 + h * 0.35 || out.some(([ox, oz, oh]) => Math.hypot(ox - x, oz - z) < 0.6 + (oh + h) * 0.17)) continue;
     if (ROAD.some(([ax, az], i) => { const [bx, bz] = ROAD[i + 1] ?? ROAD[i], vx = bx - ax, vz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1))); return Math.hypot(x - ax - vx * t, z - az - vz * t) < 1.8 + h * 0.3; })) continue;
     out.push([x, z, h, walkAt(x, z) < 8]);
+  }
+  // and seedlings in the grass on either side of the walk
+  for (let k = 0, n = 0; k < 600 && n < (PHONE ? 6 : 15); k++) {
+    const x = -7.5 + 15 * R(), z = 0.5 + 22 * R(), h = 0.5 + 1.5 * R() * R(), w = walkAt(x, z);
+    if (w < 1.7 + h * 0.4 || w > 6.5 || !growsAt(x, z, 0.25) || Math.hypot(x - FIRE_AT.x, z - FIRE_AT.z) < 3.6 || [...HALF, ...out].some(([ox, oz, oh]) => Math.hypot(ox - x, oz - z) < 0.7 + oh * 0.12)) continue;
+    out.push([x, z, h, true]); n++;
   }
   return out;
 }
@@ -1369,7 +1393,7 @@ const BIG = {
   cliffs: [[-19.5, -7.5, 1.25, 0, 1.25, 0.06], [2.5, -18.5, 1.35, 0, 0.05, 0.08], [20.5, -10.5, 1.5, 1, -1.05, 0.08], [-12.5, -17.5, 1.3, 1, 0.6, 0.1], [25.5, 1.8, 1.3, 0, -1.9, 0.1], [-26, 4.2, 1.6, 1, 1.9, 0.1]], // x, z, size, which, the way it faces, how deep it sits
 };
 const bigSolids = () => [...BIG.rocks.map(([x, z, s]) => solid(x, z, 0.75 * s, 0.75 * s)), ...BIG.trunks.map(([x, z, s, ry]) => solid(x, z, 2.0 * s, 0.32 * s, ry)), ...BIG.stumps.map(([x, z, s]) => solid(x, z, 0.45 * s, 0.45 * s)), ...BIG.balls.map(([x, z, s]) => solid(x, z, 1.3 * s, 1.0 * s))];
-let FLORA = null;
+let FLORA = null, TUFTS = null;
 async function growFlora(scene) {
   const px = MEADOW.tMeadow.value.image, F = MEADOW_AREA;
   FLORA = await buildFlora(scene, { light: PHONE, place: {
@@ -1415,14 +1439,15 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   if (!DAY) scene.add(moon, moon.target); // (by day the sun is the engine's: sky.js)
   // its shadow is still: drawn once, when the page starts
   moon.castShadow = true; moon.shadow.autoUpdate = false; moon.shadow.needsUpdate = true;
-  moon.shadow.mapSize.set(2048, 2048); moon.shadow.bias = -0.0008; moon.shadow.normalBias = 0.05;
+  moon.shadow.mapSize.setScalar(FINE ? 4096 : 2048); moon.shadow.bias = FINE ? -0.0002 : -0.0006; moon.shadow.normalBias = FINE ? 0.02 : 0.04;
   Object.assign(moon.shadow.camera, { left: -20, right: 20, top: 22, bottom: -14, near: 10, far: 130 }); moon.shadow.camera.updateProjectionMatrix();
   // a dry, clear night: no damp air round the lamps (lookdev.md, the soft glow)
   if (!new URLSearchParams(location.search).has("glow")) uniforms.uGlow.value.x = 0;
-  const [tGd, tGn] = await Promise.all([photo(FINE ? "ground/g" : "ground/g1", { wrap: true, anisotropy: 8 }), photo(FINE ? "ground/n" : "ground/n1", { wrap: true, anisotropy: 4 })]);
+  const [tGd, tGn] = await Promise.all([photo(FINE ? "ground/g" : "ground/g1", { wrap: true, anisotropy: 8 }), photo(FINE ? "ground/n" : "ground/n1", { wrap: true, anisotropy: 4 }), DAY ? null : loadYard()]);
   PLACE.surface.textures = { tGd, tGn };
+  PLACE.surface.uniforms = CONTACT;
   PLACE.surface.lie = (area) => hillSheet(THREE, area, PHONE ? 2 : 1.2);
-  let hemi = null, range = null, nextHiss = 0, clock = 0, lastHorn = -1e3, lastPop = -1e3, lastCreak = 0;
+  let hemi = null, spots = null, range = null, nextHiss = 0, clock = 0, lastHorn = -1e3, lastPop = -1e3, lastCreak = 0;
   // the shutter on the left window has lost its catch: a windy night swings it
   // out and knocks it back on the logs
   const loose = { a: 0, w: 0, t: null, last: 0, parts: null };
@@ -1482,8 +1507,9 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     buildCandles({ scene, uniforms, at: [LANTERN_FLAME] });
   }
   if (TREECARDS) {
-    await plantNear(scene, P, PINES, { light: PHONE, young: youngFirs(), bark: () => { const m = paintMaterial({ env, uniforms, color: 0x332b25, rough: 0.96, metal: 0, rust: 0, kind: KIND.wood }); m.envMapIntensity = 0.025; surface(m, "bark", { size: 1.3, axis: 1, deep: 0.02, sl: 1.4, rough: [0.85, 1.15] }); return m; } });
-    await plantTrees(scene);
+    const { mid, cards } = woods();
+    await plantNear(scene, P, PINES, { light: PHONE, mid, young: [...HALF, ...youngFirs()], bark: () => { const m = paintMaterial({ env, uniforms, color: 0x332b25, rough: 0.96, metal: 0, rust: 0, kind: KIND.wood }); m.envMapIntensity = 0.025; surface(m, "bark", { size: 1.3, axis: 1, deep: 0.02, sl: 1.4, rough: [0.85, 1.15] }); return m; } });
+    await plantTrees(scene, cards);
   }
   const box4 = (b, h, k) => ({ x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, h, k });
   PLACE.surface.textures.tMeadow = meadowMap({
@@ -1789,13 +1815,14 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   // small things are drawn where they can be seen (bands.js): from how far off, by kind
   const SEEN = { stone: 34, wetstone: 20, pebble: 17, stalk: 28, yarrow: 24, mullein: 28, rosette: 18, clover: 15, cone: 17, twig: 26, dryleaf: 17, thatch: 20, crush: 22 };
   for (const [n, mesh] of Object.entries(meshes)) { const far = SEEN[n.replace(/\d+$/, "")]; if (far) band(mesh, { far: far * (PHONE ? 1 : 1.5), small: true }); }
+  lightYard(scene);
   return {
     solids,
     heightAt: hillAt,
     lake,
     // the scanned plants, stumps and stones: fetched once the house is up,
     // so he is not kept waiting for grass
-    more: () => (new URLSearchParams(location.search).has("noscan") ? null : Promise.all([growFlora(scene), placeScans(scene)])),
+    more: () => (new URLSearchParams(location.search).has("noscan") ? null : Promise.all([growFlora(scene), placeScans(scene)]).then((r) => (lightYard(scene), r))),
     // the fire: flames over the bed, sparks going up on its draught
     fires: [{ x: FIRE_AT.x, y: 0.06, z: FIRE_AT.z, r: 0.3, h: 0.62 }, HEARTH_FIRE],
     embers: [{ at: [FIRE_AT.x, 0.45, FIRE_AT.z], size: [0.18, 0.12, 0.18], count: 26, rise: 1.2, life: 2.2, hot: 1 }, { at: [FIRE_AT.x, 0.3, FIRE_AT.z], size: [0.16, 0.08, 0.16], count: PHONE ? 26 : 60, rise: 2.3, life: 2.6, hot: 1.3, burst: true }],
@@ -1817,6 +1844,13 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
       if (!DAY) (range ??= scene.getObjectByName("range"))?.material.color.setScalar(Math.min(1.5, 0.12 + 0.88 * NIGHT.uDirect.value + 5 * uniforms.uFlash.value));
       hemi ??= scene.getObjectByProperty("isHemisphereLight", true);
       if (hemi && !DAY) hemi.intensity = PLACE.ambient.strength * (0.35 + 0.65 * NIGHT.uMoonGain.value);
+      if (hemi && !DAY) {
+        spots ??= scene.getObjectsByProperty("isSpotLight", true); // (they change places with one another as he walks)
+        const blaze = spots.find((l) => Math.hypot(l.position.x - FIRE_AT.x, l.position.z - FIRE_AT.z) < 0.5);
+        YARD.uYSky.value.setFromColor(hemi.color).multiplyScalar(hemi.intensity);
+        if (blaze) YARD.uYFire.value.setFromColor(blaze.color).multiplyScalar(blaze.intensity);
+        YARD.uYHouse.value.set(...BULB);
+      }
       // the night outside, a little of it through the walls
       const inside = camera.position.z < -2.2 && camera.position.z > -9.4 && Math.abs(camera.position.x) < 4.4;
       if (sound?.started) {
@@ -1836,6 +1870,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
         if (inside && g > 0.3 && time - lastCreak > 24) { lastCreak = time + 14 * Math.abs(Math.sin(time * 3.7)); sound.callAt("beam", [3.6 * Math.sin(time * 5.1), 2.6, -5.7 + 3 * Math.cos(time * 7.3)]); }
       }
       FLORA?.update(camera, inside);
+      TUFTS?.update(camera, inside, FLORA?.each);
       meadow?.update(time, camera, inside);
       prints(time, camera);
       train.update(time);
@@ -1844,7 +1879,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     },
     openness: (pos) => (pos.z < -2.2 && pos.z > -9.4 && Math.abs(pos.x) < 4.4 ? 0.08 : pos.z < -0.2 && Math.abs(pos.x) < 4.4 ? 0.5 : 1), // under the porch roof the wind drops
     lean: (k) => meadow?.lean(k),
-    mirror: (renderer) => house.mirror(renderer, PHONE ? 128 : 256),
+    mirror: (renderer) => { house.mirror(renderer, PHONE ? 128 : 256); if (!new URLSearchParams(location.search).has("nograss")) buildTufts(scene, renderer, { light: PHONE }).then((t) => { TUFTS = t; lightYard(scene); }); },
     // the freight goes by: the ground shakes under his boots, and he does not
     // stand on the track in front of it
     tremble: ({ x, z }) => washAt(x, z) * 1.6 + Math.exp(-Math.hypot(train.gap(clock, x), z - RAIL.z) / 14),

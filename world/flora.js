@@ -163,7 +163,7 @@ export async function buildFlora(scene, { light, place }) {
   const F = light ? 0.6 : 1; // how far things are drawn
   const need = ["turf", "blade", "fern", "dock", "nettle", "willow", "rockA", "rockB", "trunk", "stump", "stumpB", "branch", "bark", "rootball"];
   const [turf, green, blade, fern, dock, nettle, willow, rockA, rockB, trunk, stump, stumpB, branch, bark, ball, rA, rB, cA, cB] = await Promise.all([
-    stuff("turf", { leaf: true, far: 17 * F, tint: [0.62, 0.56, 0.44] }), stuff(light ? "turf" : "turfg", { leaf: true, normal: "turf", far: 22 * F, tint: [0.5, 0.56, 0.42] }), stuff("blade", { leaf: true, far: 17 * F, tint: [0.6, 0.54, 0.42] }),
+    stuff("turf", { leaf: true, far: 17 * F, tint: [0.62, 0.56, 0.44] }), stuff(light ? "turf" : "turfg", { leaf: true, normal: "turf", far: 22 * F, tint: [0.5, 0.56, 0.42] }), stuff("blade", { leaf: true, far: 17 * F, tint: [0.5, 0.52, 0.47] }),
     stuff("fern", { leaf: true, far: 42 * F, tint: [0.62, 0.68, 0.5], limp: 0.6 }), light ? null : stuff("dock", { leaf: true, far: 15 * F, tint: [0.62, 0.62, 0.5], limp: 0.4 }), light ? null : stuff("nettle", { leaf: true, far: 20 * F, tint: [0.42, 0.46, 0.34] }), stuff("willow", { leaf: true, far: 48 * F, tint: [0.62, 0.66, 0.56], limp: 0.35 }),
     stuff("rockA", { far: 60 * F, tint: [0.5, 0.63, 0.82] }), stuff("rockB", { far: 50 * F, tint: [0.58, 0.68, 0.82] }), stuff("trunk", { far: 60 * F, tint: [0.42, 0.52, 0.6] }), stuff("stump", { far: 50 * F }), stuff("stumpB", { far: 50 * F }), stuff("branch", { far: 26 * F }), stuff("bark", { far: 13 * F }), stuff("rootball", { far: 60 * F, tint: [0.42, 0.48, 0.52] }),
     stuff("roots-0", { far: 34 * F }), stuff("roots-1", { far: 34 * F }), stuff("cliffA", { far: 90, tint: [0.42, 0.5, 0.62] }), light ? null : stuff("cliffB", { far: 90, tint: [0.4, 0.48, 0.62] }),
@@ -204,7 +204,7 @@ export async function buildFlora(scene, { light, place }) {
     if (!clearAt(x, z) || d < 1.15) continue;
     const bed = noise(x * 0.3 + 11, z * 0.3 + 5);
     if (R() > wood * Math.min(1, Math.max(0, (bed - 0.42) / 0.2))) continue;
-    stand(pick(K.fern), x, z, 0.75 + R() * 0.85, { tone: 0.25, lean: 0.08, col: R() < 0.14 ? [1.5, 1.05, 0.5] : [1, 1, 1] });
+    stand(pick(K.fern), x, z, 0.75 + R() * 0.85, { tone: 0.25, lean: 0.08, col: R() < 0.14 ? [1.12, 0.96, 0.7] : [1, 1, 1] });
     if (R() < 0.35) stand(pick(K.gtall), x + R() - 0.5, z + R() - 0.5, 1 + R() * 0.7, { tone: 0.3 });
   }
   // willow scrub at the wood's edge, in twos and threes
@@ -253,7 +253,7 @@ export async function buildFlora(scene, { light, place }) {
   // every big thing that lies about, small ones at the skirts of tall ones,
   // ferns and broad leaves in their shade. The way to walk stays open, and so
   // does what he is meant to see
-  const skirt = (x, z, r, n) => { for (let j = 0; j < n; j++) { const a = R() * 6.283, d = r * (0.55 + R() * 0.75), X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d; if (!clearAt(X, Z) || pathAt(X, Z) < 0.95) continue; const q = R(); stand(pick(q < 0.34 ? G.fern : q < 0.54 ? G.jag : q < 0.72 ? G.dock : q < 0.86 ? G.nettle : G.tuft), X, Z, (q < 0.34 ? 0.45 : 0.75) + R() * 0.45, { tone: 0.24, lean: 0.1, col: R() < 0.3 ? [1.35, 0.95, 0.5] : [1, 1, 1] }); } };
+  const skirt = (x, z, r, n) => { for (let j = 0; j < n; j++) { const a = R() * 6.283, d = r * (0.55 + R() * 0.75), X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d; if (!clearAt(X, Z) || pathAt(X, Z) < 0.95) continue; const q = R(); stand(pick(q < 0.34 ? G.fern : q < 0.54 ? G.jag : q < 0.72 ? G.dock : q < 0.86 ? G.nettle : G.tuft), X, Z, (q < 0.34 ? 0.45 : 0.75) + R() * 0.45, { tone: 0.24, lean: 0.1, col: R() < 0.3 ? [1.08, 0.94, 0.7] : [1, 1, 1] }); } };
   const bush = (x, z, most, n = 1) => {
     for (let j = 0; j < n; j++) {
       const a = R() * 6.283, d = j ? 0.5 + R() * 0.9 : 0, X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d;
@@ -306,8 +306,14 @@ export async function buildFlora(scene, { light, place }) {
   const last = new THREE.Vector4(1e9), fwd = new THREE.Vector3();
   let warm = 4;
   const reach = new Map(kinds.map((k) => [k, ({ turf: 17, tall: k.mat === green ? 22 : 17, mid: k.mat === green ? 22 : 17, blade: 17, fern: 42, dock: 15, nettle: 20, willow: 48, branch: 26, bark: 13, roots: 34 }[k.name] ?? (k.name.startsWith("thicket") ? k.far / F : 60)) * F]));
+  // how dark each kind makes the ground it stands on (tufts.js)
+  const DARK = (k) => (/^(rock|cliff|trunk|stump|rootball)/.test(k.name) ? [0.62, 0.95] : k.name === "thicket shrub" ? [0.5, 0.8] : k.name === "willow" ? [0.42, 0.7] : /fern/.test(k.name) ? [0.5, 0.6] : /^thicket tree/.test(k.name) ? (k.part === "wood" ? [0.13, 1] : null) : [0.45, 0.5]);
   return {
     solids,
+    /** Calls put(x, z, reach, how dark) for each thing within r of (x, z). */
+    each(x, z, r, put) {
+      for (const k of kinds) { const d = k.spots.length ? DARK(k) : null; if (d) for (const t of k.tiles.values()) if (Math.hypot(t.x - x, t.z - z) < r + TILE * 0.71) for (const s of t.list) if (Math.hypot(s.x - x, s.z - z) < r) put(s.x, s.z, Math.min(2.2, Math.max(0.12, k.h * Math.hypot(s.m[0], s.m[1], s.m[2]) / k.size * d[0])), d[1]); }
+    },
     update(camera, inside) {
       if (warm > 0) return void warm--;
       camera.getWorldDirection(fwd);

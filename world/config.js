@@ -73,15 +73,15 @@ export const BODY = {
   saturation: 1.02,
   // the print: how steep, and how bright its lights (a night is mostly dark, and
   // what is lit in it is bright; [1, 1]: as the sensor gave it)
-  contrast: [1.27, 1.74],
-  contrastSmall: [1.22, 1.57], // a phone's: read out of doors, in the hand
+  contrast: [1.3, 2.45],
+  contrastSmall: [1.27, 2.3], // a phone's: read out of doors, in the hand
   // indoors by lamplight: opened that many stops, a softer print, and the
   // lamps' orange held back as a camera's white balance would
   dark: -0.45, // where only the moon shines the lens stays closed that many stops more: a night, not a grey day
   room: { open: 0.5, contrast: [1.2, 1.68], saturation: 0.9, tint: [0.985, 1.005, 0.95] },
   rods: 0.34, // how much of its colour a moonlit thing loses
-  black: 0.011, // the sensor's black level
-  corners: 0.85, // how much light the corners keep
+  black: 0.007, // the sensor's black level
+  corners: 0.9, // how much light the corners keep
   shutter: 1, // motion blur, in frames of travel
   rolling: 0, // rolling-shutter skew (0: a global shutter)
   // a headlamp on the forehead (L switches it): what shows the ground's

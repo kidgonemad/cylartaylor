@@ -6,6 +6,7 @@ import { HILL_GLSL } from "./hill.js";
 import * as THREE from "three";
 import { WIND, WIND_GLSL } from "./wind.js";
 import { leafy } from "./foliage.js";
+import { CONTACT, CONTACT_GLSL } from "./tufts.js";
 
 export const AREA = { x: -40, z: -34, w: 80, d: 61, n: [320, 244] }; // metres, and cells of a quarter metre
 const TREADS = 14;
@@ -70,11 +71,12 @@ function ring({ n, step, near, far, blades, wide, cuts, tall }, uTarget) {
   const uAt = { value: new THREE.Vector2() }, m = new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0, side: THREE.DoubleSide });
   m.envMapIntensity = 0.025;
   leafy(m, {
-    key: `grass${n}-${step}-${far}`, through: 0.45, tame: 0.02, sheen: 0.22, silver: 0.4, tint: [1.2, 1.1, 0.7], uniforms: { uAt, uTarget, uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, ...MEADOW },
+    key: `grass${n}-${step}-${far}`, through: 0.45, tame: 0.02, sheen: 0.22, silver: 0.4, tint: [1.2, 1.1, 0.7], uniforms: { uAt, uTarget, uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, ...MEADOW, ...CONTACT },
     vertex: [["#include <common>", `#include <common>
 ${WIND_GLSL}
-attribute vec2 aCell; uniform vec2 uAt, uTarget; uniform sampler2D tMeadow; uniform vec4 uTread[${TREADS}]; varying vec3 vBlade;
+attribute vec2 aCell; uniform vec2 uAt, uTarget; uniform sampler2D tMeadow, tContact; uniform vec3 uPivot; uniform vec4 uTread[${TREADS}]; varying vec3 vBlade;
 ${MEADOW_GLSL}
+${CONTACT_GLSL}
 ${HILL_GLSL}
 float fvH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }`],
     ["#include <beginnormal_vertex>", `vec2 fc = floor(uAt / ${step.toFixed(3)} + 0.5) + aCell; float fb = position.z;
@@ -103,7 +105,7 @@ float fvH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33
   vec2 dq = root * 0.19; float wetD = 0.5 + 0.5 * sin(dq.x * 1.7 + 1.9 * sin(dq.y * 1.3 + 0.7)) * sin(dq.y * 2.1 + 1.6 * sin(dq.x * 0.9 + 2.0)), rustD = 0.5 + 0.5 * sin(dq.x * 3.1 - dq.y * 1.4 + 2.3 * sin(dq.y * 1.9)); wetD = smoothstep(0.52, 0.86, wetD + 0.25 * (r2 - 0.5)); rustD = smoothstep(0.6, 0.95, rustD + 0.3 * (r1 - 0.5)) * (1.0 - wetD);
   vec3 mean_ = vec3(0.142, 0.119, 0.058); vec3 shift = mix(mix(vec3(1.0), vec3(0.5, 0.78, 0.52), wetD), vec3(1.02, 0.74, 0.6), 0.75 * rustD); tone *= shift; mean_ *= shift;
   tone = mix(tone, mean_, 0.7 * over);
-  vBlade = tone * mix(0.7 + 0.6 * r1, 0.95, 0.5 * over) * mix(mix(0.16, 1.15, smoothstep(0.0, 0.85, up)), 0.68, 0.35 * over) * mix(0.45, 1.0, fm.a);`],
+  vBlade = tone * mix(0.7 + 0.6 * r1, 0.95, 0.5 * over) * mix(mix(0.16, 1.15, smoothstep(0.0, 0.85, up)), 0.68, 0.35 * over) * mix(0.45, 1.0, fm.a) * (1.0 - 0.33 * (1.0 - up) * fvContact(root));`],
     ["#include <begin_vertex>", "vec3 transformed = fvPos;"]],
     fragment: [["#include <common>", "#include <common>\nvarying vec3 vBlade;"], ["#include <color_fragment>", "diffuseColor.rgb = vBlade;"]],
   });

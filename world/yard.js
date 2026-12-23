@@ -259,7 +259,7 @@ export function buildFence(P, cap, fine) {
  *  are photographed shape by shape (seven there are) and every one of the
  *  three thousand twigs is a bent card of its own, in the wind with the bough
  *  it is on. [x, z, spread, height] each; bark: the material of the wood. */
-export async function plantNear(scene, P, pines, { light = false, bark, young = [], dense = light ? 1 : 1.15 } = {}) {
+export async function plantNear(scene, P, pines, { light = false, bark, young = [], mid = [], dense = light ? 1 : 1.15 } = {}) {
   const at = (f) => new URL(f, import.meta.url).href, tag = light ? "1" : "";
   const [map, normalMap, frames] = await Promise.all([photo("trees/fir" + tag), photo("trees/fir" + tag + "-n"), fetch(at(`./models/fir${tag}.json`)).then((r) => r.json())]);
   // one bent card to a shape: a net over its flat side, sagging as the twig does
@@ -282,43 +282,45 @@ export async function plantNear(scene, P, pines, { light = false, bark, young = 
     const X = V3(0, 0, 0), Y = V3(0, 0, 0), Z = V3(0, 0, 0), B = new THREE.Matrix4(), F = frames.map(({ R: r }) => new THREE.Matrix4().set(r[0][0], r[0][1], r[0][2], 0, r[1][0], r[1][1], r[1][2], 0, r[2][0], r[2][1], r[2][2], 0, 0, 0, 0, 1));
     const stick = (a, b, r0, r1, sway, n = 4) => { const g = rod(a, b, r0, n, r1); g.deleteAttribute("uv"); const p = g.attributes.position.count, s = new Float32Array(p * 4); for (let i = 0; i < p; i++) s.set(sway, i * 4); g.setAttribute("aSway", new THREE.BufferAttribute(s, 4)); wood.push(g); };
     // [x, z, height, near the walk, how wide for its height, old: bare below, its boughs hanging]
-    [...young, ...pines.map(([x, z, , h], i) => [x, z, h, true, 0.15 + 0.035 * hash(i + 31), 0.13 + 0.09 * hash(i + 77)])].forEach(([x, z, h, close, slim = 0.31, old = 0], k) => {
-      const beat = hash(k + 190) * 6.283, D = (i) => hash(k * 331.7 + i * 1.913), many = old ? Math.round((dense * h * (1 - old)) / (light ? 0.52 : 0.36)) : Math.round((light ? 9 : 13) + h * (light ? 1.6 : 2.6)), lean = old ? [(D(1) - 0.5) * 0.03, (D(2) - 0.5) * 0.03] : [(D(1) - 0.5) * 0.06, (D(2) - 0.5) * 0.06];
+    [...young, ...pines.map(([x, z, , h], i) => [x, z, h, true, 0.15 + 0.035 * hash(i + 31), 0.13 + 0.09 * hash(i + 77)]), ...mid.map(([x, z, h], i) => [x, z, h, false, 0.145 + 0.05 * hash(i + 131), h < 11 ? 0.03 : 0.05 + 0.1 * hash(i + 177), light ? 2 : 1.75])].forEach(([x, z, h, close, slim = 0.31, old = 0, big = 1], k) => {
+      // (big: one that is only seen from far off: fewer twigs, each so much larger)
+      const beat = hash(k + 190) * 6.283, D = (i) => hash(k * 331.7 + i * 1.913), many = old ? Math.round((dense * h * (1 - old)) / (light ? 0.52 : 0.36) / big ** 0.8) : Math.round((light ? 9 : 13) + h * (light ? 1.6 : 2.6)), lean = old ? [(D(1) - 0.5) * 0.03, (D(2) - 0.5) * 0.03] : [(D(1) - 0.5) * 0.06, (D(2) - 0.5) * 0.06];
       let c = 5;
       const twig = (px, py, pz, az, dr, s, roll, f) => {
+        s *= big;
         const kind = D(c++) < 0.62 ? 2 : 1;
         X.set(Math.cos(az) * Math.cos(dr), Math.sin(dr), Math.sin(az) * Math.cos(dr)); Y.set(-Math.sin(az), roll, Math.cos(az)).normalize(); Z.crossVectors(X, Y).normalize(); if (Z.y < 0) { Y.negate(); Z.negate(); } Y.crossVectors(Z, X);
         const L = frames[kind].w[0] * 0.47 * s;
         B.makeBasis(X, Y, Z).multiply(F[kind]).scale(V3(s, s, s)).setPosition(px + X.x * L, py + X.y * L, pz + X.z * L);
         const d = Math.hypot(B.elements[12] - x, B.elements[14] - z), v = (0.5 + 0.5 * f) * (0.85 + 0.3 * D(c++));
-        lists[kind + (close && B.elements[13] < 5 ? 0 : 7)].push([B.clone(), [x, z, beat, Math.min(1, d / 2.4)], D(c++), v]);
+        lists[kind + (close && B.elements[13] < 5 ? 0 : 7)].push([B.clone(), [x, z, beat, Math.min(1, d / 2.4)], big > 1 ? 0.3 * D(c++) : D(c++), v]);
         return L * 2;
       };
       for (let i = 0; i < many; i++) {
-        const t = Math.pow(i / many, 0.92), y = old ? h * (old + (0.965 - old) * t) : h * (0.035 + 0.93 * t), reach = (slim * h * Math.pow(1 - t, 0.85) * (old ? Math.min(1, 0.55 + t * 4) : 1) + 0.07) * (old ? 0.72 + 0.5 * D(c++) : 0.8 + 0.4 * D(c++)), m = t > 0.86 ? 4 : light ? 5 : 6, a0 = i * 2.4 + D(c++);
+        const t = Math.pow(i / many, 0.92), y = old ? h * (old + (0.965 - old) * t) : h * (0.035 + 0.93 * t), reach = (slim * h * Math.pow(1 - t, 0.85) * (old ? Math.min(1, 0.55 + t * 4) : 1) + 0.07) * (old ? 0.72 + 0.5 * D(c++) : 0.8 + 0.4 * D(c++)), m = t > 0.86 ? 4 : light || big > 1 ? 5 : 6, a0 = i * 2.4 + D(c++);
         for (let j = 0; j < m; j++) {
           const az = a0 + ((j + (D(c++) - 0.5) * 0.5) / m) * 6.283, L = reach * (0.7 + 0.5 * D(c++)), dr = (old ? 0.95 * t - 0.42 : 0.62 * t - 0.16) + (D(c++) - 0.5) * 0.24, ox = x + lean[0] * y, oz = z + lean[1] * y;
           // out along the bough, a twig to either side in turn, the last one its tip
-          const s0 = Math.min(1.15, Math.max(0.22, L / 0.98)), n = L > 1.15 ? Math.ceil((L - 0.75) / 0.42) : 0;
+          const s0 = Math.min(1.15, Math.max(0.22, L / 0.98)), n = L > 1.15 ? Math.ceil((L - 0.75) / 0.42 / big ** 1.4) : 0;
           for (let e = 0; e < n; e++) { const q = 0.12 + (e / n) * (1 - 0.7 / L), d = L * q; twig(ox + Math.cos(az) * Math.cos(dr) * d, y + Math.sin(dr) * d - 0.05 * d * d, oz + Math.sin(az) * Math.cos(dr) * d, az + (e % 2 ? 0.7 : -0.7), dr - 0.08, 0.72 + 0.25 * D(c++), (D(c++) - 0.5) * 0.5, 0.3 + q * 0.6); }
           const d = Math.max(0, L - 0.94 * s0); twig(ox + Math.cos(az) * Math.cos(dr) * d, y + Math.sin(dr) * d - 0.05 * d * d, oz + Math.sin(az) * Math.cos(dr) * d, az, dr, s0, (D(c++) - 0.5) * 0.6, 1);
-          if (old && !light && L > 0.7) stick(V3(ox, y, oz), V3(ox + Math.cos(az) * Math.cos(dr) * L * 0.86, y + Math.sin(dr) * L * 0.86 - 0.037 * L * L, oz + Math.sin(az) * Math.cos(dr) * L * 0.86), 0.007 + 0.009 * L, 0.004, [x, z, beat, 0.25]);
+          if (old && !light && big === 1 && L > 0.7) stick(V3(ox, y, oz), V3(ox + Math.cos(az) * Math.cos(dr) * L * 0.86, y + Math.sin(dr) * L * 0.86 - 0.037 * L * L, oz + Math.sin(az) * Math.cos(dr) * L * 0.86), 0.007 + 0.009 * L, 0.004, [x, z, beat, 0.25]);
           // what hangs from it: an old bough is a curtain, a young one a comb
-          const hang = Math.round((light ? 0.6 : 1.1) * L * Math.min(1.6, 0.5 + h * 0.09) + D(c++) * 0.8);
+          const hang = Math.round(((light ? 0.6 : 1.1) / big ** 2) * L * Math.min(1.6, 0.5 + h * 0.09) + D(c++) * 0.8);
           for (let e = 0; e < hang; e++) { const q = 0.2 + 0.72 * D(c++), k2 = L * q; twig(ox + Math.cos(az) * Math.cos(dr) * k2, y + Math.sin(dr) * k2 - 0.05 * k2 * k2, oz + Math.sin(az) * Math.cos(dr) * k2, az + (D(c++) - 0.5) * 1.5, dr - 0.55 - 0.5 * D(c++), 0.42 + 0.34 * D(c++), (D(c++) < 0.5 ? -1 : 1) * (0.8 + D(c++)), 0.25 + q * 0.5); }
         }
       }
       for (let j = 0; j < 3; j++) twig(x + lean[0] * h, h * 0.93, z + lean[1] * h, j * 2.1, 1.25, Math.min(0.8, 0.12 * h + 0.12), 0, 1);
       // the stem: an old one spreads into its roots, and keeps the dead stubs of the boughs it has lost
-      const r0 = old ? 0.03 + h * 0.0098 : 0.012 + h * 0.0085, N = old ? (light ? 10 : 18) : light ? 5 : 7;
-      const g = new THREE.CylinderGeometry(0.006, r0, h, N, old ? (light ? 14 : 30) : 3, true).translate(0, h / 2, 0), p = g.attributes.position, sway = new Float32Array(p.count * 4);
+      const r0 = old ? 0.03 + h * 0.0098 : 0.012 + h * 0.0085, N = old ? (big > 1 ? 7 : light ? 10 : 18) : light ? 5 : 7;
+      const g = new THREE.CylinderGeometry(0.006, r0, h, N, old ? (big > 1 ? 7 : light ? 14 : 30) : 3, true).translate(0, h / 2, 0), p = g.attributes.position, sway = new Float32Array(p.count * 4);
       for (let i = 0; i < p.count; i++) {
-        const f = p.getY(i) / h, y = old ? h * Math.pow(f, 1.7) : p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i));
-        let q = Math.hypot(p.getX(i), p.getZ(i)); if (old) q = (0.006 + (r0 - 0.006) * Math.pow(1 - y / h, 0.85)) * (1 + Math.exp(-y / 0.3) * (0.55 + 0.4 * Math.sin(a * 4 + beat) + 0.25 * Math.sin(a * 7 + beat * 3)) + 0.035 * Math.sin(a * 3 + y * 1.3) + 0.03 * Math.sin(y * 5 + a * 2 + beat));
+        const f = Math.max(0, p.getY(i) / h), y = old ? h * Math.pow(f, 1.7) : p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i));
+        let q = Math.hypot(p.getX(i), p.getZ(i)); if (old) q = (0.006 + (r0 - 0.006) * Math.pow(Math.max(0, 1 - y / h), 0.85)) * (1 + Math.exp(-y / 0.3) * (0.55 + 0.4 * Math.sin(a * 4 + beat) + 0.25 * Math.sin(a * 7 + beat * 3)) + 0.035 * Math.sin(a * 3 + y * 1.3) + 0.03 * Math.sin(y * 5 + a * 2 + beat));
         p.setXYZ(i, Math.cos(a) * q + x + lean[0] * y, y - (old ? 0.08 : 0), Math.sin(a) * q + z + lean[1] * y); sway.set([x, z, beat, 0], i * 4);
       }
       if (old) g.computeVertexNormals();
-      if (old) for (let i = 0, n = light ? 7 : 20; i < n; i++) { const y = 0.9 + (h * old * 1.5 - 0.4) * D(c++), az = D(c++) * 6.283, L = 0.18 + 0.75 * D(c++) ** 2, ox = x + lean[0] * y, oz = z + lean[1] * y, dr = -0.1 - 0.35 * D(c++); stick(V3(ox, y, oz), V3(ox + Math.cos(az) * (L + r0), y + Math.sin(dr) * L, oz + Math.sin(az) * (L + r0)), 0.011, 0.004, [x, z, beat, 0.1]); }
+      if (old) for (let i = 0, n = light || big > 1 ? 7 : 20; i < n; i++) { const y = 0.9 + (h * old * 1.5 - 0.4) * D(c++), az = D(c++) * 6.283, L = 0.18 + 0.75 * D(c++) ** 2, ox = x + lean[0] * y, oz = z + lean[1] * y, dr = -0.1 - 0.35 * D(c++); stick(V3(ox, y, oz), V3(ox + Math.cos(az) * (L + r0), y + Math.sin(dr) * L, oz + Math.sin(az) * (L + r0)), 0.011, 0.004, [x, z, beat, 0.1]); }
       g.deleteAttribute("uv"); g.setAttribute("aSway", new THREE.BufferAttribute(sway, 4)); wood.push(g);
     });
   }
@@ -331,9 +333,9 @@ export async function plantNear(scene, P, pines, { light = false, bark, young = 
   const m = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(0.9, -0.9), alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.62, metalness: 0 });
   m.alphaToCoverage = !light;
   m.envMapIntensity = 0.025;
-  m.color.setRGB(0.74, 0.62, 0.72); // (needles by moonlight: hardly green)
+  m.color.setRGB(0.5, 0.55, 0.62); // (needles by moonlight: hardly green, and dark)
   leafy(m, { key: "fir", uniforms: wind, through: 0.6, tame: 0.9, sheen: 0.6, silver: 0.1, vertex: [pars, place] }); // (needles before the moon came out as white straw)
-  slopes(m); cutout(m, map.image.width);
+  slopes(m); cutout(m, map.image.width, light ? 0.1 : 0.2); // (more than this and the needles of a twig run together into a leaf)
   const shade = leafy(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.35, side: THREE.DoubleSide }), { key: "fir-shade", uniforms: wind, vertex: [pars, place] });
   const C = new THREE.Color();
   // (grown on the level, then stood on the ground as it lies)

@@ -260,6 +260,7 @@ export function groundMaterial({ env, mirror, uniforms, fields, grain, surface =
     // (the scene's own photographs for the ground, surface.textures: each a
     // uniform its fv_base can sample; an array of layers takes one unit)
     for (const [k, t] of Object.entries(look.textures ?? {})) s.uniforms[k] = { value: t };
+    Object.assign(s.uniforms, look.uniforms); // (shared ones; their declarations are the scene's own)
     Object.assign(s.uniforms, look.uniforms ?? {}); // (and whatever else it reads)
     s.vertexShader = s.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vWp; varying vec4 vMirror; uniform mat4 uTexMatrix;")
