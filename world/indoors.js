@@ -27,6 +27,13 @@ function another(geo, [x, y, z], r, to, turn) {
   return out;
 }
 
+/** What lies in a box (x0, x1, y0, y1, z0, z1) put down somewhere else, turned: from its old spot to the new one. */
+function shift(geo, [x0, x1, y0, y1, z0, z1], [ax, ay, az], [bx, by, bz], turn) {
+  const p = geo.attributes.position, n = geo.attributes.normal, c = Math.cos(turn), s = Math.sin(turn);
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); if (x < x0 || x > x1 || y < y0 || y > y1 || z < z0 || z > z1) continue;
+    const u = x - ax, w = z - az, nx = n.getX(i), nz = n.getZ(i); p.setXYZ(i, bx + u * c + w * s, y + by - ay, bz + w * c - u * s); n.setXYZ(i, nx * c + nz * s, n.getY(i), nz * c - nx * s); }
+}
+
 /** The map in its frame on the left wall: old paper, never quite flat behind its folds (bake/map.py). */
 function chart() {
   const g = new THREE.PlaneGeometry(1.5, 0.98, 24, 16), p = g.attributes.position, u = g.attributes.uv;
@@ -41,6 +48,8 @@ export async function indoors() {
   const files = await Promise.all(ROOM.map((f) => built(f).catch((e) => (console.error("indoors", f, e?.message ?? e), {}))));
   // (the stack stops under the back slope of the ceiling: standing up square, it came out through the roof)
   for (const { geo } of Object.values(files[ROOM.indexOf("hearth")] ?? {})) { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) if (p.getZ(i) < -8.4 && p.getY(i) > 3) p.setY(i, Math.min(p.getY(i), 3.36 + 0.833 * (p.getZ(i) + 9.4))); }
+  // (the binoculars: from the desk, where a monitor stands now, up on the window's board)
+  for (const { geo } of Object.values(files[ROOM.indexOf("furniture")] ?? {})) shift(geo, [-3.74, -3.38, 0.78, 0.93, -4.0, -3.64], [-3.56, 0.786, -3.82], [-3.955, 1.0078, -3.77], 0.6);
   // (the shell's strips run on for as long as a board does, a quarter of which is what the file holds)
   for (const { geo, sheet: s } of Object.values(files[ROOM.indexOf("room")] ?? {})) { const u = geo.attributes.uv; for (let i = 0; i < u.count; i++) u.setX(i, u.getX(i) * 4); for (const m of await sheet(s)) m.wrapS = THREE.RepeatWrapping; }
   // (a fifth cup, one of the potter's four from the window, left on the mantel)
