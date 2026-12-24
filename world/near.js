@@ -30,7 +30,7 @@ float fvTo(vec3 p) { float d = texture(tNear, (p - ${v(R.at)})/${v(SETS.in.n.map
 /** 1 in the open, towards 0 where it is shut in. */
 float fvShut(vec3 p, vec3 n) {
   ${SUM("fvTo", "")}
-  return mix(o, 1., smoothstep(2.9, 3.15, p.y));
+  return mix(o, 1., max(smoothstep(2.9, 3.15, p.y), smoothstep(-2.30, -2.20, p.z))); // (its volume ends in the front windows' outer sills)
 }`;
 // (the same outside: whichever box the place lies in; its picture runs out softly at the edges)
 export const NEAR_OUT_GLSL = `uniform highp sampler3D tNearO;

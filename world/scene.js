@@ -77,8 +77,8 @@ const RAIL = { z: 10.2, bed: 3.2, h: 0.3, gauge: 1.435 }; // h: the top of the r
 const CROSSING = { x0: 0.0, x1: 2.6 }; // the plank crossing, where the walk goes over
 // The campfire on the shore, on the walker's left of the path.
 const FIRE_AT = { x: 4.0, z: 20.0, r: 0.62, h: 0.32 }; // a ring of stones
-const LOG = { x: 4.0, z: 18.4, w: 2.33, d: 0.83, h: 0.44, ry: 0.06 }; // the pile of logs he sits on, the guitar leaning on it
-const LOG2 = { x: 6.05, z: 20.6, w: 1.9, d: 0.4, h: 0.42, ry: 1.35 }; // a second log across the fire
+const LOG = { x: 4.0, z: 18.4, w: 2.33, d: 0.83, h: 0.44, ry: 0.06 }; // the pile of logs he sits on
+const LOG2 = { x: 6.05, z: 20.6, w: 1.9, d: 0.4, h: 0.42, ry: 1.35 }; // a second log across the fire, the guitar leaning on it
 const GUITAR = { x: 3.55, z: 17.78, w: 0.4, d: 0.3, h: 0.97 }; // an acoustic, neck up against the pile
 // The lake: its edge runs across the place; the walk stops on the shingle.
 const LAKE = { x0: -70, x1: 70, z0: SHORE_Z, z1: 50 };
@@ -155,7 +155,7 @@ export const SHOTS = [
   { name: "back at the cabin", pos: [1.6, EYE, 5.2], look: [0, 2.0, -4], roll: 0.05 },
   { name: "along the rails", pos: [1.3, EYE, 8.4], look: [30, 0.4, 10.4], roll: -0.05 },
   { name: "down to the fire", pos: [1.1, EYE, 14.6], look: [4.0, 0.3, 19.6], roll: 0.04 },
-  { name: "the guitar on the log", pos: [2.2, EYE, 16.9], look: [3.6, 0.45, 18.2], roll: -0.06 },
+  { name: "the guitar on the log", pos: [3.35, EYE, 17.45], look: [5.72, 0.52, 20.45], roll: -0.04 },
   { name: "by the hearth", pos: [0.9, EYE, -3.3], look: [-0.5, 1.15, -9], roll: 0 },
   { name: "his corner", pos: [1.2, EYE, -5.4], look: [-3.9, 1.05, -6.6], roll: 0 },
   { name: "the window", pos: [-0.6, EYE, -7.6], look: [2.6, 1.35, -2.6], roll: 0 },

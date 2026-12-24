@@ -1,6 +1,6 @@
 // The fireside, built in Blender (bake/blend/fireside.py): the pile of logs he
 // sits on and the second log, the ring of field stones, and the guitar with
-// its strap, leaning on the pile where bark meets it. Three draws. (The
+// its strap, leaning on the second log where bark meets it. Three draws. (The
 // burning wood is fire.js's.)
 import * as THREE from "three";
 import { FINE } from "./tex.js";

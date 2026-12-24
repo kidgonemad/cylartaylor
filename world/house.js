@@ -240,7 +240,7 @@ function furnish(art) {
   block(-4.04, -3.36, 0.72, 0.79, dz - 0.85, dz + 0.85);
   // his amp, and the record shelf with the turntable
   gone(9);
-  put(new THREE.SphereGeometry(0.009, 8, 8).translate(-3.69, 0.48, -5.98), 0xff3018, { emit: 5 });
+  put(new THREE.SphereGeometry(0.009, 8, 8).translate(-3.69, 0.48, -5.98), 0xff2410, { emit: 1.7, gloss: 0.8 });
   block(-4.0, -3.7, 0.06, 0.56, -6.5, -5.9);
   const sx0 = -3.55, sx1 = -1.75, sz = -8.86;
   gone(7);
@@ -250,7 +250,7 @@ function furnish(art) {
   // his records, framed: three over the shelf, two by the door
   const fr = (k, w, x, y, z, ry) => { const m = new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z);
     gone(4); // (their frames and mounts)
-    put(new THREE.PlaneGeometry(w, w, 5, 5).translate(0, 0, 0.004).applyMatrix4(m), 0xffffff, { ph: PH.art, gloss: 0.1, uv: [(k + 0.003) / 5, 0.502, 0.994 / 5, 0.496], jitter: 0 }); };
+    put(new THREE.PlaneGeometry(w, w, 5, 5).translate(0, 0, 0.004).applyMatrix4(m), 0xffffff, { ph: PH.art, gloss: 0.1, uv: [(k + 0.003) / 5, 0.004, 0.994 / 5, 0.992], jitter: 0 }); };
   fr(2, 0.52, -3.3, 1.75, -8.99, 0); fr(0, 0.52, -2.65, 1.75, -8.99, 0); fr(1, 0.52, -2.0, 1.75, -8.99, 0);
   fr(3, 0.42, 3.98, 1.72, -7.2, -H); fr(4, 0.42, 3.98, 1.72, -6.5, -H);
   // the kitchen along the right wall
@@ -324,12 +324,8 @@ async function furniture() {
   });
 }
 
-/** Montana, framed: the sixth picture on the sheet, wider than it is tall. */
-function mapOnWall() {
-  const w = 1.5, h = 0.98, m = new THREE.Matrix4().makeRotationY(H).setPosition(-4.0, 1.72, -7.05);
-  gone(4); // (its frame: bake/blend/desk.py)
-  put(new THREE.PlaneGeometry(w, h, 8, 6).translate(0, 0, 0.006).applyMatrix4(m), 0xffffff, { ph: PH.art, gloss: 0.12, uv: [0, 0.002, 0.785, 0.496], jitter: 0 });
-}
+/** Montana hangs on its nail as a sheet of its own (indoors.js, bake/map.py): its draws stay. */
+function mapOnWall() { gone(4); gone(1); }
 
 /** Light at every corner: lamps with soft shadows, a bounce, dim corners. */
 function bake(g) {
@@ -370,12 +366,12 @@ const SIGHT = LAMPLIGHT ? lampSight([...LAMPS.map((L) => ({ ...L, k: L.k * (L.ga
 const RELIEF = `vec2 relief(vec3 n, vec3 b){ float p = 0.0, q = 0.0;
   for (int i=0;i<${NL - 1};i++){ vec3 d = LP[i]-vW; float l2 = dot(d,d), w = LC[i].r/((l2+.08)*sqrt(l2)); p += w*max(dot(n,d),0.0); q += w*max(dot(b,d),0.0); }
   vec3 d = normalize(LP[${NL - 1}] + vec3(.07*sin(uTime*5.1) + .04*sin(uTime*11.3), .05*sin(uTime*8.7), 0.) - vW); return clamp(vec2((q+.012)/(p+.012), (max(dot(b,d),0.0)+.15)/(max(dot(n,d),0.0)+.15)), .25, 2.2); }`;
-// ---- bounced light: probes every 30 cm through the room, worked out beforehand
-// by path tracing (bake/bake.mjs) and looked up per pixel. The baker and this
+// ---- bounced light: probes every 20 cm through the room, worked out beforehand
+// by path tracing (bake/room.py) and looked up per pixel. The baker and this
 // lookup (six cosine lobes side by side in one volume) are adapted from
 // tokyo-platform, https://github.com/norio/tokyo-platform (MIT, bake/LICENSE).
-export const PROBES = { n: [29, 20, 24], at: [-4.2, 0.12, -9.2], pitch: 0.3 };
-const GAIN = DAY ? 60 : 22; // (by day the lamps are drawn brighter: the camera stops down for the sun)
+export const PROBES = { n: [43, 30, 36], at: [-4.2, 0.12, -9.2], pitch: 0.2 };
+const GAIN = DAY ? 60 : 27; // (by day the lamps are drawn brighter: the camera stops down for the sun)
 const FILL = DAY ? 2.8 : 1.4; // the room against the view: a camera could not hold both, so the room is lifted as a film crew would light it
 const glv = (a) => `vec3(${[...a].map((v) => Number(v).toFixed(5)).join(",")})`;
 // what shines in from over the lake: by night the moon that stands in the sky there (scene.js PLACE.sky.moon)
@@ -385,7 +381,7 @@ const SUNGL = { dir: glv(KEY.dir), e: glv(KEY.color.map((c) => (c * KEY.lux) / G
 const RECTS = [...WINDOWS.front.map((w) => [...w, Math.max(2, Math.round((w[1] - w[0]) / 0.62))]), [DOOR[0], DOOR[1], 0, DOOR[3], 0]];
 const LIGHT = `uniform highp sampler3D tStill, tFire; uniform float uSteps, uMoonGain;
 vec3 fvLobe(highp sampler3D t, vec3 p, vec3 n){
-  const vec3 N = ${glv(PROBES.n)}; vec3 q = clamp((p + n*.17 - ${glv(PROBES.at)})/${PROBES.pitch.toFixed(2)}, vec3(0.), N - 1.) + .5; q /= N;
+  const vec3 N = ${glv(PROBES.n)}; vec3 q = clamp((p + n*.14 - ${glv(PROBES.at)})/${PROBES.pitch.toFixed(2)}, vec3(0.), N - 1.) + .5; q /= N;
   vec3 w = n*n, f = vec3(n.x>=0.?0.:1., n.y>=0.?2.:3., n.z>=0.?4.:5.);
   return textureLod(t, vec3((f.x+q.x)/6., q.yz), 0.).rgb*w.x + textureLod(t, vec3((f.y+q.x)/6., q.yz), 0.).rgb*w.y + textureLod(t, vec3((f.z+q.x)/6., q.yz), 0.).rgb*w.z; }
 
@@ -506,7 +502,7 @@ void main(){
     alb *= 1. + .55*pow(1. - max(dot(n, v), 0.), 3.); }
   else if (id == 7.0) { vec2 d = vW.xz - vec2(-3.15, -8.86); float r = length(d), a = atan(d.y, d.x) + (vU.y > .5 ? 0. : uSpin);
     // (its label is the song's own cover, cut round)
-    if (n.y > .5 && r < .051) { vec2 k = vec2(cos(a), sin(a))*r/.051*.47; k = vec2(.5 + k.x, .5 - k.y); alb = texture2D(tArt, vec2((uSong[int(vU.x + .5)] + .003 + k.x*.994)/5., .502 + k.y*.496)).rgb*(1. - .5*smoothstep(.0485, .0505, r))*step(.0036, r); gloss = .25; }
+    if (n.y > .5 && r < .051) { vec2 k = vec2(cos(a), sin(a))*r/.051*.47; k = vec2(.5 + k.x, .5 - k.y); alb = texture2D(tArt, vec2((uSong[int(vU.x + .5)] + .003 + k.x*.994)/5., .004 + k.y*.992)).rgb*(1. - .5*smoothstep(.0485, .0505, r))*step(.0036, r); gloss = .25; }
     else { float g = .8 + .35*sin(r*2600.)*(1. - smoothstep(.0002, .001, fwidth(r))); for (int i = 0; i < 4; i++) g -= .4*(1. - smoothstep(.0006, .0016, abs(r - .064 - .0213*float(i)))); alb *= g + .5*pow(abs(cos(atan(d.y, d.x) + .8)), 40.0); } }
   // the notebook: ruled, a red margin, the left leaf and half the right gone over in pencil
   if (id == 11.0) { float leaf = step(1., vU.x), px = max(fwidth(vU.y)*24., .02); vec2 p = vec2(fract(vU.x), vU.y); float row = floor(p.y*24.), ry = fract(p.y*24.), h = fract(sin(row*31.7 + leaf*9.1)*437.5);
@@ -559,6 +555,9 @@ ${[[[0, -2.3], [0.15, -4.4]], [[0.15, -4.4], [-0.3, -7.9]], [[-0.3, -7.9], [-2.9
     for (int i=0;i<${NL};i++){ vec3 d = LP[i]-vW; float l2 = dot(d,d); float sp = pow(max(dot(r, d/sqrt(l2)),0.0), pw)*(pw+2.0)/8.0; s += (i==${NL - 1}?fl:1.0)*LC[i]*sp*fr/(l2+.3)${LAMPLIGHT ? "*fvSv[i]" : ""}; }
     s *= kg*2.0; vec3 e = fvLobe(tStill, vW + r*.6, r) + fvLobe(tFire, vW + r*.6, r)*fl; if (uRoom > .5) e = mix(e, fvRoom(vW, normalize(mix(r, reflect(-v, n0), .6)), 6.4*(1. - gloss)), smoothstep(.12, .35, gloss));
     vec2 a; float w0 = fvOut(vW, r, mix(.35, .03, gloss), a); e = mix(e, fvSkyAt(r), w0); s += min(fr,.6)*e*2.0*air*smoothstep(.0, .35, gloss)*clamp(lum, .6, 1.3); }
+  // a record's grooves: they run round and round, so every lamp draws a bright wedge across the disc, broken up by the quieter bands between the songs
+  if (id == 7.0 && n0.y > .9) { vec2 q = vW.xz - vec2(-3.15, -8.86); float rr = length(q); if (rr > .054 && rr < .148) { vec3 T = vec3(-q.y, 0., q.x)/rr; float k = .75 + .25*sin(rr*2100.)*smoothstep(.0012, .0004, fwidth(rr)); k *= .55 + .45*fract(sin(floor(rr*420.)*12.9)*43.7); for (int i = 0; i < 4; i++) k *= 1. - .8*smoothstep(.0009 + fwidth(rr), .0002, abs(rr - (.064 + .0213*float(i))));
+    vec3 g = vec3(0.); for (int i=0;i<${NL};i++){ vec3 d = LP[i] - vW; float l2 = dot(d, d); vec3 h = normalize(d/sqrt(l2) + v); float th = dot(T, h); g += (i==${NL - 1}?fl:1.0)*LC[i]*pow(max(1. - th*th, 0.), 420.)*pow(max(h.y, 0.), 1.5)*max(d.y, 0.)/sqrt(l2)/(l2+.3)${LAMPLIGHT ? "*mix(.35, 1., fvSv[i])" : ""}; } s += g*k*.42*air; } }
   // the fire's own shape in whatever is polished, drawn out by the boards
   if (gloss > .15) { vec3 r = reflect(-v, n0); if (r.z < -.02) { float t = (-8.62 - vW.z)/r.z; vec3 h = vW + r*t; float sf = .06 + .3*(1. - gloss)*min(t, 2.5);
     float k = (1. - smoothstep(.42 - .6*sf, .42 + sf, abs(h.x)))*smoothstep(.3 - sf, .42 + sf, h.y)*(1. - smoothstep(.62 - sf, .98 + 2.5*sf, h.y)); if (t > 0.) s += vec3(1.,.36,.08)*k*fl*(.05 + .95*pow(1. - max(dot(n0,v),0.), 5.))*gloss*clamp(lum, .4, 1.5)*air*2.4*smoothstep(0., .03, vB.y); } }
@@ -660,6 +659,7 @@ void main(){
   vec3 E = vec3(1.,.765,.63)*dl.x + vec3(1.,.56,.27)*fl*red*dl.y; E *= mix(.5, 1.0, air);
   E += (fvLobe(tStill, vW, n) + fvLobe(tFire, vW, n)*fs*red)*${DAY ? "5.4" : LAMPLIGHT ? "5.0" : "7.0"}*mix(.14, 1.0, air); { float c = max(dot(n, SD), 0.); if (c > 0.) E += SE*${DAY ? "1." : "(vW.z < -2.46 ? .3 : 1.)"}*c*fvSun(vW + n0*.02, ${DAY ? ".006" : ".03"} + max(-2.35 - vW.z, 0.)*${DAY ? ".003" : ".02"})*smoothstep(.25, .75, vS); }
   E += vec3(.075,.085,.105)*smoothstep(-2.36, -2.24, vW.z)*(.7 + .3*n.z)*air; // (outside the front windows the night sky reaches in, where the porch lamp does not)
+  vec3 inl = vec3(vW.x, vW.y - 2.67, vW.z + 5.3); float own = step(dot(inl.xz, inl.xz), .045)*step(abs(inl.y - .06), .36); if (own > .5) { float d2 = dot(inl, inl); E += vec3(1.,.70,.42)*.34*max(-dot(n, inl)/sqrt(d2), 0.)/(d2 + .02); } // (the lantern's own iron, lit from inside)
   vec3 F0 = mix(vec3(.04), alb, me), s = vec3(0.0), r = reflect(-v, n); float pw = 2.0/(ro*ro*ro*ro) - 1.0; pw = clamp(pw, 2.0, 700.0); vec3 fr = F0 + (1.0-F0)*pow(1.0 - max(dot(n,v),0.0), 5.0)*(1.0-ro*.7);
   float open = clamp((vB.x + vB.y)*4.0, .15, 1.0);
   for (int i=0;i<${NL};i++){ vec3 d = LP[i]-vW; float l2 = dot(d,d); s += (i==${NL - 1}?fl:1.0)*LC[i]*pow(max(dot(r, d/sqrt(l2)),0.0), pw*.25)*(pw*.25+2.0)/8.0/(l2+.3)${LAMPLIGHT ? "*fvSv[i]" : ""}; }
@@ -667,6 +667,7 @@ void main(){
 #ifdef FV_SOOT
   s *= matt;
 #endif
+  s *= mix(vec3(1.), vec3(.62,.44,.28), own);
   vec3 c = alb*(1.0-me)*E*.36*1.25 + s*.6; c += fvBeam(vW);
   gl_FragColor = vec4(c.r + c.g + c.b < 1e6 ? max(c, 0.)*uGain : vec3(0.), 1.0); // (one point that is no number would spread through the whole mirror image)
   #include <colorspace_fragment>
@@ -687,7 +688,7 @@ void main(){
   // drawn glass: long ripples across the draw, a slow belly, more of both by the edges
   vec2 g = vec2(at.x*9. + .5*pn(at*4. + sd), at.y*2.2) + sd; const float E = .02; float w0 = pn(g) + .3*pn(g*3.1);
   vec2 rip = vec2(pn(g + vec2(E*9.,0.)) + .3*pn((g + vec2(E*9.,0.))*3.1) - w0, pn(g + vec2(0.,E*2.2)) + .3*pn((g + vec2(0.,E*2.2))*3.1) - w0);
-  vec3 wob = vec3(rip*(.075 + .12*exp(-edge*28.)) + vec2(sin(pane.x*7.1+pane.y*3.3+sd.x), sin(pane.y*5.7+pane.x+sd.x))*.008, 0.0);
+  vec3 wob = vec3(rip*(.075 + .12*exp(-edge*28.))*(inside ? .3 : 1.) + vec2(sin(pane.x*7.1+pane.y*3.3+sd.x), sin(pane.y*5.7+pane.x+sd.x))*.008, 0.0);
   n = normalize(n + (abs(n.z) > .5 ? wob.xyz : wob.zyx));
   float fr = .08 + .92*pow(1.0 - max(dot(n, v), 0.0), 5.0); vec3 r = reflect(-v, n), c;
   if (inside) { c = uRoom > .5 ? fvRoom(vW, r, .4) : vec3(.012,.009,.007)*(.8+.5*r.y); // the room, on dark glass
@@ -706,25 +707,6 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
-/** The map: Montana's outline (US Census shapes, public domain) inked on aged paper. */
-async function drawMap(g) {
-  await document.fonts.load('26px "UglyDave"').catch(() => {});
-  const { STATES, BOUNDS } = await import("../desk2/map.js"), W = 1005, H0 = 256, HH = 256;
-  const [[ax, ay], [bx, by]] = BOUNDS.Montana;
-  g.save(); g.beginPath(); g.rect(0, H0, W, HH); g.clip();
-  g.fillStyle = "#cdb184"; g.fillRect(0, H0, W, HH);
-  let s = 5; const R = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${R() < 0.5 ? "90,60,25" : "240,220,180"},${R() * 0.07})`; g.beginPath(); g.arc(R() * W, H0 + R() * HH, 2 + R() * 26, 0, 7); g.fill(); }
-  // (the sheet is 1005 by 256 for a frame 1.5 by 0.98: drawn squashed, hung true)
-  const sy = HH / 0.98 / (W / 1.5); g.translate(W / 2, H0 + HH / 2); g.scale(1, sy);
-  const kk = Math.min((W * 0.8) / (bx - ax), (W * 0.98 / 1.5 * 0.78) / (by - ay));
-  g.scale(kk, kk); g.translate(-(ax + bx) / 2, -(ay + by) / 2);
-  g.lineJoin = "round";
-  for (const st of STATES) { const p = new Path2D(st.d), mt = st.name === "Montana"; if (mt) { g.fillStyle = "#b98d55"; g.fill(p); } g.strokeStyle = mt ? "#4a2412" : "rgba(80,50,25,.45)"; g.lineWidth = mt ? 1.7 : 0.7; g.stroke(p); }
-  g.fillStyle = "#4a2412"; g.font = '34px "UglyDave", cursive'; g.textAlign = "center"; g.fillText("Montana", (ax + bx) / 2 + 12, (ay + by) / 2 + 8);
-  g.restore();
-}
-
 /** The bounced light: the lamps' (with the day's added, by day) and the fire's, apart, so it can flicker. */
 async function probes() {
   const [nx, ny, nz] = PROBES.n, count = nx * ny * nz * 24, H16 = THREE.DataUtils;
@@ -736,8 +718,8 @@ async function probes() {
     const c = [0, 1, 2].map((k) => H16.fromHalfFloat(day[i + k])), l = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
     for (let k = 0; k < 3; k++) lamps[i + k] = H16.toHalfFloat(H16.fromHalfFloat(lamps[i + k]) + (1.7 * (c[k] * 0.5 + l * [1.12, 0.97, 0.8][k] * 0.5)) / GAIN);
   }
-  // by night the lamps' own bounce is brought part way back to white in the same way
-  else for (const [vol, gain, white] of [[lamps, 1.9, 0.6], [fire, 1.5, 0.35]]) for (let i = 0; i < count; i += 4) {
+  // by night the bounce of lamps and moon together (bake/room.py twice, the moon at .7), a little nearer white
+  else for (const [vol, gain, white] of [[lamps, 2.0, 0.2], [fire, 1.5, 0.2]]) for (let i = 0; i < count; i += 4) {
     const c = [0, 1, 2].map((k) => H16.fromHalfFloat(vol[i + k])), l = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
     for (let k = 0; k < 3; k++) vol[i + k] = H16.toHalfFloat(gain * (c[k] * (1 - white) + l * [1.25, 0.95, 0.68][k] * white));
   }
@@ -795,7 +777,7 @@ export async function buildHouse({ scene, uniforms }) {
   const L = new THREE.TextureLoader(), tex = async (f) => { const t = await L.loadAsync(new URL(f, import.meta.url).href); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
   const covers = ["lovedoesntleave", "alone", "mustwe", "bluemountain", "somebodysknockin"];
   const [tRock, ...pics] = await Promise.all([tex("./textures/photo/stone.jpg"), ...covers.map((c) => fetch(new URL(`./art/${c}.webp`, import.meta.url)).then((r) => r.blob()).then(createImageBitmap))]);
-  const cv = document.createElement("canvas"); cv.width = 3200; cv.height = 1280; const ink = cv.getContext("2d"); ink.imageSmoothingQuality = "high"; ink.scale(2.5, 2.5); await drawMap(ink); pics.forEach((b, i) => ink.drawImage(b, i * 256, 0, 256, 256)); // (as fine as the covers themselves)
+  const cv = document.createElement("canvas"); cv.width = 3200; cv.height = 640; const ink = cv.getContext("2d"); ink.imageSmoothingQuality = "high"; ink.scale(2.5, 2.5); pics.forEach((b, i) => ink.drawImage(b, i * 256, 0, 256, 256)); // (as fine as the covers themselves)
   const tArt = new THREE.CanvasTexture(cv); tArt.colorSpace = THREE.SRGBColorSpace; tArt.anisotropy = 8;
   shell(); for (const [w, list] of Object.entries(WINDOWS)) for (const o of list) windowIn(w, ...o); doorIn(); hearth(); furnish(); turntable(); kitchen(); firewood(); keys(); writing(); sills();
   const [[still, fire]] = await Promise.all([probes(), loadNear().catch((e) => console.warn(e))]);

@@ -228,10 +228,10 @@ def ribbon(name, P, N_, w, t, m):
         for li, v in zip(p.loop_indices, u): a.data[li].vector = v
     K.fix(o); return o
 def lean(logs, pm):
-    """Where it stands: its tail on the ground, tipped back until bark touches it below and above. -> matrix from its frame to the place."""
+    """Where it stands: its tail on the ground, tipped back against the second log. -> matrix from its frame to the place."""
     import mathutils; tr = []; V, F = [], []
     for o in logs: b = len(V); V += [v.co.copy() for v in o.data.vertices]; F += [tuple(i + b for i in p.vertices) for p in o.data.polygons]
-    T_ = mathutils.bvhtree.BVHTree.FromPolygons(V, F); gx = -.42; back = [(x, .05 - .012 * max(0, (z - .1) / .4) + .013, z) for z in np.arange(.06, .5, .02) for x in (-.09, -.05, 0, .05, .09)] + [(0, y, z) for z, y in ((.52, .02), (.56, -.024), (.6, -.03), (.7, -.033), (.8, -.034))]
+    T_ = mathutils.bvhtree.BVHTree.FromPolygons(V, F); gx = 0; back = [(x, .05 - .012 * max(0, (z - .1) / .4) + .013, z) for z in np.arange(.06, .5, .02) for x in (-.09, -.05, 0, .05, .09)] + [(0, y, z) for z, y in ((.52, .02), (.56, -.024), (.6, -.03), (.7, -.033), (.8, -.034))]
     def at(tip, y): return pm @ Matrix.Translation((gx, y, .0165 * math.cos(tip) + .02 * math.sin(tip) - .01)) @ Matrix.Rotation(-tip, 4, "X")
     def gap(tip, y): # how far each point of its back is from the bark behind it
         m = at(tip, y); d = (m.to_3x3() @ Vector((0, 1, 0))).normalized(); lo, hi = 9, 9
@@ -239,11 +239,9 @@ def lean(logs, pm):
             w = m @ Vector(p); hit = T_.ray_cast(w - d * .4, d, 2)
             if hit[0]: k = hit[3] - .4; (lo, hi) = (min(lo, k), hi) if w.z < .262 else (lo, min(hi, k))
         return lo, hi
-    best = None
-    for t in np.arange(.12, .6, .01):
-        lo, hi = gap(t, -.7); e = abs(lo - hi)
-        if best is None or e < best[0]: best = (e, t, min(lo, hi))
-    e, t, g_ = best; m = at(t, -.7); d = pm.to_3x3() @ Vector((0, 1, 0)); y = -.7 + (g_ - .0005) / math.cos(t); print("leans", round(t, 3), "gap left", round(e, 4), "y", round(y, 3)); return at(t, y), T_
+    t = .36; y = -.62
+    for _ in range(3): y += (min(gap(t, y)) - .0005) / math.cos(t)
+    print("leans", t, "gap left", [round(q, 4) for q in gap(t, y)], "y", round(y, 3)); return at(t, y), T_
 
 # ---- the stones and the char ------------------------------------------------
 def stone(seed, size, sub=4):
@@ -287,21 +285,23 @@ def finish(o, name, sizes, mats_angle=50, margin=.0008, share=1.0, q=None):
     K.packs({"fire-" + name: sizes}, *(q or ((190, 220), (150, 190))))
 if WHAT in ("logs", "guitar"):
     if WHAT == "logs": sw = sawn(); A = bark("bark", "bark_brown_02", .022, seatat=(SEAT[0], SEAT[1], .355 + SEAT[2] - .004)); B = bark("bark2", "bark_brown_02", .022, moss=.95); E_ = bark("bark3", "pine_bark", .022, grey=.3, moss=.45, val=.62); mats = [(B, sw), (E_, sw), (A, sw), (A, sw), (A, sw)]
-    else: mats = [()] * 5
-    logs, pm = pile(mats)
+    if WHAT == "logs": logs, pm = pile(mats)
+    else: logs, pm = [], None
+    two = log("two", LOG2["w"], LOG2["r"], 9.4, (E_, sw) if WHAT == "logs" else (), 52, flat=(-.5, .45, .185)); two.data.transform(Matrix.Translation((LOG2["x"], LOG2["y"], LOG2["r"] - .012)) @ Matrix.Rotation(LOG2["ry"], 4, "Z")); logs.append(two)
 if WHAT == "logs":
-    two = log("two", LOG2["w"], LOG2["r"], 9.4, (E_, sw), 52, flat=(-.5, .45, .185)); two.data.transform(Matrix.Translation((LOG2["x"], LOG2["y"], LOG2["r"] - .012)) @ Matrix.Rotation(LOG2["ry"], 4, "Z")); logs.append(two)
     m = Matrix.Translation((LOG2["x"], LOG2["y"], LOG2["r"])) @ Matrix.Rotation(LOG2["ry"], 4, "Z"); st = log("stub", .16, .032, 5.5, (E_, sw), 14, .04, bend=0); st.data.transform(m @ Matrix.Translation((.62, -.07, .24)) @ Matrix.Rotation(-1.15, 4, "Y") @ Matrix.Rotation(.3, 4, "Z")); logs.append(st)
     if SIZE == 0: looks([((-1.1, -1.35, 1.0), (.1, .7, .25), 38), ((-1.75, .2, .5), (-1.1, .8, .25), 45), ((.5, -.2, .9), (.35, .8, .4), 45)], "logs")
     finish(K.join("logs", logs, 60), "logs", (SIZE, min(SIZE, 1536)), share=.8, q=((170, 190), (130, 110)))
 if WHAT == "guitar":
-    m, tree = lean(logs, pm); L = guitar(); g_ = K.join("guitar", L, 50); inv = m.inverted()
+    # against the second log, its face to the fire and a little to whoever comes down from the house
+    c = Vector((LOG2["x"], LOG2["y"], 0)); f = Vector((FIRE[0], FIRE[1], 0)) - c; a = max((LOG2["ry"], LOG2["ry"] + PI), key=lambda q: Vector((math.sin(q), -math.cos(q), 0)).dot(f)); ax = Vector((math.cos(LOG2["ry"]), math.sin(LOG2["ry"]), 0)); ax = ax if ax.y > 0 else -ax; turn_ = math.radians(13) * (1 if Matrix.Rotation(a + .2, 3, "Z") @ Vector((0, -1, 0)) @ Vector((0, 1, 0)) > Matrix.Rotation(a, 3, "Z") @ Vector((0, -1, 0)) @ Vector((0, 1, 0)) else -1)
+    pm = Matrix.Translation(c + ax * .16) @ Matrix.Rotation(a + turn_, 4, "Z"); m, tree = lean(logs, pm); L = guitar(); g_ = K.join("guitar", L, 50); inv = m.inverted()
     # the strap, laid in the place and brought back into the guitar's frame
-    lea = strap(None); P = []; NN = []; a = m @ Vector((0, .049, .5065)); over = [(a, m.to_3x3() @ Vector((0, 1, 0)))]
-    for k in range(1, 9): over.append((a.lerp(pm @ Vector((-.30, .02, .56)), k / 8) + Vector((0, 0, .03 * math.sin(k / 8 * PI))), Vector((0, .3, 1))))
-    x = -.30; top = []
+    lea = strap(None); SD = -1 if (pm.to_3x3() @ Vector((1, 0, 0))).dot(ax) > 0 else 1; P = []; NN = []; a = m @ Vector((0, .049, .5065)); over = [(a, m.to_3x3() @ Vector((0, 1, 0)))]
+    for k in range(1, 9): over.append((a.lerp(pm @ Vector((SD * .16, .06, .455)), k / 8) + Vector((0, 0, .03 * math.sin(k / 8 * PI))), Vector((0, .3, 1))))
+    top = []
     for k in range(60): # along the top, turning, then down over the front
-        t = k / 59; px = -.30 + .34 * min(1, t * 1.7); py = .02 - .50 * max(0, (t - .3) / .7) ** 1.3; w = pm @ Vector((px, py, 1.2)); h = tree.ray_cast(w, Vector((0, 0, -1)), 2); z = h[0].z if h[0] else 0
+        t = k / 59; px = SD * (.16 + .26 * min(1, t * 1.7)); py = .06 - .52 * max(0, (t - .3) / .7) ** 1.3; w = pm @ Vector((px, py, 1.2)); h = tree.ray_cast(w, Vector((0, 0, -1)), 2); z = h[0].z if h[0] else 0
         top.append(Vector((w.x, w.y, max(z, .004))))
     for _ in range(3): top = [top[0]] + [Vector((p.x, p.y, max(p.z, (u.z + v.z) / 2 if abs(u.z - v.z) < .3 else p.z))) for u, p, v in zip(top, top[1:], top[2:])] + [top[-1]]
     over += [(p + Vector((0, 0, .003)), None) for p in top]; Q = [p for p, _ in over]

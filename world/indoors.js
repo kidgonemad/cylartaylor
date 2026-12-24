@@ -25,6 +25,13 @@ function another(geo, [x, y, z], r, to, turn) {
   return out;
 }
 
+/** The map in its frame on the left wall: old paper, never quite flat behind its folds (bake/map.py). */
+function chart() {
+  const g = new THREE.PlaneGeometry(1.5, 0.98, 24, 16), p = g.attributes.position, u = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, 0.005 + 0.0016 * Math.sin(x * 5.2 + y * 3.1) * Math.sin(y * 6.3 - x * 2 + 1) + 0.0014 * Math.cos((x / 0.375) * Math.PI)); u.setY(i, 1 - u.getY(i)); }
+  g.computeVertexNormals(); g.rotateY(Math.PI / 2).translate(-4.0, 1.72, -7.05); return g;
+}
+
 /** -> [{ name, geo, sheet, metal, map, nor }] */
 export async function indoors() {
   const tag = FINE ? "" : "1", o = { wrap: false, anisotropy: FINE ? 16 : 8 }, sheets = {};
@@ -36,5 +43,6 @@ export async function indoors() {
   for (const { geo, sheet: s } of Object.values(files[ROOM.indexOf("room")] ?? {})) { const u = geo.attributes.uv; for (let i = 0; i < u.count; i++) u.setX(i, u.getX(i) * 4); for (const m of await sheet(s)) m.wrapS = THREE.RepeatWrapping; }
   // (a fifth cup, one of the potter's four from the window, left on the mantel)
   { const k = files[ROOM.indexOf("kitchen")] ?? {}, w = Object.entries(k).find(([n]) => /^(kitchen)?ware/.test(n))?.[1]; if (w) files.push({ "mantel-cup": { ...w, geo: another(w.geo, [3.77, 0.9258, -2.835], 0.075, [0.86, 1.567, -8.42], 3.75) } }); }
+  files.push({ "map-paper": { geo: chart(), sheet: "map" } });
   return Promise.all(files.flatMap((shapes) => Object.entries(shapes)).map(async ([name, { geo, sheet: s }]) => { const [map, nor] = await sheet(s); return { name, geo, sheet: s, metal: /^metal/.test(name), map, nor }; }));
 }

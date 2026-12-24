@@ -219,7 +219,7 @@ if what == "save":
         pole(J(-4.1, CY, 6.02), J(4.1, CY, 6.02), .148, .132, 18 if fine else 12, st * 1.2, NY)
         for x, s0 in ((-2.2, -1), (2.2, 1)):
             away = (s0, .2, 0); pole(J(x, 2.5, 3.35), J(x, 9.1, 3.35), .138, .124, 18 if fine else 12, st * 1.1, NY, .14); pole(J(x, CY, 3.42), J(x, CY, 5.96), .098, .09, n_, st, away, .1)
-            for s in (-1, 1): pole(J(x, CY + s * 3.22, 3.40), J(x, CY + s * .02, 5.93), .088, .078, n_, st, NY, .12); pole(J(x, CY + s * .05, 3.62), J(x, CY + s * 1.42, 4.74), .062, .056, n_, st, away, .1)
+            for s in (-1, 1): pole(J(x, CY + s * 3.22, 3.40), J(x, CY + s * .02, 5.93), .088, .078, n_, st, NY, .12); pole(J(x, CY + s * .05, 3.62), J(x, CY + s * 1.49, 4.79), .062, .056, n_, st, away, .1)
             for q in (-1, 1): # straps: a stirrup from the post round the tie, a heel strap over each foot; bolts through them, pegs through the joints
                 bar([J(x + q * a_, CY, z) for a_, z in ((.104, 3.93), (.105, 3.60), (.12, 3.51), (.145, 3.44), (.147, 3.30), (.125, 3.235), (.08, 3.206), (0, 3.198))], .055, .007, (0, 0, 1))
                 for z in (3.88, 3.70): knob(J(x + q * .108, CY, z), (q, 0, 0), .014)
