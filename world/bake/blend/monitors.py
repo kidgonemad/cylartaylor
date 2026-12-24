@@ -202,4 +202,4 @@ def seen(p, n):
     return 1.0
 K.layout(o, seen, at=SIZE); K.sheet(o, "monitors", SIZE)
 for a in ("g", "st", "t", "metal"): o.data.attributes.remove(o.data.attributes[a])
-K.save("monitors", [o], float(os.environ.get("PHONE", ".6"))); K.packs({"monitors": (SIZE, min(SIZE, 1536), 768)}, (170, 170), (110, 120))
+K.save("monitors", [o], float(os.environ.get("PHONE", ".48"))); K.packs({"monitors": (min(SIZE, 3072), min(SIZE, 1536), 768)}, (110, 100), (110, 120))
