@@ -1,65 +1,86 @@
-// His songs, on the record changer by the hearth. They start with the first tap
-// or key (a browser allows no sound before one), come from where the changer
+// His songs, on the record player by the hearth. They start with the first tap
+// or key (a browser allows no sound before one), come from where the player
 // stands, and from outside are heard through the walls. Tapping one of the
-// framed covers plays that song; tapping the changer plays the next. Between
-// songs it does what a changer does: the arm lifts and goes back to its rest,
-// the next record drops down the spindle onto the last, and the needle comes
-// down at its edge.
+// framed covers plays that song; tapping the player plays the next. Between
+// songs it does what a changer does: the arm lifts and swings out, the next
+// record drops down the spindle onto the last, and the needle comes down at
+// its edge. After the fifth all of them go back up.
 import * as THREE from "three";
 import { TRACKS } from "../desk2/tracks.js";
 import { PEAKS } from "./peaks.js";
-import { SPIN, TURN, armAt } from "./house.js";
+import { TURN, armAt, pose, surface, waits as wait } from "./deck.js";
 
-const AT = new THREE.Vector3(-3.15, 1.0, -8.86), DOORWAY = new THREE.Vector3(0, 1.3, -2.2);
+const AT = new THREE.Vector3(-3.15, 1.0, -8.815), DOORWAY = new THREE.Vector3(0, 1.3, -2.2);
+/** The player with its cover, for a finger. */
+const BODY = new THREE.Box3(new THREE.Vector3(-3.35, 0.87, -9.05), new THREE.Vector3(-2.89, 1.28, -8.63));
 // [track, middle, half width, facing]: the frames as house.js hangs them
 const FRAMES = [
   [2, [-3.3, 1.75, -8.97], 0.3, [0, 0, 1]], [0, [-2.65, 1.75, -8.97], 0.3, [0, 0, 1]], [1, [-2.0, 1.75, -8.97], 0.3, [0, 0, 1]],
   [3, [3.96, 1.72, -7.2], 0.25, [-1, 0, 0]], [4, [3.96, 1.72, -6.5], 0.25, [-1, 0, 0]],
 ].map(([k, p, r, n]) => ({ k, p: new THREE.Vector3(...p), r, n: new THREE.Vector3(...n) }));
 
-/** The changer itself: a list of moves, each some seconds long, one after another. */
-function changer() {
-  const OUT = armAt(0.143), IN = armAt(0.064), ease = (u) => u * u * (3 - 2 * u), mix = (a, b, u) => a + (b - a) * u;
-  const drop = TURN.uDrop.value, song = TURN.uSong.value;
-  let arm = TURN.rest, up = 1, n = 1, moves = [], t0 = 0;
-  const pose = () => {
-    // (the tip's height over the topmost record; 0: the needle in its groove)
-    const top = TURN.plate + n * TURN.thick + 0.013;
-    TURN.uArm.value.set(TURN.rest - arm, mix(top - TURN.pivot[1], 0, up));
-  };
-  pose();
+const RPM = (100 / 3 / 60) * 2 * Math.PI; // 33⅓ turns a minute, in radians a second
+/** The player itself: a list of moves, each some seconds long, one after
+ *  another, and a heavy platter. n records lie on it, the rest wait on the
+ *  spindle's fingers. clock: milliseconds (bake/arm.cjs runs it by hand). */
+export function changer(clock = () => performance.now()) {
+  const ease = (u) => u * u * (3 - 2 * u), mix = (a, b, u) => a + (b - a) * u, UP = 0.011;
+  const rec = TURN.uRec.value, song = TURN.uSong.value, own = [0, 0, 0, 0, 0], vu = [-40, -40];
+  let n = 1, moves = [], t0 = 0, last = null, tip = TURN.restTip, arm = armAt(TURN.restR, tip), cue = 0, over = 0, spin = 0, speed = 0, falling = false, played = false, high = [0, 0, 0, 0, 0];
+  const travel = () => Math.max(surface(n) + UP, TURN.restTip + 0.005);
+  const lie = (m) => { for (let k = 0; k < 5; k++) high[k] = k < m ? 0 : wait(k, m); over = (1 - m) * TURN.thick; };
+  lie(1);
+  const show = () => { for (let k = 0; k < 5; k++) rec[k].set(high[k], rec[k].y); pose({ arm, tip, spin, over, cue, vu }); };
+  show();
   return {
     get busy() { return moves.length > 0; },
-    /** Put song k on; done: the needle is in. */
-    change(k, { needle, done }) {
-      moves = []; t0 = performance.now();
+    /** What a check wants to know. */
+    get state() { return { n, arm, tip, cue, over, spin, speed, high, song }; },
+    /** Put song k on; needle: it touches, done: it is in the groove. */
+    change(k, { needle, done } = {}) {
+      moves = []; t0 = clock(); played = false; if (falling) { falling = false; n++; } // (a record on its way down goes all the way)
       const add = (s, f, end) => moves.push({ s, f, end });
-      if (up < 1) { const u0 = up; add(0.32 * (1 - u0) + 0.02, (u) => { up = mix(u0, 1, ease(u)); }); }
-      // (a record caught half way down lands first)
-      for (let i = 0; i < 5; i++) drop[i] = i < n ? 0 : TURN.wait;
+      let a0, y0; const lift = () => { a0 = null; add(0.3, (u) => { if (a0 === null) { a0 = tip; y0 = cue; } tip = mix(a0, Math.max(a0, travel()), ease(u)); cue = mix(y0, 1, ease(u)); }); };
+      lift();
+      // (what was caught half way comes to lie first)
+      if (high.some((h, i) => Math.abs(h - (i < n ? 0 : wait(i, n))) > 1e-5)) { let from = null; add(0.25, (u) => { from ??= [...high, over]; for (let i = 0; i < 5; i++) high[i] = mix(from[i], i < n ? 0 : wait(i, n), ease(u)); over = mix(from[5], (1 - n) * TURN.thick, ease(u)); }); }
       if (song[n - 1] !== k) {
-        if (Math.abs(arm - TURN.rest) > 0.01) { const a0 = arm; add(0.25 + (0.5 * Math.abs(TURN.rest - a0)) / (TURN.rest - IN), (u) => { arm = mix(a0, TURN.rest, ease(u)); }); }
-        // the last one is down: they all go back up the spindle
+        const out = armAt(TURN.restR, travel()); let from = null;
+        if (Math.abs(arm - out) > 0.02) add(0.2 + 0.55 * Math.min(1, Math.abs(out - arm) / 0.75), (u) => { from ??= arm; arm = mix(from, armAt(TURN.restR, tip), ease(u)); });
         const at = n === 5 ? 0 : n;
-        if (n === 5) add(0.7, (u) => { for (let i = 0; i < 5; i++) drop[i] = TURN.wait * ease(u); }, () => { n = 0; });
-        add(0.3, (u) => { song[at] = k; drop[at] = TURN.wait * (u < 0.62 ? 1 - (u / 0.62) ** 2 : 0.05 * Math.sin(((u - 0.62) / 0.38) * Math.PI)); }, () => { drop[at] = 0; n = at + 1; });
+        // the last one is down: they all go back up, what steadies them out of their way
+        if (n === 5) { let o = 0; add(0.25, (u) => { if (!u) return; over = mix((1 - 5) * TURN.thick, TURN.thick * 1.6, ease(u)); }, () => { n = 0; o = over; });
+          add(0.95, (u) => { for (let i = 0; i < 5; i++) high[i] = wait(i, 0) * ease(Math.max(0, Math.min(1, u * 1.25 - 0.05 * (4 - i)))); }); add(0.12, (u) => { over = mix(o, TURN.thick, ease(u)); }); }
+        // (each song on one record only: the one that waits next takes its label from whichever has it)
+        const has = song.indexOf(k); if (has >= 0) song[has] = song[at];
+        song[at] = k;
+        // it falls the last bit of a second, on a cushion of air at the end; those above it sink by one
+        add(0.34, (u) => { falling = true; const w = wait(at, at), v = u < 0.55 ? 1 - (u / 0.55) ** 2 * 0.93 : 0.07 * (1 - (u - 0.55) / 0.45) ** 2; high[at] = w * v; const q = ease(Math.min(1, u * 2.2)); for (let i = at + 1; i < 5; i++) high[i] = wait(i, at) - TURN.thick * q; over = (1 - at - q) * TURN.thick; }, () => { falling = false; n = at + 1; lie(n); });
         add(0.12, () => {});
       }
-      let from = null;
-      add(0.75, (u) => { from ??= arm; arm = mix(from, OUT, ease(u)); });
-      add(0.38, (u) => { up = 1 - ease(u); }, needle);
-      add(0.42, () => {}, done);
+      { let from = null, y = 0; add(0.75, (u) => { if (from === null) { from = arm; y = tip; } tip = mix(y, travel(), ease(Math.min(1, u * 3))); arm = mix(from, armAt(TURN.first, tip), ease(u)); }); }
+      { let y = null; add(0.42, (u) => { y ??= tip; cue = 1 - ease(u); tip = mix(y, surface(n), 1 - (1 - u) ** 2.2); arm = armAt(TURN.first, tip); }, () => { played = true; needle?.(); }); }
+      add(0.35, () => {}, done);
     },
-    /** Once a frame; along: how far through the song it is, 0..1. */
-    step(along) {
-      const now = performance.now();
+    /** Once a frame; along: how far through the song it is, 0..1; on: the motor runs; level: how loud, for the meters. */
+    step(along, on = false, level = null) {
+      const now = clock(), dt = last === null ? 0 : Math.min(0.1, (now - last) / 1000); last = now;
       while (moves.length) {
         const m = moves[0], u = Math.min(1, (now - t0) / 1000 / m.s);
         m.f(u); if (u < 1) break;
         moves.shift(); t0 += m.s * 1000; m.end?.();
       }
-      if (!moves.length && up === 0) arm = mix(OUT, IN, along);
-      pose();
+      // a heavy platter: a second and a half to its speed, longer to stand still
+      speed += ((on ? RPM : 0) - speed) * (1 - Math.exp(-dt / (on ? 0.45 : 0.8))); if (!on && speed < 0.012) speed = 0; else if (on && RPM - speed < 0.004) speed = RPM;
+      spin += speed * dt;
+      for (let k = 0; k < 5; k++) { // (a record goes round with what it lies on; one that has just come down slips a moment)
+        const to = k < n && high[k] < 0.0004 ? speed : 0; own[k] += (to - own[k]) * (1 - Math.exp(-dt / 0.09)); if (Math.abs(to - own[k]) < 0.01) own[k] = to;
+        rec[k].y = (rec[k].y + own[k] * dt) % (2 * Math.PI);
+      }
+      spin %= 2 * Math.PI;
+      if (!moves.length && played) { tip = surface(n); arm = armAt(mix(TURN.first, TURN.last, along), tip); }
+      for (const k of [0, 1]) { const to = level ? level[k] : -40; vu[k] += (to - vu[k]) * (1 - Math.exp(-dt / (to > vu[k] ? 0.09 : 0.22))); }
+      show();
     },
   };
 }
@@ -67,7 +88,7 @@ function changer() {
 export function createRecord({ onChange = () => {} } = {}) {
   const audio = new Audio();
   audio.preload = "none";
-  let i = 0, ctx = null, gain = null, dull = null, side = null, muted = false, wanted = false, held = false, fit = null;
+  let i = 0, ctx = null, gain = null, dull = null, side = null, ears = null, muted = false, wanted = false, held = false, fit = null;
   const deck = changer();
   const src = (k) => new URL(TRACKS[k].file, new URL("../desk2/", import.meta.url)).href;
   const state = () => ({ title: TRACKS[i].title, playing: !audio.paused || (wanted && !held && deck.busy), wanted, index: i, time: audio.currentTime || 0, length: audio.duration || PEAKS[TRACKS[i].title][0] });
@@ -81,8 +102,10 @@ export function createRecord({ onChange = () => {} } = {}) {
     for (let c = 0; c < 26; c++) { const k0 = Math.floor((0.03 + 1.4 * Math.random()) * rate), a = (0.04 + 0.16 * Math.random() ** 3) * (1 - k0 / x.length), m = rate * (0.0004 + 0.001 * Math.random()); for (let k = 0; k < m * 5 && k0 + k < x.length; k++) x[k0 + k] += a * Math.exp(-k / m) * (k % 7 < 3 ? 1 : -1); }
     const s = ctx.createBufferSource(); s.buffer = b; s.connect(dull); s.start();
   };
-  // the changer runs by the clock, whether or not a frame is drawn
-  const run = () => { deck.step(audio.duration > 0 ? audio.currentTime / audio.duration : 0); if (!deck.busy && fit) { clearInterval(fit); fit = null; } };
+  // the player runs by the clock, whether or not a frame is drawn
+  const turning = () => wanted && !held && (deck.busy || !audio.paused), wave = new Float32Array(1024);
+  const loud = (e) => { e.getFloatTimeDomainData(wave); let s = 0; for (const x of wave) s += x * x; return 10 * Math.log10(s / wave.length + 1e-6) + 15; }; // (0 on the meter: the loud parts of his songs)
+  const run = () => { deck.step(audio.duration > 0 ? audio.currentTime / audio.duration : 0, turning(), ears && !audio.paused ? ears.map(loud) : null); if (!deck.busy && fit) { clearInterval(fit); fit = null; } };
   const change = (k) => {
     audio.pause(); put(k); audio.preload = "auto";
     // (asked for in the tap itself, which is when a phone allows it, and held until the needle is down)
@@ -100,9 +123,11 @@ export function createRecord({ onChange = () => {} } = {}) {
     gain = ctx.createGain(); gain.gain.value = 0;
     dull = ctx.createBiquadFilter(); dull.type = "lowpass"; dull.frequency.value = 16000; dull.Q.value = 0.3;
     side = ctx.createStereoPanner();
-    ctx.createMediaElementSource(audio).connect(dull).connect(side).connect(gain).connect(ctx.destination);
+    const from = ctx.createMediaElementSource(audio), two = ctx.createChannelSplitter(2); from.connect(two);
+    ears = [0, 1].map((k) => { const e = ctx.createAnalyser(); e.fftSize = 1024; two.connect(e, k); return e; }); // (what the amplifier's meters show)
+    from.connect(dull).connect(side).connect(gain).connect(ctx.destination);
   };
-  const v = new THREE.Vector3(), d = new THREE.Vector3(), q = new THREE.Vector3();
+  const v = new THREE.Vector3(), d = new THREE.Vector3(), q = new THREE.Vector3(), ray = new THREE.Ray(), hit = new THREE.Box3();
   return {
     state,
     start() { wire(); ctx.resume(); if (wanted) return; wanted = true; change(i); },
@@ -117,7 +142,6 @@ export function createRecord({ onChange = () => {} } = {}) {
     setMuted(m) { muted = m; },
     /** Loudness, dullness and side by where the listener stands. */
     update(dt, camera) {
-      if (wanted && !held) SPIN.value = (SPIN.value + dt * 3.49) % 6.28318; // 33⅓ turns a minute
       run();
       if (!ctx) return;
       const p = camera.position, inside = p.z < -2.2 && p.z > -9.4 && Math.abs(p.x) < 4.4, now = ctx.currentTime;
@@ -133,8 +157,8 @@ export function createRecord({ onChange = () => {} } = {}) {
     tap(camera, x, y) {
       camera.getWorldPosition(v); d.set(x, y, 0.5).unproject(camera).sub(v).normalize();
       if (v.z > -2 || v.z < -9.4 || Math.abs(v.x) > 4.4) return false;
-      q.copy(AT).sub(v); const along = q.dot(d);
-      if (along > 0 && along < 4.5 && q.addScaledVector(d, -along).length() < 0.34) return this.next(), true;
+      // (the player, its open cover too, a little larger the farther off: a finger is no needle)
+      const far = v.distanceTo(AT); ray.set(v, d); if (far < 4.5 && (hit.copy(BODY).expandByScalar(0.03 + 0.02 * far).containsPoint(v) || ray.intersectBox(hit, q))) return this.next(), true;
       for (const f of FRAMES) {
         const c = d.dot(f.n); if (c > -0.05) continue;
         const t = q.copy(f.p).sub(v).dot(f.n) / c; if (t < 0) continue;

@@ -24,7 +24,7 @@ export const built = (file, tag = FINE ? "" : "1") => (files[file] ??= L.loadAsy
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(P, 3)); geo.setAttribute("normal", new THREE.BufferAttribute(Q, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(U, 2)); geo.setIndex(g.index);
-    if (g.attributes.color) { const c = g.attributes.color, w = file === "room" ? 4 : 3, q = new Uint8Array(p.count * w); for (let i = 0; i < p.count; i++) for (let j = 0; j < w; j++) q[i * w + j] = Math.min(255, c.getComponent(i, j) * 255 + 0.5); geo.setAttribute("color", new THREE.BufferAttribute(q, w, true)); } // (tones of its own at its corners; the room's shell also how dull)
+    if (g.attributes.color) { const c = g.attributes.color, w = file === "room" || file === "player" ? 4 : 3, q = new Uint8Array(p.count * w); for (let i = 0; i < p.count; i++) for (let j = 0; j < w; j++) q[i * w + j] = Math.min(255, c.getComponent(i, j) * 255 + 0.5); geo.setAttribute("color", new THREE.BufferAttribute(q, w, true)); } // (tones of its own at its corners; the room's shell also how dull, the record player how it glows and whether it is metal)
     let k = o.name || o.parent?.name; while (out[k]) k += "_"; // (a shape with two sheets comes as two)
     out[k] = { geo, sheet: o.material.name }; wait.push(grained(geo, o.material.name));
   });
