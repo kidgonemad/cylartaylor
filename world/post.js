@@ -30,6 +30,7 @@ const f = (v) => Number(v).toFixed(4);
 // the grey the meter pulls a frame toward, the tone curve's lift and white,
 // as GLSL constants
 const KEY = `log2(${f(BODY.key)})`, LIFT = f(BODY.lift), WHITE = f(BODY.white);
+const SMEAR = Number(new URLSearchParams(location.search).get("smear") ?? BODY.smear ?? 0.4); // how far the dark parts are evened out (lookdev: ?smear=)
 // the most the camera stops down: a floodlit night needs eight stops under
 // the meter's grey, an overcast day on snow nearer fourteen, a sunny one
 // sixteen (sunlit paving is some 5,000 cd/m2)
@@ -1544,7 +1545,7 @@ ${
   // (this scene: the smear may even out the noise but never lift a dark
   // patch toward a bright light nearby, which drew a halo metres across
   // round a campfire in a dark frame)
-  col = mix(col, min(soft * gain, col * 1.25 + vec3(0.004)), darkMask * 0.4 * gainN);
+  col = mix(col, min(soft * gain, col * 1.25 + vec3(0.004)), darkMask * ${f(SMEAR)} * gainN);
   col = max(col, 0.0);
   vec3 tm = fv_tonemap(col * ${LIFT});
   // in-camera sharpening from the 4 neighbours, luminance only and limited,

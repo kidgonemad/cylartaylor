@@ -680,9 +680,15 @@ const heldScale = params.has("scale") ? Math.max(0.25, Math.min(2, Number(params
 // (lookdev: ?fine= holds the ratio, ?fmp= the most megapixels)
 const heldFine = params.has("fine") ? Math.max(1, Math.min(3, Number(params.get("fine")) || 1)) : null;
 const FINE_MOST = Number(params.get("fmp")) * 1e6 || PICTURE.most;
+// Above that, two rungs for a card that has time to spare: the picture up to
+// every pixel a 4K screen has, and the scene under it drawn finer too, so it
+// stays sharp in a walk and not only standing still. Each is tried once the
+// frame has kept its beat for a while; a card that cannot hold one goes back
+// down and does not try it again.
+const MORE = heldFine || params.has("fmp") || params.has("mp") || quality === "low" ? [[FINE_MOST, 1]] : [[FINE_MOST, 1], [6e6, 1.3], [8.4e6, 1.7]];
 // how many times finer the picture could be here (set by resize)
-let fineFits = 1;
-const gov = { scale: heldScale ?? (fixedSize ? 1 : STEP), n: 0, sum: 0, skip: 1, calm: 0, wait: 3, sinceUp: 99, downs: 0, firstMean: 0, firstScale: 1, firstMiddle: false, firstFine: true, stuck: 0, fine: true, lean: 0, firstLean: 0, roof: 9, roofLeft: 0, leanLeft: 0, hold: 60, sulk: 24 };
+let fineFits = 1, moreFits = false;
+const gov = { scale: heldScale ?? (fixedSize ? 1 : STEP), n: 0, sum: 0, skip: 1, calm: 0, wait: 3, sinceUp: 99, downs: 0, firstMean: 0, firstScale: 1, firstMiddle: false, firstFine: true, stuck: 0, fine: true, more: Math.min(MORE.length - 1, Number(params.get("more")) || 0), moreTop: MORE.length - 1, lean: 0, firstLean: 0, roof: 9, roofLeft: 0, leanLeft: 0, hold: 60, sulk: 24 };
 function govern(dt) {
   if (fixedSize || heldScale !== null || !(dt > 0) || dt >= 0.25) return;
   gov.n++;
@@ -733,7 +739,10 @@ function govern(dt) {
     }
     // late again right after stepping up: wait longer before the next try
     if (gov.sinceUp <= 2 && (post.middle || gov.scale > FLOOR)) gov.wait = Math.min(gov.wait * 2, 96);
-    if (post.middle && gov.fine && fineFits > 1) {
+    if (gov.more > 0) {
+      gov.moreTop = --gov.more;
+      gov.skip = 1;
+    } else if (post.middle && gov.fine && fineFits > 1) {
       gov.fine = false;
       gov.downs++;
       gov.skip = 1;
@@ -770,6 +779,7 @@ function govern(dt) {
       post.setMiddle(true);
       gov.scale = STEP;
     } else if (post.middle && !gov.fine && fineFits > 1) gov.fine = true;
+    else if (post.middle && moreFits && gov.more < gov.moreTop && gov.calm >= 5) gov.more++;
     else return;
     gov.calm = 0;
     gov.sinceUp = 0;
@@ -780,12 +790,13 @@ function resize() {
   const dpr = captureMode ? 1 : Math.min(devicePixelRatio || 1, quality === "low" ? 1.25 : 1.5);
   const rect = canvas.getBoundingClientRect();
   const full = rect.width * dpr * rect.height * dpr;
-  const cap = captureMode || !(full > budget) ? 1 : Math.sqrt(budget / full);
+  const [most, share] = MORE[gov.more], cap = captureMode || !(full > budget * share) ? 1 : Math.sqrt((budget * share) / full);
   const scale = renderScale(quality, software) * cap;
   const pic = scale * Math.min(PIC_TOP, gov.scale / SCENE_SHARE), sc = scale * gov.scale;
   const bw = rect.width * dpr * pic, bh = rect.height * dpr * pic;
-  const could = heldFine ?? Math.min((rect.width * (devicePixelRatio || 1)) / bw, Math.sqrt(FINE_MOST / (bw * bh)));
-  fineFits = heldFine ?? (could >= PICTURE.least ? could : 1);
+  const could = heldFine ?? Math.min((rect.width * (devicePixelRatio || 1)) / bw, Math.sqrt(most / (bw * bh)));
+  moreFits = full > budget * share * 1.08;
+  fineFits = heldFine ?? (could >= (gov.more ? 1.001 : PICTURE.least) ? could : 1);
   const fine = world.post.middle && gov.fine ? fineFits : 1;
   // (the lighter drawings stay while the middle does, whatever the picture's size: giving the
   // finer picture up then buys back all it costs, and the middle is the last thing to go.

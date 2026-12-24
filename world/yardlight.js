@@ -63,6 +63,9 @@ vec3 fvYard(vec3 p, vec3 n, float T, vec3 eye, float rough, vec3 f0, out vec3 sh
   vec3 L = vec3(4.0, 0.42, 20.0) - p; float r2 = max(dot(L, L), 0.2), rl = sqrt(r2); L /= rl;
   float cone = smoothstep(0.0707, 0.9888, (0.55 - p.y) / rl), nl = dot(n, L), take = mix(max(nl, 0.0), 0.62 * max(nl, 0.0) + 0.38 * max(-nl, 0.0), step(0.01, T));
   sum += uYFire * ((1.0 - cone) * f.r * take / r2 + f.g * f.g * f.g * 0.25 * max(0.0, 1.0 + 0.9 * dot(normalize(L + vec3(0.0, -0.7, 0.0)), n)));
+  // and right by the fire, what the lit ground close round it throws at the
+  // sides of things that face away from the flames (too near for the probes)
+  sum += uYFire * vec3(1.0, 0.82, 0.6) * 0.045 * smoothstep(3.4, 0.6, rl) * exp(-1.6 * h) * (1.0 - 0.45 * n.y) * clamp(0.75 - 0.6 * dot(n, L), 0.0, 1.0);
   // the house: its lit windows, the open door, the bulb on the porch
   vec3 W = normalize(vec3(clamp(p.x, -2.6, 2.6) * 0.8, 1.35, p.z < -9.0 ? -9.0 : p.z < -2.6 ? clamp(p.z, -5.0, -3.4) : -1.9) - p);
   sum += uYHouse * f.b * f.b * f.b * 16.0 * 0.18 * max(0.05, 1.0 + 1.35 * dot(W, n) * (1.0 - T));

@@ -51,7 +51,7 @@ function rainLayer({ scene, uniforms, lightU, rand, count, box, far }) {
       uCam: { value: new THREE.Vector3() },
       uBox: { value: box },
       ...dropUniforms(uniforms),
-      uShutter: { value: 1 / 30 },
+      uShutter: { value: 1 / 80 },
       uFar: { value: far },
       uFlash: uniforms.uFlash,
       uAmbient: { value: new THREE.Vector3(0.006, 0.004, 0.003) },
@@ -84,7 +84,7 @@ void main() {
   // are not parallel
   vec3 cell = floor((aRnd.xyz * uBox) / 6.0);
   float sw = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-  vel.xz += vec2(sin(uTime * 0.7 + sw * 6.28), cos(uTime * 0.5 + sw * 4.0)) * 2.6;
+  vel.xz += vec2(sin(uTime * 0.7 + sw * 6.28), cos(uTime * 0.5 + sw * 4.0)) * 1.0; // (more, and the drops cross like thrown needles)
   vel.y += (sw - 0.5) * 2.0;
   // and each drop wobbles in the turbulence on its own
   vel.xz += (fract(aRnd.yz * vec2(57.3, 91.1)) - 0.5) * 0.8;
@@ -110,7 +110,7 @@ void main() {
     // a drop is a tiny lens: almost all it sends to the camera is light from
     // a lamp right behind it, so rain glows in a cone around each lamp and
     // a drop lit from the side barely registers
-    lit += e * (fv_hg(cosT, 0.95) * 2.0 + fv_hg(cosT, 0.75) * 0.3 + fv_hg(cosT, 0.3) * 0.12);
+    lit += e * (min(fv_hg(cosT, 0.88), 3.0) * 0.7 + fv_hg(cosT, 0.75) * 0.3 + fv_hg(cosT, 0.3) * 0.12);
   }
   float dist = length(p - cameraPosition);
   // head and tail on the picture, through the lens (ta.z: how many times
@@ -125,13 +125,13 @@ void main() {
   // a streak too thin to cover a pixel gets wider but fainter, so far rain
   // turns to haze instead of flickering
   float px = max(a.w, 0.1);
-  float widthPx = (0.0035 * size) / px * uOut.y * projectionMatrix[1][1] * 0.5 * ta.z;
+  float widthPx = (0.0026 * size) / px * uOut.y * projectionMatrix[1][1] * 0.5 * ta.z;
   // drops right in front of the lens are out of focus: wide and faint
   // (uFvNear: how much of this a headset's eye shows, which is no dome)
   float drawW = max(widthPx, 1.5) + max(0.0, 1.2 - dist) * 9.0 * ta.z * uOut.y / ${REF_H} * uFvNear;
   // a drop passing a hand's breadth from the dome is a big soft smear
   float nearLens = smoothstep(1.2, 0.45, dist);
-  vA = max(clamp(widthPx / drawW, 0.0, 1.0), nearLens * 0.05) * smoothstep(0.4, 0.85, dist) * (1.0 - smoothstep(uFar * 0.8, uFar, dist)) * uRain;
+  vA = max(clamp(widthPx / drawW, 0.0, 1.0), nearLens * 0.02) * smoothstep(0.4, 0.85, dist) * (1.0 - smoothstep(uFar * 0.8, uFar, dist)) * uRain;
   vA *= step(0.0, p.y);
   // nor under a roof, or inside anything else that stands in the rain
   vA *= step(fv_hmH(p.xz), p.y);
@@ -193,7 +193,7 @@ void main() {
 export function buildRain({ scene, uniforms, lightU, rand, quality }) {
   const low = quality === "low";
   const near = rainLayer({ scene, uniforms, lightU, rand, count: low ? 4200 : 11000, box: new THREE.Vector3(9, 7, 9), far: 4.5 });
-  const wide = rainLayer({ scene, uniforms, lightU, rand, count: low ? 4200 : 12000, box: new THREE.Vector3(34, 24, 34), far: 17 });
+  const wide = rainLayer({ scene, uniforms, lightU, rand, count: low ? 4200 : 26000, box: new THREE.Vector3(34, 24, 34), far: 17 });
   const meshes = [near, wide];
   return {
     meshes,

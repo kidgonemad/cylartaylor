@@ -67,7 +67,8 @@ export const BODY = {
   shade: [1.15, 0.55, 0.02, 0], // the soft dark where things meet, by night on a computer (post.js OCC): strength, reach in metres
   stars: 0, // six-point stars from an aperture's blades: none. A chest camera has no iris to draw them, and six rays round a porch lamp read at once as fake
   fringe: 0.0007, // colour fringing toward the corners
-  grain: 0.2, // sensor noise (1: a small sensor at night)
+  grain: 0.09, // sensor noise (1: a small sensor at night)
+  smear: 0, // how far a small camera evens out its dark parts (0.4: the chest camera this began as, which made the woods mush)
   sharpen: 0.45, // in-camera sharpening
   shadows: [0.9, 1.03, 1.05], // what the white balance does to the shadows
   saturation: 0.92,

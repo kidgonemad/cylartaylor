@@ -1034,8 +1034,18 @@ function buildLitter(P) {
   {
     // a blackened enamel coffee pot on the ring's stone nearest the logs
     const a = Math.atan2(LOG.z - FIRE_AT.z, LOG.x - FIRE_AT.x) + 0.55, x = FIRE_AT.x + Math.cos(a) * (FIRE_AT.r + 0.12), z = FIRE_AT.z + Math.sin(a) * (FIRE_AT.r + 0.12), y = 0.0; // on the ground by the ring
-    P.add("pot", at(lathe([[0, 0], [0.075, 0], [0.082, 0.02], [0.07, 0.15], [0.045, 0.2], [0.05, 0.215], [0, 0.23]]), x, y, z));
-    P.add("pot", rod(V(x + 0.07, y + 0.12, z), V(x + 0.14, y + 0.16, z), 0.008, 5), rod(V(x - 0.04, y + 0.2, z), V(x - 0.12, y + 0.15, z), 0.009, 6));
+    const n = FINE ? 40 : 16, tube = (pts, r, k = 1) => { // (r: the pipe's, and k times that at its far end)
+      const c = new THREE.CatmullRomCurve3(pts.map(([p, q]) => V(p, q, 0))), g = new THREE.TubeGeometry(c, FINE ? 20 : 8, r, FINE ? 12 : 6), at_ = g.attributes.position, o = V();
+      for (let i = 0; i < at_.count; i++) { const u = g.attributes.uv.getX(i), m = c.getPointAt(u); o.fromBufferAttribute(at_, i).sub(m).multiplyScalar(1 + (k - 1) * u).add(m); at_.setXYZ(i, o.x, o.y, o.z); }
+      return g;
+    };
+    // the body with its rolled foot and rim, the lid with its bead and knob, a gooseneck spout and a bowed handle
+    P.add("pot", ...[
+      lathe([[0, 0.004], [0.07, 0.004], [0.078, 0], [0.083, 0.004], [0.084, 0.011], [0.0835, 0.03], [0.08, 0.075], [0.073, 0.12], [0.063, 0.158], [0.055, 0.176], [0.054, 0.186], [0.058, 0.19], [0.059, 0.194], [0.056, 0.197]], n),
+      lathe([[0.057, 0.196], [0.058, 0.2], [0.053, 0.205], [0.04, 0.214], [0.02, 0.221], [0.009, 0.223], [0.007, 0.229], [0.012, 0.236], [0.0125, 0.243], [0.007, 0.249], [0, 0.25]], n),
+      tube([[0.07, 0.07], [0.1, 0.085], [0.118, 0.125], [0.132, 0.165], [0.15, 0.18]], 0.0155, 0.5),
+      tube([[-0.052, 0.18], [-0.092, 0.184], [-0.122, 0.155], [-0.122, 0.105], [-0.1, 0.066], [-0.079, 0.06]], 0.0062),
+    ].map((g) => at(g, x, y, z, 0, -a - 1.1)));
   }
   // the water's edge: wet pebbles in a band along the shore
   for (let k = 0; k < 900; k++) {
@@ -1523,7 +1533,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   }
   if (TREECARDS) {
     const { mid, cards } = woods();
-    await plantNear(scene, P, PINES, { light: PHONE, mid, young: [...HALF, ...youngFirs()], bark: () => { const m = paintMaterial({ env, uniforms, color: 0x332b25, rough: 0.96, metal: 0, rust: 0, kind: KIND.wood }); m.envMapIntensity = 0.025; surface(m, "bark", { size: 1.3, axis: 1, deep: 0.02, sl: 1.4, rough: [0.85, 1.15] }); return m; } });
+    await plantNear(scene, P, PINES, { light: PHONE, mid, young: [...HALF, ...youngFirs()], bark: () => { const m = paintMaterial({ env, uniforms, color: 0x2f2c29, rough: 0.96, metal: 0, rust: 0, kind: KIND.wood }); m.envMapIntensity = 0.025; surface(m, "bark", { size: 1.3, axis: 1, deep: 0.02, sl: 1.4, rough: [0.85, 1.15] }); return m; } });
     await plantTrees(scene, cards);
   }
   const box4 = (b, h, k) => ({ x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, h, k });
@@ -1591,7 +1601,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     dryleaf3: paint(0x6e5c26, 0.9, 0, 0), // an aspen's yellow, dulled
     char: paint(0x1a1715, 0.95, 0, 0, KIND.wood),
     ash: paint(0x45423e, 1.0, 0, 0, KIND.concrete),
-    pot: paint(0x1e1d1c, 0.5, 0.3, 0.8, KIND.metal),
+    pot: paint(0x1b2024, 0.3, 0, 0, KIND.plastic), // (enamel: no zinc to weather)
     curtain: paint(0x5a2a1e, 0.95, 0, 0, KIND.cloth), // faded red plaid, as dark as cloth against a lit room
     handle: paint(0x8a6a44, 0.6, 0, 0, KIND.wood),
     door: paint(0x6a4c33, 0.75, 0, 0, KIND.wood),
