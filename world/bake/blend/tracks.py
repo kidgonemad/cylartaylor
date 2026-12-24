@@ -25,7 +25,7 @@ def timber(name, L, W, H, seed, rows, plank=False):
     r = np.random.default_rng(seed); s = seed * 7.31; n = 2 if plank else 3; base = np.linspace(-W * .3, W * .3, n) + r.uniform(-.015, .015, n); cracks = []
     for c in base:
         kind = r.integers(0, 4); a, b = [(-1.02, r.uniform(-.55, -.1)), (r.uniform(.1, .55), 1.02), (r.uniform(-.8, -.2), r.uniform(.2, .8)), (-1.02, 1.02)][kind]
-        cracks.append((c, a, b, r.uniform(.0016, .0045) * (.7 if plank else 1), r.uniform(-.02, .02)))
+        cracks.append((c, a, b, r.uniform(.0016, .0045) * (.75 if plank else 1), r.uniform(-.02, .02)))
     chips = [(r.uniform(-1, 1) * L / 2, r.choice((-1, 1)), r.uniform(.012, .038), r.uniform(.03, .1)) for _ in range(5)] + [(e * L / 2, r.choice((-1, 1)), r.uniform(.015, .05), .07) for e in (-1, 1)]
     ys = np.linspace(-1, 1, rows); ys[1:-1] += r.uniform(-.3, .3, rows - 2) * 2 / rows; ys = np.sign(ys) * np.abs(ys) ** .92 * L / 2; P, UV, M = [], [], []
     for i, y in enumerate(ys):
@@ -106,13 +106,13 @@ def wood(name, plank):
 
 def rock(name, dark):
     """Broken granite (speckled, a little warm) or basalt."""
-    g = K.G(name); g.pos = g.n("NewGeometry").outputs["Position"]; u = K.scan("rock_boulder_dry"); t = g.n("Attribute", attribute_name="tone").outputs["Fac"]; m1, m2, m3 = g.noise(.03, 5), g.noise(.0045, 2, seed=1), g.noise(.0022, 2, seed=2)
+    g = K.G(name); g.pos = g.n("NewGeometry").outputs["Position"]; u = K.scan("rock_boulder_dry"); t = g.n("Attribute", attribute_name="tone").outputs["Fac"]; m1, m2, m3 = g.noise(.03, 5), g.noise(.0021, 3, seed=1), g.noise(.0012, 2, seed=2)
     c = grey(g, g.tri(u["c"], .3), .3); c = g.mix(1., c, (.16, .165, .17, 1) if dark else (.62, .61, .6, 1), "MULTIPLY"); c = g.mix(.5, c, (.075, .077, .08, 1) if dark else (.235, .228, .218, 1))
-    if not dark: c = g.mix(g.math("MULTIPLY", g.ramp(m2, .56, .63), .75), c, (.05, .049, .05, 1)); c = g.mix(g.math("MULTIPLY", g.ramp(m3, .58, .66), .5), c, (.42, .4, .38, 1))
+    if not dark: c = g.mix(g.math("MULTIPLY", g.ramp(m2, .55, .68), .55), c, (.05, .049, .05, 1)); c = g.mix(g.math("MULTIPLY", g.ramp(m3, .56, .7), .4), c, (.42, .4, .38, 1))
     c = g.mix(g.math("MULTIPLY", g.ramp(m1, .52, .72), .4), c, (.13, .1, .072, 1)) # (earth and old rust in its hollows)
     bev = g.n("Bevel", {"Radius": .0016}, samples=6); near = g.ramp(g.math("SUBTRACT", 1., g.n("VectorMath", {0: g.n("NewGeometry").outputs["Normal"], 1: bev.outputs[0]}, operation="DOT_PRODUCT").outputs["Value"]), .01, .12); c = g.mix(g.math("MULTIPLY", near, .3), c, (.34, .33, .32, 1))
     if name.startswith("bed"): # (lying in the bed: each its own tone, dark between)
-        c = g.mix(1., c, rgb(g, g.math("ADD", .55, g.math("MULTIPLY", t, .9))), "MULTIPLY"); ao = g.n("AmbientOcclusion", {"Distance": .05}, samples=16).outputs["AO"]; c = g.mix(1., c, rgb(g, g.math("ADD", .06, g.math("MULTIPLY", g.math("POWER", ao, 1.3), .94))), "MULTIPLY")
+        c = g.mix(1., c, rgb(g, g.math("ADD", .4, g.math("MULTIPLY", t, 1.2))), "MULTIPLY"); ao = g.n("AmbientOcclusion", {"Distance": .05}, samples=16).outputs["AO"]; c = g.mix(1., c, rgb(g, g.math("ADD", .06, g.math("MULTIPLY", g.math("POWER", ao, 1.3), .94))), "MULTIPLY")
     h = g.math("ADD", g.math("MULTIPLY", g.tri(u["h"], .12), .0035), g.math("ADD", g.math("MULTIPLY", m1, .0035), g.math("MULTIPLY", m2, .0007))); return finish(g, c, .88, h, .0009, .8)
 NS = 10
 def stones(sub):
@@ -120,8 +120,8 @@ def stones(sub):
     out = []
     for i in range(NS):
         r = np.random.default_rng(100 + i); bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=sub, radius=1); o = C.object; o.name = f"stone{i}"; V = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get("co", V); V = V.reshape(-1, 3); V /= np.linalg.norm(V, axis=1)[:, None]
-        N = r.normal(size=(int(r.integers(9, 14)), 3)); N = np.vstack([N, -N[:4] + r.normal(size=(4, 3)) * .25]); N /= np.linalg.norm(N, axis=1)[:, None]; k = r.uniform(.55, .9, len(N)); q = V @ N.T; rr = np.where(q > .05, k / np.maximum(q, .05), 9).min(1); rr = np.minimum(rr, 1.25)
-        P = V * rr[:, None]; P *= np.array([1, r.uniform(.66, .95), r.uniform(.5, .8)]); P *= .05 / np.ptp(P, axis=0).max(); P += V * np.array([[.0009 * no(*(p * 90 + i * 5)) + .0005 * no(*(p * 260 + i * 5))] for p in P]); P -= (P.max(0) + P.min(0)) / 2
+        N = r.normal(size=(int(r.integers(6, 10)), 3)); N = np.vstack([N, -N[:4] + r.normal(size=(4, 3)) * .25]); N /= np.linalg.norm(N, axis=1)[:, None]; k = r.uniform(.5, .95, len(N)); q = V @ N.T; rr = np.where(q > .05, k / np.maximum(q, .05), 9).min(1); rr = np.minimum(rr, 1.5)
+        P = V * rr[:, None]; P *= np.array([1, r.uniform(.6, .9), r.uniform(.42, .75)]); P *= .05 / np.ptp(P, axis=0).max(); P += V * np.array([[.0009 * no(*(p * 90 + i * 5)) + .0005 * no(*(p * 260 + i * 5))] for p in P]); P -= (P.max(0) + P.min(0)) / 2
         o.data.vertices.foreach_set("co", P.ravel()); o.data.update(); out.append(o)
     return out
 
@@ -154,13 +154,13 @@ def bedY(x, z):
     k = max(0, min(1, (min(x + .25, 2.85 - x)) / .25)); ramp = max(0, min(1, (2.35 - e) / 1.0)); ramp = (.262 + .01 * n) * ramp ** 1.15 if e > 1.3 else 0; return max(y, y + (ramp - y) * k)
 
 if what == "timber":
-    K.start(8 if SIZE <= 1024 else 24); T = [timber(f"sleeper{i}", 2.6, .23, .13, i + 1, 31) for i in range(6)] + [timber(f"plank{i}", 2.6, .25, .142, i + 21, 25, True) for i in range(4)]
+    K.start(8 if SIZE <= 1024 else 10); T = [timber(f"sleeper{i}", 2.6, .23, .13, i + 1, 24) for i in range(6)] + [timber(f"plank{i}", 2.6, .25, .142, i + 21, 19, True) for i in range(6)]
     a, b = wood("tie", False), wood("plank", True); [o.data.materials.append(b if o.name.startswith("plank") else a) for o in T]; o = lay(T, (.6, 0, 0)); packuv(o); K.sheet(o, "track-timber", SIZE); L = apart(o)
     for q in L[:6]: # (the same from afar)
-        n = K.copy(q); n.data = q.data.copy(); n.name = q.name.replace("sleeper", "far"); K.mod(n, "DECIMATE", ratio=.09); L.append(K.real(n))
+        n = K.copy(q); n.data = q.data.copy(); n.name = q.name.replace("sleeper", "far"); K.mod(n, "DECIMATE", ratio=.08); L.append(K.real(n))
     keep("timber", L); K.pack("track-timber", (min(SIZE, 4096), min(SIZE, 4096) // 2))
 if what == "iron":
-    K.start(8 if SIZE <= 1024 else 24)
+    K.start(8 if SIZE <= 1024 else 10)
     half = [(.0685, 0), (.0685, .007), (.066, .0095), (.03, .0155), (.014, .022), (.0085, .032), (.0075, .055), (.0085, .078), (.014, .088), (.033, .0955), (.0355, .099), (.036, .122), (.034, .130), (.028, .1345), (.015, .1365)]; ring = half + [(0, .137)] + [(-a, b) for a, b in half[::-1]]; CAP = 1
     vs = np.r_[0, np.cumsum(np.hypot(*np.diff(np.array(ring), axis=0).T))]; xs = np.linspace(0, SEG, 7); P = [(x, y, z) for x in xs for y, z in ring]; UV = [(x, v) for x in xs for v in vs]; rail = grid("rail", P, UV, UV, 7, len(ring), 1); K.fix(rail)
     hp = [(.0705, .012), (.0725, .021), (.088, .021), (.095, .0135), (.165, .008), (.165, 0)]; plate = K.sweep("plate", [(-a, b) for a, b in hp[::-1]] + hp, (-.095, 0, 0), (.095, 0, 0))
@@ -177,7 +177,7 @@ if what == "iron":
         for o, d in ((head, -s), (nut, s)): o.data.transform(Matrix.Translation(at) @ Matrix.Rotation(r, 4, "Y") @ Matrix.Diagonal((1, d, 1, 1)) @ Matrix.Translation([-k for k in at])); K.fix(o); J.append(o)
     joint = K.join("joint", J)
     A = [(-.053, .0215), (-.080, .0195), (-.085, .012), (-.083, -.009), (-.075, -.0145), (.078, -.0145), (.085, -.006), (.083, .006), (.0725, .0125), (.0705, .0), (-.0705, -.0005), (-.0705, .0105), (-.053, .0128)]; anchor = K.sweep("anchor", A, (-.012, 0, 0), (.012, 0, 0)); K.mod(anchor, "BEVEL", width=.0018, segments=1, limit_method="ANGLE")
-    m = K.worn("iron", coat=(.105, .062, .042), under="rust_coarse_01", size=.45, wear=.62, dirt=.55, runs=.7, edge=.0025, rough=.72, relief=.5); T = [rail, plate, spike, joint, anchor]
+    m = K.worn("iron", coat=(.082, .05, .036), under="rust_coarse_01", size=.45, wear=.95, dirt=.55, runs=.7, edge=.0025, rough=.72, relief=.5); T = [rail, plate, spike, joint, anchor]
     for o in T: o.data.materials.clear(); o.data.materials.append(m)
     for o in T[1:]:
         while o.data.uv_layers: o.data.uv_layers.remove(o.data.uv_layers[0])
@@ -186,7 +186,7 @@ if what == "iron":
 if what == "stone":
     K.start(8); a, b = rock("granite", False), rock("basalt", True); H = stones(5); L = []
     for i, o in enumerate(H):
-        o.data.shade_smooth(); o.data.materials.append(b if i % 3 == 2 else a); q = K.copy(o); q.data = o.data.copy(); q.name = f"stone{i}"; q.data.materials.clear(); K.mod(q, "DECIMATE", ratio=88 / len(o.data.polygons)); L.append(q); o.location = (0, .2 * i, 0)
+        o.data.shade_smooth(); o.data.materials.append(b if i % 3 == 2 else a); q = K.copy(o); q.data = o.data.copy(); q.name = f"stone{i}"; q.data.materials.clear(); K.mod(q, "DECIMATE", ratio=48 / len(o.data.polygons)); L.append(q); o.location = (0, .2 * i, 0)
     o = lay(L, (0, .2, 0)); C.view_layer.update(); o.data.materials.clear(); K.unwrap(o, 50, .006); K.sheet(o, "track-stone", SIZE, high=H, ray=.004); keep("stone", apart(o)); K.pack("track-stone", (SIZE, SIZE // 2))
 if what == "bed":
     K.start(6); T = 1.24; h = Heap(0, T, 0, T, wrap=True); N = 4600; r = np.random.default_rng(3); S = stones(3); MV = [np.array([v.co for v in o.data.vertices]) for o in S]; MF = [np.array([p.vertices for p in o.data.polygons]) for o in S]; V, F, TO, MI = [], [], [], []; n = 0
@@ -214,20 +214,20 @@ if what == "save":
     h = Heap(-13.5, 16.5, -3.2, 3.2); X, Z = h.grid(); step = 8; h.H[:] = np.kron(np.array([[bedY(x, -z) for z in Z[::step]] for x in X[::step]]), np.ones((step, step)))[:h.nx, :h.nz]; r = np.random.default_rng(5); out = []
     def free(sz):
         def at():
-            x = 1.3 + r.choice((-1, 1)) * (r.random() ** 1.35) * 14.2; z = r.uniform(-1.9, 1.9) if r.random() < .84 else r.choice((-1, 1)) * (1.9 + abs(r.normal()) * .38); e = abs(z); rad = .021 * sz; pile = abs(((x + 59.7) / PITCH + .5) % 1 - .5) * PITCH
+            x = 1.3 + r.choice((-1, 1)) * (r.random() ** 1.6) * 14.2; z = r.uniform(-1.9, 1.9) if r.random() < .9 else r.choice((-1, 1)) * (1.9 + abs(r.normal()) * .38); e = abs(z); rad = .021 * sz; pile = abs(((x + 59.7) / PITCH + .5) % 1 - .5) * PITCH
             if e > 3.1 or not -13.4 < x < 16.4 or (-.02 - rad < x < 2.62 + rad and e < 1.33 + rad): return None, None
             if e < 1.31 + rad * .5 and pile < .116 + rad * .75 and r.random() > .035: return None, None
             if e < 1.31 and pile < .15 and abs(e - HALF) < .2: return None, None
             if abs(e - HALF) < .069 + rad * .7: return None, None
             return x, z
         return at
-    for i in range(5200):
-        sz = min(1.3, max(.5, r.normal(.86, .2))); sink = .010 * sz; p = None
+    for i in range(3600):
+        sz = min(1.3, max(.5, r.normal(.95, .22))); sink = .006 * sz; p = None
         for _ in range(12):
             p = h.drop(r, sz, free(sz), 3, .72)
             if p: break
         if not p: continue
-        k, f, x, y, z = p; e = abs(z); onTie = e < 1.29 and abs(((x + 59.7) / PITCH + .5) % 1 - .5) * PITCH < .11; near = math.exp(-((e - HALF) / .2) ** 2); fresh = h.H is not None and y - bedY(x, -z) < .02 * sz + .008; y = max(y, .152 + .012 * sz) if onTie else y - (sink if fresh else .002)
+        k, f, x, y, z = p; e = abs(z); onTie = e < 1.29 and abs(((x + 59.7) / PITCH + .5) % 1 - .5) * PITCH < .11; near = math.exp(-((e - HALF) / .2) ** 2); fresh = h.H is not None and y - bedY(x, -z) < .02 * sz + .008; sink = .011 * sz if e > 1.95 else sink; y = max(y, .152 + .012 * sz) if onTie else y - (sink if fresh else .002)
         # Blender (x, back, up) -> the page (x, up, -back): the heap was built on (x, z), so its second axis is the page's -z
         out.append((x, y, z, f, sz, k, r.uniform(0, 1), near * r.uniform(.4, 1)))
     n = len(out); I = np.zeros((n, 7), "<i2"); B = np.zeros((n, 4), "u1")

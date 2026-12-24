@@ -49,7 +49,10 @@ vec3 tkStain(vec3 c, vec3 p) {
   c = mix(c, l * vec3(1.18, 0.72, 0.48), (0.35 + 0.55 * n) * exp(-d * d / 0.035));
   c *= 1.0 - (0.28 + 0.3 * n) * exp(-z * z / 0.12);
   float walk = smoothstep(-0.3, 0.2, p.x) * smoothstep(2.9, 2.4, p.x) * smoothstep(1.2, 1.4, abs(z));
-  return mix(c, vec3(0.105, 0.08, 0.056) * (0.6 + 0.8 * tkN(p.xz * 23.0)), walk * smoothstep(0.25, 0.7, n + 0.25));
+  // (fines and earth washed in between, in broad patches, everywhere a little)
+  float broad = tkN(p.xz * vec2(0.55, 1.3) + 7.0), low = 1.0 - smoothstep(0.02, 0.13, l);
+  c *= 0.72 + 0.56 * broad;
+  return mix(c, vec3(0.05, 0.041, 0.031) * (0.6 + 0.8 * tkN(p.xz * 40.0)), max(walk * (0.45 + 0.5 * low), 0.7 * low * smoothstep(0.55, 0.8, tkN(p.xz * 1.1 + 3.0))));
 }`;
 const placed = (m, key, run) => { // (every one of them knows where in the world it is)
   const before = m.onBeforeCompile;
@@ -109,7 +112,7 @@ export async function buildTracks(scene, { x0, x1 }) {
     wear("track-stone", { patch: (m) => { tones(m); placed(m, "stone", (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = tkStain(diffuseColor.rgb, vTrack);"); }); } }), bedMaterial(), stone]);
   for (const m of [iron, timber, rock]) m.color.setScalar(1.6); // (the tones are kept in bytes, 160 for one)
   const wood = [], metal = [], cx = (x0 + x1) / 2;
-  const near = (x) => x > -13 && x < 16;
+  const near = (x) => x > (FINE ? -13 : -8) && x < (FINE ? 16 : 11);
   const spike = (k, x, y, z, turn) => metal.push([T.spike.geo, pose(x, y, z, turn + (rnd(k) - 0.5) * 0.35, (rnd(k + 0.1) - 0.5) * 0.12, (rnd(k + 0.2) - 0.5) * 0.12), 0.8 + 0.6 * rnd(k + 0.3)]);
   for (let k = 0, x = FIRST; x < 60; x += PITCH, k++) {
     const t = 0.78 + 0.5 * rnd(k + 0.8), warm = 1 + 0.12 * (rnd(k + 0.31) - 0.4), w = (k * 5 + Math.floor(rnd(k) * 3)) % 6;
@@ -121,7 +124,7 @@ export async function buildTracks(scene, { x0, x1 }) {
       // two at the rail, cornerwise, and one or none out on the plate; here and there one has worked up
       const c = rnd(i + 0.7) < 0.5 ? 1 : -1;
       for (const e of [-1, 1]) if (rnd(i + e * 0.37) > 0.06) spike(i + e * 0.21, x + c * e * 0.05, FOOT + 0.0085 + 0.016 * rnd(i + e * 0.13) ** 5, z + e * 0.0785, e > 0 ? Math.PI : 0);
-      if (rnd(i + 0.9) < 0.6) { const e = rnd(i + 0.3) < 0.5 ? 1 : -1; spike(i + 0.77, x - c * e * 0.05, 0.158 + 0.02 * rnd(i + 0.11) ** 3, z + e * 0.134, e > 0 ? Math.PI : 0); }
+      if (rnd(i + 0.9) < 0.85) { const e = rnd(i + 0.3) < 0.5 ? 1 : -1; spike(i + 0.77, x - c * e * 0.05, 0.158 + 0.02 * rnd(i + 0.11) ** 3, z + e * 0.134, e > 0 ? Math.PI : 0); }
       if ((k + (s > 0 ? 1 : 0)) % 3 === 0) for (const e of [-1, 1]) metal.push([T.anchor.geo, pose(x + e * (0.134 + 0.01 * rnd(i + e)), FOOT, z, rnd(i + e * 0.4) < 0.5 ? Math.PI : 0), 0.8 + 0.5 * rnd(i + 0.6)]);
     }
   }
@@ -136,13 +139,13 @@ export async function buildTracks(scene, { x0, x1 }) {
   }
   // the crossing: heavy planks along the track, flush with the rail heads, a gap for the flanges inside each rail
   [0, -0.262, 0.26, -0.523, 0.522, -0.932, 0.934, -1.193, 1.196].forEach((dz, k) => {
-    const t = 0.82 + 0.4 * rnd(k + 0.6), y = 0.291 - 0.004 * rnd(k + 0.2);
-    wood.push([T["plank" + ((k * 3 + (k >> 2)) % 4)].geo, pose(cx + (rnd(k + 0.1) - 0.5) * 0.05, y, Z + dz, Math.PI / 2 + (k & 1 ? Math.PI : 0) + (rnd(k + 0.3) - 0.5) * 0.004), t * 1.03, t, t * 0.96]);
+    const t = 0.68 + 0.62 * rnd(k + 0.6), y = 0.291 - 0.004 * rnd(k + 0.2);
+    wood.push([T["plank" + ((k * 5 + (k >> 2)) % 6)].geo, pose(cx + (rnd(k + 0.1) - 0.5) * 0.05, y, Z + dz, Math.PI / 2 + (k & 1 ? Math.PI : 0) + (rnd(k + 0.3) - 0.5) * 0.004), t * 1.03, t, t * 0.96]);
     for (const x of [0.44, 1.06, 1.68, 2.3]) for (const e of rnd(k * 9 + x) < 0.35 ? [-1, 1] : [rnd(k + x) < 0.5 ? -1 : 1]) spike(k * 5 + x + e, x + (rnd(k + x * 3) - 0.5) * 0.06, y - 0.009, Z + dz + e * 0.065, rnd(k * 3 + x) * 6.28);
   });
   const n = new DataView(raw).getUint32(0, true), I = new Int16Array(raw, 4, n * 7), B = new Uint8Array(raw, 4 + n * 14, n * 4), rocks = [[], [], []];
-  for (let i = 0, N = Math.round(n * (FINE ? 1 : 0.62)); i < N; i++) {
-    const [x, y, z, a, b, c, d] = I.subarray(i * 7, i * 7 + 7), [k, s, t] = B.subarray(i * 4, i * 4 + 4), X = x / 1900, l = 0.62 + 0.75 * (t / 255), w = 1 + 0.1 * (rnd(i) - 0.5);
+  for (let i = 0, N = Math.round(n * (FINE ? 1 : 0.45)); i < N; i++) {
+    const [x, y, z, a, b, c, d] = I.subarray(i * 7, i * 7 + 7), [k, s, t] = B.subarray(i * 4, i * 4 + 4), X = x / 1900, l = 0.42 + 1.1 * (t / 255), w = 1 + 0.16 * (rnd(i) - 0.45);
     rocks[X < -2 ? 0 : X < 5 ? 1 : 2].push([T["stone" + k].geo, new THREE.Matrix4().compose(P.set(X, y / 1e4, Z + z / 1e4), Q.set(a, b, c, d).normalize(), S.setScalar(s / 150)), l * w, l, l / w]);
   }
   const under = laid("track bed", [[T.bed.geo, new THREE.Matrix4().makeTranslation(0, 0, Z)]], bed, false);
