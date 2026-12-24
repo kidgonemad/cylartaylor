@@ -8,7 +8,7 @@ import { built } from "./built.js";
 import { FINE, photo } from "./tex.js";
 
 /** Files that stand in the room: models/<file>.glb. */
-export const ROOM = [];
+export const ROOM = ["desk"];
 
 /** -> [{ name, geo, sheet, metal, map, nor }] */
 export async function indoors() {
