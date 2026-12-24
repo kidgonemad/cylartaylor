@@ -5,7 +5,7 @@ import { createRequire } from "module"; import { pathToFileURL } from "url"; imp
 const R = createRequire((process.env.NODE_DIR ?? "/tmp/blend-node") + "/x.js"), get = async (n) => import(pathToFileURL(R.resolve(n)).href);
 const { NodeIO } = await get("@gltf-transform/core"), { ALL_EXTENSIONS } = await get("@gltf-transform/extensions"), F = await get("@gltf-transform/functions"), { MeshoptEncoder: E, MeshoptDecoder: D, MeshoptSimplifier: S } = await get("meshoptimizer");
 await Promise.all([E.ready, D.ready, S.ready]); S.useExperimentalFeatures = true; const [, , src, out, share, err = "0.01", far] = process.argv, io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.encoder": E, "meshopt.decoder": D });
-const d = await io.read(src); await d.transform(F.weld(), F.dedup()); const say = [], parts = share.split(","), of = (n) => +(parts.find((q) => q.startsWith(n + "="))?.split("=")[1] ?? parts.at(-1));
+const d = await io.read(src); await d.transform(F.weld(), F.dedup({ propertyTypes: ["Accessor", "Mesh", "Texture"] })); const say = [], parts = share.split(","), of = (n) => +(parts.find((q) => q.startsWith(n + "="))?.split("=")[1] ?? parts.at(-1));
 for (const m of d.getRoot().listMeshes()) for (const p of m.listPrimitives()) {
   const P = p.getAttribute("POSITION").getArray(), N = p.getAttribute("NORMAL").getArray(), U = p.getAttribute("TEXCOORD_0")?.getArray() ?? [], I = new Uint32Array(p.getIndices().getArray()), n = P.length / 3, A = new Float32Array(n * 5);
   for (let i = 0; i < n; i++) A.set([N[i * 3], N[i * 3 + 1], N[i * 3 + 2], U[i * 2] ?? 0, U[i * 2 + 1] ?? 0], i * 5);
