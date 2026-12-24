@@ -236,7 +236,7 @@ function furnish(art) {
   block(-4.04, -3.36, 0.72, 0.79, dz - 0.85, dz + 0.85);
   // the lit rings of his two monitors (bake/blend/monitors.py, whose "emblem" lines are these), and the record shelf with the turntable
   gone(9);
-  put(mergeGeometries(EMBLEM.flatMap(([at, n]) => { const m = new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...n)), new THREE.Vector3(1, 1, 1)); return [new THREE.RingGeometry(0.0036, 0.005, 40, 1), new THREE.CircleGeometry(0.001, 16)].map((q) => q.translate(0, 0, 0.0004).applyMatrix4(m)); })), 0xe9eeff, { emit: 0.9, gloss: 0.6 });
+  put(mergeGeometries(EMBLEM.map(([at, n]) => { const m = new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...n)), new THREE.Vector3(1, 1, 1)); return new THREE.RingGeometry(0.0033, 0.0051, 40, 1).translate(0, 0, 0.0004).applyMatrix4(m); })), 0xe9eeff, { emit: 0.9, gloss: 0.6 });
   const sx0 = -3.55, sx1 = -1.75, sz = -8.86;
   gone(7);
   for (const y of [0.1, 0.49]) for (let x = sx0 + 0.03; x < sx1 - 0.04; ) { const w = 0.008 + R() * 0.014; R(); if (Math.abs(x - (sx0 + sx1) / 2) > 0.035 && R() > 0.04) { R(); gone(1); } x += w; }
