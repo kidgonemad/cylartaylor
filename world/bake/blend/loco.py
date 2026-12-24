@@ -217,5 +217,5 @@ m2 = K.copy(half); m2.data = half.data.copy(); q = bmesh.new(); q.from_mesh(m2.d
 loco = K.join("loco", [half, m2], 50); loco.data.attributes.remove(loco.data.attributes["part"])
 for o, n in ((loco, "loco"), (glass, "glass"), (lamps, "lamps")): o.name = o.data.name = n
 K.save("loco", [loco, glass, lamps], 1)
-import subprocess; print(subprocess.run(["node", K.HERE + "/lighter.mjs", K.OUT + "/loco.glb", K.WORLD + "/models/loco1.glb", "glass=1,lamps=1,.5", ".002"], capture_output=True, text=True).stdout.split("\n")[-2])
+import shutil; shutil.copy(K.WORLD + "/models/loco.glb", K.WORLD + "/models/loco1.glb") # (light enough for a phone as it is, and thinned out its rails and hinges fell apart)
 K.pack("loco", (SIZE, SIZE // 2))
