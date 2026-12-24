@@ -1,10 +1,10 @@
-# The freight's cars: a three-bay covered hopper and a box car with its posts
-# outside, x 0..16.9 (front..back), z 0 at the rail's top, without what runs
+# The freight's cars: a three-bay covered hopper, a box car with its posts
+# outside and a tank car, x 0..16.9 (front..back), z 0 at the rail's top, without what runs
 # on the rails. Each is one quarter (the near side, front half) turned over
 # twice, so that its sheet is fine enough to stand in front of; what makes
 # the halves differ (rust, dirt, letters) is worked out on the page in the
 # car's own metres (cars.js), and here every plate is bent a little.
-#   python cars.py hopper|boxcar [size] [look]   bakes one; python cars.py save   writes models/cars.glb
+#   python cars.py hopper|boxcar|tank [size] [look]   bakes one; python cars.py save   writes models/cars.glb
 # The sheet: red how open it lies, green how near a worn edge, blue how tight
 # a corner, fourth what it is (1 painted, .66 galvanised, .33 bare iron, 0 underframe).
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -58,6 +58,18 @@ def post(x, z0, z1, y, w=.12, d=.095, f=.055, slant=.05, kind="body"):
     m = (len(rows) - 1) * n; F += [(0, k, k + 1, m), (n - 1, m + n - 1, k + 3, k + 2)]
     o = K.mesh("post", V, F); K.fix(o); facing(o, (0, -1, 0)); K.mod(o, "BEVEL", width=.004, segments=1, limit_method="ANGLE", angle_limit=.6); return put(o, kind)
 
+def chain(a, b, n):
+    """Links from a to b, each turned a quarter on from the last."""
+    a, b = Vector(a), Vector(b); d = (b - a) / n; e = d.normalized(); u = e.orthogonal().normalized(); v = e.cross(u); h = d.length * .66
+    for i in range(n):
+        c, s = a + d * (i + .5), u if i % 2 else v; P = [c + e * (h * math.sin(t) * 1.0) + s * (.013 * math.cos(t)) for t in [math.tau * k / 8 for k in range(8)]]; rod([tuple(p) for p in P + P[:1]], .0052, "iron", 4)
+def rack(x0, x1, y0, y1, z, h=.02):
+    """A toothed bar, teeth up."""
+    n = round((x1 - x0) / .03); P = [(x0, z)] ; w = (x1 - x0) / n
+    for i in range(n): P += [(x0 + (i + .15) * w, z + h), (x0 + (i + .5) * w, z + h), (x0 + (i + .7) * w, z + .004), (x0 + (i + .98) * w, z + .004)]
+    P += [(x1, z), (x1, z - .016), (x0, z - .016)]; k = len(P); V = [(x, y, q) for y in (y0, y1) for x, q in P]
+    o = K.mesh("rack", V, [tuple(range(k)), tuple(range(k, 2 * k))[::-1]] + [(i, i + k, (i + 1) % k + k, (i + 1) % k) for i in range(k)]); K.fix(o); return put(o, "iron")
+
 def masks(kind):
     """What the sheet keeps of a surface, as light it sends out."""
     g = K.G(kind); pos = g.n("NewGeometry"); bev = g.n("Bevel", {"Radius": .011}, samples=8)
@@ -88,7 +100,7 @@ def hopper():
     N, B0 = 12, .98; BAY = (L - 2 * B0) / N # posts at B0 + k BAY
     # the side sheets: each bay dished between its posts, none like the last
     for k in range(7):
-        a, b = B0 + k * BAY, min(B0 + (k + 1) * BAY, M + .001); d, tilt = R.uniform(.004, .011), R.uniform(-1, 1)
+        a, b = B0 + k * BAY, min(B0 + (k + 1) * BAY, M + .001); d, tilt = R.uniform(-.007, .019), R.uniform(-1, 1)
         if a > M: break
         full = B0 + (k + 1) * BAY
         def f(u, v, a=a, b=b, d=d, tilt=tilt, full=full):
@@ -202,7 +214,7 @@ def chutes(mid):
         box(x - ox - .05, x + ox + .05, o0 - .05, o0 + .0, zb - .13, zb - .018, "under", .006); box(x - ox - .05, x + ox + .05, o1, o1 + .05, zb - .13, zb - .018, "under", .006)
         box(x - ox - .05, x - ox, o0, o1, zb - .13, zb - .018, "under", .006); box(x + ox, x + ox + .05, o0, o1, zb - .06, zb - .018, "under", .004)
         box(x - ox, x + ox + .3, o0 + .012, o1 - .012, zb - .085, zb - .07, "iron", .002)
-        for q in (o0 + .02, o1 - .05): box(x + ox + .05, x + ox + .52, q, q + .03, zb - .12, zb - .055, "under", .004); box(x - ox + .1, x + ox + .3, q + .045, q + .07, zb - .07, zb - .055, "iron", .002)
+        for q in (o0 + .02, o1 - .05): box(x + ox + .05, x + ox + .52, q, q + .03, zb - .12, zb - .055, "under", .004); rack(x - ox + .3, x + ox + .46, q + .038, q + .072, zb - .066)
         box(x + ox + .5, x + ox + .53, o0 + .01, o1 - .01, zb - .12, zb - .05, "under", .004)
         sx, sz = x + ox + .13, zb - .035; cyl((sx, o0 - .2, sz), (sx, 0, sz), .019)
         for yy in (o0 + .03, o1 - .03): put(K.lathe("pin", [(0, -.02), (.05, -.02), (.05, .02), (0, .02)], None, 12, "y", (sx, yy, sz)), "iron")
@@ -216,7 +228,7 @@ def boxcar():
     D0 = M - 1.62
     xs = [B0 + i * (D0 - .12 - B0) / 6 for i in range(7)]
     for a, b in zip(xs, xs[1:]):
-        d = R.uniform(.003, .010); t = R.uniform(-1, 1)
+        d = R.uniform(-.006, .016); t = R.uniform(-1, 1)
         grid("sheet", lambda u, v: (a + (b - a) * u, -W + .05 + d * math.sin(math.pi * u) * math.sin(math.pi * v) * (1 + .4 * t * math.sin(6 * v)), F + .1 + (T - F - .08) * v), 8, 10)
     box(D0 - .13, D0 + .03, -W + .02, -W + .07, F, T, bevel=.006)
     for i, x in enumerate(xs):
@@ -247,6 +259,12 @@ def boxcar():
         cyl((x, yd - .06, z0 - .02), (x, yd - .06, z1 + .02), .019)
         for z in levels[1:-1] + [z0 + .045, z1 - .05]: box(x - .045, x + .045, yd - .09, yd - .012, z - .025, z + .025, "body", .006); bolt((x - .033, yd - .09, z), (0, -1, 0), .01, .008, "iron"); bolt((x + .033, yd - .09, z), (0, -1, 0), .01, .008, "iron")
         rod([(x, yd - .07, F + 1.03), (x + .05, yd - .09, F + 1.03), (x + .36, yd - .085, F + 1.0), (x + .42, yd - .085, F + 1.0)], .013); box(x + .3, x + .37, yd - .1, yd, F + .93, F + .98, "iron", .004); box(x - .03, x + .03, yd - .1, yd - .03, F + .99, F + 1.07, "iron", .006)
+    x, z = M - .74, F + 1.38 # the crank that draws the rods, its box, and the seal on the latch
+    box(x - .11, x + .11, yd - .055, yd + .0, z - .13, z + .13, "body", .012, 2); put(K.lathe("hub", [(0, .055), (.052, .055), (.052, .085), (.03, .1), (.03, .125), (0, .13)][::-1], None, 14, "y", (x, yd, z)) if False else K.tube("hub", [(x, yd - .05, z), (x, yd - .115, z)], .036, None, 12), "iron")
+    rod([(x, yd - .105, z), (x + .09, yd - .11, z - .16), (x + .15, yd - .11, z - .27), (x + .15, yd - .2, z - .275)], .014, "iron"); cyl((x + .15, yd - .125, z - .273), (x + .15, yd - .225, z - .275), .02)
+    for a, b in ((-.085, -.1), (.085, -.1), (-.085, .1), (.085, .1)): bolt((x + a, yd - .055, z + b), (0, -1, 0), .012, .01, "iron")
+    rod([(x - .11, yd - .03, z), (D0 + .42, yd - .055, z)], .013); rod([(x + .11, yd - .03, z), (M - .32, yd - .055, z)], .013)
+    x, z = D0 + .77, F + .96; rod([(x, yd - .1, z), (x + .012, yd - .125, z - .03), (x, yd - .118, z - .075), (x - .012, yd - .105, z - .03), (x, yd - .1, z)], .0028, "zinc", 4); box(x - .022, x + .022, yd - .124, yd - .117, z - .135, z - .07, "zinc", .001)
     for x in (D0 + .3, ): # rollers under the door
         put(K.lathe("roll", [(0, -.02), (.05, -.02), (.06, -.012), (.06, .012), (.05, .02), (0, .02)], None, 16, "y", (x, yd - .02, z0 - .01)), "iron"); box(x - .09, x + .09, yd - .05, yd - .035, z0 - .02, z0 + .12, "iron", .004)
     put(along("track", [(yd - .075, F + .075), (yd + .05, F + .075), (yd + .05, F + .087), (yd - .012, F + .087), (yd - .012, F + .12), (yd - .024, F + .12), (yd - .024, F + .087), (yd - .075, F + .087)], 3.7, M + .1, .002))
@@ -287,17 +305,60 @@ def lap2(x, f):
         for dx, dz in ((-.03, 0), (-.024, .045), (.024, .045), (.03, 0)): V.append((x + dx, y, f(y) + dz))
     return facing(K.mesh("lap", V, [(j * 4 + i, j * 4 + 4 + i, j * 4 + 5 + i, j * 4 + 1 + i) for j in range(len(ys) - 1) for i in range(3)] + [(0, 1, 2, 3)]), (0, 0, 1))
 
+# ---- the tank car ------------------------------------------------------------
+TC, TR, TX = 2.61, 1.42, 1.58 # its middle's height, its half width, where the round end begins
+def tank():
+    skin = lambda x, q, off=0.0: (x, -(TR + off) * math.sin(q), TC + (TR + off) * math.cos(q)); q0 = lambda y: math.asin(min(1, y / TR))
+    P = [(TX - .62 * math.cos(a), TR * math.sin(a)) for a in [i * math.pi / 2 / 9 for i in range(10)]]; x = TX
+    while x < M: x += (M + .01 - TX) / 12; P.append((x, TR))
+    N = len(P) - 1; W_ = (1.58, 5.02, M + .0)
+    def f(u, v):
+        x, r = P[round(u * N)]; q = math.pi * v; e = (r > TR - .001) * .007 * noise.noise(Vector((x * 1.1, 4 * math.sin(q), 4 * math.cos(q)))); return (x, -(r + e) * math.sin(q), TC + (r + e) * math.cos(q))
+    grid("shell", f, N, 30)
+    for x in W_[:2]: rod([skin(x, math.pi * i / 24) for i in range(25)], .009, "body", 6) # the welds round it, and along it
+    for a, b, q in ((TX, 5.02, 2.0), (5.02, M + .1, 1.72)): bead(skin(a, q), skin(b, q), .007)
+    # where it rests: a pad under its belly, the cradle's plates, the bolster, the stub of a sill
+    grid("pad", lambda u, v: skin(1.52 + .96 * u, 2.02 + (math.pi - 2.02) * v, .013), 3, 14); rod([skin(1.52, 2.02 + (math.pi - 2.02) * i / 12, .008) for i in range(13)], .007, "body", 5); rod([skin(2.48, 2.02 + (math.pi - 2.02) * i / 12, .008) for i in range(13)], .007, "body", 5)
+    for x in (1.66, 2.0, 2.34): plate([(x, -1.30, 1.12), (x, .1, 1.12), (x, .1, TC - TR - .008)] + [skin(x, math.pi - i * .096, .008) for i in range(1, 11)] + [(x, -1.34, 1.75)], .016)
+    box(1.6, 2.4, -1.36, .1, 1.0, 1.13, bevel=.01); box(1.7, 2.1, -.62, .1, .75, 1.0, "under", .012); put(csill(.02, 3.7), "under"); plate([(3.3, -.18, 1.13), (4.1, -.18, 1.13), (4.1, -.18, 1.2), (3.3, -.18, 1.2)], .02, "under"); box(3.7, 4.15, -.2, .1, 1.115, 1.215, "under", .01)
+    # the platform at the end, on a channel each side, its rail
+    box(.0, .2, -1.55, .1, SILL, SILL + .22, bevel=.012, seg=2); put(sill(.02, 2.42, y=-1.46, z=1.0 + .13, h=.2, w=.08)); grating(.2, .94, -1.42, -.1, 1.385, .06); box(.92, .96, -1.46, .1, 1.3, 1.385, bevel=.004)
+    for y in (-.5, -1.0): box(.2, .92, y - .02, y + .02, 1.29, 1.36, "under", .002)
+    for x in (.09, .62): rod([(x, -1.50, 1.33), (x, -1.50, 2.42)] if x > .5 else [(x, -1.50, 1.33)] + arc((x, -1.5, 2.34), (x, -1.5, 2.46), (x, -1.38, 2.46), 4) + [(x, -.42, 2.46)] + arc((x, -.36, 2.46), (x, -.24, 2.46), (x, -.24, 2.34), 4) + [(x, -.24, 1.33)], .0175); 
+    for x, y in ((.09, -1.5), (.62, -1.5), (.09, -.24)): box(x - .04, x + .04, y - .035, y + .035, 1.33, 1.345, "iron", .003); bolt((x + .028, y - .02, 1.345), (0, 0, 1), .01, .01, "iron"); bolt((x - .028, y + .02, 1.345), (0, 0, 1), .01, .01, "iron")
+    rod([(.09, -1.42, 1.92), (.09, -.24, 1.92)], .014)
+    for z in (1.58, 1.93): rod([(.09, -1.5, z), (.62, -1.5, z)], .013)
+    # the long rail along its side, on feet welded to the shell
+    y = -TR - .16; rod([(.62, -1.50, 2.30)] + arc((.7, -1.51, 2.41), (.75, -1.56, 2.42), (.95, y, 2.42), 4) + [(M + .1, y, 2.42)], .0165)
+    for x in (2.1, 4.3, 6.6): q = q0(1.405); box(x - .045, x + .045, -TR - .008, -TR + .03, 2.33, 2.51, bevel=.003); rod([(x, -TR, 2.42), (x, y, 2.42)], .013); put(K.tube("cuff", [(x - .025, y, 2.42), (x + .025, y, 2.42)], .025, None, 10), "iron")
+    # up the middle: a ladder to the platform round the manway, its rail
+    for x in (M - .23,): sweep([(-.005, -.028), (.005, -.028), (.005, .028), (-.005, .028)], (x, y - .01, .98), (x, y - .01, 2.95), up=(0, 1, 0)); sweep([(-.005, -.028), (.005, -.028), (.005, .028), (-.005, .028)], (x, y - .01, 2.95), (x, -.98, 4.16), up=(0, 1, 0))
+    for z in [1.06 + i * .305 for i in range(7)]: rod([(M - .245, y - .01, z), (M + .1, y - .01, z)], .0125)
+    for t in (.22, .5, .78): a = Vector((0, y - .01, 2.95)).lerp(Vector((0, -.98, 4.16)), t); rod([(M - .245, a.y, a.z), (M + .1, a.y, a.z)], .0125)
+    for z in (1.6, 2.8): box(M - .235, M - .225, y - .01, -TR * math.sin(math.acos((z - TC) / TR)) + .01, z - .03, z + .03, bevel=0)
+    zt = TC + TR + .15; grating(M - 1.25, M + .1, -1.0, -.42, zt, .075, long=True)
+    for x in (M - 1.22, M - .45): plate([(x, -1.0, zt - .034), (x, -.4, zt - .034)] + [skin(x, q0(v)) for v in (.4, .6, .8, 1.0)], .01, "body")
+    for x in (M - 1.24, M - .32): rod([(x, -1.0, zt - .02), (x, -1.0, zt + .62)] if x > M - 1 else [(x, -1.0, zt - .02)] + arc((x, -1.0, zt + .5), (x, -1.0, zt + .62), (x + .12, -1.0, zt + .62), 4) + [(M - .32, -1.0, zt + .62)], .0165)
+    rod([(M - 1.24, -1.0, zt + .3), (M - .32, -1.0, zt + .3)], .013); rod([(M - 1.24, -1.0, zt + .3), (M - 1.24, .1, zt + .3)], .013); rod([(M - 1.24, -1.0, zt + .58), (M - 1.24, .1, zt + .58)], .0165)
+    top = TC + TR; lz = lambda p, n, x, y, z, k="body": put(K.lathe("l", p, None, n, "z", (x, y, z)), k)
+    lz([(0, -.12), (.33, -.12), (.33, .16), (.40, .16), (.40, .19), (.40, .20), (.40, .235), (.35, .25), (0, .275)], 28, M, 0, top); lz([(0, .27), (.05, .27), (.05, .33), (0, .34)], 10, M, 0, top, "iron")
+    for i in range(6): a = math.pi + (i + .5) * math.pi / 12; bolt((M + .368 * math.cos(a), .368 * math.sin(a), top + .235), (0, 0, 1), .021, .03, "iron")
+    lz([(0, -.1), (.17, -.1), (.17, .22), (.185, .22), (.185, .25), (.1, .29), (0, .295)], 20, M - .8, -.04, top); lz([(0, -.1), (.05, -.1), (.05, .12), (.085, .12), (.085, .15), (.045, .16), (.045, .26), (.06, .27), (0, .3)], 14, M - 1.42, -.02, top, "iron")
+    # under its lowest point the outlet, its cap on a chain
+    lz([(0, -.02), (.20, -.02), (.20, -.06), (.13, -.08), (.13, -.22), (.165, -.225), (.165, -.27), (.10, -.28), (.10, -.36), (.075, -.38), (0, -.38)], 22, M, 0, TC - TR + .02, "under"); chain((M - .1, -.05, .86), (M - .22, -.08, 1.17), 5)
+    endframe(0); put(jackpad(1.9))
+
 # ---- what only one end, or one side, has (whole pieces, in the car's frame) -----------------
 def gear(kind):
     """The brake: wheel, housing, chain and rods at the back end; cylinder, reservoir and valve under it; pipe along the sill."""
-    x = L - (.265 if kind == "hopper" else .13); y, z = -.98 + .3, 2.75 if kind == "hopper" else 3.2; f = x + .06
+    x = L - (.265 if kind == "hopper" else .13); y, z = -.98 + .3, dict(hopper=2.75, tank=2.18).get(kind, 3.2); f = x + .06
     y = .62 if kind == "hopper" else .5
     box(x - .02, x + .07, y - .15, y + .15, z - .2, z + .2, "iron", .02, 2); box(x - .03, x + .01, y - .2, y + .2, z - .24, z + .24, "body", .006)
     put(K.lathe("hub", [(0, .0), (.055, 0), (.05, .1), (.03, .12), (0, .12)], None, 14, "x", (f, y, z)), "iron")
     rim = [(f + .115, y + .28 * math.cos(a * math.tau / 32), z + .28 * math.sin(a * math.tau / 32)) for a in range(33)]; rod(rim, .014, "iron", 8)
     for k in range(6):
         a = k * math.tau / 6 + .2; c, s = math.cos(a), math.sin(a); rod([(f + .09, y + .03 * c, z + .03 * s), (f + .075, y + .15 * c, z + .15 * s), (f + .115, y + .275 * c, z + .275 * s)], .011, "iron", 6)
-    rod([(x + .03, y - .05, z - .18), (x + .03, y - .05, 1.5)], .012); rod([(x + .03, y - .05, 1.5), (x + .02, y - .05, 1.42), (x - .25, y - .05, 1.12), (x - 1.0, y - .1, 1.0)], .012)
+    t = min(2.05, z - .25); rod([(x + .03, y - .05, z - .18), (x + .03, y - .05, t)], .012); chain((x + .03, y - .05, t + .02), (x + .03, y - .05, 1.5), 9); rod([(x + .03, y - .05, 1.5), (x + .02, y - .05, 1.42), (x - .25, y - .05, 1.12), (x - 1.0, y - .1, 1.0)], .012)
     box(x + .0, x + .06, y - .1, y + .0, 1.42, 1.52, "iron", .008)
     if kind == "hopper": # (what it is bolted to, over the open end)
         box(x - .06, x - .01, y - .3, y + .3, z - .3, z - .24, "body", .004); box(x - .055, x - .012, -.6, .6, z + .1, z + .16, "body", .004)
@@ -306,6 +367,12 @@ def gear(kind):
         put(K.lathe("cyl", [(0, -.2), (.13, -.2), (.13, -.17), (.11, -.16), (.11, .15), (.06, .17), (.035, .18), (.03, .34), (0, .34)], None, 20, "y", (15.95, -.75, 1.6)), "under"); box(15.8, 16.1, -.85, -.6, 1.38, 1.5, "under", .006)
         box(15.0, 15.3, -.75, -.45, 1.4, 1.45, "under", .004); box(14.95, 15.25, .75, 1.0, 1.36, 1.68, "under", .03, 2); box(15.05, 15.18, .98, 1.05, 1.42, 1.6, "under", .015)
         rod([(15.1, .85, 1.5), (15.2, .5, 1.45), (15.45, .3, 1.5), (15.5, .25, 1.56)], .014)
+    elif kind == "tank": # (on a post by the rail; the rest hangs from the stub of the sill and the belly)
+        sweep(K_I(.1, .1, .009), (x - .06, y, 1.38), (x - .06, y, z + .24), up=(1, 0, 0)); box(x - .11, x - .0, y - .09, y + .09, 1.36, 1.385, "iron", .004)
+        put(K.lathe("tank", [(0, -.42), (.1, -.42), (.17, -.38), (.19, -.3), (.19, .3), (.17, .38), (.1, .42), (0, .42)], None, 24, "x", (11.0, .42, .98)), "under"); put(K.lathe("cyl", [(0, -.2), (.13, -.2), (.13, -.17), (.11, -.16), (.11, .15), (.06, .17), (.035, .18), (.03, .5), (0, .5)], None, 20, "x", (12.0, -.42, .98)), "under")
+        for q, w in ((10.78, .42), (11.22, .42), (11.9, -.42), (12.1, -.42)): box(q - .02, q + .02, w - .14, w + .14, 1.08, 1.32, "under", .004)
+        box(9.7, 10.0, .2, .55, .88, 1.16, "under", .03, 2); box(9.78, 9.92, .25, .5, 1.12, 1.3, "under", .004); rod([(12.5, -.42, .98), (13.6, -.36, .97), (14.6, -.1, .92)], .014); rod([(12.5, -.6, .98), (12.5, .1, .98)], .02)
+        for q in (5.0, 7.0, 9.0, 11.6): box(q - .015, q + .015, -.36, -.3, .97, 1.24, "under", .002)
     else:
         put(K.lathe("tank", [(0, -.45), (.1, -.45), (.18, -.4), (.2, -.32), (.2, .32), (.18, .4), (.1, .45), (0, .45)], None, 24, "x", (9.6, .75, .92)), "under")
         for q in (9.3, 9.9): box(q - .02, q + .02, .5, 1.0, .98, 1.2, "under", .004); rod([(q, .54, 1.1)] + [(q, .75 - .212 * math.cos(t), .92 - .212 * math.sin(t)) for t in [i * math.pi / 8 for i in range(9)]] + [(q, .96, 1.1)], .009, "iron", 6)
@@ -317,7 +384,7 @@ def gear(kind):
         rod([(e, w * 1.42, .98), (e, w * 1.42, 1.13), (e, w * 1.36, 1.16), (e, w * .4, 1.14), (e - .04 * -s, w * .1, 1.08)], .013); 
         for q in (1.3, .45): box(min(e, a) - .0, max(e, a), w * q - .02, w * q + .02, 1.13 - .02, 1.18 + .04, "iron", .004)
     # placards and a route card board on one side of each
-    for s, a in ((-1, 2.9 if kind == "boxcar" else 1.35), (1, L - (2.9 if kind == "boxcar" else 1.35))):
+    for s, a in () if kind == "tank" else ((-1, 2.9 if kind == "boxcar" else 1.35), (1, L - (2.9 if kind == "boxcar" else 1.35))):
         yy = s * (1.49 + .005); 
         if kind == "hopper": box(a - .16, a + .16, min(yy, yy + s * .02), max(yy, yy + s * .02), 1.62, 1.94, "body", .004); box(a - .02, a + .02, min(yy, yy - s * .08), max(yy, yy - s * .08), 1.36, 1.7, "body", 0)
 
@@ -333,7 +400,7 @@ def flipped(o, sx, sy, name):
     m.vertices.foreach_set("co", c.ravel()); m.update()
     if sx * sy < 0: m.flip_normals()
     n = bpy.data.objects.new(name, m); K.C.scene.collection.objects.link(n); return n
-def dent(o, amp=.006):
+def dent(o, amp=.009):
     """No plate is flat: the whole car a little out of true, more on its sides."""
     for v in o.data.vertices:
         c = v.co; a = noise.noise(Vector((c.x * .55, c.y * .8 + 3, c.z * .6))); b = noise.noise(Vector((c.x * 1.7 + 9, c.y * 1.1, c.z * 1.5)))
@@ -363,14 +430,17 @@ if __name__ == "__main__":
     what = sys.argv[1]
     if what == "save":
         K.start(); L_ = []
-        for n in ("hopper", "boxcar"):
+        for n in ("hopper", "boxcar", "tank"):
             f = f"{K.OUT}/{n}.blend"
             if os.path.exists(f):
                 with bpy.data.libraries.load(f) as (a, b): b.objects = [n]
-                K.C.scene.collection.objects.link(b.objects[0]); L_.append(b.objects[0])
-        K.save("cars", L_, float(sys.argv[2]) if len(sys.argv) > 2 else .4); sys.exit()
+                K.C.scene.collection.objects.link(b.objects[0]); L_.append(b.objects[0]); b.objects[0].data.name = n
+        # (the whole for a computer, a lighter one for the phone, a rough one for what is far off, their facings mended)
+        import subprocess; K.save("cars", L_, 1); run = lambda *q: print(subprocess.run(["node", *q], capture_output=True, text=True), flush=True)
+        for f, *q in (("cars1", "hopper=.52,boxcar=.42,tank=.85,.5", ".004"), ("carsfar", "hopper=.085,boxcar=.062,tank=.14,.1", ".05", "far")): run(K.HERE + "/lighter.mjs", f"{K.OUT}/cars.glb", f"{K.OUT}/{f}.glb", *q); run(K.HERE + "/mend.mjs", f"{K.OUT}/{f}.glb", f"{K.WORLD}/models/{f}.glb")
+        sys.exit()
     size = int(sys.argv[2]) if len(sys.argv) > 2 else 1024; K.start(8); MAT = {k: masks(k) for k in KIND}
-    (hopper if what == "hopper" else boxcar)(); q = K.join("quarter", P); cut(q)
+    dict(hopper=hopper, boxcar=boxcar, tank=tank)[what](); q = K.join("quarter", P); cut(q)
     P.clear(); gear(what); g = K.join("gear", P)
     others = [flipped(q, a, b, "f") for a, b in ((-1, 1), (1, -1), (-1, -1))]; print("triangles", K.tris(q) * 4 + K.tris(g), "of them gear", K.tris(g), flush=True)
     if "look" in sys.argv:
