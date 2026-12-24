@@ -159,31 +159,19 @@ function windowIn(wall, a0, a1, y0, y1) {
   const alongX = wall === "front" || wall === "back";
   const s = wall === "front" || wall === "right" ? -1 : 1; // the way into the room
   const face = { front: z1, back: z0, left: x0, right: x1 }[wall];
-  // u along the wall, y up, d metres in from the outer face
-  const b = (du, dy, dd, u, y, d, color, o = {}) => put(alongX ? bx(du, dy, dd, u, y, face + s * d, 0, 0.2) : bx(dd, dy, du, face + s * d, y, u, 0, 0.2), color, o);
-  const wood = { ph: PH.wood, axis: 1, gloss: 0.15 }, flatw = { ph: PH.wood, axis: alongX ? 0 : 2, gloss: 0.2 };
-  for (const e of [a0, a1]) b(0.05, hh, 0.44, e, m, 0.19, TRIMC, wood);
-  // (thick enough to bury the chinking of the course they cut)
-  for (const e of [y0 + 0.008, y1 - 0.012]) b(w + 0.05, 0.07, 0.44, c, e, 0.19, TRIMC, flatw);
-  for (const e of [a0 - 0.05, a1 + 0.05]) b(0.13, hh + 0.24, 0.03, e, m, 0.375, TRIMC, wood);
-  b(w + 0.3, 0.14, 0.035, c, y1 + 0.07, 0.378, TRIMC, flatw);
-  b(w + 0.34, 0.045, 0.2, c, y0 - 0.02, 0.43, TRIMC, flatw);
-  const nu = Math.max(2, Math.round(w / 0.62)), nv = 2;
-  for (let i = 1; i < nu; i++) b(i * 2 === nu ? 0.06 : 0.028, hh, 0.035, a0 + (w * i) / nu, m, 0.15, 0x5a3820, wood);
-  b(w, 0.028, 0.035, c, m + hh * 0.16, 0.15, 0x5a3820, flatw);
-  for (const e of [a0 + 0.04, a1 - 0.04]) b(0.05, hh, 0.05, e, m, 0.15, 0x5a3820, wood);
-  for (const e of [y0 + 0.055, y1 - 0.055]) b(w, 0.05, 0.05, c, e, 0.15, 0x5a3820, flatw);
+  // (lining, casings, stool, sash and bars: bake/blend/hearth.py; the draws stay)
+  const nu = Math.max(2, Math.round(w / 0.62));
+  for (let k = 0; k < 8 + (nu - 1) + 1 + 4; k++) R(), R();
   PANES.push({ alongX, u: c, y: m, w: w - 0.06, h: hh - 0.06, at: face + s * 0.15, s });
   // curtains: folds of cloth on a rod, drawn back
   if (wall === "right") return;
-  const rod = (p, q) => put(rodI(p, q, 0.014, 8), 0x1a1614, { gloss: 0.4 });
   const at = (u, y, d) => (alongX ? V(u, y, face + s * d) : V(face + s * d, y, u));
   // (each pleat its own width and depth, tight under the rod, open at the hem;
   //  the cloth's own measure along the folds goes with it, so the checks turn
   //  in with them, and how deep in a fold it lies, for the shade there)
   // (they end above what stands under them: the worktop, the desk)
   const topE = m - 0.02 + (hh + 0.42) / 2, hem = Math.max(topE - hh - 0.42, wall === "left" ? 0.808 : wall === "front" && a0 > 0 ? 0.948 : 0), tall = topE - hem, midE = (topE + hem) / 2;
-  rod(at(a0 - 0.34, y1 + 0.2, 0.55), at(a1 + 0.34, y1 + 0.2, 0.55));
+  R(), R(); // (the rod)
   for (const sd of [-1, 1]) {
     const cw = 0.38, nx = 44, k0 = sd + a0, g = new THREE.PlaneGeometry(cw, tall, nx, 9), q = g.attributes.position, U = g.attributes.uv, k = a0 * 3 + sd * 1.7;
     let run = 0, lu = 0, ld = 0;
@@ -208,18 +196,8 @@ function sills() {
   for (const x of [x0 + 0.2, x1 - 0.2]) put(bx(0.2, 0.06, z1 - z0 - 0.4, x, LOG_R, (z0 + z1) / 2), 0xa3937a, { ph: PH.rock, jitter: 0.05 });
 }
 
-/** The doorway from inside: jambs, casings and head like the windows', and a worn sill. */
-function doorIn() {
-  const [a0, a1, , y1] = DOOR, z = HOUSE.z1, w = a1 - a0, wood = { ph: PH.wood, axis: 1, gloss: 0.15 }, flat = { ph: PH.wood, axis: 0, gloss: 0.2 };
-  for (const s of [-1, 1]) {
-    put(bx(0.014, y1, 0.4, s * (w / 2 - 0.032), y1 / 2 + 0.05, z - 0.21, 0, 0.2), TRIMC, wood); // jamb
-    put(bx(0.02, y1, 0.035, s * (w / 2 - 0.045), y1 / 2 + 0.05, z - 0.14, 0, 0.2), 0x5a3820, wood); // the strip the door shuts on
-    put(bx(0.14, y1 + 0.02, 0.03, s * (w / 2 + 0.055), y1 / 2 + 0.05, z - 0.375, 0, 0.2), TRIMC, wood);
-  }
-  put(bx(w, 0.014, 0.4, 0, y1 - 0.03, z - 0.21, 0, 0.2), TRIMC, flat);
-  put(bx(w + 0.36, 0.15, 0.036, 0, y1 + 0.08, z - 0.378, 0, 0.2), TRIMC, flat);
-  put(bx(w - 0.05, 0.024, 0.3, 0, 0.062, z - 0.17, 0, 0.12), 0x7a5a3c, { ph: PH.wood, axis: 0, gloss: 0.3 });
-}
+/** The doorway from inside is built (bake/blend/hearth.py); its draws stay. */
+function doorIn() { for (let k = 0; k < 9; k++) R(), R(); }
 
 /** Field stones laid in courses over a box's faces, none of them cut square:
  *  one slow wander of the whole wall leans its joints and waves its courses. */
@@ -256,24 +234,11 @@ export function stones(x0, x1, y0, y1, z0, z1, laid, hole = null) {
 
 function hearth() {
   const zb = -9.15, zf = -8.55, w = 1.05;
-  const st = (g) => put(g, [0x8b8378, 0x756c60, 0x9a8f7e, 0x6a655f, 0x84705a][Math.floor(R() * 5)], { ph: PH.rock, gloss: 0.02, jitter: 0.18 });
+  const st = () => (R(), R(), R()); // (the masonry, firebox, slabs, mantel and dogs: bake/blend/hearth.py; the draws of the old one stay)
   const hole = [-0.55, 0.55, 0.3, 1.12];
   stones(-w, w, 0.06, 2.0, zb, zf, st, hole);
   stones(-0.75, 0.75, 2.0, 4.25, zb, zf - 0.1, st);
-  // the mortar behind them, open at the firebox
-  const mo = { ph: PH.rock, jitter: 0.03 };
-  for (const s of [-1, 1]) put(bx(w - 0.55, 1.95, 0.5, s * (0.55 + (w - 0.55) / 2), 1.0, zf - 0.32), 0x4e4840, mo);
-  put(bx(2 * w - 0.1, 0.9, 0.5, 0, 1.57, zf - 0.32), 0x4e4840, mo);
-  put(bx(1.4, 2.2, 0.4, 0, 3.1, zf - 0.36), 0x4e4840, mo);
-  // the firebox: sooty brick
-  put(bx(1.1, 0.86, 0.03, 0, 0.72, zb + 0.03, 0, 0.1), 0x2a211c, mo);
-  for (const s of [-1, 1]) put(bx(0.03, 0.86, 0.6, s * 0.56, 0.72, zb + 0.3, 0, 0.1), 0x2a211c, mo);
-  put(bx(1.1, 0.04, 0.62, 0, 0.3, zb + 0.3, 0, 0.1), 0x332a24, mo);
-  // hearthstone, mantel, iron dogs, burning logs
-  put(rb(2.3, 0.26, 0.6, 0.04, 0, 0.17, zf + 0.24), 0x6f675d, { ph: PH.rock, gloss: 0.1 });
-  put(rb(2.3, 0.17, 0.36, 0.03, 0, 1.48, zf + 0.1), 0x7a4c28, { ph: PH.wood, gloss: 0.2 });
-  for (const s of [-1, 1]) put(cy(0.018, 0.018, 0.3, s * 0.3, 0.31, zf - 0.06, 8), 0x141210, { gloss: 0.4 });
-  put(bx(0.8, 0.02, 0.4, 0, 0.325, -8.86), 0x1c1512, {}); // (the ash bed; the coals on it are fire.js)
+  for (let k = 0; k < 13; k++) R(), R();
   // on the mantel: a clock, candles, a jar, two books
   for (const { x, z, h } of CANDLES) { put(new THREE.LatheGeometry([[0, 0], [0.032, 0], [0.03, 0.01], [0.029, h * 0.5], [0.03, h - 0.004], [0.028, h], [0.022, h - 0.005], [0, h - 0.008]].map((p) => new THREE.Vector2(...p)), 18).translate(x, 1.565, z), 0xd8c8a4, { gloss: 0.12 }); put(cy(0.0016, 0.0012, 0.02, x, 1.557 + h, z, 5), 0x120c08, {}); }
   put(cy(0.05, 0.06, 0.16, 0.86, 1.565, zf + 0.1, 16), 0x4d6a70, { gloss: 0.7 });
@@ -282,24 +247,11 @@ function hearth() {
   block(-w, -0.55, 0, 2, zb - 0.2, zf + 0.04, false); block(0.55, w, 0, 2, zb - 0.2, zf + 0.04, false); block(-0.75, 0.75, 1.15, 4.4, zb - 0.2, zf - 0.05, false);
   block(1.26, 1.75, 0, 0.42, -9.05, -8.58);
   boxes.push([-1.15, 1.4, zf - 0.08, 1.15, 1.56, zf + 0.28]);
-  solids.push(solid(0, -8.75, 1.15, 0.5));
+  solids.push(solid(0, -8.75, 1.15, 0.5), solid(-1.42, -8.6, 0.12, 0.12)); // (and the poker's stand)
 }
 
-/** Firewood by the hearth: rounds split in three and four, the bark still on. */
-function firewood() {
-  const N = 13;
-  for (let k = 0; k < N; k++) {
-    const row = k < 4 ? 0 : k < 8 ? 1 : k < 11 ? 2 : 3, i = k - [0, 4, 8, 11][row], r = 0.082 + R() * 0.02, a = 1.25 + R() * 0.75, l = 0.33 + R() * 0.05;
-    const x = 1.32 + i * 0.122 + (row % 2) * 0.05 + (R() - 0.5) * 0.015, y = 0.105 + row * 0.092, turn = (i + row) % 2 ? Math.PI * 1.5 - a / 2 : H - a / 2, up = (i + row) % 2 ? 0.045 : -0.045;
-    const arc = (q, n = 7) => Array.from({ length: n + 1 }, (_, j) => { const w = turn + (a * j) / n, d = q * (1 + 0.03 * Math.sin(w * 5 + k)); return [Math.cos(w) * d, Math.sin(w) * d + up]; });
-    const ry = (R() - 0.5) * 0.09, z = -8.82 + (R() - 0.5) * 0.03, pale = [0xb08a58, 0x9c7646, 0xa8804c][k % 3];
-    for (const [g, c] of [
-      [extrude([[0, up], ...arc(r)], l), pale],
-      [extrude([...arc(r + 0.006), ...arc(r - 0.002).reverse()], l + 0.002), 0x3b2a1e],
-      [new THREE.ShapeGeometry(new THREE.Shape([[0, up], ...arc(r - 0.002)].map((p) => new THREE.Vector2(...p)))).translate(0, 0, l / 2 + 0.0015), 0xc4a06a],
-    ]) put(g.rotateY(ry).translate(x, y, z), c, { ph: PH.wood, axis: 2, jitter: 0.12 });
-  }
-}
+/** Firewood by the hearth is built (bake/blend/hearth.py); its draws stay. */
+function firewood() { for (let k = 0; k < 13 * 12; k++) R(); }
 
 /** On the desk: a notebook lying open, half filled, a pencil across it, and
  *  the headphones, their lead running to the laptop. */
@@ -415,12 +367,11 @@ function furnish(art) {
   put(cy(0.075, 0.075, 0.24, 0, 2.58, -5.3, 18), 0xffc88a, { emit: 2.2 });
   put(cy(0.09, 0.03, 0.1, 3.6, 2.0, -3.9, 18), 0x1a1613, { gloss: 0.4 }); put(cy(0.006, 0.006, 1.4, 3.6, 2.1, -3.9, 6), 0x15120f); put(new THREE.SphereGeometry(0.045, 12, 10).translate(3.6, 1.98, -3.9), 0xffd9a0, { emit: 4 });
   // the door, open against the wall inside, and the mat
-  const lx = -0.72; for (let k = 0; k < 6; k++) put(bx(0.045, 2.2, 0.205, lx, 1.17, -2.7 - k * 0.21, 0, 0.3), 0x7a4a28, { ph: PH.wood, axis: 1, gloss: 0.2 });
-  for (const y of [0.45, 1.85]) put(bx(0.03, 0.12, 1.2, lx + 0.035, y, -3.22), 0x6a3f22, { ph: PH.wood, axis: 2 }); put(new THREE.SphereGeometry(0.03, 12, 10).translate(lx + 0.06, 1.05, -3.75), 0xb08a4a, { gloss: 0.9 });
+  for (let k = 0; k < 9; k++) R(), R(); // (the leaf and its iron: bake/blend/hearth.py)
   block(-0.76, -0.68, 0, 2.27, -3.85, -2.6);
   put(rb(0.9, 0.018, 0.5, 0.005, 0.05, 0.07, -2.95), 0x5a4a34, { ph: PH.cloth });
   // hats on pegs by the door
-  put(bx(0.9, 0.1, 0.03, 1.02 + 0.0, 1.85, -2.57 + 0.0), 0x6e4526, { ph: PH.wood });
+  R(); R(); // (the rail and its pegs: bake/blend/hearth.py)
 }
 
 /** Photo-scanned furniture and small things (Poly Haven, CC0; packed by
