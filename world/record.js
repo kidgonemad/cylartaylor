@@ -5,6 +5,7 @@
 // songs it does what a changer does: the arm lifts and swings out, the next
 // record drops down the spindle onto the last, and the needle comes down at
 // its edge. After the fifth all of them go back up.
+import { TOUCH } from "./touch.js";
 import * as THREE from "three";
 import { TRACKS } from "../desk2/tracks.js";
 import { PEAKS } from "./peaks.js";
@@ -146,10 +147,10 @@ export function createRecord({ onChange = () => {} } = {}) {
       if (!ctx) return;
       const p = camera.position, inside = p.z < -2.2 && p.z > -9.4 && Math.abs(p.x) < 4.4, now = ctx.currentTime;
       const from = inside ? AT : DOORWAY, r = p.distanceTo(from);
-      const front = p.z > -2.2 ? Math.max(0, 1 - Math.abs(p.x) / (1.5 + (p.z + 2.2))) : 0; // before the open door it is clearer
-      const g = inside ? 0.85 / (1 + r * 0.07) : Math.max(0.17, 0.55 / (1 + r * 0.13)) * (0.75 + 0.25 * front);
+      const shut = TOUCH.uShut.value, front = p.z > -2.2 ? (1 - shut) * Math.max(0, 1 - Math.abs(p.x) / (1.5 + (p.z + 2.2))) : 0; // before the open door it is clearer
+      const g = inside ? 0.85 / (1 + r * 0.07) : Math.max(0.17, 0.55 / (1 + r * 0.13)) * (0.75 + 0.25 * front) * (1 - 0.35 * shut);
       gain.gain.setTargetAtTime(muted ? 0 : g, now, 0.18);
-      dull.frequency.setTargetAtTime(inside ? 16000 : 900 + 5200 * front / (1 + r * 0.12), now, 0.2);
+      dull.frequency.setTargetAtTime(inside ? 16000 : 900 - 350 * shut + 5200 * front / (1 + r * 0.12), now, 0.2);
       v.copy(from).sub(p).normalize(); d.set(1, 0, 0).applyQuaternion(camera.quaternion);
       side.pan.setTargetAtTime(v.dot(d) * 0.45, now, 0.15);
     },

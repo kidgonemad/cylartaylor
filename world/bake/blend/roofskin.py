@@ -1,6 +1,6 @@
 # The three sheets the roof, the porch and the chimney wear, put together from
 # scans (Poly Haven, CC0): timber (peeled logs with their drying cracks, sawn
-# ends, planks, boards), steel (standing-seam sheets, trims), stone. Every
+# ends, planks, boards), steel (split shakes, old tin, moss, folded trims), stone. Every
 # piece has its own strip, so roof.py can lay it on without a seam; the cracks
 # and knots are the same numbers there, cut into the shape as well.
 #   python roofskin.py [timber steel stone]
@@ -14,6 +14,8 @@ TS = 6.8; M = .012
 BIG = [(i * .762 + M, M, .75, 3.5) for i in range(5)]; SMALL = [(3.82 + i * .342 + M, M, .33, 3.5) for i in range(5)]; BOARD = [(5.545 + i * .206 + M, M, .195, 3.5) for i in range(6)]
 DECK = [(i * .166 + M, 3.54, .152, 1.86) for i in range(26)]; SIDING = [(4.33 + i * .206 + M, 3.54, .195, 1.86) for i in range(11)]
 ENDS = [(i * .37 + M, 5.44, .35, .35) for i in range(18)]; STUB = [(i * .762 + M, 5.83, .75, .94) for i in range(8)]
+# ... and dots on the second sheet, 800 for a metre: the shakes' faces, 9 across and 5 down, then a strip of other things
+FW, FH = 168, 341; TIN, MOSS, LITTER = (4, 1710, 690, 330), (704, 1710, 400, 330), (1112, 1710, 396, 330)
 def crack(k, n=1.0):
     """Log strip k's long check: round (0..1), half width and depth (metres) along t (0..1)."""
     r = np.random.default_rng(900 + k); c0, ph, a, b = r.uniform(.2, .8), r.uniform(0, 6, 4), r.uniform(.0, .16), r.uniform(.72, 1.0)
@@ -105,7 +107,37 @@ if __name__ == "__main__":
         S.save("roof-timber")
 
     def steel(N=2048):
-        S = Sheet(N); A = scan("rusty_metal_sheet", 2.0, 420); B = scan("rusty_metal_04", 1.6, 420); lum = lambda c: c.mean(2) / c.mean()
+        """The shakes' faces (roof.py FW, FH), old tin, moss, litter; on the right the folded trims."""
+        S = Sheet(N); A = scan("rusty_metal_sheet", 2.0, 420); B = scan("rusty_metal_04", 1.6, 420); lum = lambda c: c.mean(2) / c.mean(); PX = 800
+        rough, grey, old = scan("rough_wood", 1.3, PX), scan("wood_planks_grey", 2.0, PX), scan("old_planks_02", 2.0, PX)
+        def shake(k, kind):
+            H, W = FH, FW; c, r, s = cut([rough, grey, old][[0, 0, 1, 0, 2][k % 5]], H, W, 1300 + k); rr = np.random.default_rng(1300 + k); u, t = (np.arange(W) + .5) / W, (np.arange(H) + .5) / H; U, T = np.meshgrid(u, t)
+            bend = .05 * np.sin(T * rr.uniform(2, 5) + rr.uniform(0, 6)) * rr.uniform(-1, 1) # split along the grain, so it wanders
+            f1, f2, mid, blot = noise(H, W, 2.2, 30, 3, k + 1400), noise(H, W, 1.5, 9, 3, k + 1450), noise(H, W, 7, 5, 4, k + 1500), noise(H, W, 3, 2, 4, k + 1550)
+            sh = (np.arange(W)[None, :] + (bend * W).astype(int)) % W; f1, f2 = np.take_along_axis(f1, sh, 1), np.take_along_axis(f2, sh, 1); ridges = np.abs(((f2 * 5) % 1) - .5) * 2
+            tint = dict(silver=(.335, .325, .31), black=(.085, .08, .072), brown=(.20, .125, .075), rot=(.15, .125, .09), pale=(.47, .34, .21))[kind]; tint = np.array(tint) * (1 + rr.normal(0, .022, 3) + rr.normal(0, .10)); c = (lum(c)[..., None] ** .8) * tint * (.45 + .62 * f1 + .30 * ridges + .42 * (blot - .2))[..., None]; ht = .0012 * f1 + .0016 * ridges + .0008 * mid
+            if kind in ("silver", "brown"): m = sm(blot + .25 * (T - .5), .52, .8)[..., None] * .55; c = c * (1 - m) + np.array([.20, .13, .08]) * lum(c)[..., None] * m
+            wet = sm(T, .55, .98) * sm(mid + .25 * T, .45, .8); c *= (1 - (.62 if kind != "pale" else .25) * wet)[..., None] # the end drinks
+            c *= (1 - .35 * sm(np.minimum(U, 1 - U), .06, 0))[..., None]
+            for _ in range(rr.integers(3, 8) if kind != "pale" else 2): # checks, from the butt up
+                c0, l, w0 = rr.uniform(.06, .94), rr.uniform(.12, .85), rr.uniform(.006, .017); d = np.abs(U + bend - c0 - .012 * np.sin(T * 9 + c0 * 40)); ww = w0 * np.clip(1 - (1 - t) / l, 0, 1)[:, None] ** .8 + 1e-6; g = sm(d / ww, 1.3, .5) * np.minimum(ww / .004, 1); c *= (1 - .88 * g)[..., None]; ht -= .005 * g
+            if rr.random() < .4: ku, kt, kr = rr.uniform(.2, .8), rr.uniform(.2, .8), rr.uniform(.04, .08); d = np.hypot(U - ku, (T - kt) * H / W * .7) / kr; q = sm(d, 1.1, .8)[..., None]; c *= (1 - .35 * sm(d, 2.6, 1))[..., None]; c = c * (1 - q) + np.array([.09, .055, .035]) * (.7 + .4 * np.cos(d * 12))[..., None] * q; ht += .002 * sm(d, 2, .8)
+            if kind != "pale": # lichen in rosettes, algae and moss working up from the end
+                for _ in range(rr.integers(0, 5 if kind != "black" else 2)):
+                    ku, kt, kr = rr.uniform(0, 1), rr.uniform(.1, .95), rr.uniform(.05, .17); a = np.arctan2((T - kt) * H / W, U - ku); d = np.hypot(U - ku, (T - kt) * H / W) / kr * (1 + .07 * np.sin(a * 3 + k) + .05 * np.sin(a * 13 + 2 * k)) + 1.5 * (noise(H, W, 30, 15, 3, k + 1590) - .5) + .5 * (mid - .5); q = (sm(d, 1.0, .82) * (1 - .45 * sm(d, .55, .15)))[..., None] * .85; c = c * (1 - q) + np.array([[.36, .39, .30], [.44, .43, .33], [.40, .30, .09]][rr.choice(3, p=[.5, .35, .15])]) * (.75 + .5 * noise(H, W, 40, 20, 2, k + 1600))[..., None] * q; ht += .0014 * q[..., 0]
+                fz = noise(H, W, 60, 30, 3, k + 1650); q = sm(blot * .7 + .5 * T + .25 * fz, *((.62, .82) if kind == "rot" else ((.80, .98), (.92, 1.08), (1.05, 1.2))[k % 3]))[..., None] * .9; c = c * (1 - q) + np.array([.085, .12, .032]) * (.35 + 1.3 * fz)[..., None] * q; ht += .004 * fz * q[..., 0]
+            e = sm(T, .955, .965)[..., None]; c = c * (1 - e) + np.array(tint) * .42 * (.5 + f1 * .9)[..., None] * e # the end itself
+            S.put(k // 9 * H, k % 9 * W, c, np.clip(.80 + .18 * r - .22 * wet, 0, 1), s * .5 + slopes(ht, PX) * .8)
+        for k in range(45): shake(k, "silver" if k < 18 else "black" if k < 27 else "brown" if k < 35 else "rot" if k < 41 else "pale")
+        x, y, W, H = TIN; W += 8; H += 10; c2, r2, s2 = cut(B, H, W, 1700); u, t = np.linspace(0, 1, W)[None, :], np.linspace(0, 1, H)[:, None]; big, run, fine = noise(H, W, 4, 6, 5, 1701), noise(H, W, 2, 40, 3, 1702), noise(H, W, 60, 120, 3, 1703)
+        zinc = np.array([.20, .205, .20]) * (.65 + .7 * big)[..., None]; rust = c2 / c2.mean() * np.array([.25, .092, .034]); m = sm(.6 * big + .45 * run + .15 * fine + .22 * np.exp(-np.minimum(t, 1 - t) / .06) + .12 * np.exp(-np.minimum(u, 1 - u) / .03), .47, .66)[..., None]; dk = sm(noise(H, W, 5, 9, 4, 1704), .62, .75)[..., None] * m; c = zinc * (1 - m) + rust * m; c = c * (1 - .65 * dk); S.put(y - 2, x - 4, c, .5 + .4 * m[..., 0], s2 * m * .7 + slopes(.001 * fine + .0008 * m[..., 0], 420))
+        x, y, W, H = MOSS; W += 6; H += 10; tuft, fz, big = noise(H, W, 16, 20, 2, 1710), noise(H, W, 70, 85, 2, 1711), noise(H, W, 4, 5, 3, 1712); c = (np.array([.105, .150, .034]) * (1 - big[..., None]) + np.array([.21, .20, .055]) * big[..., None]) * (.25 + 1.0 * fz + .55 * tuft)[..., None] * 1.15; S.put(y - 2, x - 2, c, np.full((H, W), .97), slopes(.006 * tuft + .0035 * fz, PX))
+        x, y, W, H = LITTER; W += 6; H += 10; c = np.array([.055, .038, .024]) * (.6 + .8 * noise(H, W, 40, 50, 3, 1720))[..., None]; ht = np.zeros((H, W), np.float32); im = Image.new("F", (W * 2, H * 2), 0); from PIL import ImageDraw; d = ImageDraw.Draw(im); lay = [np.zeros((H, W))] * 3; rr = np.random.default_rng(5)
+        for q in range(3): # fir needles, a hand deep, lying every way
+            im = Image.new("L", (W * 2, H * 2), 0); d = ImageDraw.Draw(im)
+            for _ in range(1500): a, px_, py_, l = rr.uniform(0, 3.14), rr.uniform(0, W * 2), rr.uniform(0, H * 2), rr.uniform(18, 40); d.line((px_, py_, px_ + l * math.cos(a), py_ + l * math.sin(a)), fill=int(rr.uniform(120, 255)), width=2)
+            g = np.asarray(im.resize((W, H), Image.LANCZOS), np.float32) / 255; c = c * (1 - np.minimum(g * 1.4, 1)[..., None] * .55); c = c * (1 - g[..., None]) + np.array([(.20, .11, .05), (.27, .155, .07), (.32, .21, .105)][q]) * g[..., None]; ht = np.maximum(ht, g * (.0006 + .0005 * q))
+        S.put(y - 2, x - 2, c, np.full((H, W), .92), slopes(ht, PX) * .7)
         def sheet(x, w, k, lap, foot, base, rust=1.0):
             H = N; c, r, s = cut(A, H, w, 600 + k); c2, r2, s2 = cut(B, H, w, 640 + k); u = np.linspace(0, 1, w)[None, :]; t = np.linspace(0, 1, H)[:, None]; big, run, fine = noise(H, w, 14, 1.5, 4, k), noise(H, w, 5, 16, 3, k + 20), noise(H, w, 260, 28, 2, k + 40)
             col = np.array(base) * (.6 + .4 * lum(c))[..., None] * (.68 + .4 * big + .26 * run)[..., None]; col = col * .72 + c * .2 * (np.array(base).mean() / c.mean()) # (chalked and washed)
@@ -116,7 +148,6 @@ if __name__ == "__main__":
             col = col * (1 - .6 * st * np.array([.25, .62, .85])); rc = c2 * np.array([.95, .8, .72]) * .85; col = col * (1 - m) + rc * m; ht = -.0009 * m[..., 0] + .0006 * fine
             if lap is not None: ln = np.abs(t - lap); col = col * (1 - .55 * sm(ln, .0016, .0004))[..., None]
             S.put(0, x, col, np.clip(.46 + .16 * big + .36 * m[..., 0], 0, 1), s * .35 + s2 * m * .7 + slopes(ht, 420) * .8)
-        for i in range(6): sheet(i * 252, 252, i, [.42, .61, .5, .36, .57, .46][i], .985, (.128, .142, .134))
         sheet(1512, 170, 10, None, None, (.2, .205, .205), .95); sheet(1682, 126, 11, None, None, (.17, .175, .18), .8); sheet(1808, 126, 12, None, None, (.128, .142, .134), 1.05); sheet(1934, 114, 13, None, None, (.07, .06, .052), 1.35); S.save("roof-steel")
 
     def stone(N=2048):
