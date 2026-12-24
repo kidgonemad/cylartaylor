@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { WIND, swayAt } from "./wind.js";
 import { WORLD } from "./config.js";
+import { TOUCH } from "./touch.js";
 import { NOISE, VR_VERT, VR_VERT_END, VR_FRAG, VR_LIGHT, VR_ADD } from "./glsl.js";
 
 /** The custom shaders loop over this many lamps. */
@@ -69,7 +70,7 @@ export function lightList(lamps) {
     if (throwKind === "pools" && Math.hypot(aim.x - pos.x, aim.z - pos.z) > 0.02 * Math.abs(aim.y - pos.y)) throw new Error('a "pools" head points straight down');
     const mount = Math.max(0.3, l.mount ?? pos.y * (throwKind === "pools" ? 0.5 : 0.1));
     if (l.move && throwKind === "pools") throw new Error('a lamp that moves is a "cone" or a "beam"');
-    return { pos, aim, color: rgb(l.color), cd: l.cd, angle: l.angle ?? 1.0, penumbra: l.penumbra ?? 0.6, head: l.head ?? 0.5, throw: throwKind, mount, flicker: Math.max(0, Math.min(1, l.flicker ?? 0)), move: typeof l.move === "function" ? l.move : null, air: Math.max(0, Math.min(1, l.air ?? 1)), sway: l.sway ?? 0, fire: !!l.fire, glare: l.glare !== false };
+    return { pos, aim, color: rgb(l.color), cd: l.cd, angle: l.angle ?? 1.0, penumbra: l.penumbra ?? 0.6, head: l.head ?? 0.5, throw: throwKind, mount, flicker: Math.max(0, Math.min(1, l.flicker ?? 0)), move: typeof l.move === "function" ? l.move : null, air: Math.max(0, Math.min(1, l.air ?? 1)), sway: l.sway ?? 0, dim: l.dim ?? null, fire: !!l.fire, glare: l.glare !== false };
   }).map((info, i, all) => {
     if (info.move && all.slice(0, i).filter((o) => o.move).length >= MOVERS) throw new Error(`at most ${MOVERS} lamps move`);
     return info;
@@ -275,8 +276,10 @@ export function buildLights({ scene, list, quality, channels, ambient = {} }) {
       // few centimetres out, are not worth drawing again every frame)
       for (let k = 0; k < assigned.length; k++) {
         const info = list[assigned[k]];
+        if (info?.dim) lights[k].intensity = info.cd * info.dim(); // (one that can be put out: touch.js)
         if (info?.sway) { const [sx, sz] = swayAt(t); lights[k].position.set(info.pos.x + sx * info.sway, info.pos.y, info.pos.z + sz * info.sway); }
       }
+      if (lightU) for (let i = 0; i < Math.min(list.length, lightU.uLCol.value.length); i++) if (list[i].dim) lightU.uLCol.value[i].set(list[i].color.r, list[i].color.g, list[i].color.b).multiplyScalar(list[i].cd * list[i].dim());
       if (!flames) return redraw;
       for (let k = 0; k < assigned.length; k++) {
         const ix = assigned[k], info = list[ix];
@@ -487,7 +490,7 @@ export function buildFlames({ scene, uniforms, fires, radiance = 420 }) {
   });
   const geo = mergeBoxes(parts);
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uTime: uniforms.uTime, uWind: WIND.uLean, uFlare: WIND.uFlare, uFire: WIND.uFire, uRad: { value: radiance }, tFvAir: uniforms.tFvAir, uFvProjInv: uniforms.uFvProjInv },
+    uniforms: { uTime: uniforms.uTime, uWind: WIND.uLean, uFlare: WIND.uFlare, uFire: WIND.uFire, uHearth: TOUCH.uHearth, uRad: { value: radiance }, tFvAir: uniforms.tFvAir, uFvProjInv: uniforms.uFvProjInv },
     vertexShader: /* glsl */ `
 ${VR_VERT}
 attribute vec4 aFire; attribute vec4 aFire2; attribute float aGain; varying float vG;
@@ -502,7 +505,7 @@ void main() {
     fragmentShader: /* glsl */ `
 ${NOISE}
 ${VR_FRAG}
-uniform float uTime; uniform vec2 uWind; uniform float uRad, uFlare, uFire; varying float vG;
+uniform float uTime; uniform vec2 uWind; uniform float uRad, uFlare, uFire, uHearth; varying float vG;
 varying vec3 vWp; varying vec4 vF; varying vec4 vF2;
 // how high the flames stand over a spot of the bed: tongues that wander,
 // split, run together and die, each patch of them on its own beat
@@ -513,6 +516,7 @@ float fl_top(vec2 q, float t, float seed) {
 }
 float fl_skin(float x) { return smoothstep(0.0, 0.10, x) * (1.0 - 0.86 * smoothstep(0.14, 0.7, x)); }
 void main() {
+  if (vF2.y > 3.0 && uHearth < 0.02) discard; // (the one in the house is out)
   vec3 base = vF.xyz; float r = vF.w, h = vF2.x, seed = vF2.y, hw = vF2.z, hh = vF2.w;
   vec3 ro = cameraPosition, rd = normalize(vWp - cameraPosition);
   // where the sight line runs through this fire's box, and through the round of its bed
@@ -525,7 +529,7 @@ void main() {
   const int N = 24;
   float dt = (t1 - t0) / float(N);
   float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uTime * 7.31) * 0.5 + 0.25;
-  float sway = seed < 3.0 ? (1.0 + 0.45 * uFlare) * uFire : 1.0; if (seed < 3.0) r *= 0.6 + 0.4 * min(uFire, 1.1);
+  float mine = seed < 3.0 ? uFire : uHearth, sway = (seed < 3.0 ? 1.0 + 0.45 * uFlare : 1.0) * mine; r *= 0.6 + 0.4 * min(mine, 1.1);
   vec3 sum = vec3(0.0); float was = -1.0;
   for (int k = 0; k < N; k++) {
     vec3 p = ro + rd * (t0 + (float(k) + j) * dt) - base;

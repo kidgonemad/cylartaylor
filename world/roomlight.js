@@ -30,19 +30,17 @@ float fvClear(int i, vec3 q, vec3 n, float pn, float bias, out float s){ s = fvS
 float fvSeen(int i, vec3 p, vec3 n, vec3 lean){
   vec3 d = p - LP[i]; float l = length(d), bias = .006 + ${FINE ? ".0055" : ".008"}*l, pn = dot(d, n), s; vec3 t = normalize(cross(d, abs(d.y) < .9*l ? vec3(0., 1., 0.) : vec3(1., 0., 0.))), b = cross(d/l, t);
   float a = 6.2832*fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)) + .37*float(i)) + uTurn), far = 0., hits = 0., seen = 0.;
-${FINE ? `  // what stands between, and how near the lamp
-  for (int k = 0; k < 6; k++) { float r = sqrt((float(k) + .5)/6.)*LK[i].y, h = a + float(k)*2.39996; if (fvClear(i, d + (t*cos(h) + b*sin(h))*r*1.4 + lean, n, pn, bias, s) < .5) { far += s; hits++; } }
+  // what stands between, and how near the lamp
+  for (int k = 0; k < ${FINE ? 6 : 3}; k++) { float r = sqrt((float(k) + .5)/${FINE ? "6." : "3."})*LK[i].y, h = a + float(k)*2.39996; if (fvClear(i, d + (t*cos(h) + b*sin(h))*r*1.4 + lean, n, pn, bias, s) < .5) { far += s; hits++; } }
   if (hits < .5) return 1.;
   float k1 = clamp(l/(far/hits) - 1., .02, 2.); // (how a step across the lamp's face shifts the line where the thing stands, seen from the lamp's middle and carried on to p)
-  for (int k = 0; k < 10; k++) { float r = sqrt((float(k) + .5)/10.)*LK[i].y, h = a + 1.3 + float(k)*2.39996; seen += fvClear(i, d + ((t*cos(h) + b*sin(h))*r + lean)*k1, n, pn, bias, s); }
-  return seen*.1; }` : `  // (on a phone four looks, the thing in the way taken to stand a quarter of the way off)
-  for (int k = 0; k < 4; k++) { float r = sqrt((float(k) + .5)*.25)*LK[i].y, h = a + float(k)*1.5708; seen += fvClear(i, d + ((t*cos(h) + b*sin(h))*r + lean)*.3, n, pn, bias, s); }
-  return seen*.25; }`}
+  for (int k = 0; k < ${FINE ? 10 : 5}; k++) { float r = sqrt((float(k) + .5)/${FINE ? "10." : "5."})*LK[i].y, h = a + 1.3 + float(k)*2.39996; seen += fvClear(i, d + ((t*cos(h) + b*sin(h))*r + lean)*k1, n, pn, bias, s); }
+  return seen*${FINE ? ".1" : ".2"}; }
 vec2 fvDirect(vec3 p, vec3 n0, vec3 n){ vec2 e = vec2(0.);
   for (int i = 0; i < ${N}; i++) { fvSv[i] = 0.; vec3 lean = i == ${N - 1} ? vec3(.05*sin(uTime*5.1) + .03*sin(uTime*11.3), .04*sin(uTime*8.7), .03*sin(uTime*6.3)) : vec3(0.);
     vec3 d = LP[i] + lean - p; float l2 = dot(d, d), l = sqrt(l2), g = dot(n0, d)/l; if (g <= 0.) continue;
     float y = d.y/l, shade = mix(LK[i].z, 1., min(1., smoothstep(LT[i].x - .07, LT[i].x + .07, y) + smoothstep(LT[i].y - .07, LT[i].y + .07, -y)));
-    float w = LK[i].x*shade*min(max(dot(n, d)/l, 0.), g*2.2 + .1)/(l2 + .08); if (w < ${FINE ? ".0015" : ".006"}) { fvSv[i] = shade; continue; }
+    float w = uLamp[i]*LK[i].x*shade*min(max(dot(n, d)/l, 0.), g*2.2 + .1)/(l2 + .08); if (w < ${FINE ? ".0015" : ".006"}) { fvSv[i] = shade; continue; }
     float s = fvSeen(i, p + n0*(.003 + ${FINE ? ".004" : ".007"}*l*sqrt(1. - g*g)), n0, lean)*smoothstep(0., .06, g); fvSv[i] = s*shade; w = min(w*s, 3.5);
     if (i == ${N - 1}) e.y += w; else e.x += w; }
   return e; }`;
