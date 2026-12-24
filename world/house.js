@@ -5,7 +5,7 @@
 // nothing. The hearth's share is kept apart, so it can flicker.
 import { FINE, SCAN_GLSL, scan } from "./surface.js";
 import { pack, finish } from "./pack.js";
-import { indoors } from "./indoors.js";
+import { indoors, WEAVE } from "./indoors.js";
 import { photo } from "./tex.js";
 import * as THREE from "three";
 import { buildEmbers, buildCandles } from "./fire.js";
@@ -133,31 +133,9 @@ function windowIn(wall, a0, a1, y0, y1) {
   const nu = Math.max(2, Math.round(w / 0.62));
   for (let k = 0; k < 8 + (nu - 1) + 1 + 4; k++) R(), R();
   PANES.push({ nu, full: [w, hh], alongX, u: c, y: m, w: w - 0.06, h: hh - 0.06, at: face + s * 0.15, s });
-  // curtains: folds of cloth on a rod, drawn back
   if (wall === "right") return;
-  const at = (u, y, d) => (alongX ? V(u, y, face + s * d) : V(face + s * d, y, u));
-  // (each pleat its own width and depth, tight under the rod, open at the hem;
-  //  the cloth's own measure along the folds goes with it, so the checks turn
-  //  in with them, and how deep in a fold it lies, for the shade there)
-  // (they end above what stands under them: the worktop, the desk)
-  const topE = m - 0.02 + (hh + 0.42) / 2, hem = Math.max(topE - hh - 0.42, wall === "left" ? 0.808 : wall === "front" && a0 > 0 ? 0.948 : 0), tall = topE - hem, midE = (topE + hem) / 2;
-  R(), R(); // (the rod)
-  for (const sd of [-1, 1]) {
-    const cw = 0.38, nx = 44, k0 = sd + a0, g = new THREE.PlaneGeometry(cw, tall, nx, 9), q = g.attributes.position, U = g.attributes.uv, k = a0 * 3 + sd * 1.7;
-    let run = 0, lu = 0, ld = 0;
-    for (let i = 0; i < q.count; i++) {
-      const u = q.getX(i), y = q.getY(i), f = 0.5 - y / tall, a = (u / cw) * 34 + 1.6 * Math.sin((u / cw) * 5 + k) + 0.5 * f * Math.sin(u * 23 + k), s = Math.sin(a);
-      const d = (s + 0.28 * Math.sin(2 * a + k)) * (0.024 + 0.02 * f) * (0.75 + 0.35 * Math.sin(u * 17 + k)), v = u * (0.9 + 0.12 * f);
-      run = i % (nx + 1) ? run + Math.hypot(v - lu, d - ld) : 0; lu = v; ld = d;
-      const p = at((sd < 0 ? a0 - 0.15 : a1 + 0.15) + v, midE + y + 0.008 * s * f, 0.55 + d);
-      q.setXYZ(i, p.x, p.y, p.z); U.setXY(i, run, 0.5 + 0.5 * s);
-    }
-    g.computeVertexNormals();
-    const back = g.clone(), idx = Array.from(back.index.array);
-    for (let i = 0; i < idx.length; i += 3) [idx[i], idx[i + 1]] = [idx[i + 1], idx[i]];
-    back.setIndex(idx); back.computeVertexNormals();
-    for (const k of [g, back]) put(k, 0x7c2f22, { ph: PH.plaid, axis: 2, uv: [k0 * 0.2, 0, 1, 1], jitter: 0 });
-  }
+  R(), R(), gone(2); // (its curtains hang in models/cloth.glb, bake/blend/cloth.py: two draws for the rod, two a side's face)
+  gone(2);
 }
 
 /** (The mortar over the half logs the side walls start with: room.py; its draws.) */
@@ -251,12 +229,7 @@ function lampBody(x, y0, z, y, r, h, stand = 0x1c1815) {
 }
 
 function furnish(art) {
-  // the rug, and the bench table on it
-  const rug = new THREE.BoxGeometry(2.7, 0.016, 2.0, 60, 1, 44).translate(0.35, 0.07, -6.75), rp = rug.attributes.position;
-  // (wool that has been walked on: never quite flat, nor quite straight along its edges)
-  for (let i = 0; i < rp.count; i++) { const x = rp.getX(i), z = rp.getZ(i); if (rp.getY(i) > 0.07) rp.setY(i, rp.getY(i) + 0.003 * Math.sin(x * 5.1 + z * 2.3) * Math.sin(z * 6.7 - x) + 0.0015 * Math.sin(x * 17 + z * 11)); rp.setXYZ(i, x + 0.006 * Math.sin(z * 4.1), rp.getY(i), z + 0.01 * Math.sin(x * 2.9 + 1)); }
-  rug.computeVertexNormals();
-  put(rug, 0x8a3a28, { ph: PH.plaid, axis: 1, jitter: 0 });
+  gone(1); // (the rug, its fringe and the mat: bake/blend/cloth.py)
   // the desk under the left window: laptop, notebook, lamp, headphones
   const dz = -4.45;
   gone(7);
@@ -296,7 +269,7 @@ function furnish(art) {
   // the door, open against the wall inside, and the mat
   for (let k = 0; k < 9; k++) R(), R(); // (the leaf and its iron: bake/blend/hearth.py)
   block(-0.76, -0.68, 0, 2.27, -3.85, -2.6);
-  put(rb(0.9, 0.018, 0.5, 0.005, 0.05, 0.07, -2.95), 0x5a4a34, { ph: PH.cloth });
+  gone(1); // (the mat)
   // hats on pegs by the door
   R(); R(); // (the rail and its pegs: bake/blend/hearth.py)
 }
@@ -317,7 +290,6 @@ const SCANS = [
   { f: "cases", made: 1, s: 0.95, at: [-2.35, 0.06, -2.72], ry: Math.PI + 0.08, box: [[-0.8, 0.8, 0, 0.5, -0.1, 0.1]], stop: [-0.8, 0.8, -0.14, 0.14] },
   { f: "axe", s: 1.1, at: [1.94, 0.06, -8.8], ry: 1.2, tip: -0.16 },
   // what a man leaves lying about
-  { f: "pillows", s: 0.9, at: [3.47, 0.44, -7.32], ry: -H },
   { f: "teapot", made: 1, s: 1, at: [2.06, 0.482, -6.42], ry: 0.7 },
   { f: "saucer", made: 1, s: 1, at: [2.27, 0.482, -6.86], ry: 0 }, { f: "cup", made: 1, s: 1, at: [2.27, 0.49, -6.86], ry: 2.2 },
   { f: "book", made: 1, s: 1, at: [2.02, 0.482, -7.08], ry: 0.35, roll: H }, { f: "book", made: 1, s: 1, at: [2.03, 0.52, -7.07], ry: 0.62, roll: H },
@@ -327,8 +299,6 @@ const SCANS = [
   { f: "bowl", s: 1, at: [3.66, 0.926, -4.35], ry: 0.4 }, { f: "apple", s: 0.9, at: [3.63, 0.945, -4.31], ry: 0.4, tip: 0.2 }, { f: "apple", s: 0.86, at: [3.7, 0.945, -4.37], ry: 2.4, tip: -0.3 }, { f: "apple", s: 0.88, at: [3.65, 0.985, -4.38], ry: 4.1, tip: 0.5 },
   { f: "pan", s: 0.95, at: [3.7, 0.926, -3.115], ry: H - 0.05 }, { f: "board", s: 0.9, at: [3.61, 0.926, -3.44], ry: 1.67 },
   { f: "lamp", s: 0.62, at: [3.78, 0.926, -4.82], ry: 0.9 },
-  { f: "boots", s: 0.95, at: [1.02, 0.06, -2.7], ry: Math.PI - 0.12 },
-  { f: "hat", s: 1, at: [0.78, 1.7, -2.62], ry: 0, tip: -H },
   { f: "binocular", made: 1, s: 1, at: [-3.56, 0.786, -3.82], ry: 0.9 },
 ];
 /** Each scan as one mesh per finish, standing where it goes, ready to be lit. */
@@ -469,6 +439,10 @@ void main(){ vS = aBake.w; vec4 w = modelMatrix * vec4(position, 1.0);
   vW = w.xyz; vC = aCol; vM = aM; vB = vec3(aBake.x*aBake.x, aBake.y*aBake.y, aBake.z)*vec3(1.6,1.6,1.0); gl_Position = projectionMatrix * viewMatrix * w; }`;
 const lampGLSL = [...LAMPS.map((L) => ({ ...L })), { ...(LAMPLIGHT ? FLAME : HEARTH), c: [1, 0.5, 0.18] }];
 const CLOTH = { value: null };
+/** One weave of the cloth's scans laid over a surface: u its place in threads' own measure, s and t the ways they run. */
+const YARN = `float fvYarn(int k, vec2 u, vec3 s, vec3 t, float sl, inout vec3 n){
+  vec2 dx = dFdx(u), dy = dFdy(u), e = textureGrad(tCl, vec3(u, k), dx, dy).ra - .502, l = textureGrad(tCl, vec3(u, 2.), dx, dy).ra / max(textureLod(tCl, vec3(.5, .5, 2.), 12.0).ra, vec2(.02));
+  n = normalize(n + 2.*sl*(s*e.x + t*e.y)); return k == 0 ? l.x : l.y; }`;
 const FRAG = `uniform highp sampler2DArray tCl; uniform sampler2D tWc, tWn, tBc, tBn, tKc, tKn, tRock, tArt${FINE ? ", tWh, tKh" : ""}; uniform float uTime, uGain, uSpin, uSong[5]; uniform bool uMapped;
 ${MIRROR}
 varying vec3 vW, vN, vC; varying vec4 vM; varying vec2 vU; varying vec3 vB; varying float vS;
@@ -482,9 +456,7 @@ ${LIGHT}
 ${SCAN_GLSL}
 // a scanned cloth (0 the carpet's pile, 1 a plain weave) laid on along s and
 // t: its light and dark comes back, and n leans with its yarn
-float fvYarn(int k, vec2 u, vec3 s, vec3 t, float sl, inout vec3 n){
-  vec2 dx = dFdx(u), dy = dFdy(u), e = textureGrad(tCl, vec3(u, k), dx, dy).ra - .502, l = textureGrad(tCl, vec3(u, 2.), dx, dy).ra / max(textureLod(tCl, vec3(.5, .5, 2.), 12.0).ra, vec2(.02));
-  n = normalize(n + 2.*sl*(s*e.x + t*e.y)); return k == 0 ? l.x : l.y; }
+${YARN}
 // the tartan's threads in their order, from the middle of a square (0) to its
 // edge (1): near black, red, a gold line, red, a green band, red, cream
 vec3 fvSett(float u, float e, vec3 red){
@@ -594,15 +566,20 @@ ${[[[0, -2.3], [0.15, -4.4]], [[0.15, -4.4], [-0.3, -7.9]], [[-0.3, -7.9], [-2.9
 }`;
 
 // the scans: their own colour, relief and roughness, in the same baked light
-const SVERT = `attribute vec4 aBake; varying vec3 vW, vN; varying vec2 vU; varying vec3 vB; varying float vS;
+const SVERT = `${WIND_GLSL}
+attribute vec4 aBake; varying vec3 vW, vN; varying vec2 vU; varying vec3 vB; varying float vS;
 #ifdef FV_TONE
 attribute vec4 color; varying vec4 vT;
 #endif
-void main(){
+void main(){ vS = aBake.w; vW = position; vN = normal; vU = uv;
 #ifdef FV_TONE
   vT = color;
 #endif
-  vS = aBake.w; vW = position; vN = normal; vU = uv; vB = vec3(aBake.x*aBake.x, aBake.y*aBake.y, aBake.z)*vec3(1.6,1.6,1.0); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
+#ifdef FV_HUNG
+  // the curtains stir with the wind through the open door
+  { float g = fvGust(vec2(position.x, -2.)), low = 1. - smoothstep(1., 2.35, position.y); vec3 k = abs(position.x) > 3.4 ? vec3(-sign(position.x), 0., .25) : vec3(.25, 0., 1.); vW += k*low*(.012 + .13*g)*(.45 + .55*sin(uWTime*1.6 + position.x*2.1 + position.z*3.3 + position.y*1.4))*(position.z > -8. || abs(position.x) > 3.4 ? 1. : .6); }
+#endif
+  vB = vec3(aBake.x*aBake.x, aBake.y*aBake.y, aBake.z)*vec3(1.6,1.6,1.0); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`;
 const SFRAG = `uniform sampler2D tMap, tNor, tMet; uniform float uTime, uGain; uniform vec2 uLift; ${MIRROR}
 varying vec3 vW, vN; varying vec2 vU; varying vec3 vB; varying float vS;
 #ifdef FV_TONE
@@ -613,6 +590,10 @@ const vec3 LC[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.c.map((v) => 
 ${RELIEF}
 ${SIGHT}
 ${LIGHT}
+#ifdef FV_YARN
+uniform highp sampler2DArray tCl;
+${YARN}
+#endif
 void main(){
   vec3 n0 = normalize(vN), v = normalize(cameraPosition - vW), alb; vec4 cl = texture2D(tMap, vU); alb = pow(cl.rgb, vec3(uLift.x))*uLift.y; if (!gl_FrontFacing) n0 = -n0;
 #ifdef FV_TONE
@@ -627,6 +608,9 @@ void main(){
 #endif
   vec3 px = dFdx(vW), py = dFdy(vW); vec2 ux = dFdx(vU), uy = dFdy(vU); vec3 a = cross(py, n0), b = cross(n0, px), T = a*ux.x + b*uy.x, B = a*ux.y + b*uy.y;
   float k = inversesqrt(max(max(dot(T,T), dot(B,B)), 1e-20)); vec2 t = texture2D(tNor, vU).ra*2.0 - 1.0; vec3 n = normalize(T*k*t.x - B*k*t.y + n0*sqrt(max(1. - dot(t, t), .02))); // (the pictures' down is v's up)
+#ifdef FV_YARN
+  alb *= mix(1., fvYarn(FV_YARN, vU*FV_WIDE, normalize(T), normalize(B), .7, n), .75); alb *= 1. + .45*pow(1. - max(dot(n, v), 0.), 3.); // (its threads, finer than the sheet; the nap catches light at a slant)
+#endif
 #ifdef FV_CUT
   float ro = .85;
 #else
@@ -743,18 +727,10 @@ function turntable() {
   gone(3);
 }
 /** The kitchen stands in models/kitchen.glb (bake/blend/kitchen.py, indoors.js):
- *  here only the throws of the dice it used to take, and the rug's fringe. */
+ *  here only the throws of the dice it used to take. */
 function kitchen() {
   for (let k = 0; k < 142; k++) R();
-  // the rug's fringe, at its two ends
-  // (knotted: a cord of twisted ends every two centimetres, each lying its own way)
-  for (const s of [-1, 1]) for (let k = 0; k < 98; k++) {
-    const z = -7.73 + k * 0.0202, l = 0.062 + R() * 0.03, an = (R() - 0.5) * 0.9, bend = (R() - 0.5) * 0.02, o = { ph: PH.cloth, jitter: 0.25 };
-    const cord = new THREE.CylinderGeometry(0.0042, 0.0062, l, 6, 3).rotateZ(s * H).translate(s * (0.012 + l / 2), 0, 0), p = cord.attributes.position;
-    for (let i = 0; i < p.count; i++) { const f = Math.abs(p.getX(i)) / l; p.setZ(i, p.getZ(i) * (1 + 0.5 * f * f) + bend * f * f); p.setY(i, p.getY(i) * (1 - 0.35 * f) + 0.009 * (1 - Math.min(1, f * 1.6))); }
-    cord.computeVertexNormals(); put(cord.rotateY(an).translate(0.35 + s * 1.345, 0.0655, z), 0x9c8a6c, o);
-    put(new THREE.SphereGeometry(0.0074, 7, 5).translate(0.35 + s * 1.354, 0.0735, z), 0x9c8a6c, o);
-  }
+  for (let k = 0; k < 2 * 98 * 7; k++) R(); // (the rug's fringe)
   for (let k = 0; k < 16; k++) R(); // (the towel)
 }
 /** How far round the tone arm stands when its needle is r metres from the spindle (0: straight at it). */
@@ -803,7 +779,7 @@ export async function buildHouse({ scene, uniforms }) {
   // what was built in Blender for the room (indoors.js), in the same light
   const made = await indoors();
   for (const s of made) { bake(s.geo);
-    add(s.geo, new THREE.ShaderMaterial({ defines: { ...(s.metal ? { FV_BARE: 1 } : {}), ...(s.geo.attributes.color ? { FV_TONE: s.geo.attributes.color.itemSize } : {}) }, uniforms: { tMap: { value: s.map }, tNor: { value: s.nor }, ...(LAMPLIGHT ? ROOMLIGHT : {}), uLift: { value: new THREE.Vector2(1, 1) }, uTime: uniforms.uTime, ...vol, uGain: { value: GAIN * FILL } }, vertexShader: SVERT, fragmentShader: SFRAG, side: THREE.DoubleSide }), "made " + s.name); }
+    add(s.geo, new THREE.ShaderMaterial({ defines: { ...(s.metal ? { FV_BARE: 1 } : {}), ...(s.geo.attributes.color ? { FV_TONE: s.geo.attributes.color.itemSize } : {}), ...(/^curtain/.test(s.name) ? { FV_HUNG: 1 } : {}), ...(WEAVE[s.sheet] ? { FV_YARN: WEAVE[s.sheet][1], FV_WIDE: (WEAVE[s.sheet][0] * WEAVE[s.sheet][2]).toFixed(3) } : {}) }, uniforms: { tCl: CLOTH, uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, tMap: { value: s.map }, tNor: { value: s.nor }, ...(LAMPLIGHT ? ROOMLIGHT : {}), uLift: { value: new THREE.Vector2(1, 1) }, uTime: uniforms.uTime, ...vol, uGain: { value: GAIN * FILL } }, vertexShader: SVERT, fragmentShader: SFRAG, side: THREE.DoubleSide }), "made " + s.name); }
   // (?dump: the room as the baker wants it, bake/bake.mjs)
   if (new URLSearchParams(location.search).has("dump")) window.__room = dumpRoom([{ geo: g }, ...scans, ...made]);
   { const e = buildEmbers({ scene, uniforms, at: { x: 0, y: 0.32, z: -8.86 }, k: 0.82, gain: 2.6 }); e.userData.indoor = true; }
