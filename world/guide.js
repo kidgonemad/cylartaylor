@@ -29,7 +29,7 @@ const CSS = `
 .guide.up { visibility: visible; }
 .guide-in { position: absolute; left: 118px; bottom: 0; }
 .guide-mask { overflow: hidden; }
-.guide-say { height: 50px; padding: 15px 100px 55px 50px; margin: 0; background: ${url(XMAS ? "ribbon-white.webp" : "ribbon.webp")} right top / 517px 131px no-repeat; color: ${XMAS ? "#111" : "#1c130b"}; font: 22px/24px "single-sleeve", "Arial Narrow", sans-serif; letter-spacing: 1px; white-space: pre; }
+.guide-say { box-sizing: content-box; height: 50px; padding: 15px 100px 55px 50px; margin: 0; background: ${url(XMAS ? "ribbon-white.webp" : "ribbon.webp")} right top / 517px 131px no-repeat; color: ${XMAS ? "#111" : "#1c130b"}; font: 22px/24px "single-sleeve", "Arial Narrow", sans-serif; letter-spacing: 1px; white-space: pre; }
 .guide-who { position: absolute; left: -93px; top: -12px; width: 112px; height: 112px; border-radius: 50%; background: #000; }
 .guide-face { position: absolute; ${XMAS ? "left: -25.4px; top: -47.1px; width: 157.5px; height: 172.8px" : "left: 3px; top: -46px; width: 140px; height: 170.6px"}; background: ${url(XMAS ? "santa.webp" : "cap.webp")} 0 0 / 400% 500% no-repeat; }
 .finger { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .35s; }
