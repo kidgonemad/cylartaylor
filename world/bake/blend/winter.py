@@ -1,0 +1,200 @@
+# What the snow makes of the place, built over what stands there: caps with
+# rounded, overhanging edges along the eaves, ridges, rails, posts and arms,
+# broken where it slid off; drifts against walls and posts; heaps on stones and
+# logs; icicles under the gutters. Every corner also carries the way back to
+# what it lies on, so that the page (winter.js) can let it grow and melt.
+#   node bots/shot.cjs with a dump of the scene (all its triangles, and names.json: what each lot is) -> DUMP
+#   python winter.py            (Python 3.13 with bpy, numpy; pack.mjs needs /tmp/blend-node, see kit.py)
+# In the page's own coordinates: x along, y up, z towards the lake.
+import sys; sys.dont_write_bytecode = True
+import os, re, json, struct, subprocess, math
+import numpy as np, bpy
+from mathutils.bvhtree import BVHTree
+HERE = os.path.dirname(os.path.abspath(__file__)); WORLD = os.path.join(HERE, "../.."); DUMP = os.environ.get("DUMP", "/tmp/w"); OUT = os.environ.get("BLEND_OUT", "/tmp/blend-out"); os.makedirs(OUT, exist_ok=True)
+A = lambda *v: np.array(v, float)
+st = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))
+
+# ---- what stands there -------------------------------------------------------
+NOT = re.compile(r"near firs|flora|dryleaf|stalk|yarrow|thatch|rosette|clover|twig|cone|pebble|charcoal|^bark|split|fir wood|smoke|flame|embers|firef|candle|burning|glass|wire|made|house|bowl|curtain|snow|roof felt|insect|midges|laptop|winter")
+def load():
+    raw = np.fromfile(f"{DUMP}/scene.bin", np.float32).reshape(-1, 3, 3); T, tag, L, i = [], [], [], 0
+    for n, c in json.load(open(f"{DUMP}/names.json")):
+        c = int(c)
+        if not NOT.search(n): T.append(raw[i:i + c]); tag.append(np.full(c, len(L))); L.append(n)
+        i += c
+    return np.concatenate(T), np.concatenate(tag), L
+TRI, TAG, LOTS = load()
+def tree(only=None, box=None):
+    m = np.ones(len(TRI), bool)
+    if only: m &= np.isin(TAG, [k for k, n in enumerate(LOTS) if re.search(only, n)])
+    if box is not None: m &= (TRI.max(1) >= box[0]).all(1) & (TRI.min(1) <= box[1]).all(1)
+    V = TRI[m].reshape(-1, 3); return BVHTree.FromPolygons(V.tolist(), np.arange(len(V)).reshape(-1, 3).tolist())
+ALL = tree(); ROOF = tree("^roof (steel|timber)")
+def down(x, z, y=9.0, far=20.0, bv=ALL, miss=np.nan):
+    h = bv.ray_cast((x, y, z), (0, -1, 0), far)[0]; return h.y if h else miss
+def up(x, z, y, far=3.0, bv=ALL, miss=np.nan):
+    h = bv.ray_cast((x, y, z), (0, 1, 0), far)[0]; return h.y if h else miss
+
+# ---- noise -------------------------------------------------------------------
+def _h(i, seed): n = (i[..., 0] * 374761393 + i[..., 1] * 668265263 + i[..., 2] * 1274126177 + seed * 974711) & 0x7fffffff; n = ((n ^ (n >> 13)) * 1103515245) & 0x7fffffff; return ((n ^ (n >> 16)) & 0xffff) / 65535.0
+def noise(p, size, seed=0):
+    """Even noise 0..1 at points (…,3)."""
+    q = np.asarray(p, float) / size; i = np.floor(q).astype(np.int64); f = q - i; f = f * f * (3 - 2 * f); v = 0
+    for c in range(8): o = A(c & 1, c >> 1 & 1, c >> 2 & 1).astype(np.int64); v = v + np.prod(np.where(o, f, 1 - f), -1) * _h(i + o, seed)
+    return v
+def wave(s, size, seed): s = np.asarray(s, float); return noise(np.stack([s, 0 * s + seed * 3.7, 0 * s], -1), size, seed)
+
+# ---- the heap ----------------------------------------------------------------
+class Heap:
+    """Faces with, at each corner, the place it grows from (root) and how thick it is there."""
+    def __init__(s): s.P, s.R, s.K, s.F, s.n = [], [], [], [], 0
+    def grid(s, P, R, K, keep=None, close=False):
+        """A net of points (a, b, 3). keep (a-1, b-1): which of its meshes there are."""
+        a, b = P.shape[:2]; i = np.arange(a * b).reshape(a, b); c = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1); c = c[keep] if keep is not None else c.reshape(-1, 4)
+        f = np.concatenate([c[:, [0, 1, 2]], c[:, [0, 2, 3]]]); s.add(P.reshape(-1, 3), R.reshape(-1, 3), np.broadcast_to(K, (a, b)).reshape(-1), f)
+    def add(s, P, R, K, F):
+        used = np.unique(F); m = np.full(len(P), -1); m[used] = np.arange(len(used)); s.P.append(P[used]); s.R.append(R[used]); s.K.append(np.broadcast_to(K, len(P))[used]); s.F.append(m[F] + s.n); s.n += len(used)
+    def done(s):
+        P, R, K, F = np.concatenate(s.P), np.concatenate(s.R), np.concatenate(s.K), np.concatenate(s.F); q = P[F]; w = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); F = F[np.linalg.norm(w, axis=1) > 1e-9]; return P, R, K, F
+FINE = os.environ.get("TIER", "1") == ""; SNOW, ICE = Heap(), Heap(); Q = 1.0 if FINE else 1.75
+R_ = lambda seed: np.random.default_rng(seed)
+
+def cap(path, out, wo, wi, T, seed, base=None, lip=None, gaps=(), step=.028, tail=None, bothsides=False, curl=55, ragged=1.0, ends=.09, y0=9.0, droop=.35, bv=ALL, crown=0.0, smooth=2):
+    """Snow along an edge. path: [(x, z)] along it; out: the side it hangs over (unit x, z); wo, wi: how far it reaches out of the edge and back from it (numbers, or f(s)); T: how thick (number or f(s)).
+    lip(x, z along the edge): the height the overhanging part rests at, beyond the edge. gaps: (from, to) along it, where it has slid off. bothsides: hangs over at the back too (a rail)."""
+    path = np.array(path, float); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]; L = d[-1]; n = max(4, int(L / (step * Q)) + 1); S = np.linspace(0, L, n); X = np.stack([np.interp(S, d, path[:, k]) for k in (0, 1)], 1); out = A(*out); out = out / np.linalg.norm(out); f = lambda v: v(S) if callable(v) else np.full(n, float(v))
+    big, mid = wave(S, .55, seed), wave(S, .13, seed + 1); wo, wi, T = f(wo) * (.72 + .55 * mid), f(wi) * (.55 + .9 * big), f(T) * (.62 + .5 * big + .28 * mid)
+    no = 5 if not FINE else 9; ni = (no - 1) if bothsides else (5 if not FINE else 9); ph = np.radians(np.linspace(-curl, 90, no)); prof = [("o", q) for q in ph] + ([("i", q) for q in np.radians(np.linspace(90, 180 + curl, no))[1:]] if bothsides else [("t", q) for q in np.linspace(0, 1, ni + 1)[1:]]); m = len(prof)
+    P, R, K = np.zeros((n, m, 3)), np.zeros((n, m, 3)), np.zeros((n, m)); g0 = np.ones((n, m)); jit = R_(seed).uniform(-1, 1, (n, m)) * .012 * ragged
+    for a, b in ((-1, 0), (L, L + 1), *gaps): # broken off square, a little ragged
+        z = S[:, None] + jit + .03 * (wave(np.arange(m) * .3 + a * 3, .5, seed + 7) - .5); w = ends if a < 0 or b > L else .05; g0 = np.minimum(g0, np.where(z < (a + b) / 2, 1 - st(a - w, a, z), st(b, b + w, z)))
+    g = np.sqrt(np.clip(g0, 0, 1)); bb = np.zeros((n, m)); aa = np.zeros((n, m))
+    for j, (k, q) in enumerate(prof):
+        c, s_ = math.cos(q), math.sin(q)
+        if k == "o": aa[:, j] = crown + (wo - crown) * np.sign(c) * abs(c) ** .8
+        elif k == "i": aa[:, j] = crown - (wi + crown) * abs(c) ** .8
+        else: aa[:, j] = crown - (wi + crown) * q
+    lo, hi = (-.62 * wi if bothsides else -1e3 * np.ones(n)), np.zeros(n)
+    for i in range(n):
+        for j in range(m):
+            a = float(np.clip(aa[i, j], lo[i], hi[i])); x, z = X[i] + out * a; v = down(x, z, y0, bv=bv); bb[i, j] = v
+            R[i, j] = x, v, z
+    for j in range(m): # (what missed what it should lie on takes its neighbours' height)
+        v = bb[:, j]; ok = np.isfinite(v)
+        if ok.any(): med = np.array([np.median(v[ok][np.argsort(abs(S[ok] - s))[:7]]) for s in S]); v = np.where(ok & (abs(v - med) < .12), v, med)
+        bb[:, j] = v
+    R[..., 1] = bb; so = bb.copy()
+    for _ in range(int(smooth * (2 if FINE else 1))): so[1:-1] = np.maximum(so[1:-1], (so[:-2] + 2 * so[1:-1] + so[2:]) / 4) * .5 + (so[:-2] + 2 * so[1:-1] + so[2:]) / 8 # it bridges what is uneven under it
+    for j, (k, q) in enumerate(prof):
+        s_ = math.sin(q); at = aa[:, j]
+        if k == "t": h = T * (1 - q ** 1.6) ** .8 * (1 - .12 * math.sin(q * 9)) - .012 * q
+        else: h = np.where(s_ > 0, T * abs(s_) ** .85, -(droop * T + .008) * abs(s_))
+        over = np.maximum(at, 0); rest = so[:, j]
+        if lip is not None: ly = np.array([lip(*x) for x in X]); t = st(0, 1, over / np.maximum(wo, .01)); rest = rest * (1 - t) + ly * t
+        else: rest = rest - over * droop * 1.1
+        bump = (noise(np.stack([X[:, 0] + at, X[:, 1] * 1.0, 0 * at + j * .02], -1), .10, seed + 3) - .5) * .30 * T + (noise(np.stack([X[:, 0] + at * .8, X[:, 1], 0 * at + j * .015], -1), .036, seed + 4) - .5) * .13 * T
+        G = g[:, j]; back = np.minimum(np.maximum(at, 0), 1.0); xz = X + out * (at - np.where(at > 0, at * (1 - G), 0) + (bump * .8 if k != "t" else 0) * G)[:, None]; P[:, j, 0], P[:, j, 2] = xz.T; P[:, j, 1] = np.where(G > 0, (rest + h + bump * max(s_ if k != "t" else 1 - q, .25)) * G + (bb[:, j] - .02) * (1 - G), bb[:, j] - .02); K[:, j] = np.clip((T * G) * (abs(s_) * .8 + .2 if k != "t" else 1 - q), 0, .12) / .12
+    if not bothsides: P[:, -1, 1] = bb[:, -1] - .012
+    R[..., 1] -= .014; ok = (g[:-1] + g[1:])[:, :-1] + (g[:-1] + g[1:])[:, 1:] > .02; flip = np.cross(A(X[-1][0] - X[0][0], 0, X[-1][1] - X[0][1]), A(out[0], 0, out[1]))[1] > 0
+    if flip: P, R, K, ok = P[:, ::-1], R[:, ::-1], K[:, ::-1], ok[:, ::-1]
+    SNOW.grid(P, R, K, ok)
+
+def heap(c, r, T, seed, turn=0.0, y0=9.0, rim=.30, bv=ALL, n=None, shape=2.2, limit=.10, hang=.0):
+    """A rounded heap on whatever lies there: c (x, z), r (across, along) before it is turned."""
+    n = n or max(9, int((18 if FINE else 11) * (max(r) / .12) ** .4)); rings = [0, .32, .6, .82, .95, 1.0, 1.0] if not FINE else [0, .2, .4, .58, .74, .87, .95, 1.0, 1.0]; w = np.linspace(0, 2 * math.pi, n + 1); ca, sa = math.cos(turn), math.sin(turn); m = len(rings); P, R, K = np.zeros((n + 1, m, 3)), np.zeros((n + 1, m, 3)), np.zeros((n + 1, m)); top = down(*c, y0, bv=bv)
+    e = 1 + .32 * (noise(np.stack([np.cos(w) * .9, np.sin(w) * .9, 0 * w + seed], -1), .6, seed) - .5) + .16 * (noise(np.stack([np.cos(w), np.sin(w), 0 * w + seed], -1), .22, seed + 1) - .5)
+    for i in range(n + 1):
+        last = top
+        for j, q in enumerate(rings):
+            u, v = math.cos(w[i]) * r[0] * q * e[i], math.sin(w[i]) * r[1] * q * e[i]; x, z = c[0] + ca * u - sa * v, c[1] + sa * u + ca * v; y = down(x, z, y0, bv=bv, miss=last)
+            if y < last - limit: y = last - hang * .02 # (over its edge it holds together)
+            last = y; h = T * (1 - q ** shape) ** .55; bump = (noise(A(x, y, z), .09, seed + 5) - .5) * .4 * T; end = j == m - 1; k = rim * T if j == m - 2 else 0
+            P[i, j] = x, y + h + bump * (1 - q * .8) + k - (.02 if end else 0), z; R[i, j] = x, y - .014, z; K[i, j] = min(1, (h + k) / .12)
+    SNOW.grid(P[:, ::-1], R[:, ::-1], K[:, ::-1])
+
+def drift(path, out, w, H, seed, gaps=(), step=.05, y0=.9, ends=.35, bv=ALL, wall=.0):
+    """Snow blown against a foot: highest at the wall, run out over the ground."""
+    path = np.array(path, float); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]; L = d[-1]; n = max(5, int(L / (step * Q)) + 1); S = np.linspace(0, L, n); X = np.stack([np.interp(S, d, path[:, k]) for k in (0, 1)], 1); out = A(*out); out = out / np.linalg.norm(out); qs = [0, .1, .24, .42, .64, .85, 1] if not FINE else [0, .06, .13, .22, .33, .46, .6, .74, .88, 1]; m = len(qs)
+    big, mid = wave(S, .8, seed), wave(S, .2, seed + 1); W = w * (.6 + .6 * big + .25 * mid); G = np.ones(n)
+    for a, b in ((-1, 0), (L, L + 1), *gaps): G = np.minimum(G, np.where(S < (a + b) / 2, 1 - st(a - ends, a, S), st(b, b + ends, S)))
+    h = H * (.45 + .75 * big + .3 * mid) * G; W = W * (.35 + .65 * G); P, R, K = np.zeros((n, m, 3)), np.zeros((n, m, 3)), np.zeros((n, m))
+    for i in range(n):
+        for j, q in enumerate(qs):
+            x, z = X[i] + out * (W[i] * q - wall); y = down(x, z, y0, bv=bv, miss=0.0); y = min(y, .35); t = (1 - q) ** 1.55 * (1 + .35 * q) * h[i]; b = (noise(A(x, 0, z), .16, seed + 2) - .5) * .5 * t
+            P[i, j] = x, y + t + b + (.006 if q < 1 else -.015), z; R[i, j] = x, y - .015, z; K[i, j] = min(1, t / .12)
+    if np.cross(A(X[-1][0] - X[0][0], 0, X[-1][1] - X[0][1]), A(out[0], 0, out[1]))[1] < 0: P, R, K = P[:, ::-1], R[:, ::-1], K[:, ::-1]
+    SNOW.grid(P[:, ::-1], R[:, ::-1], K[:, ::-1], (G[:-1] + G[1:] > .02)[:, None] & np.ones((n - 1, m - 1), bool))
+
+# ---- icicles -----------------------------------------------------------------
+def icicle(x, y, z, L, r, seed, tip=True):
+    """Hung from (x, y, z): ribbed where it froze in waves, bent a little, its foot spread on what it hangs from. Its corners grow from its foot."""
+    g = R_(seed); s = 10 if FINE else 6; hs = np.r_[-.02, 0, .05, .13, .24, .37, .51, .65, .78, .89, .96, 1] if FINE else np.r_[-.02, 0, .08, .24, .45, .68, .88, 1]; hs = hs[:len(hs) if tip else -2]; m = len(hs); w = np.linspace(0, 2 * math.pi, s + 1); lean = g.normal(0, .035, 2); ov = g.uniform(.75, 1.2); tw = g.uniform(0, 6); P, R = np.zeros((s + 1, m, 3)), np.zeros((s + 1, m, 3))
+    for j, h in enumerate(hs):
+        t = max(h, 0); rr = r * ((1 - t) ** .72 * .86 + .10 * (t < 1)) * (1 + (.55 * math.exp(-t * L / .018))) * (1 + .10 * math.sin(t * L / .011 + tw) * (0 < t < .95)) + (.0012 if 0 < t < 1 else 0)
+        if h == 1: rr = .0011
+        px, pz = x + lean[0] * L * t ** 1.4 + .004 * math.sin(t * 9 + tw), z + lean[1] * L * t ** 1.4 + .003 * math.cos(t * 7 + tw); k = 1 + .10 * np.sin(w * 3 + tw + t * 2)
+        P[:, j] = np.stack([px + rr * k * np.cos(w) * ov, np.full(s + 1, y - h * L), pz + rr * k * np.sin(w) / ov], 1); R[:, j] = x, y + .004, z
+    ICE.grid(P, R, r * 20, None)
+    if not tip: c = P[:-1, -1].mean(0); V = np.r_[P[:-1, -1], [c + A(0, .004, 0)]]; ICE.add(V, np.broadcast_to(A(x, y, z), V.shape), r * 20, np.array([(i, s, (i + 1) % s) for i in range(s)])[:, ::-1])
+def icicles(path, y, seed, many, long, wo=0.0):
+    """Uneven groups along an edge: close and long at the middle of a group, bare between. y(x, z): the underside they hang from."""
+    path = np.array(path, float); g = R_(seed); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]; L = d[-1]; mids = np.sort(g.uniform(0, L, max(1, int(L / .62)))); wide = g.uniform(.06, .30, len(mids)); tall = g.uniform(.35, 1, len(mids)) ** 1.3; spots = []
+    for _ in range(many * 6):
+        i = g.integers(len(mids)); s = mids[i] + g.normal(0, wide[i])
+        if not .02 < s < L - .02 or any(abs(s - q) < .017 for q, *_ in spots): continue
+        spots.append((s, tall[i] * math.exp(-((s - mids[i]) / wide[i]) ** 2 * .7) * g.uniform(.35, 1.1)))
+        if len(spots) == many: break
+    for k, (s, t) in enumerate(spots):
+        x, z = [np.interp(s, d, path[:, q]) for q in (0, 1)]; h = y(x, z)
+        if not np.isfinite(h): continue
+        l = max(.018, long * t); icicle(x, h, z + g.normal(0, .003), l * (.55 if k % 9 == 4 else 1), min(.017, .0045 + .034 * l) * g.uniform(.8, 1.2), seed * 1000 + k, tip=k % 9 != 4)
+
+# ---- the roofs ---------------------------------------------------------------
+def roofs():
+    lip = lambda x, z: up(x, -.013, 1.7, bv=ROOF, miss=2.42) + .012
+    for sx, gaps in ((-1, [(.62, .98), (2.05, 2.16)]), (1, [(1.18, 1.75), (2.42, 2.50)])):
+        x0, x1 = 1.66, 4.70; p = [(sx * x0, -.150), (sx * x1, -.150)]
+        cap(p, (0, 1), .165, .34, .068, 10 + sx, lip=lip, gaps=gaps, y0=4, bv=ROOF, curl=60)
+        icicles([(sx * 1.74, -.012), (sx * 4.64, -.012)], lambda x, z: up(x, -.013, 1.7, bv=ROOF), 20 + sx, 66 if not FINE else 84, .27)
+    # the porch's gable: down both its edges, over its ridge, and the valleys at its sides
+    for sx, gaps in ((-1, [(.75, .98)]), (1, [(1.12, 1.22)])):
+        cap([(sx * .10, .004), (sx * 1.60, .004)], (0, 1), .052, .20, .055, 30 + sx, gaps=gaps, y0=5, bv=ROOF)
+        cap([(sx * 1.585, -.04), (sx * 1.585, -.62)], (sx, 0), .05, .16, .05, 33 + sx, y0=5, bv=ROOF, ends=.05)
+        # valley: from where the ridge runs into the slope, down to the lean-to
+        q = [(sx * u, None) for u in np.linspace(.10, 1.50, 12)]; pts = []
+        for x, _ in q: # the lowest place across it at this x
+            zz = np.linspace(-3.2, -.3, 117); v = np.array([down(x, z, 5.5, bv=ROOF) for z in zz]); dv = np.convolve(v, np.ones(5) / 5, "same"); lvl = np.median(v[-30:]); i = int(np.argmax(dv < lvl + .035) if (dv < lvl + .035).any() else 0); pts.append((x, zz[i]))
+        cap(pts, (0, 1), .15, .20, .07, 36 + sx, y0=6, bv=ROOF, bothsides=True, curl=10, droop=0, ends=.2)
+    cap([(0, .02), (0, -2.45)], (1, 0), .085, .10, .050, 40, y0=5, bv=ROOF, bothsides=True, curl=35, gaps=[(.95, 1.35), (2.1, 2.2)], droop=.5)
+    # the main ridge, the dormer's
+    cap([(-4.92, -5.8), (4.92, -5.8)], (0, 1), .125, .125, .062, 41, y0=8, bv=ROOF, bothsides=True, curl=38, gaps=[(1.7, 2.3), (4.55, 4.75), (6.9, 7.9)], droop=.6, step=.04)
+    cap([(0, -2.98), (0, -4.9)], (1, 0), .08, .09, .05, 42, y0=7, bv=ROOF, bothsides=True, curl=35, gaps=[(.7, .95)], droop=.5)
+    for sx in (-1, 1): cap([(sx * .06, -2.99), (sx * .82, -2.99)], (0, 1), .045, .16, .045, 44 + sx, y0=7, bv=ROOF)
+    # the rakes, and what still lies out on the slopes: slabs, broken at their lower edge
+    for sx in (-1, 1): cap([(sx * 4.955, -5.7), (sx * 4.955, -1.75)], (sx, 0), .05, .20, .048, 50 + sx, y0=8, bv=ROOF, gaps=[(1.1, 1.5), (2.7, 2.95)], step=.045)
+    for k, (x0, x1, z, wi, t) in enumerate([(-4.6, -2.9, -4.75, .55, .05), (1.3, 2.6, -4.55, .6, .055), (2.5, 4.5, -3.05, .50, .05), (-3.6, -1.6, -2.75, .55, .055), (-4.4, -3.2, -1.62, .34, .06), (2.0, 4.1, -1.62, .34, .06), (2.2, 3.1, -.85, .30, .045), (-4.2, -3.1, -.78, .30, .045)]):
+        X = np.linspace(x0, x1, 9); Z = z + .10 * np.sin(X * 4 + k); cap(np.stack([X, Z], 1), (0, 1), .03, wi, t, 60 + k, y0=8, bv=ROOF, curl=20, ends=.22, step=.045, droop=.2)
+    # the back eave
+    cap([(-4.9, -9.99), (4.9, -9.99)], (0, -1), .15, .3, .062, 80, y0=5, bv=ROOF, gaps=[(1.4, 2.0), (5.1, 5.5), (8.0, 8.2)], step=.07)
+
+# ---- the file ----------------------------------------------------------------
+REACH = .40 # (how far a corner may lie from its root, kept in a byte a side)
+def write(tag, objs):
+    bins, views, acc, meshes, nodes = [], [], [], [], []; off = 0
+    def put(a, comp, kind, target, norm=False, mm=False):
+        nonlocal off; b = a.tobytes(); b += b"\0" * (-len(b) % 4); views.append(dict(buffer=0, byteOffset=off, byteLength=len(b), target=target)); off += len(b); bins.append(b); q = dict(bufferView=len(views) - 1, componentType=comp, count=len(a), type=kind); q.update({"normalized": True} if norm else {})
+        if mm: q.update(min=a.min(0).tolist(), max=a.max(0).tolist())
+        acc.append(q); return len(acc) - 1
+    for name, h in objs.items():
+        P, R, K, F = h.done(); q = P[F]; w = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); _, same = np.unique(np.round(P, 4), axis=0, return_inverse=True); same = same.ravel(); N = np.zeros_like(P)
+        for i in range(3): np.add.at(N, same[F[:, i]], w)
+        N = N[same]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12); D = R - P; far = np.abs(D).max()
+        c = np.concatenate([np.clip(D / (2 * REACH) + .5, 0, 1), np.clip(K, 0, 1)[:, None]], 1)
+        a = dict(POSITION=put(P.astype("<f4"), 5126, "VEC3", 34962, mm=True), NORMAL=put(N.astype("<f4"), 5126, "VEC3", 34962), COLOR_0=put((c * 255 + .5).astype("u1"), 5121, "VEC4", 34962, True)); meshes.append(dict(name=name, primitives=[dict(attributes=a, indices=put(F.ravel().astype("<u4"), 5125, "SCALAR", 34963))])); nodes.append(dict(mesh=len(meshes) - 1, name=name)); print(tag or "full", name, len(F), "triangles", len(P), "points, farthest root", round(far, 3))
+    j = json.dumps(dict(asset=dict(version="2.0"), scene=0, scenes=[dict(nodes=list(range(len(nodes))))], nodes=nodes, meshes=meshes, accessors=acc, bufferViews=views, buffers=[dict(byteLength=off)])).encode(); j += b" " * (-len(j) % 4); b = b"".join(bins); f = f"{OUT}/winter{tag}-raw.glb"
+    open(f, "wb").write(struct.pack("<4sII", b"glTF", 2, 28 + len(j) + len(b)) + struct.pack("<I4s", len(j), b"JSON") + j + struct.pack("<I4s", len(b), b"BIN\0") + b)
+    r = subprocess.run(["node", f"{HERE}/pack.mjs", f, f"{OUT}/winter{tag}-", "1"], capture_output=True, text=True); print(r.stdout, r.stderr[-600:]); os.replace(f"{OUT}/winter{tag}-.glb", f"{WORLD}/models/winter{tag}.glb")
+
+if __name__ == "__main__":
+    roofs()
+    write("" if FINE else "1", {"snow": SNOW, "ice": ICE})
