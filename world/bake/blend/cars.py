@@ -35,9 +35,14 @@ def plate(pts, th, kind="body"):  # a flat plate: outline in space, thickness al
     pts = [Vector(p) for p in pts]; n = (pts[1] - pts[0]).cross(pts[2] - pts[0]).normalized() * th; k = len(pts)
     o = K.mesh("p", pts + [p - n for p in pts], [tuple(range(k)), tuple(range(k, 2 * k))[::-1]] + [(i, i + k, (i + 1) % k + k, (i + 1) % k) for i in range(k)]); K.fix(o); return put(o, kind)
 def bead(a, b, r=.006): return rod([a, b], r, "body", 5)  # a weld
-def grid(name, f, nu, nv, kind="body"):  # a sheet given by f(u, v)
+def facing(o, out):  # (an open sheet has one side to be seen from: the one towards out)
+    n = Vector(); out = Vector(out)
+    for p in o.data.polygons: n += p.normal * p.area
+    if n.dot(out) < 0: o.data.flip_normals()
+    return o
+def grid(name, f, nu, nv, kind="body", out=(0, -1, 0)):  # a sheet given by f(u, v)
     V = [f(i / nu, j / nv) for j in range(nv + 1) for i in range(nu + 1)]
-    return put(K.mesh(name, V, [(j * (nu + 1) + i, j * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i) for j in range(nv) for i in range(nu)]), kind)
+    return put(facing(K.mesh(name, V, [(j * (nu + 1) + i, j * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i) for j in range(nv) for i in range(nu)]), out), kind)
 def cyl(a, b, r, kind="iron", sides=12): return put(K.tube("c", [a, b], r, None, sides), kind)
 # rolled and pressed sections (u out to the side, v up)
 def hat(w, d, f, t=.008): # a post: flanges f wide, web w wide standing d off the sheet, its bends eased
@@ -51,7 +56,7 @@ def post(x, z0, z1, y, w=.12, d=.095, f=.055, slant=.05, kind="body"):
     for r in range(len(rows) - 1): F += [(r * n + i, r * n + i + 1, (r + 1) * n + i + 1, (r + 1) * n + i) for i in range(n - 1)]
     k = len(V); V += [(x - w / 2 - f, y, z0), (x - w / 2 - f, y, z1), (x + w / 2 + f, y, z0), (x + w / 2 + f, y, z1)]
     m = (len(rows) - 1) * n; F += [(0, k, k + 1, m), (n - 1, m + n - 1, k + 3, k + 2)]
-    o = K.mesh("post", V, F); K.fix(o); K.mod(o, "BEVEL", width=.004, segments=1, limit_method="ANGLE", angle_limit=.6); return put(o, kind)
+    o = K.mesh("post", V, F); K.fix(o); facing(o, (0, -1, 0)); K.mod(o, "BEVEL", width=.004, segments=1, limit_method="ANGLE", angle_limit=.6); return put(o, kind)
 
 def masks(kind):
     """What the sheet keeps of a surface, as light it sends out."""
@@ -104,10 +109,10 @@ def hopper():
     put(sill(.02, M + .1))
     put(chord(X0 - .02, M + .1))
     # the slope sheet at the end, its stiffeners underneath, the end sheet over it
-    grid("slope", lambda u, v: (SL0[0] + (SL1[0] - SL0[0]) * v, -W + .004 + (W) * u, slope(SL0[0] + (SL1[0] - SL0[0]) * v) + .008 * math.sin(math.pi * v * 3) * math.sin(math.pi * u * 2)), 6, 10)
+    grid("slope", lambda u, v: (SL0[0] + (SL1[0] - SL0[0]) * v, -W + .004 + (W) * u, slope(SL0[0] + (SL1[0] - SL0[0]) * v) + .008 * math.sin(math.pi * v * 3) * math.sin(math.pi * u * 2)), 6, 10, out=(-1, 0, -1))
     for y in (-1.02, -.48): # (bent channels up the back of it)
         a, b = Vector((SL0[0] + .02, y, SL0[1] - .02)), Vector((SL1[0] - .45, y, slope(SL1[0] - .45))); sweep([(-.045, 0), (.045, 0), (.03, -.075), (-.03, -.075)][::-1], a, b)
-    grid("end", lambda u, v: (SL0[0] - .0 - .06 * v, -W + .004 + W * u, SL0[1] + (TOP + .1 - SL0[1]) * v), 4, 4)
+    grid("end", lambda u, v: (SL0[0] - .0 - .06 * v, -W + .004 + W * u, SL0[1] + (TOP + .1 - SL0[1]) * v), 4, 4, out=(-1, 0, 0))
     box(X0 + .0, X0 + .09, -W - .03, .1, TOP - .05, TOP + .14, bevel=.008, seg=2) # the end's top chord
     plate([(X0 + .05, -.1, TOP + .09), (X0 + .05, -W, TOP + .09), (SL0[0], -W, TOP + .09), (SL0[0], -.1, TOP + .09)], .006) # the hood over the cage
     # end cage: corner post, a post by the coupler, braces down to the deck, a rail across
@@ -130,7 +135,7 @@ def hopper():
     nr = 8
     for k in range(nr):
         a = X0 + k * (M - X0) / nr; b = X0 + (k + 1) * (M - X0) / nr + (.02 if k == nr - 1 else 0); q = R.uniform(.002, .007)
-        grid("roof", lambda u, v: (a + (b - a) * u, -(W + .05) + (W + .05) * v, roofz(-(W + .05) + (W + .05) * v) + q * math.sin(math.pi * u) * math.sin(math.pi * min(1, v * 1.5))), 5, 8)
+        grid("roof", lambda u, v: (a + (b - a) * u, -(W + .05) + (W + .05) * v, roofz(-(W + .05) + (W + .05) * v) + q * math.sin(math.pi * u) * math.sin(math.pi * min(1, v * 1.5))), 5, 8, out=(0, 0, 1))
         put(lap(a, roofz))
     put(eave(X0, M + .1))
     # the trough: a long low coaming, its lid in lengths, each with straps, latches and hinges
@@ -139,7 +144,7 @@ def hopper():
     n = 4; ll = (M - 1.05) / n
     for k in range(n):
         a = 1.05 + k * ll + .012; b = a + ll - .024; sag = R.uniform(.0, .006)
-        grid("lid", lambda u, v: (a + (b - a) * u, -(y + .035) + (y + .035) * min(1, max(0, (v * 6 - 1) / 5)), 4.455 if v == 0 else 4.515 + .028 * math.sin(math.pi / 2 * min(1, (v * 6 - 1) / 5)) - sag * math.sin(math.pi * u)), 6, 6)
+        grid("lid", lambda u, v: (a + (b - a) * u, -(y + .035) + (y + .035) * min(1, max(0, (v * 6 - 1) / 5)), 4.455 if v == 0 else 4.515 + .028 * math.sin(math.pi / 2 * min(1, (v * 6 - 1) / 5)) - sag * math.sin(math.pi * u)), 6, 6, out=(0, -.2, 1))
         for u in (0, 1): plate([(a if u == 0 else b, -(y + .035), 4.455), (a if u == 0 else b, 0, 4.455), (a if u == 0 else b, 0, 4.542), (a if u == 0 else b, -(y + .035), 4.515)][:: 1 if u else -1], .004)
         for t in (.2, .8):
             x = a + (b - a) * t; box(x - .03, x + .03, -(y + .045), .02, 4.538, 4.552, bevel=.003); box(x - .03, x + .03, -(y + .055), -(y + .04), 4.42, 4.55, bevel=.003)
@@ -166,7 +171,7 @@ def lap(x, f): # a standing lap across the roof
     V = []; ys = [-W - .05, -1.25, -.95, -.65, -.5, -.34]
     for y in ys:
         for dx, dz in ((-.032, 0), (-.022, .026), (.022, .026), (.032, 0)): V.append((x + dx, y, f(y) + dz))
-    return K.mesh("lap", V, [(j * 4 + i, j * 4 + 4 + i, j * 4 + 5 + i, j * 4 + 1 + i) for j in range(len(ys) - 1) for i in range(3)] + [(0, 1, 2, 3)])
+    return facing(K.mesh("lap", V, [(j * 4 + i, j * 4 + 4 + i, j * 4 + 5 + i, j * 4 + 1 + i) for j in range(len(ys) - 1) for i in range(3)] + [(0, 1, 2, 3)]), (0, 0, 1))
 def csill(a, b): # the centre sill's near half: a hat with its lips out
     return along("csill", [(.02, 1.13), (-.17, 1.13), (-.17, .765), (-.26, .765), (-.26, .75), (-.155, .75), (-.155, 1.115), (.02, 1.115)], a, b, .005)
 def jackpad(x): return K.box("jack", x - .17, x + .17, -W - .07, -W + .1, 1.06, 1.18, None, .008, 2)
@@ -184,12 +189,12 @@ def chutes(mid):
         a = [(x - hx, yo, zt), (x + hx, yo, zt), (x + hx, yi, zt), (x - hx, yi, zt)]; b = [(x - ox, o0, zb), (x + ox, o0, zb), (x + ox, o1, zb), (x - ox, o1, zb)]
         for i in range(4):
             j = (i + 1) % 4; A, B, C, D = map(Vector, (a[i], a[j], b[j], b[i])); n = (B - A).cross(D - A).normalized(); n = n if n.dot((A + B) / 2 - Vector((x, -.7, 1))) > 0 else -n; q = R.uniform(-.006, .008)
-            grid("chute", lambda u, v: tuple((A + (B - A) * u) * (1 - v) + (D + (C - D) * u) * v - n * q * math.sin(math.pi * u) * math.sin(math.pi * v)), 6, 5)
+            grid("chute", lambda u, v: tuple((A + (B - A) * u) * (1 - v) + (D + (C - D) * u) * v - n * q * math.sin(math.pi * u) * math.sin(math.pi * v)), 6, 5, out=n)
             bead(tuple(A), tuple(D), .007)
             if i in (0, 1, 3): # a rib down the middle and, on the broad one, two more
                 for t in ((.5,) if i != 0 else (.24, .5, .76)):
                     p, r = (A + (B - A) * t), (D + (C - D) * t); e = (B - A).normalized() * .03; o = n * .055
-                    put(K.mesh("rib", [p - e, p - e * .6 + o * .3, p + e * .6 + o * .3, p + e, r - e, r - e * .7 + o, r + e * .7 + o, r + e], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (4, 5, 6, 7)]))
+                    put(facing(K.mesh("rib", [p - e, p - e * .6 + o * .3, p + e * .6 + o * .3, p + e, r - e, r - e * .7 + o, r + e * .7 + o, r + e], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (4, 5, 6, 7)]), n))
         # the flange, the gate's frame with its rails and slide, the pinion shaft and the capstan one turns with a bar
         box(x - ox - .06, x + ox + .06, o0 - .06, o1 + .06, zb - .018, zb, "under", .003)
         for i in range(5):
@@ -253,7 +258,7 @@ def boxcar():
     def end(u, v):
         y = -W + .04 + (W - .04) * u; q = min(1, u * 5.5); q = q * q * (3 - 2 * q); n = 9; s = (v * n) % 1; amp = .052 if v * n < 8.99 else 0
         return (.2 - amp * q * (math.sin(math.pi * s) ** .8 if s > 0 else 0) * (1 if int(v * n) % 1 == 0 else .4), y, ze0 + (ze1 - ze0) * v)
-    grid("end", end, 10, 72)
+    grid("end", end, 10, 72, out=(-1, 0, 0))
     plate([(.14, -W, T + .12), (.14, .1, T + .12), (.14, .1, 4.44), (.14, -W, 4.295)], .008, 'zinc')
     box(.02, .22, -W, .1, F - .06, F + .1, bevel=.012, seg=2); box(.1, .24, -W, .1, T + .0, T + .14, bevel=.01, seg=2)
     for z in [ze0 + .25 + i * .33 for i in range(8)]: bolt((.2, -W + .08, z), (-1, 0, 0), .013)
@@ -265,7 +270,7 @@ def boxcar():
         def f(u, v, a=a, b=b):
             y = -W - .02 + (W + .02) * v; bx = lambda t: max(0, min(1, (1 - abs((u - t) * 9)) * 2.2)); w = min(1, v * 9) * (1 - max(0, (v - .92) * 12)); e = sum(bx(t) for t in (.27, .5, .73)); e = e * e * (3 - 2 * e) if e < 1 else 1
             return (a + (b - a) * u, y, rz(y) + .022 * e * max(0, w))
-        grid("roof", f, 24, 6, "zinc"); put(lap2(a, rz), "zinc")
+        grid("roof", f, 24, 6, "zinc", (0, 0, 1)); put(lap2(a, rz), "zinc")
     put(eave(.13, M + .1, -W + .03, 4.30), "zinc")
     ladder(.1, .54, 1.33, 4.24, -W - .085)
     for z in (1.6, 1.98, 2.36, 2.74, 3.12, 3.5, 3.88): grab((.185, -1.40, z), (.185, -.98, z), (-.085, 0, 0))
@@ -280,7 +285,7 @@ def lap2(x, f):
     V = []; ys = [-W - .02, -.8, .05]
     for y in ys:
         for dx, dz in ((-.03, 0), (-.024, .045), (.024, .045), (.03, 0)): V.append((x + dx, y, f(y) + dz))
-    return K.mesh("lap", V, [(j * 4 + i, j * 4 + 4 + i, j * 4 + 5 + i, j * 4 + 1 + i) for j in range(len(ys) - 1) for i in range(3)] + [(0, 1, 2, 3)])
+    return facing(K.mesh("lap", V, [(j * 4 + i, j * 4 + 4 + i, j * 4 + 5 + i, j * 4 + 1 + i) for j in range(len(ys) - 1) for i in range(3)] + [(0, 1, 2, 3)]), (0, 0, 1))
 
 # ---- what only one end, or one side, has (whole pieces, in the car's frame) -----------------
 def gear(kind):
@@ -339,7 +344,7 @@ def bake(objs, name, size):
     bpy.ops.object.select_all(action="DESELECT")
     for q in objs[:1]: q.select_set(True)
     K.C.view_layer.objects.active = o
-    for tag, kind, n in (("c", "EMIT", 12), ("n", "NORMAL", 6)):
+    for tag, kind, n in (("c", "EMIT", 24), ("n", "NORMAL", 20)):
         im = bpy.data.images.new(name + tag, size, size, alpha=False, float_buffer=False); im.colorspace_settings.name = "Non-Color"; s.cycles.samples = n
         for g in MODE:
             e, b, out = g.keep; g.t.links.new((e if tag == "c" else b).outputs[0], out.inputs[0]); q = g.t.nodes.get("sheet") or g.t.nodes.new("ShaderNodeTexImage"); q.name = "sheet"; q.image = im; g.t.nodes.active = q
@@ -352,7 +357,7 @@ def bake(objs, name, size):
         k = KIND[names[p.material_index]]
         if k < 1: q = [(uv[i].uv.x * size, (1 - uv[i].uv.y) * size) for i in p.loop_indices]; d.polygon(q, fill=int(k * 255), outline=int(k * 255), width=5)
     u8 = lambda a: Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8))
-    rgb = u8(pic["c"][..., :3]).filter(ImageFilter.GaussianBlur(.8 * size / 4096)); rgb.putalpha(im); rgb.save(f"{K.OUT}/{name}.png", compress_level=1); u8(pic["n"][..., :3]).save(f"{K.OUT}/{name}-n.png", compress_level=1)
+    rgb = u8(pic["c"][..., :3]).filter(ImageFilter.MedianFilter(3)).filter(ImageFilter.GaussianBlur(.8)); rgb.putalpha(im); rgb.save(f"{K.OUT}/{name}.png", compress_level=1); u8(pic["n"][..., :3]).filter(ImageFilter.MedianFilter(3)).save(f"{K.OUT}/{name}-n.png", compress_level=1)
 
 if __name__ == "__main__":
     what = sys.argv[1]

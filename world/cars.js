@@ -53,13 +53,13 @@ void fvCar(inout vec3 col) {
   vec2 u = an.y > 0.68 ? vWp2.xz : an.x > 0.7 ? vec2(vWp2.z + seed * 3.0, y) : vec2(vWp2.x + (n0.z > 0.0 ? 0.0 : 7.3), y);
   float big = fv_fbm(u * 0.85 + seed * 7.3), mid = fv_fbm(u * 4.3 + seed * 3.1), fine = fv_noise(u * 41.0), run = an.y > 0.68 ? mid : fv_fbm(vec2(u.x * 7.0 + seed * 5.0, u.y * 0.42)), grain = dot(fvSc, vec3(0.333)) - 1.0;
   float isBody = step(0.83, m.a), isZinc = step(0.5, m.a) - isBody, isUnder = 1.0 - step(0.16, m.a), isIron = 1.0 - isBody - isZinc - isUnder;
-  vec3 iron = mix(vec3(0.075, 0.029, 0.014), vec3(0.2, 0.082, 0.03), clamp(mid * 0.9 + fine * 0.35 - 0.1, 0.0, 1.0)) * mix(vec3(1.0), fvSc, 0.85);
+  vec3 iron = mix(vec3(0.058, 0.027, 0.017), vec3(0.145, 0.064, 0.031), clamp(mid * 1.1 + fine * 0.4 - 0.25, 0.0, 1.0)) * mix(vec3(1.0), fvSc, 0.85);
   // paint: chalked by the sun, washed in runs; a square of it renewed here and there, and not quite the same
   vec3 coat = vCoat; float grey = dot(coat, vec3(0.26, 0.6, 0.14)), side = step(0.8, an.z);
   coat = mix(coat, vec3(grey * 1.15 + 0.008), 0.12 + 0.34 * big) * (0.76 + 0.3 * mid + 0.26 * run);
   vec2 cell = floor(vec2(u.x / 1.9 + seed, y / 0.83)), in_ = fract(vec2(u.x / 1.9 + seed, y / 0.83)); float lot = fv_hash12(cell + seed * 17.0), ragged = 0.03 * (fine + mid);
   float anew = side * step(lot, 0.075) * smoothstep(0.03, 0.05, in_.x - ragged) * smoothstep(0.97, 0.95, in_.x + ragged * 0.5) * smoothstep(0.05, 0.08, in_.y - ragged) * smoothstep(0.95, 0.9, in_.y + ragged);
-  coat = mix(coat, lot < 0.03 ? vec3(grey * 0.9 + 0.02) : lot < 0.05 ? vec3(0.135, 0.048, 0.032) : vCoat * 0.72, anew * 0.8);
+  coat = mix(coat, lot < 0.03 ? vec3(grey * 0.9 + 0.02) : lot < 0.05 ? vec3(0.115, 0.055, 0.042) : vCoat * 0.72, anew * 0.7);
   // its number and its weights, on the sheet between two posts, the same to read from both sides
   float kind = vCar.w, from = n0.z > 0.0 ? x : ${LONG.toFixed(1)} - x;
   vec2 q = kind < 0.5 ? vec2((from - 3.575) / 1.0, (y - 1.86) / 2.0) : vec2((from - 2.545) / 0.86, (y - 1.72) / 1.9);
@@ -71,7 +71,7 @@ void fvCar(inout vec3 col) {
   float v = big * 0.5 + mid * 0.42 + run * 0.32 + fine * 0.07 + grain * 0.1 + 0.3 * edge + 0.1 * tight + worn, bare = smoothstep(0.93, 0.965, v), by_ = smoothstep(0.74, 0.95, v);
   coat = mix(coat, coat * vec3(0.8, 0.56, 0.4), by_ * 0.75);
   float weep = an.y > 0.68 ? 0.0 : smoothstep(0.5, 0.74, run + 0.12 * tight) * (0.3 + 0.7 * smoothstep(0.4, 0.62, big + worn)); coat = mix(coat, vec3(0.13, 0.054, 0.024), weep * 0.6);
-  coat = mix(coat, iron, bare);
+  coat = mix(coat, iron * mix(0.62, 1.0, smoothstep(0.95, 1.05, v)), bare);
   vec3 zinc = vec3(0.27, 0.28, 0.285) * (0.7 + 0.5 * mid) * mix(vec3(1.0), fvSc, 0.25); zinc = mix(zinc, iron, smoothstep(0.62, 0.8, mid + 0.35 * tight + 0.3 * worn + 0.15 * run));
   vec3 rod_ = mix(iron * 1.15, vCoat * 0.8, 0.55 * smoothstep(0.52, 0.42, mid)), under = mix(vec3(0.075, 0.06, 0.05) * mix(vec3(1.0), fvSc, 0.5), iron, 0.6 * smoothstep(0.4, 0.65, mid));
   col = coat * isBody + zinc * isZinc + rod_ * isIron + under * isUnder;
