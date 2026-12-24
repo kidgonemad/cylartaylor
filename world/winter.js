@@ -184,9 +184,10 @@ export async function buildWinter(scene) {
     g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setAttribute("normal", new THREE.BufferAttribute(Q, 3)); g.setAttribute("aRoot", q.attributes.color); if (q.attributes.uv) { const U = new Float32Array(n * 2); for (let i = 0; i < n; i++) { U[i * 2] = q.attributes.uv.getX(i); U[i * 2 + 1] = q.attributes.uv.getY(i); } g.setAttribute("uv", new THREE.BufferAttribute(U, 2)); } g.setIndex(q.index); out.push([o.name || o.parent.name, g]);
   });
   const parts = out.map(([name, g]) => {
-    const o = new THREE.Mesh(g, mats[name]()); o.name = "winter " + name; o.receiveShadow = true; o.castShadow = false; o.matrixAutoUpdate = false; o.userData.passable = true; scene.add(o); return o;
+    const o = new THREE.Mesh(g, mats[name]()); o.name = "winter " + name; o.receiveShadow = true; o.castShadow = false; o.matrixAutoUpdate = false; o.userData.passable = true; o.visible = false; scene.add(o); return o;
   });
   // (drawn, though nothing lies, for its first frames: so its programs are built behind the loading card)
+  // (not before the yard's light has been laid on them, yardlight.js: a program built without it stays broken)
   let warm = 4;
-  return (time) => { uniforms.uDrip.value = time; const on = SNOW.uSnow.value.x > 0.001 || warm > 0; if (warm > 0) warm--; for (const o of parts) o.visible = on; };
+  return (time) => { uniforms.uDrip.value = time; if (!parts.every((o) => o.material.userData.yard)) return; const on = SNOW.uSnow.value.x > 0.001 || warm > 0; if (warm > 0) warm--; for (const o of parts) o.visible = on; };
 }
