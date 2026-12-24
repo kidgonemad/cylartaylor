@@ -191,7 +191,7 @@ BIN = dict(sofa=ready("sofa"), made=ready("made"),
     + scan("book", "book_encyclopedia_set_01", "book03$", 1, (2.02, .482, -7.08), .35, roll=H, weight=2, cut=.35) + scan("book", "book_encyclopedia_set_01", "book07$", .97, (2.03, .52, -7.07), .62, roll=H, weight=2, cut=.35) + scan("books", "book_encyclopedia_set_01", "book(0[1-9]|10)$", 1, (-2.42, .878, -8.86), 0, weight=1.4, cut=.22)
     + scan("basket", "wicker_basket_01", ".", 1.15, (1.42, .06, -8.5), .3, weight=.8, cut=.62) + scan("binocular", "vintage_binocular", ".", 1, (-3.56, .786, -3.82), .9, weight=2.4, cut=.45) + ceiling(),
   brass=scan("brasspot", "brass_pot_01", ".", .72, (.98, .3, -8.28), .8))
-SHARE = ("furn-sofa=.235", "furn-made=.27", "furn-seats=.36", "furn-things=.27", "metal-pot=.35") # (of the triangles, on the phone)
+SHARE = ("furn-sofa=.235", "furn-made=.27", "furn-seats=.36", "furn-things=.27", "metal-pot=.35", *("at:furn-things," + q for q in ("2.06,-6.42,.2,.38", "2.27,-6.86,.12,.30", "2.02,-7.08,.2,.6", "-2.42,-8.86,.4,.34", "1.42,-8.5,.4,.30", "-3.56,-3.82,.2,.28", "0,-8.44,.4,.17", "-.92,-8.24,.3,.25", "0,-5.3,.4,.30"))) # (of the triangles, on the phone; what is seen near by has its own)
 NAME = dict(sofa="furn-sofa", made="furn-made", seats="furn-seats", things="furn-things", brass="metal-pot"); OUT = {}
 if True:
     for k, L in BIN.items():
