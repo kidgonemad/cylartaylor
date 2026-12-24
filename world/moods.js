@@ -15,7 +15,7 @@ const HOME = {
   moon: 1, // how strong the moon is
   fire: 1, // the campfire's size
   rain: 0, flash: 0, // rain, and lightning
-  snow: 0.34, // snow: how much falls, and how much comes to lie (snow.js)
+  snow: 0.48, // snow: how much falls, and how much comes to lie (snow.js)
   fly: 1, calls: 1, // fireflies; crickets
   sat: 1, // how much colour is left
   shutter: 0, // a loose shutter, knocking
