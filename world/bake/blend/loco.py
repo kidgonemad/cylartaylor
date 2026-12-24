@@ -48,7 +48,7 @@ def letters(d, xy, s, size, face="/usr/share/fonts/truetype/crosextra/Carlito-Bo
     from PIL import ImageFont
     d.text(xy, s, 255, ImageFont.truetype(face, size), anchor="mm")
 # Two old colours, the pale one below, a stripe between them; on the nose the stripe comes down to a point.
-SLATE, PALE, LINE, OLD, PRIMER = (.062, .098, .108), (.36, .325, .245), (.33, .092, .030), (.155, .052, .040), (.235, .115, .070)
+SLATE, PALE, LINE, OLD, PRIMER = (.050, .100, .128), (.36, .325, .245), (.33, .092, .030), (.155, .052, .040), (.235, .115, .070)
 S0, S1 = 2.70, 2.83
 # What has run down from where: every hinge, latch, bolt and seam says so as it is made, and it is drawn from the side
 # (x -1 to 23, z 0 to 5) and from the front (y -2 to 2) into pictures the paint looks at: rust, oil, bare chips, patches.
@@ -125,7 +125,7 @@ def M(name, coat=None, seed=0., wear=.36, foot=2.35, rough=.5, edge=.006, dirt=.
     iron = g.mix(.55, g.tri(u["c"], .7), g.mix(g.ramp(add_(mul(mid, .6), mul(fine, .4)), .35, .65), (.052, .024, .013, 1), (.175, .072, .026, 1))); iron = g.mix(mul(ch, g.ramp(fine, .45, .6), .6), iron, (.23, .215, .20, 1)) # (a fresh chip shows metal)
     c = g.mix(old, pc, (*(OLD if coat is None else tuple(.75 * k for k in coat)), 1)); c = g.mix(prim, c, (*PRIMER, 1)); c = g.mix(bare, c, iron)
     # rust that has run, thin and orange at its edge, dark at its root
-    ra = g.math("MINIMUM", mul(ru, add_(.55, mul(fine, .9))), 1.); c = g.mix(mul(g.ramp(ra, .02, .5), .74), c, (.150, .058, .020, 1)); c = g.mix(mul(g.ramp(ra, .45, .95), .7), c, (.062, .026, .013, 1))
+    ra = g.math("MINIMUM", mul(ru, add_(.55, mul(fine, .9))), 1.); c = g.mix(mul(g.ramp(ra, .02, .45), .86), c, (.150, .058, .020, 1)); c = g.mix(mul(g.ramp(ra, .45, .95), .7), c, (.062, .026, .013, 1))
     weep = mul(g.ramp(thin, .53, .72), g.ramp(big, .40, .60), .9 * max(wear, 0) + .12, not_(up)); c = g.mix(weep, c, (.135, .056, .022, 1))
     # soot: fanned out over the roof behind the stack and down from its edge in runs
     if soot:
@@ -177,10 +177,10 @@ def door(x0, x1, z0, z1, y, m=None, hinge=0, vents=0, latches=2):
     for k in range(4): fine(bolt(x0 + .04 if hinge else x1 - .04, y + .026, z0 + (z1 - z0) * (.06 + .29 * k), .008, .005, m))
     for k in range(latches): latch(xl, y + .024, z0 + (z1 - z0) * ((.28, .72)[k] if latches == 2 else .5))
     for k in range(vents): z = z0 + .1 + k * .05; add(K.mesh("vent", [(x0 + .1, y + .028, z), (x1 - .1, y + .028, z), (x1 - .1, y + .05, z - .012), (x0 + .1, y + .05, z - .012), (x0 + .1, y + .028, z - .03), (x1 - .1, y + .028, z - .03)], [(0, 3, 2, 1), (3, 4, 5, 2)], m))
-def slats(x0, x1, z0, z1, y, step=.075, m=grille, lean=.045, posts=1.1, fr=body):
+def slats(x0, x1, z0, z1, y, step=.088, m=grille, lean=.026, posts=1.1, fr=body):
     """A grille: a dark hollow, slats of bent sheet leaning over it, a frame with posts."""
     add(K.mesh("hollow", [(x0, y + .004, z0), (x1, y + .004, z0), (x1, y + .004, z1), (x0, y + .004, z1)], [(0, 1, 2, 3)], dark_)); n = int((z1 - z0) / step)
-    for k in range(n): z = z0 + (k + .25) * (z1 - z0) / n; add(K.mesh("slat", [(x, y + q, z + r) for x in (x0, x1) for q, r in ((.008, lean), (.05, 0), (.053, -.012), (.047, 0), (.008, lean - .004))], [(0, 1, 6, 5), (1, 2, 7, 6), (2, 3, 8, 7), (3, 4, 9, 8)], m))
+    for k in range(n): z = z0 + (k + .25) * (z1 - z0) / n; add(K.mesh("slat", [(x, y + q, z + r) for x in (x0, x1) for q, r in ((.008, lean), (.052, 0), (.056, -.014), (.050, -.002), (.008, lean - .004))], [(0, 1, 6, 5), (1, 2, 7, 6), (2, 3, 8, 7), (3, 4, 9, 8)], m))
     add(plate("fr", [R4(x0 - .05, x1 + .05, z0 - .05, z1 + .05, .03, 1), R4(x0, x1, z0, z1, .02, 1)], .035, y + .03, fr, .008)); k = max(1, round((x1 - x0) / posts))
     for i in range(1, k): x = x0 + (x1 - x0) * i / k; b(x - .022, x + .022, y + .01, y + .062, z0, z1, fr, .006)
 
@@ -324,17 +324,17 @@ HT = 4.22; H0, H1 = 4.98, 21.62; sec = lambda w, t, r=.13: [(0, DK), (w, DK)] + 
 add(loft(sec(HW, HT), H0, H1, body, bev=.0)); b(H0, H1, HW, HW + .02, DK, DK + .10, body3, .006)
 b(5.02, 6.55, HW, HW + .24, DK, DK + .62, body2, .015); b(5.0, 6.57, HW - .01, HW + .27, DK + .62, DK + .66, body3, .012) # battery box, its lids
 for x in (5.25, 5.75, 6.25): b(x, x + .08, HW + .24, HW + .27, DK + .5, DK + .64, steel, .004)
-door(5.06, 5.80, 2.38, 3.40, HW, vents=0); door(5.80, 6.54, 2.38, 3.40, HW, hinge=1); slats(5.14, 6.46, 3.52, 4.0, HW, .06)
-slats(6.78, 8.04, 2.95, 4.0, HW, .07); door(6.72, 7.42, DK + .13, 2.82, HW); door(7.42, 8.10, DK + .13, 2.82, HW, hinge=1)
+door(5.06, 5.80, 2.38, 3.40, HW, vents=0); door(5.80, 6.54, 2.38, 3.40, HW, hinge=1); slats(5.14, 6.46, 3.52, 4.0, HW, .080)
+slats(6.78, 8.04, 2.95, 4.0, HW, .088); door(6.72, 7.42, DK + .13, 2.82, HW); door(7.42, 8.10, DK + .13, 2.82, HW, hinge=1)
 x = 8.16; k = 0
 while x < 15.3: # the engine's doors, pairs of unlike width, some with vents, some replaced by a flat patch
     w = (.70, .70, .62, .84, .84, .70, .66, .74, .74, .62)[k % 10]; door(x, x + w, DK + .13, 3.36 if 9.3 < x < 13.3 else 3.74, HW, hinge=k % 2, vents=(0, 0, 5, 0, 7, 0, 0, 5)[k % 8], latches=2); x += w + (.0 if k % 2 == 0 else .035); k += 1
 for x in (8.5, 9.0, 13.8, 14.6): b(x, x + .34, HW - .01, HW + .012, 3.86, 4.0, body2, .006)
 # the dynamic brake's blister: wider, a grille in its side, a hatch over it
-add(loft([(0, 3.42), (HW - .02, 3.42), (1.17, 3.56)] + rounded([(1.17, 3.6), (1.17, 4.38), (0, 4.45)], .12, 3)[1:-1] + [(0, 4.45)], 9.35, 13.25, body2, bev=.015)); slats(9.62, 11.2, 3.68, 4.16, 1.17, .06); slats(11.42, 13.0, 3.68, 4.16, 1.17, .06)
+add(loft([(0, 3.42), (HW - .02, 3.42), (1.17, 3.56)] + rounded([(1.17, 3.6), (1.17, 4.38), (0, 4.45)], .12, 3)[1:-1] + [(0, 4.45)], 9.35, 13.25, body2, bev=.015)); slats(9.62, 11.2, 3.68, 4.16, 1.17, .080); slats(11.42, 13.0, 3.68, 4.16, 1.17, .080)
 for x in (9.5, 11.31, 13.1): b(x - .03, x + .03, .2, 1.19, 4.36, 4.47, body, .01)
 # the radiators: wings that reach out, screens leaning under them, doors below, three fans on top
-x0, x1 = 15.62, 21.35; add(loft([(0, 3.28), (HW - .02, 3.28), (1.43, 3.62), (1.46, 3.68), (1.46, 4.18), (1.38, 4.27), (0, 4.36)], x0, x1, body, bev=.014)); slats(x0 + .16, x1 - .16, 3.72, 4.12, 1.46, .055, posts=.92)
+x0, x1 = 15.62, 21.35; add(loft([(0, 3.28), (HW - .02, 3.28), (1.43, 3.62), (1.46, 3.68), (1.46, 4.18), (1.38, 4.27), (0, 4.36)], x0, x1, body, bev=.014)); slats(x0 + .16, x1 - .16, 3.72, 4.12, 1.46, .080, posts=.92)
 for i in range(7): xx = x0 + .1 + i * (x1 - x0 - .2) / 6; add(K.mesh("rib", [(xx - .012, HW - .02, 3.26), (xx - .012, 1.44, 3.615), (xx - .012, 1.40, 3.58), (xx - .012, HW, 2.98), (xx + .012, HW - .02, 3.26), (xx + .012, 1.44, 3.615), (xx + .012, 1.40, 3.58), (xx + .012, HW, 2.98)], [(0, 1, 2, 3), (4, 7, 6, 5), (3, 2, 6, 7), (2, 1, 5, 6)], body3))
 x = x0 + .06; k = 0
 while x < x1 - .5: w = (.92, .92, .66, .80, .80, .98)[k % 6]; w = min(w, x1 - x); door(x, x + w, DK + .13, 3.0, HW, hinge=k % 2, vents=(0, 6, 0, 0, 9)[k % 5]); x += w + .01; k += 1
@@ -430,17 +430,20 @@ def pack_(P, n, m, thick, thr, seed_):
     for i in range(n + 1):
         for j in range(m + 1):
             u, v = i / n, j / m; p, out = P(u, v); p = Vector(p); q = p * 5.5 + Vector((seed_, 0, 0)); h = NZ.noise(q) * .6 + NZ.noise(q * 2.7) * .3 + NZ.noise(q * 7) * .16 - thr(u, v); H_.append(h); V.append(p + Vector(out).normalized() * (thick * min(1, max(h, -.05) * 2.2) + .012 * NZ.noise(p * 31) * (h > .1)))
-    F = [(a, a + 1, a + m + 2, a + m + 1) for i in range(n) for j in range(m) for a in [i * (m + 1) + j] if max(H_[a], H_[a + 1], H_[a + m + 2], H_[a + m + 1]) > 0]
-    o = K.mesh("pk", V, F, PK); K.fix(o); return o
+    F = [(a, a + 1, a + m + 2, a + m + 1) for i in range(n) for j in range(m) for a in [i * (m + 1) + j] if max(H_[a], H_[a + 1], H_[a + m + 2], H_[a + m + 1]) > -.10]
+    o = K.mesh("pk", V, F, PK); K.fix(o); uv = o.data.uv_layers.new(name="uv").data # (u: how thick it lies; its edge is broken off by that on the page)
+    for l in o.data.loops: uv[l.index].uv = (min(1, max(0, .25 + H_[l.vertex_index] * .5)), .5)
+    return o
 SN = []
 def on_plow(u, v):
     f = abs(u * 2 - 1); k = v * 3.9; i_ = min(3, int(k)); t = k - i_; a_, c_ = plow(i_, f), plow(i_ + 1, f); return ((a_[0] + (c_[0] - a_[0]) * t, (1 if u > .5 else -1) * (a_[1] + (c_[1] - a_[1]) * t), a_[2] + (c_[2] - a_[2]) * t), (-.7, 0, .75))
-SN.append(pack_(on_plow, 64, 14, .085, lambda u, v: .10 + .5 * abs(v - .38) + .10 * math.cos(u * 6.28), 3))
+SN.append(pack_(on_plow, 64, 14, .085, lambda u, v: .04 + .34 * abs(v - .55) + .10 * math.cos(u * 6.28), 3))
 for e, d in ((-.5, 1), (R, -1)):
     for s_ in (-1, 1):
         for k, z in enumerate((.42, .72, 1.02, 1.32)): SN.append(pack_(lambda u, v, z=z, k=k: ((e + d * (.13 + .60 * u), s_ * (1.13 + .31 * v), z + .022), (0, 0, 1)), 14, 8, .06, lambda u, v: -.12 + .75 * v * v - .25 * abs(u * 2 - 1) ** 3, 7 + k + e + s_)) # (deep at the back and in the corners, trodden off in the middle and at the edge)
         SN.append(pack_(lambda u, v: ((e + d * (.05 + .42 * u), s_ * (.16 + 1.15 * v), DK + .002), (0, 0, 1)), 12, 26, .07, lambda u, v: .22 - .5 * u, 21 + e + s_))
-SN = K.join("packed", SN, 80); print("packed", K.tris(SN), flush=True)
+SN = K.join("packed", SN, 80); print("packed", K.tris(SN), flush=True); SN.name = SN.data.name = "packed"; K.save("locosnow", [SN], .7)
+if os.environ.get("SNOW"): sys.exit()
 half = cut(K.join("half", S, 50)); one = K.join("one", U, 50); print("side", K.tris(half), "single", K.tris(one), flush=True)
 gm = K.G("glass").m; lm = K.G("lamps").m; g = [] # glass: panes set in the gaskets
 for s in (-1, 1):
@@ -515,10 +518,11 @@ m2 = K.copy(half); m2.data = half.data.copy(); q = bmesh.new(); q.from_mesh(m2.d
 loco = K.join("loco", [half, m2], 50); loco.data.attributes.remove(loco.data.attributes["part"]); phone = K.copy(loco); phone.data = loco.data.copy(); q = bmesh.new(); q.from_mesh(phone.data); k = q.faces.layers.int.get("fine")
 if k: bmesh.ops.delete(q, geom=[f for f in q.faces if f[k] == 1], context="FACES")
 q.to_mesh(phone.data); q.free(); loco.name = "whole"
-for t, o in (("loco1x", phone), ("loco", loco)): # (light enough for a phone: thinned out its rails and hinges fell apart)
+for t, o in (("loco1x", phone), ("loco", loco)): # (what a phone goes without is taken out by name: thinned out by half, its rails and hinges fell apart)
     if t == "loco": phone.name = phone.data.name = "phone"
-    for o_, n in ((o, "loco"), (glass, "glass"), (lamps, "lamps"), (SN, "packed")): o_.name = o_.data.name = n
-    K.save(t, [o, glass, lamps, SN], 1)
-import shutil, subprocess; MD = K.WORLD + "/models/"; os.replace(MD + "loco1x.glb", MD + "loco1.glb"); os.remove(MD + "loco1x1.glb")
+    for o_, n in ((o, "loco"), (glass, "glass"), (lamps, "lamps")): o_.name = o_.data.name = n
+    K.save(t, [o, glass, lamps], 1)
+import shutil, subprocess; MD = K.WORLD + "/models/"; os.remove(MD + "loco1x.glb"); os.remove(MD + "loco1x1.glb")
+print(subprocess.run(["node", K.HERE + "/lighter.mjs", K.OUT + "/loco1x.glb", MD + "loco1.glb", "loco=.9,1", ".0015"], capture_output=True, text=True).stdout)
 print(subprocess.run(["node", K.HERE + "/lighter.mjs", K.OUT + "/loco1x.glb", MD + "locofar.glb", ".1", ".03", "far"], capture_output=True, text=True).stdout)
-K.packs(dict(loco=(SIZE, 2560, 1280)), big=(140, 160), small=(76, 110))
+K.packs(dict(loco=(SIZE, 2432, 1280)), big=(140, 160), small=(64, 110))

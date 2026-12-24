@@ -7,6 +7,7 @@ import { built, wear } from "./built.js";
 import { scan, scansReady } from "./surface.js";
 import { YARD } from "./yardlight.js";
 import { SNOW } from "./snow.js";
+import { NIGHT } from "./night.js";
 
 const CABLIGHT = 2.4; // the lamp over the engineer's desk
 const BOARD = 1.8; // and those behind its numbers
@@ -67,6 +68,8 @@ void trLamp(vec3 c, vec3 I, float size, vec3 P, vec3 N, vec3 R, float ro, inout 
   { float under = mix(0.3, 1.0, smoothstep(1.2, 1.85, tP.y)); tE *= 0.35 + 0.65 * under; tS *= under * under; }
   vec3 warm = uTrHouse * HOUSE;
   trLamp(vec3(-2.9, 1.75, -2.2), warm, 0.6, tP, tN, tR, ro, tE, tS); trLamp(vec3(2.9, 1.75, -2.2), warm, 0.6, tP, tN, tR, ro, tE, tS);
+  // (the sheet's dents and the paint's edges in a raking light, from ahead and above: in an even one they are lost)
+  tE *= clamp(1.0 + 2.6 * dot(tN - normalize(nonPerturbedNormal * mat3(viewMatrix)), vec3(-0.45, 0.85, -0.25)), 0.35, 2.2);
   trLamp(vec3(0.0, 1.9, -2.3), warm * (1.5 - uTrShut), 0.7, tP, tN, tR, ro, tE, tS);
   trLamp(vec3(40.5, 4.8, 7.85), vec3(1.0, 0.03, 0.015) * RED, 0.11, tP, tN, tR, ro, tE, tS);
   // (its own lamps, thrown back at its brow by the snow in the air and on the line before it)
@@ -81,7 +84,7 @@ void trLamp(vec3 c, vec3 I, float size, vec3 P, vec3 N, vec3 R, float ro, inout 
   m.customProgramCacheKey = () => key + "-trainlight";
   return m;
 };
-const HOUSE = 70, RED = 30, OWN = 1.6; // (candela: a lit window, the signal)
+const HOUSE = 28, RED = 30, OWN = 1.6; // (candela: a lit window, the signal)
 
 /** What the train runs on. list: [{ x, kind: "truck" | "loco" | "coupler", turn: 0 | PI, free }]: a truck by its middle, a
  *  coupler by the line where it meets its mate (turn 0: its car lies toward +x), free: nothing is coupled to it, the hose
@@ -113,7 +116,7 @@ export async function running(list) {
   const of = (k) => list.filter((q) => q.kind === k).map((q) => ({ ...q, y: TOP })), axles = (k) => of(k).flatMap((q) => AXLES[k].map((a) => ({ x: q.x + a, y: TOP + R[k] })));
   put("frame", of("truck"), M, true); put("wheels", axles("truck"), turning(M, roll, R.truck), true);
   put("coupler", of("coupler").filter((q) => !q.free), M); put("couplerfree", of("coupler").filter((q) => q.free), M);
-  const E = await wear("running", { patch: (m) => { shine(metres(S.frame.geo))(m); trainLight(m); }, gain: 0.95 }); // (the engine's own, in the engine's light)
+  const E = await wear("running", { patch: (m) => { shine(metres(S.frame.geo))(m); trainLight(m); }, gain: 0.6 }); // (the engine's own, in the engine's light)
   put("locoframe", of("loco"), E); put("locowheels", axles("loco"), turning(E, roll, R.loco));
   return out;
 }
@@ -121,7 +124,7 @@ export async function running(list) {
 /** The engine without its trucks, x 0 (the nose) to 22.5, its platform and pilot reaching to -0.55. lamp: the material for the
  *  lamps' faces (the headlight pair at x -0.1, rail top + 3.07; two low on the deck). -> meshes "loco", "glass", "lamps". */
 export async function loco({ lamp } = {}) {
-  const [S, F] = await Promise.all([built("loco"), built("locofar", ""), grit()]), put = (name, mat) => { const m = new THREE.Mesh(S[name].geo, mat); m.position.y = TOP; m.name = name; m.castShadow = name === "loco"; m.receiveShadow = true; m.userData.moves = true; return m; };
+  const [S, F, P] = await Promise.all([built("loco"), built("locofar", ""), built("locosnow"), grit()]), put = (name, mat) => { const m = new THREE.Mesh(S[name].geo, mat); m.position.y = TOP; m.name = name; m.castShadow = name === "loco"; m.receiveShadow = true; m.userData.moves = true; return m; };
   // a small lamp is on over the desk: what is in the cab stands in its light, and no farther than its walls
   const cab = (m) => {
     m.onBeforeCompile = (s) => {
@@ -144,11 +147,20 @@ export async function loco({ lamp } = {}) {
     const by = Math.hypot(Math.max(0, Math.abs(eye.x - 11) - 11.5), eye.z) < (is ? 24 : 23); if (by !== is) body.userData.next = (is = by) ? S.loco.geo : F.loco.geo;
   };
   body.onAfterRender = () => { if (body.userData.next) { body.geometry = body.userData.next; body.userData.next = null; } };
-  const snow = new THREE.MeshStandardMaterial({ color: 0xc9d3de, roughness: 0.93 }); snow.envMapIntensity = 0.02; snow.name = "packed snow";
+  const snow = new THREE.MeshStandardMaterial({ color: 0xc9d3de, roughness: 0.93 }); snow.envMapIntensity = 0.02; snow.side = THREE.DoubleSide; snow.name = "packed snow";
   // (it goes as the snow goes: it sinks into what it lies on)
-  snow.onBeforeCompile = (s) => { s.uniforms.uLies = SNOW.uSnow; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform vec4 uLies;").replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed -= normal * 0.11 * (1.0 - smoothstep(0.0, 0.42, uLies.x));"); };
+  snow.onBeforeCompile = (s) => { s.uniforms.uLies = SNOW.uSnow; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform vec4 uLies; varying float vThick; varying vec3 vPk;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvThick = uv.x; vPk = position;\ntransformed -= normal * 0.11 * (1.0 - smoothstep(0.0, 0.42, uLies.x));");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
+varying float vThick; varying vec3 vPk;
+float pkH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float pkN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(pkH(i), pkH(i + vec2(1.0, 0.0)), f.x), mix(pkH(i + vec2(0.0, 1.0)), pkH(i + 1.0), f.x), f.y); }`)
+      .replace("#include <map_fragment>", `#include <map_fragment>
+  vec2 pq = vPk.zy + vPk.x * vec2(0.6, 0.35); float pn = pkN(pq * 26.0) * 0.5 + pkN(pq * 71.0) * 0.3 + pkN(pq * 190.0) * 0.2, th = vThick - 0.25 + (pn - 0.5) * 0.24;
+  if (th < 0.0) discard; // (crumbled at its edge)
+  diffuseColor.rgb *= mix(vec3(0.42, 0.44, 0.47), vec3(1.0), smoothstep(0.0, 0.09, th)) * (0.72 + 0.5 * pn); // (thin it is grey with what lies under it, and the line's dirt is in it)`)
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n  { vec3 a = dFdx(-vViewPosition), b = dFdy(-vViewPosition), r1 = cross(b, normal), r2 = cross(normal, a); float hh = pn * 0.012, dt = dot(a, r1); normal = normalize(abs(dt) * normal - sign(dt) * (dFdx(hh) * r1 + dFdy(hh) * r2)); }"); };
   snow.customProgramCacheKey = () => "packed"; trainLight(snow);
-  const packed = put("packed", snow);
+  S.packed = P.packed; const packed = put("packed", snow);
   return [body, packed, exhaust(), put("glass", glass), put("lamps", lamp ?? new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.86, 0.66) }))];
 }
 
@@ -160,7 +172,7 @@ function exhaust() {
   for (let i = 0; i < N; i++) { k[i * 2] = (N - 1 - i) / N; const s = Math.sin(i * 78.233 + 1.7) * 43758.5; k[i * 2 + 1] = s - Math.floor(s); }
   geo.index = one.index; geo.setAttribute("position", one.attributes.position); geo.setAttribute("aK", new THREE.InstancedBufferAttribute(k, 2)); geo.instanceCount = N;
   const roll = { value: 0 }, mat = new THREE.ShaderMaterial({
-    uniforms: { uX: roll, uSky: YARD.uYSky }, transparent: true, depthWrite: false, fog: false,
+    uniforms: { uX: roll, uSky: YARD.uYSky, uMoon: NIGHT.uDirect }, transparent: true, depthWrite: false, fog: false,
     vertexShader: `attribute vec2 aK; uniform float uX; varying vec2 vQ; varying float vA, vS;
 void main() {
   // (the time is read off the way it has gone: it stands when the picture stands)
@@ -168,14 +180,14 @@ void main() {
   vec3 p = vec3(8.7 + back, 4.9 + 1.25 * (1.0 - exp(-t * 9.0)) + 0.9 * t, 0.0) + vec3(0.25, 0.22, 0.3) * r * sin(vec3(1.0, 1.7, 2.3) * s + uX * 0.05);
   vec4 c = modelViewMatrix * vec4(p, 1.0); float a = s + t * 3.0; vec2 q = position.xy * 2.0;
   c.xy += mat2(cos(a), sin(a), -sin(a), cos(a)) * q * r; gl_Position = projectionMatrix * c;
-  vQ = q; vS = s; vA = smoothstep(0.0, 0.03, t) * pow(1.0 - t, 1.6) * 0.34 / (1.0 + 2.2 * t) * smoothstep(0.6, 3.0, -c.z);
+  vQ = q; vS = s; vA = smoothstep(0.0, 0.03, t) * pow(1.0 - t, 1.6) * 0.5 / (1.0 + 1.6 * t) * smoothstep(0.6, 3.0, -c.z);
 }`,
-    fragmentShader: `varying vec2 vQ; varying float vA, vS; uniform vec3 uSky;
+    fragmentShader: `varying vec2 vQ; varying float vA, vS; uniform vec3 uSky; uniform float uMoon;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.0), f.x), f.y); }
 void main() {
   float d = length(vQ), w = n(vQ * 2.3 + vS * 7.0) * 0.6 + n(vQ * 5.7 + vS * 3.0) * 0.4, a = vA * smoothstep(1.0, 0.1, d + 0.55 * (w - 0.35)) * (0.35 + 1.1 * w);
-  gl_FragColor = vec4(uSky * vec3(0.105, 0.112, 0.125) * (0.6 + 0.8 * w), a);
+  gl_FragColor = vec4((uSky * 0.16 + vec3(0.62, 0.76, 1.0) * 0.042 * uMoon) * (0.6 + 0.8 * w), a);
 }`,
   });
   const m = new THREE.Mesh(geo, mat); m.name = "exhaust"; m.frustumCulled = false; m.castShadow = m.receiveShadow = false; m.renderOrder = 3; m.userData.moves = true;
