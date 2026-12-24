@@ -274,12 +274,17 @@ if what == "save":
         return shut
     def footing(H, fine):
         """Field stones in a bed of mortar under all four walls."""
-        M, J = (14, (0, .3, .58, .8, .94, 1.0)) if fine else (10, (0, .42, .74, 1.0))
+        M, J = (24, 10) if fine else (18, 8)
         def stone(w, u, y, a, b, d, base, k):
-            t = np.arange(M) * 2 * math.pi / M; f = [6.283 * rnd() for _ in range(5)]; sq = 2.6 + 1.4 * rnd(); R = (np.abs(np.cos(t)) ** sq + np.abs(np.sin(t)) ** sq) ** (-1 / sq) * (1 + .06 * np.sin(2 * t + f[0]) + .05 * np.sin(3 * t + f[1]) + .035 * np.sin(5 * t + f[2])); V, U, sh = [], [], []; mx = 1 if rnd() < .5 else -1; tn = .8 + .45 * rnd(); lean = (rnd() - .5) * .3, .12 + .2 * rnd()
-            for q in J:
-                e = np.cos(t) * R * q; g = np.sin(t) * R * q; D_ = d * ((1 - q ** 3.2) ** .55) * (1 + .13 * np.sin(e * 3 + f[3]) + .1 * np.sin(g * 4 + f[4]) + lean[0] * e - lean[1] * g) if q < 1 else 0 * t - .03; P = w.at(u + e * a, y + g * b, base + D_); V.append(P); U.append(np.stack([(k % 8) * 512 + 256 + mx * e * 205, STONE[0] + 512 * (k // 8) + 256 - g * 205], -1)); sh.append(weather(w, P) ** .6 * tn * (1 if q < .9 else .62))
-            H.add(np.array(V), grid(len(J), M, True), np.array(U).reshape(-1, 2), np.array(sh).reshape(-1, 3), not w.flip)
+            # a boulder let into its bed: round the back as well, so from above it is a stone and not a shell; faces where it split
+            t = np.arange(M) * 2 * math.pi / M; f = [6.283 * rnd() for _ in range(5)]; sq = 2.2 + .9 * rnd(); R = (np.abs(np.cos(t)) ** sq + np.abs(np.sin(t)) ** sq) ** (-1 / sq) * (1 + .06 * np.sin(2 * t + f[0]) + .05 * np.sin(3 * t + f[1]) + .035 * np.sin(5 * t + f[2])); V, U, sh = [], [], []; mx = 1 if rnd() < .5 else -1; tn = .8 + .45 * rnd(); lean = (rnd() - .5) * .3, .12 + .2 * rnd()
+            g_ = np.random.default_rng(int(abs(u) * 9973 + abs(y) * 977) + k); cutp = [(g_.uniform(0, 6.283), g_.uniform(.5, .95), g_.uniform(.45, .9)) for _ in range(4)]; d *= 1.18; ring = lambda q: (np.sin(q) ** .82, np.sign(np.cos(q)) * abs(np.cos(q)) ** .8)
+            for q in np.linspace(0, 1, J) ** .92 * 2.05:
+                r, c = ring(q); e = np.cos(t) * R * r; g = np.sin(t) * R * r; top_ = np.full(M, 9.0)
+                for h, l, k_ in cutp: top_ = np.minimum(top_, 1.02 - k_ * np.maximum(0, e * math.cos(h) + g * math.sin(h) - (1 - l)))
+                D_ = d * np.minimum(c, top_) * (1 + .10 * np.sin(e * 3 + f[3]) + .08 * np.sin(g * 4 + f[4]) + lean[0] * e - lean[1] * g) if c > 0 else np.full(M, d * c); lump = 1 + .035 * np.sin(e * 7 + f[1] + 3 * c) * np.sin(g * 6 + f[2]) + .02 * np.sin(e * 15 + g * 11 + f[0]); P = w.at(u + e * a * lump, y + g * b * lump, base + D_ * lump); V.append(P)
+                m_ = 205 * q / 2.05; U.append(np.stack([(k % 8) * 512 + 256 + mx * np.cos(t) * R * m_, STONE[0] + 512 * (k // 8) + 256 - np.sin(t) * R * m_], -1)); sh.append(weather(w, P) ** .6 * tn * (1 if q < 1.5 else .7))
+            H.add(np.array(V), grid(J, M, True), np.array(U).reshape(-1, 2), np.array(sh).reshape(-1, 3), not w.flip)
         for n, w in WALLS.items():
             a0, a1 = (X0 - .05, X1 + .05) if w.X else (Z0 - .3, Z1 + .17); top = .1 if w.X else .165; out = .035 if w.X else .055; parts = [(a0, -.82), (.82, a1)] if n == "front" else [(a0, a1)]
             for p, q in parts:

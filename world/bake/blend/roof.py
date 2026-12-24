@@ -134,13 +134,15 @@ def cap(a, b, d1, d2, seed, w=.13):
         d = unit(A(*d)); nn = unit(up - d * d[1]); strip(np.stack([c + d * (w - .012) + nn * h for h in (.002, .042)], 1), IRON, A(.7, .7, .7), ("to", d))
         for t in np.arange(.21, np.linalg.norm(b - a), .42): screw(a + ax * t + d * (w - .035) + nn * .043, nn)
     for e, sg in ((P[0], -1), (P[-1], 1)): STEEL.add(e, [(0, j, j + 1) if np.dot(np.cross(e[4] - e[0], e[-1] - e[0]), ax * sg) > 0 else (0, j + 1, j) for j in range(1, 8)], np.broadcast_to(steeluv(A(CAP[0] + 30), A(.5)), (9, 2)), A(.7, .7, .7))
-def pipe(pts, r, kind=TRIM, sides=9, tint=None, rnd=.07):
-    pts = [A(*p) for p in pts]; Q = [pts[0]]
-    for p, q, s in zip(pts[:-2], pts[1:-1], pts[2:]): d1, d2 = unit(p - q), unit(s - q); k = min(rnd, np.linalg.norm(p - q) / 2, np.linalg.norm(s - q) / 2); Q += [(1 - t) ** 2 * (q + d1 * k) + 2 * t * (1 - t) * q + t * t * (q + d2 * k) for t in (0, .5, 1)]
-    Q = np.array(Q + [pts[-1]]); T = unit(np.gradient(Q, axis=0)); x = unit(np.cross(T[0], A(.31, .2, .93))); a = np.linspace(0, 2 * math.pi, sides + 1); P = []
+def pipe(pts, r, kind=TRIM, sides=None, tint=None, rnd=None):
+    big = r > .03; sides = sides or (18 if big else 9); rnd = rnd or (.115 if big else .07); pts = [A(*p) for p in pts]; Q = [pts[0]]
+    for p, q, s in zip(pts[:-2], pts[1:-1], pts[2:]): d1, d2 = unit(p - q), unit(s - q); k = min(rnd, np.linalg.norm(p - q) / 2, np.linalg.norm(s - q) / 2); Q += [(1 - t) ** 2 * (q + d1 * k) + 2 * t * (1 - t) * q + t * t * (q + d2 * k) for t in (np.linspace(0, 1, 7) if big else (0, .5, 1))]
+    Q = Q + [pts[-1]]; Q = np.array([Q[0]] + [p + (q - p) * k / n for p, q in zip(Q, Q[1:]) for n in [max(1, int(np.linalg.norm(q - p) / .14)) if big else 1] for k in range(1, n + 1)]); T = unit(np.gradient(Q, axis=0)); x = unit(np.cross(T[0], A(.31, .2, .93))); a = np.linspace(0, 2 * math.pi, sides + 1); P = []
     for q, t in zip(Q, T): x = unit(x - t * (t @ x)); y = np.cross(t, x); P.append(q + r * (np.cos(a)[:, None] * x + np.sin(a)[:, None] * y))
     P = np.array(P); tint = tone(.05) if tint is None else tint
-    for i in range(len(P) - 1): strip(P[i:i + 2], kind, tint, Q[i:i + 2].mean(0), v0=.1 + .13 * i)
+    if big: # (years of drips: rust and grey-green run down from its joints)
+        g = np.random.default_rng(int(abs(pts[0][0]) * 1000)); L_ = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]); h = .5 + .5 * np.sin(L_ * 7.3 + 1) * np.sin(L_ * 2.9 + .4); w = np.convolve(np.pad(g.uniform(0, 1, sides), 1, 'wrap'), (.25, .5, .25), 'valid'); w = np.append(w, w[0]); C_ = tint * (.52 + .55 * w[None, :, None] + .18 * h[:, None, None]) * (1 + (h[:, None, None] * w[None, :, None] > .42) * A(.10, -.08, -.22)[None, None])
+    for i in range(len(P) - 1): strip(P[i:i + 2], kind, C_[i:i + 2] if big else tint, Q[i:i + 2].mean(0), v0=.1 + L_[i] / 5.45 if big else .1 + .13 * i)
     for i, sg in ((0, -1), (-1, 1)): STEEL.add(P[i][:-1], [(0, j, j + 1) if sg * np.dot(np.cross(P[i][1] - P[i][0], P[i][2] - P[i][0]), T[i]) > 0 else (0, j + 1, j) for j in range(1, sides - 1)], np.broadcast_to(steeluv(A(IRON[0] + 50), A(.4)), (sides, 2)), A(.25, .25, .25))
 def gutter(x0, x1, y, z, side, seed, r=.062):
     """A half-round gutter, open to the sky, hung on straps; side: which way the eave looks (z)."""

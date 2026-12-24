@@ -35,6 +35,6 @@ export async function indoors() {
   // (the shell's strips run on for as long as a board does, a quarter of which is what the file holds)
   for (const { geo, sheet: s } of Object.values(files[ROOM.indexOf("room")] ?? {})) { const u = geo.attributes.uv; for (let i = 0; i < u.count; i++) u.setX(i, u.getX(i) * 4); for (const m of await sheet(s)) m.wrapS = THREE.RepeatWrapping; }
   // (a fifth cup, one of the potter's four from the window, left on the mantel)
-  { const k = files[ROOM.indexOf("kitchen")] ?? {}, w = Object.entries(k).find(([n]) => /^(kitchen)?ware/.test(n))?.[1]; if (w) files.push({ "mantel-cup": { ...w, geo: another(w.geo, [3.77, 0.9258, -2.835], 0.075, [0.86, 1.567, -8.42], 2.2) } }); }
+  { const k = files[ROOM.indexOf("kitchen")] ?? {}, w = Object.entries(k).find(([n]) => /^(kitchen)?ware/.test(n))?.[1]; if (w) files.push({ "mantel-cup": { ...w, geo: another(w.geo, [3.77, 0.9258, -2.835], 0.075, [0.86, 1.567, -8.42], 3.75) } }); }
   return Promise.all(files.flatMap((shapes) => Object.entries(shapes)).map(async ([name, { geo, sheet: s }]) => { const [map, nor] = await sheet(s); return { name, geo, sheet: s, metal: /^metal/.test(name), map, nor }; }));
 }

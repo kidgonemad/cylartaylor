@@ -877,9 +877,9 @@ function buildCover(P) {
   // a fallen one: folded along its rib, dried into a twist, its edge let go in
   // places, on a thread of a stalk; smooth, for these are seen from a foot away
   const fallen = (name, x, z, y0, len, wid, a, lift, cup, near) => {
-    const ca = Math.cos(a), sa = Math.sin(a), N = FINE || near ? 9 : 6, M = FINE || near ? 3 : 2, G = [], s = x * 91.7 + z * 57.3, wob = (k) => Math.sin(s * k + k * k);
+    const ca = Math.cos(a), sa = Math.sin(a), N = near ? 14 : FINE ? 10 : 6, M = FINE || near ? 3 : 2, G = [], s = x * 91.7 + z * 57.3, wob = (k) => Math.sin(s * k + k * k);
     for (let i = 0; i <= N; i++) for (let j = -M; j <= M; j++) {
-      const u = i / N, v = j / M, half = wid * 0.62 * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.62)), 0.75) * (1 - 0.35 * u) * (1 + (Math.abs(v) > 0.9 ? 0.05 * Math.sin(u * 31 + s + j) + 0.05 * Math.sin(u * 13 + s * 2) : 0));
+      const u = 0.5 - 0.5 * Math.cos((Math.PI * i) / N), v = j / M, half = wid * 0.62 * Math.pow(Math.max(Math.sin(Math.PI * Math.pow(u, 0.62)), 0), 0.62) * (1 - 0.35 * u) * (1 + (Math.abs(v) > 0.9 ? 0.03 * Math.sin(u * 31 + s + j) + 0.05 * Math.sin(u * 13 + s * 2) : 0));
       const curl = lift * Math.sin(u * 2.4) * len * (1 - u * 0.5) + (cup * v * v + 0.16 * Math.abs(v) + 0.2 * wob(3) * v * u * u + 0.07 * Math.sin(u * 9 + v * 4 + s)) * wid, w = v * half;
       G.push([x + ca * u * len - sa * w, y0 + curl, z + sa * u * len + ca * w]);
     }

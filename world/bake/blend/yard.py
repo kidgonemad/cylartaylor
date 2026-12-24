@@ -74,7 +74,7 @@ def bead(G, p, r, d=(0, 0, 1), col=(1, 1, 1), n=7, tall=.55):
     """A nail's or bolt's head."""
     d = Vector(d).normalized(); u = d.cross(Vector((.3, .2, 1))).normalized(); v = d.cross(u); p = Vector(p); V = [p + (u * math.cos(2 * pi * j / n) + v * math.sin(2 * pi * j / n)) * r * q + d * r * h for q, h in ((1, 0), (.82, tall * .8)) for j in range(n)] + [p + d * r * tall]; x, y, k = spot("iron", r * 2, r * 2)
     F = [(j, (j + 1) % n, n + (j + 1) % n, n + j) for j in range(n)] + [(n + j, n + (j + 1) % n, 2 * n) for j in range(n)]; uv = lambda q: ((x + r + (q - p).dot(u)) / M, (y + r + (q - p).dot(v)) / M); G.add(V, F, [[uv(V[i]) for i in f] for f in F], [[col] * len(f) for f in F])
-def band(G, C_, rad, y0, y1, thk=.0025, n=44, col=(1, 1, 1), cone=0.0):
+def band(G, C_, rad, y0, y1, thk=.0036, n=52, col=(1, 1, 1), cone=0.0):
     """An iron hoop lying close on a round thing that stands: rad(y) its outside there."""
     V, F, U = [], [], []; prof = [(y0, -.004), (y0, thk), ((y0 + y1) / 2, thk * 1.25), (y1, thk), (y1, -.004)]; x, yy, k = spot("iron", .10, 2.2); mm = len(prof); run = [0, .007, .007 + (y1 - y0) / 2, .007 + y1 - y0, .014 + y1 - y0]
     for j in range(n + 1): a = 2 * pi * j / n; V += [Vector(C_) + Vector((math.cos(a) * (rad(h) + o), math.sin(a) * (rad(h) + o), h)) for h, o in prof]
@@ -274,4 +274,4 @@ if LOOK:
     S = Image.new("RGB", (1500, 2 * 500))
     for i, (e, a, l) in enumerate(V): K.look(f"{OUT}/y{i}.png", e, a, l, (500, 500), sun=(-.4, .6, .7), samples=10); S.paste(Image.open(f"{OUT}/y{i}.png").convert("RGB"), (i % 3 * 500, i // 3 * 500))
     S.save(f"{OUT}/yard-look.jpg", quality=88)
-else: K.savetoned("yard", [F_, T_], "pack.mjs", .42, .004)
+else: K.savetoned("yard", [F_, T_], "pack.mjs", .74, .0002)

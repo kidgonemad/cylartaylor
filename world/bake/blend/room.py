@@ -190,6 +190,43 @@ if what == "save":
         c[:, :3] *= (1 + .22 * k[:, None] * np.array((1, 1, 1.04))) * (1 - .3 * wet - .22 * ash)[:, None]; g = c[:, :3].mean(1, keepdims=True); c[:, :3] = c[:, :3] * (1 - .45 * dust[:, None]) + .45 * dust[:, None] * g * np.array((.86, .92, 1.0)); c[:, 3] *= 1.05 - .22 * k + .45 * dust + .2 * wet; return c
     def nail(H, p, T, A, r):
         T = np.array(T, float); A = np.array(A, float); B = np.cross(T, A); p = np.array(p, float); q = [(-1, -.7), (1, -.8), (1.05, .7), (-.95, .75)]; V = [p + (A * a + B * b) * r * 1.15 - T * .002 for a, b in q] + [p + (A * a + B * b) * r + T * .0007 for a, b in q]; x = 10 + rnd() * 4000; H.add(V, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], [(x + a * 5, IRON[0] + 32 + b * 5) for a, b in q * 2], (.7, .7, .7), np.array(V) - p); H.add(V[4:], [(0, 1, 2, 3)], [(x + a * 5, IRON[0] + 32 + b * 5) for a, b in q], (1.1, 1.1, 1.1), T)
+    def timbers(H, B, fine):
+        """The roof's timbers: peeled logs, two trusses pegged and strapped. They wear the walls' own strips at the walls' own size."""
+        g = np.random.default_rng(12); NY = np.array((0, 1, 0), float)
+        def pole(a, b, r0, r1, n, step, seam, bow=.22, sink=.34):
+            """From a to b, thinner at b; seam: the way its joint in the pattern looks (where nobody sees it)."""
+            a, b, seam = (np.array(v, float) for v in (a, b, seam)); L = np.linalg.norm(b - a); A = (b - a) / L; P0 = seam - A * seam.dot(A); P0 /= np.linalg.norm(P0); Q = np.cross(A, P0); m = max(4, int(L / step) + 1); u = np.linspace(0, L, m)[:, None]; w = np.linspace(0, 2 * math.pi, n + 1)[None]; f = g.uniform(0, 6.283, 9)
+            r = r0 + (r1 - r0) * u / L; R = r * (1 + .035 * np.sin(2 * w + u * .5 + f[0]) + .022 * np.sin(3 * w - u * 1.1 + f[1]) + .014 * np.sin(u * 5.3 + 2 * w + f[2]) + .012 * np.cos(round(2 * math.pi * r0 / .045) * w + f[3]) * np.clip(np.sin(u * 2.2 + f[4]) + .3, 0, 1))
+            for _ in range(int(L * 1.6)): ku, ka, ks = g.uniform(0, L), g.uniform(0, 6.283), g.uniform(.035, .06); R = R + .13 * r0 * np.exp(-((u - ku) / ks) ** 2 - ((np.cos(w - ka) - 1) * 5 * (r0 / .1) ** 2) ** 2)
+            c = a + A * u + (P0 * np.sin(u * 1.3 + f[5]) + Q * np.sin(u * .9 + f[6])) * r0 * bow * np.sin(math.pi * u / L); P = c[:, None] + (P0 * np.cos(w)[..., None] + Q * np.sin(w)[..., None]) * R[..., None]; N_ = P0 * np.cos(w)[..., None] + Q * np.sin(w)[..., None]
+            arc = (w - math.pi) * r0 * PX; row = LOGS[int(g.integers(len(LOGS)))]; V = np.abs((arc + 154) % 616 - 308) - 154; off = 200 + 3800 * g.random(); d = 1 if g.random() < .5 else -1; T = np.stack([off + d * np.broadcast_to(u, R.shape) * PX + (8 * PX if d < 0 else 0), row[0] + 160 + np.broadcast_to(V, R.shape)], -1); T[..., 0] -= math.floor(T[..., 0].min() / N) * N
+            t = .72 + .22 * g.random(); up = np.broadcast_to((N_ @ NY), R.shape); tone = np.array((t, t * .96, t * (.86 + .1 * g.random()))); C_ = years(P) * tone * (1 - sink * np.clip(up, 0, 1))[..., None]; H.add(P, grid(m, n + 1), T, C_.reshape(-1, 3), np.broadcast_to(N_, P.shape).reshape(-1, 3))
+        def bar(P, w, t, up):
+            """Strap iron along P, w wide along up, t thick, its edges broken."""
+            P = [np.array(p, float) for p in P]; up = np.array(up, float); R = []; x0 = 10 + 3000 * g.random(); s_ = np.r_[0, np.cumsum([np.linalg.norm(q - p) for p, q in zip(P, P[1:])])]; e = t * .28; O = [(-w / 2, -t / 2), (-w / 2, t / 2 - e), (-w / 2 + e, t / 2), (w / 2 - e, t / 2), (w / 2, t / 2 - e), (w / 2, -t / 2)]
+            V, U, Z = [], [], []
+            for i, p in enumerate(P): v = np.cross(P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)], up); v /= np.linalg.norm(v); V += [p + up * a_ + v * b_ for a_, b_ in O]; U += [(x0 + s_[i] * PX, IRON[0] + 32 + a_ * PX * .9) for a_, b_ in O]; Z += [up * a_ * .4 + v * (b_ + t) for a_, b_ in O]
+            B.add(V, grid(len(P), 6), U, np.tile([[.62] * 3, [.8] * 3, [1.15] * 3, [1.15] * 3, [.8] * 3, [.62] * 3], (len(P), 1)), Z)
+        def knob(p, T, r, iron=True, h=.6):
+            """A bolt's head or a peg's end, standing off its wood along T."""
+            T = np.array(T, float); T /= np.linalg.norm(T); A = np.cross(T, (0, 1, 0) if abs(T[1]) < .9 else (1, 0, 0)); A /= np.linalg.norm(A); Bv = np.cross(T, A); k = 10 if fine else 7; w = np.arange(k + 1) * 2 * math.pi / k; V, U = [], []; row = IRON if iron else SKIRT[0]; x = 20 + 3800 * g.random()
+            for q, z in ((1.0, -.3), (1.0, h * .55), (.72, h * .92), (0.0, h)): V += [np.array(p) + (A * math.cos(a_) + Bv * math.sin(a_)) * r * q + T * r * z for a_ in w]; U += [(x + math.cos(a_) * r * q * 700, row[0] + row[1] / 2 + math.sin(a_) * r * q * 700) for a_ in w]
+            B.add(V, grid(4, k + 1), U, (1.0, 1.0, 1.0) if iron else (.8, .74, .66), np.array(V) - (np.array(p) - T * r))
+        J = lambda x, y, z: (x, z, -y); CY, T = 5.8, 3 / 3.6; n_, st = (14, .13) if fine else (9, .3)
+        for i in range(9):
+            x = -3.8 + .95 * i
+            for s in (-1, 1): pole(J(x, CY + s * 3.5, 6.1 - 3.5 * T), J(x, CY + s * -.03, 6.125), .066 + .006 * g.random(), .056, n_, st, NY)
+        pole(J(-4.1, CY, 6.02), J(4.1, CY, 6.02), .148, .132, 18 if fine else 12, st * 1.2, NY)
+        for x, s0 in ((-2.2, -1), (2.2, 1)):
+            away = (s0, .2, 0); pole(J(x, 2.5, 3.35), J(x, 9.1, 3.35), .138, .124, 18 if fine else 12, st * 1.1, NY, .14); pole(J(x, CY, 3.42), J(x, CY, 5.96), .098, .09, n_, st, away, .1)
+            for s in (-1, 1): pole(J(x, CY + s * 3.22, 3.40), J(x, CY + s * .02, 5.93), .088, .078, n_, st, NY, .12); pole(J(x, CY + s * .05, 3.62), J(x, CY + s * 1.42, 4.74), .062, .056, n_, st, away, .1)
+            for q in (-1, 1): # straps: a stirrup from the post round the tie, a heel strap over each foot; bolts through them, pegs through the joints
+                bar([J(x + q * a_, CY, z) for a_, z in ((.104, 3.93), (.105, 3.60), (.12, 3.51), (.145, 3.44), (.147, 3.30), (.125, 3.235), (.08, 3.206), (0, 3.198))], .055, .007, (0, 0, 1))
+                for z in (3.88, 3.70): knob(J(x + q * .108, CY, z), (q, 0, 0), .014)
+                for z in (5.62, 5.50): knob(J(x + q * .088, CY + .02 * (z > 5.55), z), (q, 0, 0), .012, False, .9)
+                for s in (-1, 1):
+                    d = np.array((0, -s * 3.2, 2.53)); d /= np.linalg.norm(d); c = np.array((x, CY + s * 2.93, 3.52)); side = np.cross(d, (1, 0, 0)); bar([J(*(c + side * (.10 * a_) + np.array((q * b_, 0, 0)) - np.array((0, 0, e_)))) for a_, b_, e_ in ((s, 0, 0), (s * .9, .06, 0), (s * .4, .096, 0), (0, .10, .03), (0, .134, .14), (0, .146, .22), (0, .12, .285), (0, .07, .312), (0, 0, .318))], .05, .006, (0, 0, 1)); knob(J(x + q * .147, CY + s * 2.93, 3.36), (q, 0, 0), .013)
+                    knob(J(x + q * .062, CY + s * 1.30, 4.66), (q, 0, 0), .011, False, .9); knob(J(x + q * .097, CY + s * .02, 3.74 - .14), (q, 0, 0), .011, False, .9)
     def build(fine):
         logs, bits, roof = Heap(), Heap(), Heap(); step, around = (.1, 14) if fine else (.18, 9); W = {n: {} for n in WALLS}
         for n, w in WALLS.items():
@@ -226,6 +263,7 @@ if what == "save":
                 for p, q in zip(xs, xs[1:]):
                     t = .84 + .3 * rnd(); wm = rnd() - .5; sm = lambda P, c: (c.__setitem__((slice(None), slice(0, 3)), c[:, :3] * years(P)), c)[1]; board(roof, (p + .001, *(c + dn * .002 * (rnd() - .5))[1:]), (1, 0, 0), sl, dn, q - p - .003, b - a - .004 - .004 * rnd(), .022, CEIL[row % 8], .3 if fine else .6, (t, t * (1 + .02 * wm), t * (1 + .12 * wm)), .0022, sm, 1.6); row = (row + 3) % 8
             c0 = np.array((0, RIDGE - .1, CZ)) - dn * .02; roof.add([c0 + np.array((x, 0, 0)) + sl * v for x, v in ((X0 + .25, 0), (X1 - .25, 0), (X1 - .25, ln), (X0 + .25, ln))], [(0, 1, 2, 3)], [(100, DARK[0] + 10), (6000, DARK[0] + 10), (6000, DARK[0] + 54), (100, DARK[0] + 54)], (.6, .6, .6), dn)
+        timbers(logs, bits, fine)
         # the skirting: a board at the logs' feet, its upper edge taken off, and a bead of dust on it
         for n, w in WALLS.items():
             a0, a1 = (X0 + IN, X1 - IN) if w.X else (Z0 + IN, Z1 - IN); al = w.at(1, 0, 0) - w.at(0, 0, 0)

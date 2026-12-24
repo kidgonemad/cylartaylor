@@ -8,7 +8,7 @@ await Promise.all([E.ready, D.ready, S.ready]); const [, , src, out] = process.a
 for (const tag of ["", "1"]) {
   const d = await io.read(src), say = []; await d.transform(F.weld(), F.dedup());
   for (const m of d.getRoot().listMeshes()) for (const p of m.listPrimitives()) {
-    if (tag) F.simplifyPrimitive(p, { simplifier: S, ...({ stone: { ratio: 0.45, error: 0.0016 }, glow: { ratio: 0.5, error: 0.002 } }[m.getName()] ?? { ratio: 0.75, error: 0.0004 }), lockBorder: false });
+    if (tag) F.simplifyPrimitive(p, { simplifier: S, ...({ stone: { ratio: 0.45, error: 0.0016 }, glow: { ratio: 0.5, error: 0.002 }, steel: { ratio: 0.8, error: 0.00006 } }[m.getName()] ?? { ratio: 0.75, error: 0.0004 }), lockBorder: false });
     say.push(m.getName() + " " + p.getIndices().getCount() / 3);
   }
   await d.transform(F.prune({ keepLeaves: true, keepAttributes: true }), F.meshopt({ encoder: E, level: "high", quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: 13 }));

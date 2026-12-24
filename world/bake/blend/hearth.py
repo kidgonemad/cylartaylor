@@ -573,9 +573,9 @@ def tones(o):
     c[:, :3] = np.sqrt(np.clip(out / 1.6, .0004, 1)); m.color_attributes["Col"].data.foreach_set("color", c.ravel()); m.color_attributes.active_color = m.color_attributes["Col"]; m.color_attributes.render_color_index = 0; m.attributes.remove(m.attributes["kind"]); print("tones", o.name, "%.2f" % float(out.mean()), flush=True)
 
 if PART == "all":
-    if SIZE != 1: K.packs({"hearth-stone": (3072, 1408, 1024), "hearth-wood": (3072, 1536, 1024), "metal-iron": (2048, 768), "beam": (2048, 512)}, small=(150, 110))
+    if SIZE != 1: K.packs({"hearth-stone": (3072, 1408, 1024), "hearth-wood": (3072, 1536, 1024), "metal-iron": (2048, 768)}, small=(150, 110))
     L = []; got = {}; mats = {}
-    for p in ("stone", "wood", "sash", "iron", "beam"):
+    for p in ("stone", "wood", "sash", "iron"):
         f = f"{OUT}/hearth-{p}.blend"
         with D.libraries.load(f) as (a, b): b.objects = list(a.objects)
         for o in b.objects:
@@ -592,7 +592,7 @@ if PART == "all":
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if not inw(f.calc_center_median())], context="FACES"); me = D.meshes.new("two"); bm.to_mesh(me); bm.free(); me.materials.append(o.data.materials[0]); me.transform(Matrix.Scale(-1, 4, (1, 0, 0))); me.flip_normals(); t = D.objects.new("two", me); C.scene.collection.objects.link(t); got[p] = K.join(p, [o, t], 45)
     o = got["stone"]; t = K.copy(o); t.data = o.data.copy(); inb = lambda c: abs(c.x) < .60 and 8.596 < c.y < 9.12 and .29 < c.z < 1.21
     for q, want in ((o, False), (t, True)): b = bmesh.new(); b.from_mesh(q.data); bmesh.ops.delete(b, geom=[f for f in b.faces if inb(f.calc_center_median()) != want], context="FACES"); b.to_mesh(q.data); b.free() # (the bricks apart: thinned with the stones they lose their faces)
-    L = [(o, "stone"), (t, "firebox"), (K.join("wood", [got["wood"], got["sash"]], 42), "wood"), (got["iron"], "metal-iron"), (got["beam"], "beam")]
+    L = [(o, "stone"), (t, "firebox"), (K.join("wood", [got["wood"], got["sash"]], 42), "wood"), (got["iron"], "metal-iron")] # (the roof's timbers: room.py)
     for o, n in L: o.name = o.data.name = n; print(n, K.tris(o), [a.name for a in o.data.color_attributes])
     L = [o for o, _ in L]; K.savetoned("hearth", L, "pack.mjs", 1)
     print(subprocess.run(["node", f"{HERE}/thin.mjs", f"{OUT}/hearth.glb", f"{K.WORLD}/models/hearth1.glb", json.dumps({"stone": .30, "metal-iron": .45, "wood": .68})], capture_output=True, text=True).stdout)

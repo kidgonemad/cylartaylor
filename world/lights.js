@@ -508,8 +508,10 @@ varying vec3 vWp; varying vec4 vF; varying vec4 vF2;
 // split, run together and die, each patch of them on its own beat
 float fl_top(vec2 q, float t, float seed) {
   float a = fv_noise3(vec3(q * 2.3 + seed, t * 1.25)), b = fv_noise3(vec3(q * 5.1 - seed, t * 2.1));
-  float e = length(q); return max(0.0, 2.35 * a * a * (0.55 + 0.9 * b) - 0.13 + 0.12 * b) * (1.0 - smoothstep(0.3, 1.0, e)) * 1.36;
+  float e = length(q), h = max(0.0, 2.35 * a * a * (0.55 + 0.9 * b) - 0.13 + 0.12 * b) * (1.0 - smoothstep(0.3, 1.0, e)) * 1.36;
+  return h - 0.5 * max(0.0, h - 0.8); // (no tongue runs up into a needle)
 }
+float fl_skin(float x) { return smoothstep(0.0, 0.10, x) * (1.0 - 0.86 * smoothstep(0.14, 0.7, x)); }
 void main() {
   vec3 base = vF.xyz; float r = vF.w, h = vF2.x, seed = vF2.y, hw = vF2.z, hh = vF2.w;
   vec3 ro = cameraPosition, rd = normalize(vWp - cameraPosition);
@@ -520,14 +522,14 @@ void main() {
   float t0 = max(max(max(t0v.x, t0v.y), t0v.z), 0.0), t1 = min(min(t1v.x, t1v.y), t1v.z);
   { vec2 o = ro.xz - base.xz; float a = dot(rd.xz, rd.xz), b = dot(o, rd.xz), R = r * 1.28, c = dot(o, o) - R * R, d = b * b - a * c; if (a > 1e-4) { if (d <= 0.0) discard; d = sqrt(d); t0 = max(t0, (-b - d) / a); t1 = min(t1, (-b + d) / a); } }
   if (t1 <= t0) discard;
-  const int N = 20;
+  const int N = 24;
   float dt = (t1 - t0) / float(N);
-  float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uTime * 7.31);
+  float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uTime * 7.31) * 0.5 + 0.25;
   float sway = seed < 3.0 ? (1.0 + 0.45 * uFlare) * uFire : 1.0; if (seed < 3.0) r *= 0.6 + 0.4 * min(uFire, 1.1);
-  vec3 sum = vec3(0.0);
+  vec3 sum = vec3(0.0); float was = -1.0;
   for (int k = 0; k < N; k++) {
     vec3 p = ro + rd * (t0 + (float(k) + j) * dt) - base;
-    float y = p.y / h; if (y < -0.02 || y > 1.7) continue;
+    float y = p.y / h, last = was; was = -1.0; if (y < -0.02 || y > 1.7) continue;
     vec2 q = p.xz / r;
     // the draught draws them together as they climb, and rolls them: slow
     // folds low down, quicker and wider ones the higher they get
@@ -536,15 +538,16 @@ void main() {
     vec2 roll = vec2(fv_noise3(a), fv_noise3(a.yxz + 17.3)) - 0.5, lick = vec2(fv_noise3(b), fv_noise3(b.yxz + 9.1)) - 0.5;
     q += (roll * 1.15 + lick * 0.42) * smoothstep(0.0, 0.9, up) * (0.55 + 0.6 * up);
     float top = fl_top(q, uTime, seed) * sway; if (top < 0.03) continue;
-    float v = up / top, in_ = 1.0 - v; if (in_ <= 0.0) continue;
+    float v = up / top, in_ = max(1.0 - v, -1.0); was = in_; if (max(in_, last) <= 0.0) continue; v = min(v, 1.0);
     // burning gas is a skin round gas not yet lit: bright where the skin is
     // seen edge on, thinner inside and low down; threads of it run upward
-    float skin = smoothstep(0.0, 0.10, in_) * (1.0 - 0.86 * smoothstep(0.14, 0.7, in_)), thread = fv_noise3(vec3(q * 7.5, y * 1.5 - uTime * 2.6) + seed);
-    float e = skin * (0.25 + 1.7 * thread * thread) * smoothstep(0.0, 0.34, y + 0.02 + 0.12 * lick.x) * smoothstep(hh - 0.03, hh * 0.72, p.y);
+    // (the skin is thinner than a step: taken over the whole step, or it falls into dots)
+    float skin = 0.25 * (fl_skin(mix(last, in_, 0.125)) + fl_skin(mix(last, in_, 0.375)) + fl_skin(mix(last, in_, 0.625)) + fl_skin(mix(last, in_, 0.875))), thread = fv_noise3(vec3(q * 7.5, y * 1.5 - uTime * 2.6) + seed);
+    float e = skin * (0.25 + 1.7 * thread * thread) * smoothstep(0.05, 0.36, y + 0.12 * lick.x) * smoothstep(hh - 0.03, hh * 0.72, p.y);
     float T = clamp(1.12 - 0.62 * y - 0.5 * v * v + 0.5 * (thread - 0.5), 0.0, 1.0);
     vec3 c = mix(vec3(0.85, 0.09, 0.004), vec3(1.0, 0.235, 0.017), smoothstep(0.05, 0.45, T)); c = mix(c, vec3(1.0, 0.41, 0.062), smoothstep(0.5, 1.0, T));
     sum += c * e * (0.35 + 1.9 * T * T) * dt / r;
-    sum += vec3(0.004, 0.009, 0.034) * smoothstep(0.2, 0.05, y) * smoothstep(-0.02, 0.05, y) * skin * 0.35 * dt / r; // (blue at its foot, where it burns clean)
+    sum += vec3(0.002, 0.007, 0.034) * smoothstep(0.2, 0.05, y) * smoothstep(0.0, 0.07, y) * skin * 0.14 * dt / r; // (blue at its foot, where it burns clean)
   }
   sum *= 1.9;
   gl_FragColor = vec4(sum * 0.4 * uRad * vG, 0.0);

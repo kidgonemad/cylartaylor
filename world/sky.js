@@ -144,7 +144,7 @@ function moonGlsl(m) {
     vec3 fvMoon = ${v(f)}; vec2 mq = vec2(dot(d, ${v(r)}), dot(d, ${v(u)})) / ${m.r.toFixed(5)};
     float md = acos(clamp(dot(d, fvMoon), -1.0, 1.0)), face = texture2D(tMoon, clamp(mq / 2.04 + 0.5, 0.0, 1.0)).g;
     float disc = step(0.0, dot(d, fvMoon)) * (1.0 - smoothstep(${(m.r * 0.985).toFixed(5)} - fp, ${m.r.toFixed(5)} + fp * 0.5, md)), veil = (1.0 - 0.8 * fvCloud * (0.4 + 0.6 * uCover)) * (1.0 - fvOver);
-    col = mix(col, vec3(1.0, 0.95, 0.85) * ${m.radiance.toFixed(3)} * 1.2 * face, disc * uDisc * veil);
+    col = mix(col, max(col, vec3(1.0, 0.95, 0.85) * ${m.radiance.toFixed(3)} * 1.2 * face), disc * uDisc * veil); // (its dark rim is behind the same lit air as the sky)
     // the light round it: in the thin air close by, and wide
 col += vec3(0.72, 0.82, 1.0) * ${m.glow.toFixed(4)} * (exp(-max(md - ${m.r.toFixed(4)}, 0.0) / 0.026) + 0.22 * exp(-md / 0.13)) * (1.0 - fvOver) * (1.0 - 0.45 * uCover);
   }`;

@@ -62,13 +62,13 @@ export const TURN = {
 };
 const parts = [], boxes = [], solids = [];
 /** One piece: its shape, colour, photograph, how glossy, how much it glows. */
-function put(g, color, { ph = 0, gloss = 0, emit = 0, axis = 0, uv = null, jitter = 0.1 } = {}) {
+function put(g, color, { ph = 0, gloss = 0, emit = 0, axis = 0, uv = null, jitter = 0.1, glow = null } = {}) {
   const n = g.attributes.position.count, c = new THREE.Color(color), l = 1 + (R() - 0.5) * 2 * jitter;
   const col = new Float32Array(n * 3), m = new Float32Array(n * 4), uvs = new Float32Array(n * 2), seed = R() * 7;
   const src = g.attributes.uv;
   for (let i = 0; i < n; i++) {
     col.set([c.r * l, c.g * l, c.b * l], i * 3);
-    m.set([ph + axis * 0.25, gloss, emit, seed], i * 4);
+    m.set([ph + axis * 0.25, gloss, glow ? emit * glow(g.attributes.position.getX(i), g.attributes.position.getY(i), g.attributes.position.getZ(i)) : emit, seed], i * 4);
     if (uv) uvs.set([uv[0] + src.getX(i) * uv[2], uv[1] + src.getY(i) * uv[3]], i * 2);
   }
   const o = new THREE.BufferGeometry();
@@ -265,7 +265,9 @@ function furnish(art) {
   // lamps, and the lantern on its chain over the room
   lampBody(3.55, 0.06, -8.5, 1.5, 0.21, 0.28); solids.push(solid(3.55, -8.5, 0.14, 0.14));
   gone(3 + 6); // (its iron and its chain: bake/blend/furniture.py)
-  put(cy(0.075, 0.075, 0.24, 0, 2.58, -5.3, 18), 0xffc88a, { emit: 2.2 });
+  // its glass: a frosted chimney, drawn in a little at both ends, brightest where the wick burns behind it
+  const hot = (y) => 0.16 + 0.84 * Math.exp(-(((y - 2.675) / 0.062) ** 2)) + 0.12 * Math.exp(-(((y - 2.6) / 0.05) ** 2));
+  put(new THREE.LatheGeometry([[0.05, 2.547], [0.062, 2.549], [0.071, 2.56], [0.076, 2.58], [0.079, 2.61], [0.08, 2.64], [0.08, 2.67], [0.079, 2.7], [0.076, 2.73], [0.07, 2.76], [0.062, 2.79], [0.055, 2.815], [0.052, 2.84], [0.054, 2.848]].map((q) => new THREE.Vector2(...q)), 36).translate(0, 0, -5.3), 0xffb566, { emit: 2.6, jitter: 0, glow: (x, y) => hot(y) });
   R(); R(); R(); R(); /* (its shade and cord: bake/blend/kitchen.py) */ put(new THREE.SphereGeometry(0.045, 12, 10).translate(3.6, 1.98, -3.9), 0xffd9a0, { emit: 4 });
   // the door, open against the wall inside, and the mat
   for (let k = 0; k < 9; k++) R(), R(); // (the leaf and its iron: bake/blend/hearth.py)
@@ -621,12 +623,13 @@ void main(){
 #endif
 #endif
 #ifdef FV_SOOT
+  float matt = 1.; // (soot throws nothing back)
   // the firebox: black and dull in a plume over the fire, thinner toward the
   // front, burnt off again to bare pale brick close round the coals
   { vec3 q = vW - vec3(0., .36, -8.88); float n1 = fvSt(q*9.), n2 = fvSt(q*31. + 5.), up = max(q.y, 0.), side = abs(q.x)/(.30 + .42*up);
     float plume = (1. - smoothstep(.45, 1.5, side + .7*(n1 - .5)))*smoothstep(-.02, .16, q.y + .1*(n1 - .5)), front = smoothstep(.12, .42, q.z + .1*(n2 - .5));
     float bare = (1. - smoothstep(.16, .34, length(q*vec3(.8, 1.2, .9)) + .16*(n1 - .5) + .06*(n2 - .5)))*step(-.1, q.y), soot = clamp(.45 + .55*plume - .35*front - .8*bare, 0., 1.);
-    alb *= mix(vec3(1.), vec3(.20, .185, .18)*(.75 + .5*n2), soot); alb = mix(alb, alb*vec3(1.5, 1.28, 1.12), bare); cl.a = mix(cl.a, 1., soot*(.6 + .4*n1)); }
+    alb *= mix(vec3(1.), vec3(.20, .185, .18)*(.75 + .5*n2), soot); alb = mix(alb, alb*vec3(1.5, 1.28, 1.12), bare); cl.a = mix(cl.a, 1., soot*(.6 + .4*n1)); matt = 1. - .88*soot; }
 #endif
 #ifdef FV_CUT
   if (cl.a < .35) discard;
@@ -656,10 +659,14 @@ void main(){
   ${LAMPLIGHT ? "vec2 dl = fvDirect(vW, n0, n);" : "vec2 rl = relief(n0, n), dl = vB.xy*rl;"}
   vec3 E = vec3(1.,.765,.63)*dl.x + vec3(1.,.56,.27)*fl*red*dl.y; E *= mix(.5, 1.0, air);
   E += (fvLobe(tStill, vW, n) + fvLobe(tFire, vW, n)*fs*red)*${DAY ? "5.4" : LAMPLIGHT ? "5.0" : "7.0"}*mix(.14, 1.0, air); { float c = max(dot(n, SD), 0.); if (c > 0.) E += SE*${DAY ? "1." : "(vW.z < -2.46 ? .3 : 1.)"}*c*fvSun(vW + n0*.02, ${DAY ? ".006" : ".03"} + max(-2.35 - vW.z, 0.)*${DAY ? ".003" : ".02"})*smoothstep(.25, .75, vS); }
+  E += vec3(.075,.085,.105)*smoothstep(-2.36, -2.24, vW.z)*(.7 + .3*n.z)*air; // (outside the front windows the night sky reaches in, where the porch lamp does not)
   vec3 F0 = mix(vec3(.04), alb, me), s = vec3(0.0), r = reflect(-v, n); float pw = 2.0/(ro*ro*ro*ro) - 1.0; pw = clamp(pw, 2.0, 700.0); vec3 fr = F0 + (1.0-F0)*pow(1.0 - max(dot(n,v),0.0), 5.0)*(1.0-ro*.7);
   float open = clamp((vB.x + vB.y)*4.0, .15, 1.0);
   for (int i=0;i<${NL};i++){ vec3 d = LP[i]-vW; float l2 = dot(d,d); s += (i==${NL - 1}?fl:1.0)*LC[i]*pow(max(dot(r, d/sqrt(l2)),0.0), pw*.25)*(pw*.25+2.0)/8.0/(l2+.3)${LAMPLIGHT ? "*fvSv[i]" : ""}; }
   s = s*fr${LAMPLIGHT ? "" : "*open"}; { vec3 e = fvLobe(tStill, vW + r*.4, r) + fvLobe(tFire, vW + r*.4, r)*fl; if (uRoom > .5) e = mix(e, fvRoom(vW, r, 7.*ro), smoothstep(.75, .4, ro)); vec2 a; e = mix(e, fvSkyAt(r), fvOut(vW, r, ro*.6, a)*vS); s += fr*e*1.6*air*(1.0-ro*.6); }
+#ifdef FV_SOOT
+  s *= matt;
+#endif
   vec3 c = alb*(1.0-me)*E*.36*1.25 + s*.6; c += fvBeam(vW);
   gl_FragColor = vec4(c.r + c.g + c.b < 1e6 ? max(c, 0.)*uGain : vec3(0.), 1.0); // (one point that is no number would spread through the whole mirror image)
   #include <colorspace_fragment>
