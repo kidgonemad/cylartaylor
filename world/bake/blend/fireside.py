@@ -9,6 +9,7 @@ import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit as K, math, numpy as np, bpy, bmesh
 from kit import box, tube, lathe, plate, rounded, inset, D, C
 from mathutils import Matrix, Vector, noise as N3
+import trunks as TR
 WHAT = sys.argv[1]; SIZE = int(sys.argv[2]) if len(sys.argv) > 2 else 0; K.start(int(sys.argv[3]) if len(sys.argv) > 3 else 6); PI = math.pi
 LOG = dict(x=0, y=.8, w=2.33, ry=.06); LOG2 = dict(x=2.05, y=-1.4, w=1.9, r=.21, ry=1.35); FIRE = (0, -.8)
 h1 = lambda n: (math.sin(n * 127.1 + 11.7) * 43758.5453) % 1
@@ -56,46 +57,28 @@ class G(K.G):
         nn = s.n("Bevel", {"Radius": bev}, samples=6).outputs[0] if bev else s.nrm
         if h is not None: nn = s.n("Bump", {"Strength": 1.0, "Distance": dist, "Height": h, "Normal": nn}).outputs[0]
         b = s.n("BsdfPrincipled", {"Base Color": c, "Roughness": r, "Metallic": 0.0, "Normal": nn}); s.n("OutputMaterial", {"Surface": b}); return s.m
-def bark(name, scan, deep=.02, grey=.35, moss=.5, seatat=None, val=1.35, sat=None):
-    g = G(name); u = K.scan(scan, "4k"); m = g.n("Attribute", attribute_name="m").outputs["Vector"]; q = g.sep(m); at = g.n("CombineXYZ", {0: g.math("ADD", q[0], g.math("MULTIPLY", q[2], .37)), 1: g.math("MULTIPLY", g.math("ADD", q[1], q[2]), 1.12)})
-    big, mid, fine = g.noise(.5), g.noise(.07, seed=3), g.noise(.006, 3, seed=5); up = g.sep(g.nrm)[2]; z = g.sep(g.pos)[2]
-    c = g.img(u["c"], at); H = g.img(u["h"], at); hs = g.n("HueSaturation", {"Saturation": sat or (.8 if val > 1 else 1.0), "Value": val, "Color": c}).outputs[0]
-    c = g.mix(g.math("MULTIPLY", g.ramp(big, .4, .7), grey), hs, g.mix(1.0, g.grey(g.math("ADD", .25, g.math("MULTIPLY", H, .9))), (.42, .41, .385, 1), "MULTIPLY"))
-    h = g.math("MULTIPLY", H, deep)
-    # bark gone in patches: pale silvered wood with grain along the log, beetle galleries gone grey
-    wood = g.tri(K.scan("ash_veneer")["c"], .3, turn=(0, 0, 0)); gr = g.noise(.02, 5, (.06, 1, 1), seed=8); wc = g.mix(.5, wood, g.mix(gr, (.10, .07, .045, 1), (.47, .39, .29, 1))); wc = g.mix(g.math("MULTIPLY", g.ramp(mid, .45, .7), .5), wc, (.27, .26, .245, 1))
-    v = g.math("ADD", g.math("MULTIPLY", big, .7), g.math("ADD", g.math("MULTIPLY", mid, .3), g.math("MULTIPLY", H, -.12))); off = g.ramp(v, .575, .59)
-    if seatat: # where one sits: hewn flat, worn to a shine
-        x0, x1, zz = seatat; p = g.sep(g.pos); s = g.math("MULTIPLY", g.ramp(g.math("ADD", p[2], g.math("MULTIPLY", mid, .012)), zz - .001, zz + .004), g.math("MULTIPLY", g.ramp(p[0], x0 - .03, x0 + .02), g.ramp(p[0], x1 + .03, x1 - .02))); off = g.math("MAXIMUM", off, s); wc = g.mix(g.math("MULTIPLY", s, .85), wc, g.mix(1.0, wc, (.62, .43, .28, 1), "MULTIPLY"))
-    else: s = 0.0
-    lip = g.math("MULTIPLY", g.ramp(v, .55, .577), g.math("SUBTRACT", 1.0, off)); c = g.mix(g.math("MULTIPLY", lip, .5), c, (.07, .045, .03, 1)); c = g.mix(off, c, wc); h = g.math("ADD", g.math("MULTIPLY", h, g.math("SUBTRACT", 1.0, off)), g.math("ADD", g.math("MULTIPLY", off, -.004), g.math("MULTIPLY", g.math("MULTIPLY", gr, off), .0022)))
-    # moss and lichen on what faces up and north and stays wet, earth from below
-    mo = g.math("MULTIPLY", g.ramp(g.math("ADD", g.math("ADD", g.math("MULTIPLY", g.noise(.23, 5, seed=13), .8), g.math("MULTIPLY", fine, .16)), g.math("MULTIPLY", g.math("SUBTRACT", .5, H), .15)), .52, .6), g.math("MULTIPLY", g.ramp(up, -.55, .3), moss)); mo = g.math("MULTIPLY", mo, g.math("SUBTRACT", 1.0, g.math("MAXIMUM", s, g.math("MULTIPLY", off, .7))))
-    c = g.mix(mo, c, g.mix(fine, (.055, .075, .018, 1), (.17, .19, .055, 1))); h = g.math("ADD", h, g.math("MULTIPLY", mo, g.math("MULTIPLY", fine, .004)))
-    li = g.math("MULTIPLY", g.ramp(g.noise(.035, 4, seed=21), .64, .67), g.ramp(big, .45, .6)); li = g.math("MULTIPLY", li, g.math("SUBTRACT", 1.0, s)); c = g.mix(g.math("MULTIPLY", li, .75), c, (.36, .39, .33, 1))
-    e = g.ramp(g.math("ADD", z, g.math("MULTIPLY", mid, .06)), .13, .03); c = g.mix(g.math("MULTIPLY", e, .75), c, (.075, .058, .042, 1)); c = g.mix(1.0, c, g.grey(g.math("SUBTRACT", 1.0, g.math("MULTIPLY", g.shut(.1), .55))), "MULTIPLY")
-    r = g.math("SUBTRACT", .92, g.math("MULTIPLY", s, .4)); return g.done(c, r, h)
-ENDS = os.environ.get("ENDS", "/tmp/ends") # (four sawn ends, ../ends.py: end0.png to end3.png)
-def sawn(name="sawn"):
-    g = G(name); q = g.sep(g.n("Attribute", attribute_name="m").outputs["Vector"]); w = g.math("MULTIPLY", q[2], 5.3); which = g.math("FLOOR", g.math("MULTIPLY", g.math("FRACT", g.math("MULTIPLY", q[2], .7317)), 4.0)); ca, sa = g.math("COSINE", w), g.math("SINE", w)
-    # each end turned its own way, one of four
-    at = g.n("CombineXYZ", {0: g.math("ADD", .5, g.math("MULTIPLY", .497, g.math("SUBTRACT", g.math("MULTIPLY", q[0], ca), g.math("MULTIPLY", q[1], sa)))), 1: g.math("ADD", .5, g.math("MULTIPLY", .497, g.math("ADD", g.math("MULTIPLY", q[0], sa), g.math("MULTIPLY", q[1], ca))))}).outputs[0]
-    c = None
-    for i in range(4): im = D.images.load(f"{ENDS}/end{i}.png", check_existing=True); im.alpha_mode = "CHANNEL_PACKED"; k = g.img(im, at, extension="EXTEND"); c = k if c is None else g.mix(g.math("GREATER_THAN", which, i - .5), c, k)
-    lum = g.n("RGBToBW", {0: c}).outputs[0]; mid, fine = g.noise(.05, 5, seed=3), g.noise(.004, 3, seed=6); rad = g.math("SQRT", g.math("ADD", g.math("MULTIPLY", q[0], q[0]), g.math("MULTIPLY", q[1], q[1])))
-    c = g.n("HueSaturation", {"Color": c, "Saturation": 1.1, "Value": .66}).outputs[0]; c = g.mix(1.0, c, (.80, .72, .60, 1), "MULTIPLY"); c = g.mix(g.math("MULTIPLY", g.ramp(mid, .42, .68), .55), c, g.mix(1.0, c, (.42, .43, .42, 1), "MULTIPLY")) # (gone grey in patches with the weather)
-    rim = g.ramp(g.math("ADD", rad, g.math("MULTIPLY", g.math("SUBTRACT", mid, .5), .05)), .92, .945); c = g.mix(rim, c, g.mix(fine, (.06, .04, .028, 1), (.17, .115, .075, 1))) # the bark's ring
-    c = g.mix(g.math("MULTIPLY", g.ramp(g.math("ADD", g.sep(g.pos)[2], g.math("MULTIPLY", mid, .05)), .14, .03), .75), c, (.075, .058, .042, 1)); c = g.mix(1.0, c, g.grey(g.math("SUBTRACT", 1.0, g.math("MULTIPLY", g.shut(.1), .5))), "MULTIPLY")
-    h = g.math("ADD", g.math("MULTIPLY", g.ramp(lum, .02, .22), .006), g.math("MULTIPLY", lum, .0035)); return g.done(c, .9, h)
 SEAT = (-.05, .75, .092) # (hewn on the front one of the upper two, and less on the other)
-def pile(mats):
-    out = []
-    for i, (y, z, r) in enumerate(((-.27, .13, .14), (.005, .13, .135), (.28, .13, .14), (-.135, .355, .132), (.14, .355, .128))):
-        L = LOG["w"] - .08 - ((i * .37) % 1) * .16; dx = (((i * .61) % 1) - .5) * .1; f = (SEAT[0] - dx, SEAT[1] - dx, SEAT[2] + (.012 if i == 4 else 0)) if i > 2 else None
-        o = log("log", L, r, i * 1.7 + 1, mats[i], flat=f); o.data.transform(Matrix.Translation((dx, -y, z))); out.append(o)
-    m = Matrix.Translation((LOG["x"], LOG["y"], 0)) @ Matrix.Rotation(LOG["ry"], 4, "Z")
-    for o in out: o.data.transform(m)
-    return out, m
+PILE = [(-.27, .13, .14, "pine", -.05, .35), (.005, .13, .135, "plates", -.2, 0), (.28, .13, .14, "furrow", -.02, .22), (-.135, .355, .132, "plates", .06, .05), (.14, .355, .128, "furrow", .12, .3)] # (y, z, thick, which bark, how much of it gone, how mossy)
+two_at = lambda: Matrix.Translation((LOG2["x"], LOG2["y"], LOG2["r"] - .012)) @ Matrix.Rotation(LOG2["ry"], 4, "Z")
+SCAN = dict(pine="pine_bark", plates="bark_willow_02", furrow="bark_brown_02")
+def second(mats=()): return TR.trunk("two", LOG2["w"], LOG2["r"], 9.4, mats, SCAN["pine"], two_at(), na=104, flat=(-.5, .45, .185), thick=.013, bare=-.05, moss=.12, checks=3, strips=12)
+def seats():
+    """The pile he sits on and the second log, with their stubs of branches and what grows on them."""
+    sw = TR.sawn(); soot = (FIRE, 2.0); B = dict(pine=TR.bark("pine", SCAN["pine"], .14, 1.25, .62, (1, .97, .9), .3, .010, soot=soot), plates=TR.bark("plates", SCAN["plates"], .133, 1.05, .8, (1, .95, .88), .2, .010, soot=soot), furrow=TR.bark("furrow", SCAN["furrow"], .134, 1.3, .6, (1, .95, .86), .35, .010, soot=soot), big=TR.bark("big", SCAN["pine"], .21, 1.2, .6, (1, .95, .87), .35, .012, soot=soot))
+    pm = Matrix.Translation((LOG["x"], LOG["y"], 0)) @ Matrix.Rotation(LOG["ry"], 4, "Z"); L = []
+    for i, (y, z, r, k, bare, moss) in enumerate(PILE):
+        W_ = LOG["w"] - .08 - ((i * .37) % 1) * .16; dx = (((i * .61) % 1) - .5) * .1; f = (SEAT[0] - dx, SEAT[1] - dx, SEAT[2] + (.012 if i == 4 else 0)) if i > 2 else None
+        L.append(TR.trunk("log", W_, r, i * 1.7 + 1, (B[k], sw), SCAN[k], pm @ Matrix.Translation((dx, -y, z)), flat=f, bare=bare, moss=moss))
+    L.append(second((B["big"], sw))); T2 = two_at() # (branches cut off short, each in its own bark)
+    for m, l, r, tip, turn, k, sd in ((T2 @ Matrix.Translation((.66, -.07, .22)), .13, .030, 1.15, .3, "big", 5.5), (T2 @ Matrix.Translation((-.62, .15, .17)), .09, .022, .75, 1.0, "big", 6.2), (pm @ Matrix.Translation((-.62, .19, .465)), .08, .024, .85, .8, "plates", 7.3), (pm @ Matrix.Translation((.93, .40, .19)), .08, .02, .35, 1.4, "pine", 8.1)):
+        L.append(TR.trunk("stub", l, r, sd, (B[k], sw), SCAN[k if k != "big" else "pine"], m @ Matrix.Rotation(turn, 4, "Z") @ Matrix.Rotation(-tip, 4, "Y"), na=20, step=.02, bend=0, thick=.004, checks=1, strips=2, block=99))
+    F_ = TR.shelf(); F2 = TR.shelf("shelf2", (.22, .20, .17)); H_ = lambda *a: (math.sin(sum(q * k for q, k in zip(a, (12.7, 78.2, 3.1)))) * 43758.5) % 1
+    for q, (m, y, r, x0, n, mat) in enumerate(((pm, -.27, .147, -.95, 9, F_), (pm, -.27, .147, .72, 6, F2), (T2, 0, .222, -.72, 8, F2))): # tiers of them, on the damp side towards the ground
+        for i in range(n):
+            a = -.45 + .85 * H_(i, q) ; x = x0 + (H_(i, q, 1) - .5) * .34; w = .018 + .026 * H_(i, q, 2); out = Matrix.Rotation(-a, 4, "X"); z = (.13 if q < 2 else 0)
+            for side in ((1,) if q < 2 else (-1,)):
+                p = Vector((x, side * (-1) * (r - .010) * math.cos(a) + (-y if q < 2 else 0), z + (r - .010) * math.sin(a))); L.append(TR.fungus((mat,), w, w * .85, m @ Matrix.Translation(p) @ Matrix.Rotation(0 if side > 0 else PI, 4, "Z") @ Matrix.Rotation((H_(i, q, 3) - .5) * .3, 4, "Y") @ Matrix.Rotation(.12, 4, "X"), i + q * 9.0))
+    return L
 
 # ---- the guitar -------------------------------------------------------------
 # Its own frame: x across, z up from the tail, its face to -y. A 648 mm string, fourteen frets clear of the body.
@@ -144,10 +127,16 @@ def lacquer(name, scan, size, tint, along="z", rough=.17, wear=.5, grain=.00012,
         # worn: dull and pale where the arm lies over the edge, the film rubbed through under the plectrum
         arm = g.math("SUBTRACT", 1.0, g.ramp(g.n("VectorMath", {0: g.n("CombineXYZ", {0: p[0], 2: p[2]}), 1: (-.186, 0, .2)}, operation="DISTANCE").outputs["Value"], .01, .085)); pick = g.math("SUBTRACT", 1.0, g.ramp(g.n("VectorMath", {0: g.n("CombineXYZ", {0: p[0], 2: p[2]}), 1: (.062, 0, .285)}, operation="DISTANCE").outputs["Value"], .01, .05))
         bare = g.math("MULTIPLY", g.ramp(g.math("ADD", g.math("MULTIPLY", g.math("MAXIMUM", arm, pick), .6), g.math("ADD", g.math("MULTIPLY", g.noise(.02, 6, (2.2, 1, .6), seed=19), .55), g.math("MULTIPLY", fine, .1))), .84, .93), .8); c = g.mix(g.math("MULTIPLY", bare, .75), c, (.36, .235, .125, 1)); r = g.math("ADD", rough, g.math("MULTIPLY", g.math("MAXIMUM", arm, pick), .2)); r = g.math("ADD", r, g.math("MULTIPLY", bare, .3))
+    if name == "ebony": # (hollows the fingers have worn between the frets, grey where the strings rub)
+        played = g.math("MULTIPLY", g.ramp(p[2], .60, .78), g.ramp(ax, .021, .012)); hol = g.math("MULTIPLY", played, g.ramp(g.noise(.014, 3, (1, 1, .6), seed=61), .42, .62)); c = g.mix(g.math("MULTIPLY", hol, .55), c, (.17, .125, .09, 1)); st = g.ramp(g.math("ABSOLUTE", g.math("SUBTRACT", g.math("FRACT", g.math("DIVIDE", g.math("ADD", p[0], .05), .0073)), .5)), .12, .04); c = g.mix(g.math("MULTIPLY", g.math("MULTIPLY", st, played), .35), c, (.26, .22, .18, 1)); r = g.math("SUBTRACT", rough, g.math("MULTIPLY", hol, .12))
     if kind == "back": c = g.mix(g.ramp(ax, .0032, .0026), c, g.mix(g.math("GREATER_THAN", g.math("FRACT", g.math("DIVIDE", p[2], .009)), .5), (.42, .30, .17, 1), (.07, .035, .02, 1)))
+    # the film checked by forty winters: fine lines, most of them across the grain, dust in them; and rings and dents where it met buckles and tables
+    q = g.n("Mapping", {"Vector": g.pos, "Scale": (1 / .075, 1 / .075, 1 / .017)}); q = g.n("VectorMath", {0: q, 1: g.n("VectorMath", {0: g.n("TexNoise", {"Vector": q, "Scale": 1.3, "Detail": 3}).outputs["Color"], 1: (.7, .7, .7)}, operation="MULTIPLY").outputs[0]}, operation="ADD").outputs[0]
+    chk = g.n("TexVoronoi", {"Vector": q, "Scale": 1.0, "Randomness": 1.0}, feature="DISTANCE_TO_EDGE").outputs[0]; chk = g.math("MULTIPLY", g.ramp(chk, .020, .007), g.math("MULTIPLY", g.ramp(g.noise(.11, 3, seed=44), .42, .6), wear)); c = g.mix(g.math("MULTIPLY", chk, .7), c, (.30, .22, .13, 1) if kind == "top" else (.10, .07, .045, 1))
+    dent = g.math("MULTIPLY", g.ramp(g.noise(.004, 1, seed=52), .74, .8), g.ramp(g.noise(.07, 2, seed=53), .52, .66)); dent = g.math("MULTIPLY", dent, wear); c = g.mix(g.math("MULTIPLY", dent, .6), c, (.30, .19, .10, 1))
     scr = g.ramp(g.noise(.0016, 1, (1, 1, .02), seed=15), .74, .8); scr = g.math("MULTIPLY", scr, g.ramp(g.noise(.05, 3, seed=16), .5, .65)); ed = g.math("MULTIPLY", g.near(.002, .02, .25), g.ramp(g.math("ADD", mid, g.math("MULTIPLY", fine, .4)), .72, .8)); ed = g.math("MULTIPLY", ed, wear)
     c = g.mix(ed, c, (.38, .27, .16, 1)); c = g.mix(g.math("MULTIPLY", scr, .25), c, (.6, .5, .4, 1)); dirt = g.math("MULTIPLY", g.shut(.012), .7); c = g.mix(dirt, c, (.02, .013, .009, 1))
-    r = g.math("ADD", r, g.math("ADD", g.math("MULTIPLY", g.ramp(mid, .4, .75), .16), g.math("ADD", g.math("MULTIPLY", scr, .2), g.math("MULTIPLY", ed, .4))), clamp=True); h = g.math("ADD", g.math("MULTIPLY", H, grain), g.math("ADD", g.math("MULTIPLY", scr, -.00004), g.math("MULTIPLY", ed, -.0003)))
+    r = g.math("ADD", r, g.math("ADD", g.math("MULTIPLY", g.ramp(mid, .4, .75), .16), g.math("ADD", g.math("MULTIPLY", scr, .2), g.math("ADD", g.math("MULTIPLY", ed, .4), g.math("MULTIPLY", chk, .3)))), clamp=True); h = g.math("ADD", g.math("ADD", g.math("MULTIPLY", H, grain), g.math("ADD", g.math("MULTIPLY", chk, -.00008), g.math("MULTIPLY", dent, -.0004))), g.math("ADD", g.math("MULTIPLY", scr, -.00004), g.math("MULTIPLY", ed, -.0003)))
     return g.done(c, r, h, bev=.0007)
 def plain(name, col, rough, vary=.3, size=.01, dirt=.8, stretch=(1, 1, 1), bump=0.0, second=None):
     g = G(name); n = g.noise(size, 4, stretch, seed=len(name)); c = g.mix(n, tuple(k * (1 - vary) for k in col) + (1,), tuple(k * (1 + vary) for k in col) + (1,))
@@ -273,7 +262,7 @@ def looks(views, tag):
     from PIL import Image
     I = []
     if os.environ.get("ONLY"): views = [views[int(k)] for k in os.environ["ONLY"]]
-    for i, (e, a, l) in enumerate(views): f = f"{K.OUT}/fl-{WHAT}{i}.png"; K.look(f, e, a, l, (640, 640), sun=(-.4, -.55, .75), samples=10); I.append(Image.open(f).convert("RGB"))
+    for i, (e, a, l) in enumerate(views): f = f"{K.OUT}/fl-{WHAT}{i}.png"; K.look(f, e, a, l, (640, 640), sun=(-.4, -.55, .75), samples=6); I.append(Image.open(f).convert("RGB"))
     w = Image.new("RGB", (640 * len(I), 640)); [w.paste(q, (i * 640, 0)) for i, q in enumerate(I)]; w.save(f"{K.OUT}/{tag}.jpg", quality=88); sys.exit()
 def finish(o, name, sizes, mats_angle=50, margin=.0008, share=1.0, q=None):
     K.unwrap(o, 66, margin); K.sheet(o, "fire-" + name, SIZE); o.name = o.data.name = name
@@ -283,15 +272,11 @@ def finish(o, name, sizes, mats_angle=50, margin=.0008, share=1.0, q=None):
     if share < 1: print(K.subprocess.run(["node", K.HERE + "/lighter.mjs", f"{K.OUT}/fire-{name}.glb", f"{K.WORLD}/models/fire-{name}1.glb", str(share), ".004"], capture_output=True, text=True).stdout.split("\n")[-2])
     else: shutil.copy(f"{K.WORLD}/models/fire-{name}.glb", f"{K.WORLD}/models/fire-{name}1.glb")
     K.packs({"fire-" + name: sizes}, *(q or ((190, 220), (150, 190))))
-if WHAT in ("logs", "guitar"):
-    if WHAT == "logs": sw = sawn(); A = bark("bark", "bark_brown_02", .022, seatat=(SEAT[0], SEAT[1], .355 + SEAT[2] - .004)); B = bark("bark2", "bark_brown_02", .022, moss=.95); E_ = bark("bark3", "bark_brown_02", .026, grey=.5, moss=.62, val=1.1, sat=.65); mats = [(B, sw), (E_, sw), (A, sw), (A, sw), (A, sw)]
-    if WHAT == "logs": logs, pm = pile(mats)
-    else: logs, pm = [], None
-    two = log("two", LOG2["w"], LOG2["r"], 9.4, (E_, sw) if WHAT == "logs" else (), 52, flat=(-.5, .45, .185)); two.data.transform(Matrix.Translation((LOG2["x"], LOG2["y"], LOG2["r"] - .012)) @ Matrix.Rotation(LOG2["ry"], 4, "Z")); logs.append(two)
 if WHAT == "logs":
-    m = Matrix.Translation((LOG2["x"], LOG2["y"], LOG2["r"])) @ Matrix.Rotation(LOG2["ry"], 4, "Z"); st = log("stub", .16, .032, 5.5, (E_, sw), 14, .04, bend=0); st.data.transform(m @ Matrix.Translation((.62, -.07, .24)) @ Matrix.Rotation(-1.15, 4, "Y") @ Matrix.Rotation(.3, 4, "Z")); logs.append(st)
-    if SIZE == 0: looks([((-1.1, -1.35, 1.0), (.1, .7, .25), 38), ((-1.75, .2, .5), (-1.1, .8, .25), 45), ((.5, -.2, .9), (.35, .8, .4), 45), ((1.0, -.7, .8), (2.05, -1.4, .2), 45)], "logs")
-    finish(K.join("logs", logs, 60), "logs", (SIZE, min(SIZE, 1536)), share=.8, q=((170, 190), (130, 110)))
+    o = K.join("logs", seats(), 60); TR.spread(o, TR.around((0, .8), (1.0, 2.2)) + TR.around((2.05, -1.4), (.9, 2.0)) + [(0, -.8, .3), (0, -.8, .7)], margin=.0012); o.name = "logs"
+    if SIZE == 0: looks([((-1.1, -1.35, 1.0), (.1, .7, .25), 38), ((-1.75, .2, .5), (-1.1, .8, .25), 45), ((.5, -.2, .9), (.35, .8, .4), 45), ((1.0, -.7, .8), (2.05, -1.4, .2), 45), ((-.9, -.1, .35), (-.8, .55, .15), 45), ((2.9, -2.6, .9), (2.1, -1.5, .2), 45)], "logs")
+    K.sheet(o, "fire-logs", SIZE); [o.data.attributes.remove(o.data.attributes[k]) for k in ("m", "f", "isle")]; K.save("fire-logs", [o], float(os.environ.get("SHARE", ".32"))); K.packs({"fire-logs": (SIZE, min(SIZE, 2048), 1024)}, (185, 200), (105, 110))
+if WHAT == "guitar": logs = [second()]
 if WHAT == "guitar":
     # against the second log, its face to the fire and a little to whoever comes down from the house
     c = Vector((LOG2["x"], LOG2["y"], 0)); f = Vector((FIRE[0], FIRE[1], 0)) - c; a = max((LOG2["ry"], LOG2["ry"] + PI), key=lambda q: Vector((math.sin(q), -math.cos(q), 0)).dot(f)); ax = Vector((math.cos(LOG2["ry"]), math.sin(LOG2["ry"]), 0)); ax = ax if ax.y > 0 else -ax; turn_ = math.radians(13) * (1 if Matrix.Rotation(a + .2, 3, "Z") @ Vector((0, -1, 0)) @ Vector((0, 1, 0)) > Matrix.Rotation(a, 3, "Z") @ Vector((0, -1, 0)) @ Vector((0, 1, 0)) else -1)
