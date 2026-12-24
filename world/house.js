@@ -624,7 +624,7 @@ void main(){
   s *= mix(vec3(1.), vec3(.62,.44,.28), own);
   vec3 c = alb*(1.0-me)*E*.36*1.25 + s*.6; c += fvBeam(vW);
 #ifdef FV_PART
-  c += alb*vPart.y*.40;
+  c += alb*vPart.y*.20;
 #endif
   gl_FragColor = vec4(c.r + c.g + c.b < 1e6 ? max(c, 0.)*uGain : vec3(0.), 1.0); // (one point that is no number would spread through the whole mirror image)
   #include <colorspace_fragment>
