@@ -24,7 +24,7 @@ import { createSound } from "./sound.js";
 import { createRecord } from "./record.js";
 import { createPost } from "./post.js";
 import { createPlayer, walkThroughs } from "./player.js";
-import { detectQuality, drawsInSoftware, drawsOnCpu, renderScale, pixelBudget, linksFasterTwice } from "./quality.js";
+import { detectQuality, drawsInSoftware, drawsOnCpu, renderScale, pixelBudget, PHONE_SCENE, linksFasterTwice } from "./quality.js";
 import { buildHeightmap, buildFlowMap, bakeShadowMaps, bakeCanopy, SM, HM, FIELD_STEPS, withHeightShadow } from "./shadows.js";
 import { shadowCeiling, fieldCeiling, lensFill, PICTURE } from "./engine.js";
 import { attachVr } from "./vr.js";
@@ -643,17 +643,21 @@ let size = { w: 0, h: 0, sw: 0, sh: 0 };
 const fixedSize = captureMode || shotParam !== null;
 const budget = params.has("mp") ? Number(params.get("mp")) * 1e6 : pixelBudget(quality);
 const FLOOR = 0.5, STEP = 0.85, LATE = 1 / 52, CALM = 1 / 57.5, TARGET = 1 / 60;
-// A phone starts where any phone can follow and climbs from there: the scene
-// up to TOP times its first size, the picture up to PIC_TOP (at its first
-// size a phone's screen shows each of its pixels three across). One that
-// falls behind gives that back first; and one still late at the floor goes
-// lean (lean, below): a thinner far field, fewer steps through the air.
-const PHONES = quality === "low" && !software && !fixedSize;
-const TOP = PHONES ? 1.45 : 1, PIC_TOP = PHONES ? 1.8 : 1, LEANEST = quality === "low" ? 2 : 0;
+// A phone draws the scene at about a million pixels (quality.js) and builds
+// a picture as fine as its screen from them; it climbs to TOP times that each
+// way when it has time to spare. One that falls behind gives that back first;
+// and one still late at the floor goes lean (lean, below): a thinner far
+// field, fewer steps through the air, no soft shade.
+const PHONES = quality === "low" && !software;
+const TOP = PHONES ? 1.3 : 1, LEANEST = quality === "low" ? 2 : 0;
+// (sharpness first: down to this size a phone is let run at forty frames a
+// second before it draws fewer pixels)
+const late = () => (PHONES && gov.scale < 0.9 ? 1 / 38 : LATE), calmly = () => (PHONES && gov.scale < 0.85 ? 1 / 50 : CALM);
 function lean(k) {
   gov.lean = k;
   world.place.lean?.(k);
   world.post.vol.uniforms.uSteps.value = [12, 9, 7][k];
+  world.post.shade?.(k === 0);
 }
 // The scene is never under this share of the picture's size. The build-up has
 // sixteen places to put a frame, and at the picture's centre the lens already
@@ -689,8 +693,26 @@ const MORE = heldFine || params.has("fmp") || params.has("mp") || quality === "l
 // how many times finer the picture could be here (set by resize)
 let fineFits = 1, moreFits = false;
 const gov = { scale: heldScale ?? (fixedSize ? 1 : STEP), n: 0, sum: 0, skip: 1, calm: 0, wait: 3, sinceUp: 99, downs: 0, firstMean: 0, firstScale: 1, firstMiddle: false, firstFine: true, stuck: 0, fine: true, more: Math.min(MORE.length - 1, Number(params.get("more")) || 0), moreTop: MORE.length - 1, lean: 0, firstLean: 0, roof: 9, roofLeft: 0, leanLeft: 0, hold: 60, sulk: 24 };
+// (a phone far behind is not made to wait for a mean: five frames in a row
+// under eleven a second and it draws a third of what it did)
+let drag = 0, lastAt = 0;
+function dragging() {
+  const now = performance.now(), gone = now - lastAt;
+  lastAt = now;
+  if (!PHONES || document.hidden || gone > 9000) return (drag = 0) > 0;
+  drag = gone > 90 ? drag + 1 : 0;
+  if (drag < 5 || (gov.scale <= FLOOR && gov.lean >= LEANEST)) return false;
+  drag = gov.n = gov.sum = gov.calm = 0;
+  if (gov.scale > FLOOR) gov.scale = Math.max(FLOOR, gov.scale * 0.6);
+  else { lean(gov.lean + 1); gov.leanLeft = gov.hold; }
+  gov.downs++;
+  gov.skip = 1;
+  return true;
+}
 function govern(dt) {
-  if (fixedSize || heldScale !== null || !(dt > 0) || dt >= 0.25) return;
+  if (fixedSize || heldScale !== null || !(dt > 0)) return;
+  if (dragging()) return;
+  if (dt >= 0.25) return;
   gov.n++;
   gov.sum += dt;
   if (gov.n < 40 && gov.sum < 1.2) return;
@@ -713,7 +735,7 @@ function govern(dt) {
   // they were measured on the middle is a third of a frame; a machine that
   // cannot afford them draws as it did before there were any.
   const post = world.post;
-  if (mean > LATE) {
+  if (mean > late()) {
     gov.calm = 0;
     // (stuck: how many more late spells to sit out before trying again)
     if (gov.stuck > 0) {
@@ -764,7 +786,7 @@ function govern(dt) {
     }
   } else {
     gov.downs = 0;
-    if (!(mean < CALM) || ++gov.calm < gov.wait) return;
+    if (!(mean < calmly()) || ++gov.calm < gov.wait) return;
     // (with its middle drawn again the wide drawing stays a step under the
     // picture's size: the last step only sharpens the picture's edges, where
     // the lens squeezes the scene anyway, and costs 1.7 ms on that laptop,
@@ -787,12 +809,13 @@ function govern(dt) {
   }
 }
 function resize() {
-  const dpr = captureMode ? 1 : Math.min(devicePixelRatio || 1, quality === "low" ? 1.25 : 1.5);
+  const dpr = captureMode ? 1 : Math.min(devicePixelRatio || 1, PHONES ? 3 : quality === "low" ? 1.25 : 1.5);
   const rect = canvas.getBoundingClientRect();
   const full = rect.width * dpr * rect.height * dpr;
   const [most, share] = MORE[gov.more], cap = captureMode || !(full > budget * share) ? 1 : Math.sqrt((budget * share) / full);
-  const scale = renderScale(quality, software) * cap;
-  const pic = scale * Math.min(PIC_TOP, gov.scale / SCENE_SHARE), sc = scale * gov.scale;
+  // (on a phone: the scene by its own sum, the picture as much finer as the build-up can fill, never finer than the screen)
+  const scale = PHONES ? Math.sqrt((params.has("mp") ? budget : PHONE_SCENE) / full) : renderScale(quality, software) * cap;
+  const pic = PHONES ? Math.min(1, (scale * gov.scale) / SCENE_SHARE) : scale * Math.min(1, gov.scale / SCENE_SHARE), sc = Math.min(PHONES ? 1 : 9, scale * gov.scale);
   const bw = rect.width * dpr * pic, bh = rect.height * dpr * pic;
   const could = heldFine ?? Math.min((rect.width * (devicePixelRatio || 1)) / bw, Math.sqrt(most / (bw * bh)));
   moreFits = full > budget * share * 1.08;
@@ -942,6 +965,25 @@ function paced(t, dt) {
   }
   render(t, dt);
 }
+// (?meter=1: how fast this machine draws the place and how fine, for whoever
+// is asked to send a picture of it. Nothing of it is there without the word)
+const meter = params.get("meter") === "1" ? Object.assign(document.createElement("pre"), { ariaHidden: "true" }) : null;
+if (meter) {
+  meter.style.cssText = "position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:99;margin:0;padding:8px 10px;font:600 13px/1.45 ui-monospace,Menlo,monospace;color:#fff;background:rgba(0,0,0,.6);border-radius:8px;pointer-events:none";
+  document.body.append(meter);
+}
+const seen = { n: 0, t: 0, worst: 0 };
+function read(dt) {
+  if (!meter) return;
+  const at = performance.now(); // (its own clock: the place's never steps more than a tenth of a second)
+  dt = seen.at ? (at - seen.at) / 1000 : 0; seen.at = at;
+  if (!(dt > 0)) return;
+  seen.n++; seen.t += dt; seen.worst = Math.max(seen.worst, dt);
+  if (seen.t < 1) return;
+  const d = devicePixelRatio || 1, full = [innerWidth * d, innerHeight * d].map(Math.round), mp = (a, b) => ((a * b) / 1e6).toFixed(2);
+  meter.textContent = `${(seen.n / seen.t).toFixed(seen.n / seen.t < 10 ? 1 : 0)} frames a second, slowest ${(seen.worst * 1000).toFixed(0)} ms\nscreen  ${full.join(" x ")}  ${mp(...full)} M\npicture ${size.w} x ${size.h}  ${mp(size.w, size.h)} M\nscene   ${size.sw} x ${size.sh}  ${mp(size.sw, size.sh)} M\nstep ${gov.scale.toFixed(2)}  lean ${gov.lean}  ${quality}`;
+  seen.n = seen.t = seen.worst = 0;
+}
 const stage = createStage({ duration: DURATION, loop: true, still: PLACE.still ?? 9, onFrame: paced });
 
 // draws: how many times a captured frame draws the scene (all of them, unless
@@ -949,6 +991,7 @@ const stage = createStage({ duration: DURATION, loop: true, still: PLACE.still ?
 function render(t, dt, draws) {
   // (in a headset the runtime draws each eye itself: vr.js)
   if (!world || vr?.presenting) return;
+  read(dt);
   renderer.info.reset();
   govern(dt);
   resize();
