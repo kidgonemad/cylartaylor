@@ -53,6 +53,10 @@ export function createPlayer({ camera, canvas, colliders, path, shots = [], gust
   let roll = 0, lastYawS = yaw, still = 0, drift = [0, 0], dwell = 0, sight = -1, seen = null;
   let engaged = false;
   let shot = null;
+  // leaning in to something (laptop.js): how to look at it, and how far he has got
+  let leanTo = null, leanOn = false, leanK = 0, leanS = 1;
+  const leanPos = new THREE.Vector3(), leanQ = new THREE.Quaternion();
+  const eased = () => leanK * leanK * leanK * (leanK * (leanK * 6 - 15) + 10);
   const keys = new Set();
   const move = new THREE.Vector2();
   const look = new THREE.Vector2();
@@ -209,6 +213,17 @@ export function createPlayer({ camera, canvas, colliders, path, shots = [], gust
     /** How hard the wind gusts at time t, 0..1 (for a headset, whose body
      *  update() does not move). */
     gustAt: (t) => Math.max(0, smoothNoise(t * 0.33, 11)) * storm,
+    /** Lean in to something: to(position, quaternion) writes where the eye
+     *  goes. null: back up to where he stood. */
+    lean(to) {
+      if (to) (leanTo = to), to(leanPos, leanQ), (leanS = 0.75 + Math.min(1, camera.position.distanceTo(leanPos) * 0.42));
+      leanOn = !!to;
+      if (calm) leanK = to ? 1 : 0;
+    },
+    /** How far in he is: 0 stood up, 1 there. */
+    get leaned() {
+      return eased();
+    },
     /** A fixed lookdev shot: an index into SHOTS, or { pos, look, roll }. */
     setShot(i) {
       shot = typeof i === "object" ? i : SHOTS[i] ?? null;
@@ -258,6 +273,7 @@ export function createPlayer({ camera, canvas, colliders, path, shots = [], gust
           look.y += dz(pad.axes[3]) * 600 * dt;
           if (pad.buttons[10]?.pressed || pad.buttons[6]?.value > 0.5) run = true;
         }
+        if (leanOn || leanK > 0.6) (mx = mz = 0), look.set(0, 0), (still = 0); // (his hands are busy)
         const touched = look.x !== 0 || look.y !== 0 || !!touch.move || !!touch.look;
         yaw -= look.x * 0.0022;
         pitch -= look.y * 0.0022;
@@ -288,7 +304,7 @@ export function createPlayer({ camera, canvas, colliders, path, shots = [], gust
         }
         // stood still for twelve seconds, he looks about: slowly, from one
         // thing worth seeing to the next. Any touch takes over from there.
-        still = touched || len > 0.01 || calm || !sights ? 0 : still + dt;
+        still = touched || leanOn || len > 0.01 || calm || !sights ? 0 : still + dt;
         if (still <= 12) (drift[0] = drift[1] = 0), (dwell = 0), (sight = -1), (seen = null);
         else {
           seen ??= sights(pos)?.filter((s) => s.every(Number.isFinite)); // (a look at nowhere would take the whole view with it)
@@ -370,6 +386,13 @@ export function createPlayer({ camera, canvas, colliders, path, shots = [], gust
       );
       tmpQ.setFromEuler(eul);
       camera.quaternion.copy(tmpQ);
+      if (leanOn || leanK > 0) {
+        leanK = Math.max(0, Math.min(1, leanK + (leanOn ? dt / leanS : -dt / 0.8)));
+        leanTo(leanPos, leanQ);
+        const e = eased();
+        camera.position.lerp(leanPos, e);
+        camera.quaternion.slerp(leanQ, e);
+      }
     },
   };
 }

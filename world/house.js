@@ -234,7 +234,7 @@ function furnish(art) {
   // the desk under the left window: laptop, notebook, lamp, headphones
   const dz = -4.45;
   gone(7);
-  put(new THREE.PlaneGeometry(0.31, 0.2).rotateY(H).rotateZ(0.25).translate(-3.768, 0.902, -4.35), 0x050607, { ph: PH.screen, gloss: 0.6, jitter: 0, uv: [0, 0, 1, 1] });
+  R(); R(); // (the laptop's screen: laptop.js)
   for (let k = 0; k < 10; k++) R(); // (the notebook, the pencil and the headphones come last: writing())
   lampBody(-3.82, 0.785, -5.05, 1.24, 0.13, 0.18, 0x6a4a1c);
   block(-4.04, -3.36, 0.72, 0.79, dz - 0.85, dz + 0.85);
