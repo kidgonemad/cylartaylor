@@ -19,6 +19,7 @@ import { updateBands } from "./bands.js";
 import { lightList, buildLights, lightUniforms, buildGlare, buildFlames, MAX_VOL_LIGHTS } from "./lights.js";
 import { bakeAirLight, MEDIA } from "./air.js";
 import { buildSky, bakeEnvironment, createLightning, buildSun, DAY_AIR, DAY_SNOW, SUN } from "./sky.js";
+import { buildSnowfall } from "./snow.js";
 import { buildCinders, buildStorm, buildSnow } from "./rain.js";
 import { createSound } from "./sound.js";
 import { createRecord } from "./record.js";
@@ -387,7 +388,7 @@ async function build() {
   place.mirror?.(renderer);
   mark("mirror");
   // the weather: all of it drawn on the picture, after the lens
-  let rain = null, splash = null, storm = null;
+  let rain = null, splash = null, storm = null, snowfall = null;
   if (SNOWY) {
     // (the blowing snow takes the rain's place: vr.js thins it the same way)
     setStep("Turning on the wind");
@@ -402,6 +403,7 @@ async function build() {
       if (params.has("cg")) rain.setGain(Number(params.get("cg")));
     }
     { const f = place.fires?.[0]; uniforms.uHot = { value: new THREE.Vector3(f?.x ?? 0, f ? f.y : -99, f?.z ?? 0) }; }
+    if (!DAY) snowfall = buildSnowfall({ scene: drops, uniforms, lightU, quality });
     if (!DAY) storm = buildStorm({ scene: drops, uniforms, lightU, rand, quality, spouts: place.spouts ?? [] });
   }
   // (lookdev: ?air=haze or ?air=rain swaps what fills the air)
@@ -423,7 +425,7 @@ async function build() {
   const sound = createSound({ rain: WEATHER.rain, gusts: GUSTS.sound, wet: WEATHER.wet, snow: SNOWY ? WEATHER.snow : 0, rand: seeded(hashSeed(BRIEF.seed + " sound")), scape: SOUNDSCAPE });
   // a silent page, as asked: nothing ever starts it
   if (SILENT) sound.start = () => {};
-  return { place, mirror, ground, snowGround, list, movers, lightU, shadowMaps, lights, headlamp, sun, rain, splash, storm, post, player, lightning, sound };
+  return { place, mirror, ground, snowGround, list, movers, lightU, shadowMaps, lights, headlamp, sun, rain, splash, storm, snowfall, post, player, lightning, sound };
 }
 
 // ---- the walker's own lights (config.js BODY.headlamp, BODY.nvg)
@@ -1050,6 +1052,7 @@ function render(t, dt, draws) {
   world.rain?.update(camera.position);
   world.splash?.update(camera.position);
   world.storm?.update(camera.position, uniforms.uRain.value);
+  world.snowfall?.update(camera.position, T, fixedSize);
   world.rain?.setFire?.(MOOD.now.fire * (1 - 0.6 * MOOD.now.rain));
   if (ROOFS.length) {
     const c = camera.position, under = (world.place.openness?.(c) ?? 1) < 0.2 || ROOFS.some((b) => c.x > b.x0 && c.x < b.x1 && c.z > b.z0 && c.z < b.z1 && c.y < b.y0);

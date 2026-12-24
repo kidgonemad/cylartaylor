@@ -41,6 +41,7 @@ import { drawAurora, AURORA } from "./aurora.js";
 import { buildStars } from "./stars.js";
 import { drawClouds } from "./clouds.js";
 import { NIGHT, MOON_DIR, MIST_GLSL, setNight, buildRange } from "./night.js";
+import { SNOW, setSnowTrain } from "./snow.js";
 import { MOOD } from "./moods.js";
 
 const V = (a, b, c) => new THREE.Vector3(a, b, c);
@@ -184,7 +185,7 @@ float fv_segd(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = c
 float fv_hgt(vec2 p) {
   return FV_F(p * 0.38 + 2.0).r * 0.22 + FV_F(p * 1.4 + 5.0).a * 0.07 + FV_N(p * 4.5).g * 0.02 + FV_N(p * 13.0).b * 0.006;
 }
-float fv_wetr = 0.0; vec2 fv_tslope = vec2(0.0); // the photographs' own relief, set by fv_base
+float fv_trod = 0.0; float fv_wetr = 0.0; vec2 fv_tslope = vec2(0.0); // the photographs' own relief, set by fv_base
 vec2 fv_relief(vec2 p) {
   const float e = 0.03;
   return vec2(fv_hgt(p + vec2(e, 0.0)) - fv_hgt(p - vec2(e, 0.0)), fv_hgt(p + vec2(0.0, e)) - fv_hgt(p - vec2(0.0, e))) / (2.0 * e) * 1.4 + fv_tslope;
@@ -284,6 +285,7 @@ vec4 fv_base(vec2 p, float grain, float fine) {
   // the water's edge wanders: small bays and points of shingle
   float edge = fvEdge(p.x);
   float shore = smoothstep(edge - 1.9 - n1, edge - 0.9, p.y);
+  fv_trod = max(max(wear, 0.62 * duff), smoothstep(edge - 1.5, edge - 0.45, p.y)); // (where no snow comes to lie: snow.js)
   vec3 shingle = fv_td(6.0, p, 1.5) * 0.62;
   // (a stone lies in the turf or it does not: they come up through it, the
   //  tallest first, until there is nothing but stones)
@@ -1531,12 +1533,12 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
       // the night outside, a little of it through the walls
       const inside = camera.position.z < -2.2 && camera.position.z > -9.4 && Math.abs(camera.position.x) < 4.4;
       if (sound?.started) {
-        sound.bed("night", (inside ? 0.16 : 1) * MOOD.now.calls);
+        sound.bed("night", (inside ? 0.16 : 1) * MOOD.now.calls * (1 - 0.55 * SNOW.uSnow.value.x)) /* (snow takes the ring out of a night) */;
         sound.bed("campfire", 0.25 + 0.75 * MOOD.now.fire);
         // the wind in the spruces and in the grass round his knees: the gust he can see
         const c = camera.position, g = gustAt(c.x, c.z);
-        sound.bed("trees", (0.12 + 1.9 * g) * (inside ? 0.22 : 1), { pitch: 0.86 + 0.42 * g });
-        sound.bed("grass", inside || c.z > SHORE_Z - 3 ? 0 : 0.05 + 2.2 * g * g);
+        sound.bed("trees", (0.12 + 1.9 * g) * (inside ? 0.22 : 1) * (1 - 0.35 * SNOW.uSnow.value.x), { pitch: 0.86 + 0.42 * g });
+        sound.bed("grass", inside || c.z > SHORE_Z - 3 ? 0 : (0.05 + 2.2 * g * g) * (1 - 0.7 * SNOW.uSnow.value.x));
         // the freight, from the nearest of its cars; its horn before every other one
         const nose = noseAt(time), near = Math.min(nose + trainLength(), Math.max(nose, c.x)), far = Math.hypot(near - c.x, RAIL.z - c.z);
         sound.bed("train", Math.max(0, 1 - far / 300) ** 1.6 * (inside ? 0.4 : 1), { at: [near, 1.5, RAIL.z] });
@@ -1549,11 +1551,12 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
       if (loose.logs) loose.logs.visible = !(inside && camera.position.z < -2.55) || moon.shadow.needsUpdate; // (from the room none of their faces are seen, but they stand into the windows' linings)
       FLORA?.update(camera, inside);
       TUFTS?.update(camera, inside, FLORA?.each);
-      if (shows && !inside && TUFTS) { NIGHT.uDisc.value = 0; shows(camera, NIGHT.uSkyM.value.x + NIGHT.uMoonGain.value); NIGHT.uDisc.value = 1; } // (without the moon's own disc: its light does that)
+      if (shows && !inside && TUFTS) { NIGHT.uDisc.value = 0; shows(camera, NIGHT.uSkyM.value.x + NIGHT.uMoonGain.value + SNOW.uSnow.value.x); NIGHT.uDisc.value = 1; } // (without the moon's own disc: its light does that)
       meadow?.update(time, camera, inside);
       prints(time, camera);
       train.update(time); signals(time);
       clock = time;
+      setSnowTrain(noseAt(time));
       { const nose = noseAt(time), came = time > rode && time - rode < 0.3 ? noseAt(rode) - nose : 0; rode = time;
         uniforms.uRide?.value.set(nose, nose + trainLength(), Math.abs(came) < 12 && nose < 90 && nose > -270 ? came : 0, RAIL.z); // (post.js: its picture is built up along with it)
         WIND.uWash.value.set(nose, nose + trainLength(), RAIL.z, nose < 90 && nose > -270 ? 0.95 : 0); }

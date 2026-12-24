@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import { HILL_GLSL } from "./hill.js";
 import { FINE } from "./tex.js";
+import { SNOW, SNOW_GLSL, snowOn } from "./snow.js";
 import { NEAR_OUT, NEAR_OUT_GLSL, loadNearOut } from "./near.js";
 
 const off = new URLSearchParams(location.search).get("yard") === "0"; // (lookdev: ?yard=0, without it)
@@ -74,6 +75,14 @@ vec3 fvYard(vec3 p, vec3 n, float T, vec3 eye, float rough, vec3 f0, out vec3 sh
 }
 `;
 
+// how much of the sky a place sees, alone (for the snow)
+const SKY_GLSL = /* glsl */ `
+float fvSky_(vec3 p, vec3 n) {
+  vec3 a = p + n * 0.2 + vec3(0.0, 0.12, 0.0); float h = max(0.0, a.y - (p.z > 25.3 ? 0.0 : fvYHill(p.xz)));
+  float g = fvProbe(vec3((a.x + 40.0) / 80.0, (a.z + 32.0) / 60.0, clamp(1.93 * log2(1.0 + 2.2 * h) - 0.86, 0.0, 7.0)), 0.0).g;
+  return mix(g * g / 0.871, 1.0, smoothstep(6.5, 15.0, h));
+}`;
+
 /** Fetch what was traced. */
 export async function loadYard() {
   if (off) return;
@@ -90,25 +99,26 @@ const SHINE = (Number(new URLSearchParams(location.search).get("shine") ?? 1)).t
 const swap = (src, a, b) => { if (!src.includes(a)) throw new Error("yardlight: no " + a); return src.replace(a, () => b); };
 /** Light a material by it. Leaves are lit at their corners, solid things at
  *  every point, by their relief. */
-function lit(m, leaf, shut) {
+function lit(m, leaf, shut, snow) {
   const before = m.onBeforeCompile, key = m.customProgramCacheKey();
   m.onBeforeCompile = function (sh, r) {
     before?.call(this, sh, r);
-    Object.assign(sh.uniforms, YARD, shut ? NEAR_OUT : {});
+    Object.assign(sh.uniforms, YARD, shut ? NEAR_OUT : {}, { uSnow: SNOW.uSnow });
     if (leaf) {
-      sh.vertexShader = swap(sh.vertexShader, "#include <common>", `#include <common>\n${GLSL}\nvarying vec3 vYard, vYardS;`);
+      sh.vertexShader = swap(sh.vertexShader, "#include <common>", `#include <common>\n${GLSL}\nvarying vec3 vYard, vYardS;${snow ? `\nvarying float vSnO;\n${SKY_GLSL}\n${SNOW_GLSL}` : ""}`);
       const at = sh.vertexShader.lastIndexOf("}");
       sh.vertexShader = `${sh.vertexShader.slice(0, at)}
   vec3 fvW = (mvPosition.xyz - viewMatrix[3].xyz) * mat3(viewMatrix), fvE = normalize(cameraPosition - fvW), fvN_ = normalize(vNormal * mat3(viewMatrix));
-  vYard = fvYard(fvW, fvN_, 0.318, fvE, 0.62, vec3(0.03), vYardS);
+  vYard = fvYard(fvW, fvN_, 0.318, fvE, 0.62, vec3(0.03), vYardS);${snow ? "\n  vSnO = snOpen(fvW, fvSky_(fvW, vec3(0.0, 1.0, 0.0)));" : ""}
 }`;
     }
-    let f = swap(sh.fragmentShader, "#include <common>", `#include <common>\n${leaf ? "varying vec3 vYard, vYardS;" : GLSL + (shut ? NEAR_OUT_GLSL : "")}`);
+    let f = swap(sh.fragmentShader, "#include <common>", `#include <common>\n${leaf ? "varying vec3 vYard, vYardS;" : GLSL + (shut ? NEAR_OUT_GLSL : "")}${snow ? `\n${leaf ? "varying float vSnO;" : SKY_GLSL}\n${SNOW_GLSL}` : ""}`);
+    if (snow) f = swap(f, "#include <lights_physical_fragment>", snowOn({ ...snow, leaf, field: snow.field || f.includes("float fv_trod") }) + "#include <lights_physical_fragment>");
     const mine = leaf ? `irradiance = vYard; reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.25) * diffuseColor.rgb + 0.015); reflectedLight.indirectSpecular += vYardS * ${SHINE};` : `{ vec3 fvS; irradiance = fvYard(((vec4(geometryPosition, 1.0) - viewMatrix[3]) * viewMatrix).xyz, normalize((vec4(geometryNormal, 0.0) * viewMatrix).xyz), 0.0, normalize((vec4(geometryViewDir, 0.0) * viewMatrix).xyz), material.roughness, material.specularColorBlended, fvS); ${shut ? "{ float fvO = fvShutO(((vec4(geometryPosition, 1.0) - viewMatrix[3]) * viewMatrix).xyz, normalize((vec4(nonPerturbedNormal, 0.0) * viewMatrix).xyz)); irradiance *= mix(0.12, 1.0, fvO); fvS *= mix(0.05, 1.0, fvO); }" : ""} reflectedLight.indirectSpecular += fvS * ${SHINE}; }`;
     f = OWN.test(f) ? f.replace(OWN, () => mine) : swap(f, "#include <lights_fragment_begin>", `#include <lights_fragment_begin>\n#if defined( RE_IndirectDiffuse )\n${mine}\n#endif`);
     sh.fragmentShader = swap(f, "#include <opaque_fragment>", "outgoingLight = outgoingLight.r + outgoingLight.g + outgoingLight.b < 1e6 ? max(outgoingLight, vec3(0.0)) : vec3(0.0);\n#include <opaque_fragment>"); // (a point that is no number would spread through the mirror images)
   };
-  m.customProgramCacheKey = () => key + "|yard" + (leaf ? 1 : 0) + (shut ? "n" : "") + SHINE;
+  m.customProgramCacheKey = () => key + "|yard" + (leaf ? 1 : 0) + (shut ? "n" : "") + (snow ? "s" + JSON.stringify(snow) : "") + SHINE;
   m.needsUpdate = true;
 }
 
@@ -141,6 +151,7 @@ export function photographYard(renderer, scene) {
 }
 
 const STANDS = /^(walls|roof|yard|fireside|scan|porch|planks)/; // (what stands close to something else, and is asked how close: near.js)
+const BARE = /^(scan car|car |wires|fireside guitar|glass|prints|bulb|flame)/; // (what no snow lies on: snow.js)
 /** Everything that stands in the scene now and is not lit so yet. */
 export function lightYard(scene) {
   if (!YARD.tYard.value) return;
@@ -150,7 +161,7 @@ export function lightYard(scene) {
       if (!m?.isMeshStandardMaterial || m.userData.yard) continue;
       m.userData.yard = true;
       if (m.envMapIntensity < 0.2) m.envMap = null; // (hardly there; and the fewer pictures in a shader the better)
-      const leaf = m.side === THREE.DoubleSide && (m.alphaTest > 0 || o.name === "meadow"); lit(m, leaf, !leaf && STANDS.test(o.name || o.parent?.name || ""));
+      const leaf = m.side === THREE.DoubleSide && (m.alphaTest > 0 || o.name === "meadow"); lit(m, leaf, !leaf && STANDS.test(o.name || o.parent?.name || ""), BARE.test(o.name || o.parent?.name || "") ? null : { moves: !!o.userData.moves, field: o.name === "meadow" });
     }
   });
 }
