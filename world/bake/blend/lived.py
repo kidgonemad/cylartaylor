@@ -761,6 +761,17 @@ for p in "" if PART[0] == "-" else PART: # (-a: only packs what is baked)
     for a in ("g", "st", "t", "metal"): o.data.attributes.remove(o.data.attributes[a])
     if HOLD: q = K.join("glass-lived", HOLD, 180); q.data.transform(TURNED); q.name = q.data.name = "glass-lived"
     bpy.ops.wm.save_as_mainfile(filepath=f"{K.OUT}/{n}.blend", check_existing=False, copy=True)
+PHONE = int(os.environ.get("PHONE", 1664))
+def filled(f):
+    """What is empty on a sheet takes the colour of what lies next to it: no dark seams when it is made small, and a smaller file."""
+    from PIL import Image
+    Image.MAX_IMAGE_PIXELS = None; A = np.asarray(Image.open(f)); void = (A[..., :3].max(-1) == 0)
+    if void.mean() < .02: return
+    L = [(A.astype(np.float32) * ~void[..., None], (~void).astype(np.float32))]
+    while L[-1][1].shape[0] > 1: c, w = L[-1]; h = c.shape[0] // 2; c, w = c.reshape(h, 2, h, 2, -1).sum((1, 3)), w.reshape(h, 2, h, 2).sum((1, 3)); q = np.maximum(w, 1); L.append((c / q[..., None], np.minimum(w, 1)))
+    up = L[-1][0]
+    for c, w in L[-2::-1]: up = np.where(w[..., None] > 0, c, up.repeat(2, 0).repeat(2, 1))
+    Image.fromarray(np.clip(up + .5, 0, 255).astype(np.uint8)).save(f, compress_level=1); print(os.path.basename(f), "filled", round(float(void.mean()), 3), flush=True)
 # ---- both shapes into one file, their sheets packed ----
 have = [n for n in ("lived", "lived-b") if os.path.exists(f"{K.OUT}/{n}.blend")]; objs = []
 for q in list(D.objects): D.objects.remove(q)
@@ -772,4 +783,4 @@ for n in have:
         if o.name.startswith("glass"): o.data.materials.clear(); o.data.materials.append(D.materials.new("lived-glass")); o.data.uv_layers or o.data.uv_layers.new(name="uv")
         else: o.name = n; o.data.materials[0].name = n
 ZONES = [f"at:{q}" for q in ("lived,2.53,-2.88,.36,.30", "lived-b,3.255,-5.285,.24,.34", "lived-b,2.2,-3.99,.62,.26", "lived-b,3.93,-7.0,.9,.30")]
-QC, QN = (int(q) for q in os.environ.get("Q", "45,50").split(",")); K.save_shares("lived", objs, *(f"{n}={'.145' if n == 'lived' else '.13'}" for n in have), *ZONES, "slip=.0018", "bits=16,8,12"); K.packs({n: (min(SIZE, 4096), min(SIZE, 2048), 1024) for n in have if n == ("lived" if "a" in PART else "lived-b") or "ab" in PART}, (150, 140), (QC, QN)); print("done", round(time.time() - T0), "s", flush=True)
+QC, QN = (int(q) for q in os.environ.get("Q", "30,20").split(",")); K.save_shares("lived", objs, *(f"{n}={os.environ.get('SHARE', '.10,.092').split(',')[n != 'lived']}" for n in have), *ZONES, "slip=.0018", "bits=16,8,12"); [filled(f"{K.OUT}/{n}.png") for n in have]; K.packs({n: (min(SIZE, 4096), min(SIZE, PHONE), 768) for n in have if n == ("lived" if "a" in PART else "lived-b") or "ab" in PART}, (150, 140), (QC, QN)); print("done", round(time.time() - T0), "s", flush=True)
