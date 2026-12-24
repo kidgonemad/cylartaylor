@@ -28,7 +28,7 @@ const YARD = [
   ["spade", 1.05, -5.48, -0.05, -5.38, 0.1, -0.15],
   ["jerry", 1.0, 6.42, 0, -0.62, 0.5], ["tyre", 1.05, 5.16, -0.01, -3.5, H, -0.2],
 ];
-/** The telegraph line along the track: where its poles stand. */
+/** The telegraph line along the track: where its poles stand (built in bake/blend/crossing.py). */
 export const POLES = [-58, -34.5, -11.2, 18, 40, 62].map((x, i) => [x, 13.1 + (i % 2) * 0.12]);
 /** The candle in the lantern on the barrel. */
 export const LANTERN_FLAME = [3.945, 1.034, -1.724, 0.042, 9]; // (fire.js buildCandles)
@@ -73,22 +73,6 @@ export async function placeScans(scene) {
     scene.add(hold);
     if (f === "car") { hold.children.forEach(inward); scene.add(fallen(hold), ropes(hold)); }
   }));
-  await telegraph(scene, head.pole, shape);
-}
-/** Its poles, and two wires that sag from one to the next. */
-async function telegraph(scene, h, shape) {
-  const M = POLES.map(([x, z], i) => new THREE.Matrix4().makeRotationY(H + 0.05 * Math.sin(i * 7)).premultiply(new THREE.Matrix4().makeRotationZ(0.018 * Math.sin(i * 5 + 1))).setPosition(x, -0.1, z).multiply(new THREE.Matrix4().makeScale(1.12, 1.12, 1.12)));
-  for (const q of h.parts) {
-    const m = new THREE.InstancedMesh(shape(h, q), await coat(q.m), M.length);
-    M.forEach((k, i) => m.setMatrixAt(i, k)); m.castShadow = m.receiveShadow = m.userData.passable = true; m.frustumCulled = false; m.name = "poles"; scene.add(m);
-  }
-  const wire = [], N = 14, y = h.b[4] * 1.12 - 0.16;
-  for (const off of [-0.52, 0.52]) for (let i = 0; i + 1 < POLES.length; i++) {
-    const [x0, z0] = POLES[i], [x1, z1] = POLES[i + 1], sag = ((x1 - x0) / 24) ** 2 * 0.62 + (off > 0 ? 0.07 : 0), pts = Array.from({ length: N + 1 }, (_, k) => { const t = k / N; return V3(x0 + (x1 - x0) * t, y - sag * 4 * t * (1 - t), z0 + (z1 - z0) * t + off); });
-    wire.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), N * 2, 0.0075, 4));
-  }
-  const w = new THREE.Mesh(mergeGeometries(wire), new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.6, metalness: 0.4, envMapIntensity: 0.02 }));
-  w.name = "wires"; w.userData.passable = true; scene.add(w);
 }
 // noise, and how far the cloth hangs out at a point s along the hem, y up: folds
 // that start under the roof and deepen to the hem, a sharp crest and a wide lap

@@ -158,7 +158,7 @@ if what == "timber":
     a, b = wood("tie", False), wood("plank", True); [o.data.materials.append(b if o.name.startswith("plank") else a) for o in T]; o = lay(T, (.6, 0, 0)); packuv(o); K.sheet(o, "track-timber", SIZE); L = apart(o)
     for q in L[:6]: # (the same from afar)
         n = K.copy(q); n.data = q.data.copy(); n.name = q.name.replace("sleeper", "far"); K.mod(n, "DECIMATE", ratio=.08); L.append(K.real(n))
-    keep("timber", L); K.pack("track-timber", (min(SIZE, 4096), min(SIZE, 4096) // 2))
+    keep("timber", [q for q in L if not q.name.startswith("plank")]); K.pack("track-timber", (min(SIZE, 4096), min(SIZE, 4096) // 2))
 if what == "iron":
     K.start(8 if SIZE <= 1024 else 10)
     half = [(.0685, 0), (.0685, .007), (.066, .0095), (.03, .0155), (.014, .022), (.0085, .032), (.0075, .055), (.0085, .078), (.014, .088), (.033, .0955), (.0355, .099), (.036, .122), (.034, .130), (.028, .1345), (.015, .1365)]; ring = half + [(0, .137)] + [(-a, b) for a, b in half[::-1]]; CAP = 1

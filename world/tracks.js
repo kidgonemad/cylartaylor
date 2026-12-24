@@ -1,6 +1,6 @@
 // Cylar Taylor's cabin (kidgonemad/cylartaylor): the track. Hewn sleepers,
 // tie plates, cut spikes, rail in lengths with its joint bars, broken stone
-// and the planks of the crossing, all modelled, worn and baked in Blender
+// and the stones, all modelled, worn and baked in Blender
 // (bake/blend/tracks.py) and laid here, each with its own sink, turn and tone.
 // The loose stones were let down one on the other (models/stones.bin); the
 // bed under them wears a picture of the same stones heaped the same way.
@@ -104,14 +104,14 @@ async function bedMaterial() {
   return m;
 }
 
-/** Lay the track. cross: { x0, x1 }, the planks. */
+/** Lay the track. cross: { x0, x1 }, where the crossing's boards lie (things.js). */
 export async function buildTracks(scene, { x0, x1 }) {
   const stone = fetch(new URL("./models/stones.bin", import.meta.url)).then((r) => r.arrayBuffer());
   const [T, iron, timber, rock, bed, raw] = await Promise.all([
     built("tracks"), wear("track-iron", { patch: (m) => { tones(m); placed(m, "iron", HEAD); } }), wear("track-timber", { patch: tones }),
     wear("track-stone", { patch: (m) => { tones(m); placed(m, "stone", (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = tkStain(diffuseColor.rgb, vTrack);"); }); } }), bedMaterial(), stone]);
   for (const m of [iron, timber, rock]) m.color.setScalar(1.6); // (the tones are kept in bytes, 160 for one)
-  const wood = [], metal = [], cx = (x0 + x1) / 2;
+  const wood = [], metal = [];
   const near = (x) => x > (FINE ? -13 : -8) && x < (FINE ? 16 : 11);
   const spike = (k, x, y, z, turn) => metal.push([T.spike.geo, pose(x, y, z, turn + (rnd(k) - 0.5) * 0.35, (rnd(k + 0.1) - 0.5) * 0.12, (rnd(k + 0.2) - 0.5) * 0.12), 0.8 + 0.6 * rnd(k + 0.3)]);
   for (let k = 0, x = FIRST; x < 60; x += PITCH, k++) {
@@ -137,12 +137,6 @@ export async function buildTracks(scene, { x0, x1 }) {
     metal.push([T.rail.geo, a, t], [T.rail.geo, b, t]);
     if (near(x)) metal.push([T.joint.geo, pose(x, FOOT, z), 0.95]);
   }
-  // the crossing: heavy planks along the track, flush with the rail heads, a gap for the flanges inside each rail
-  [0, -0.262, 0.26, -0.523, 0.522, -0.932, 0.934, -1.193, 1.196].forEach((dz, k) => {
-    const t = 0.68 + 0.62 * rnd(k + 0.6), y = 0.291 - 0.004 * rnd(k + 0.2);
-    wood.push([T["plank" + ((k * 5 + (k >> 2)) % 6)].geo, pose(cx + (rnd(k + 0.1) - 0.5) * 0.05, y, Z + dz, Math.PI / 2 + (k & 1 ? Math.PI : 0) + (rnd(k + 0.3) - 0.5) * 0.004), t * 1.03, t, t * 0.96]);
-    for (const x of [0.44, 1.06, 1.68, 2.3]) for (const e of rnd(k * 9 + x) < 0.35 ? [-1, 1] : [rnd(k + x) < 0.5 ? -1 : 1]) spike(k * 5 + x + e, x + (rnd(k + x * 3) - 0.5) * 0.06, y - 0.009, Z + dz + e * 0.065, rnd(k * 3 + x) * 6.28);
-  });
   const n = new DataView(raw).getUint32(0, true), I = new Int16Array(raw, 4, n * 7), B = new Uint8Array(raw, 4 + n * 14, n * 4), rocks = [[], [], []];
   for (let i = 0, N = Math.round(n * (FINE ? 1 : 0.45)); i < N; i++) {
     const [x, y, z, a, b, c, d] = I.subarray(i * 7, i * 7 + 7), [k, s, t] = B.subarray(i * 4, i * 4 + 4), X = x / 1900, l = 0.42 + 1.1 * (t / 255), w = 1 + 0.16 * (rnd(i) - 0.45);

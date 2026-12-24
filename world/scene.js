@@ -17,7 +17,7 @@ import { paintMaterial, lampMaterial, decalMaterial, sign, emit, KIND, FINISH } 
 import { surface, scan } from "./surface.js";
 import { photo, slopes, FINE } from "./tex.js";
 import { band } from "./bands.js";
-import { buildSignals, lightSignals } from "./signal.js";
+import { lightSignals } from "./signal.js";
 import { buildTracks } from "./tracks.js";
 import { buildWalls } from "./walls.js";
 import { buildThings, crossingSolids } from "./things.js";
@@ -1248,7 +1248,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   };
   const P = new Parts({ pieces: /^(logs|fence|split|chink|trim|planks|handle|stone|ringstone|barrel)$/ });
   const train = buildTrain({ scene, env, uniforms });
-  buildSignals(P); const signals = lightSignals({ scene, uniforms });
+  const signals = lightSignals({ scene, uniforms });
   const house = await buildHouse({ scene, uniforms });
   const solids = [
     ...house.solids,

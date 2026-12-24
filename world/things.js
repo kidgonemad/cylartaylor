@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { built, wear } from "./built.js";
 import { glow, GLOW_AT } from "./yard.js";
+import { SIGNALS } from "./signal.js";
 import { solidLocal } from "./kit.js";
 
 export async function buildThings(scene) {
@@ -16,8 +17,9 @@ export async function buildThings(scene) {
     name = name.replace(/\W?\d+$/, ""); if (from === "yard" && name === "fence") return; // (the old fence and sign: built new, crossing.py)
     const o = new THREE.Mesh(geo, await coat(sheet));
     o.name = from + " " + name; o.castShadow = o.receiveShadow = true; o.matrixAutoUpdate = false;
+    if (/^(wire|telegraph)/.test(name)) o.userData.passable = true;
     scene.add(o);
   })));
 }
-/** What stops a walker there besides the fence and the sign: the milepost. */
-export const crossingSolids = () => [solidLocal(4.55, 8.52, 0.5, -0.09, 0.09, -0.09, 0.09)];
+/** What stops a walker there besides the fence and the sign: the milepost, the signals and the boxes beside them. */
+export const crossingSolids = () => [...SIGNALS.flatMap(({ x, z, to }) => [solidLocal(x, z, 0, -0.32, 0.32, -0.32, 0.32), solidLocal(x - 0.1 * to, z + 1.25 * to, 0, -0.36, 0.36, -0.48, 0.48)]), solidLocal(4.55, 8.52, 0.5, -0.09, 0.09, -0.09, 0.09)];

@@ -21,7 +21,7 @@ export const pack = () => (file ??= (async () => {
   return { head, shape };
 })());
 
-const METAL = new Set(["sofa_03", "wooden_stool_01", "mantel_clock_01", "wooden_lantern_01", "vintage_suitcase_01", "vintage_suitcase_02", "wooden_axe", "throw_pillows_01", "book_encyclopedia_set_01_paper", "vintage_oil_lamp", "wooden_bucket_01", "vintage_binocular", "wine_barrel_01", "wooden_crate_01", "brass_pot_01", "wooden_broom", "watering_can_metal_01", "tea_set_01", "covered_car", "rusted_spade_01", "metal_jerrycan_green", "food_apple_01", "brass_pan_01", "modular_electricity_poles_pieces"]), SOFT = /fringe|bristles/, FLAT = new Set(["wooden_broom_bristles"]); // (with bare metal on them; with holes; without a relief)
+const METAL = new Set(["sofa_03", "wooden_stool_01", "mantel_clock_01", "wooden_lantern_01", "vintage_suitcase_01", "vintage_suitcase_02", "wooden_axe", "throw_pillows_01", "book_encyclopedia_set_01_paper", "vintage_oil_lamp", "wooden_bucket_01", "vintage_binocular", "wine_barrel_01", "wooden_crate_01", "brass_pot_01", "wooden_broom", "watering_can_metal_01", "tea_set_01", "covered_car", "rusted_spade_01", "metal_jerrycan_green", "food_apple_01", "brass_pan_01"]), SOFT = /fringe|bristles/, FLAT = new Set(["wooden_broom_bristles"]); // (with bare metal on them; with holes; without a relief)
 const flat = new THREE.DataTexture(new Uint8Array([128, 128, 128, 128]), 1, 1); flat.needsUpdate = true;
 /** Its photographs: colour (with roughness, or for a fringe its cut-out), relief, and where it is bare metal. */
 export async function finish(m) {
