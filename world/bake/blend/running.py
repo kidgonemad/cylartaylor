@@ -10,33 +10,9 @@ from kit import box, tube, lathe, sweep, D, C
 SIZE = int(sys.argv[1]) if len(sys.argv) > 1 else 1024; K.start(int(sys.argv[2]) if len(sys.argv) > 2 else 4)
 PI = math.pi
 
-# ---- castings: an outline with rounded corners, thin web, thick rims ----
-def rounded(P, r, n=3):
-    """P = [(x, z)] or [(x, z, own radius)] -> the outline with its corners rounded."""
-    out = []; N = len(P)
-    for i in range(N):
-        a, p, b = P[i - 1], P[i], P[(i + 1) % N]; q = p[2] if len(p) > 2 else r
-        da, db = (math.hypot(a[0] - p[0], a[1] - p[1]), math.hypot(b[0] - p[0], b[1] - p[1])); q = min(q, da * .45, db * .45)
-        t = abs(math.atan2((p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0]), (p[0] - a[0]) * (b[0] - p[0]) + (p[1] - a[1]) * (b[1] - p[1])))
-        if t < .3: out.append((p[0], p[1])); continue # (hardly a corner)
-        s = (p[0] + (a[0] - p[0]) / da * q, p[1] + (a[1] - p[1]) / da * q); e = (p[0] + (b[0] - p[0]) / db * q, p[1] + (b[1] - p[1]) / db * q)
-        for k in range(n + 1): t = k / n; out.append(tuple((1 - t) ** 2 * s[j] + 2 * t * (1 - t) * p[j] + t * t * e[j] for j in (0, 1)))
-    return out
-def inset(P, w):
-    A = sum(P[i - 1][0] * P[i][1] - P[i][0] * P[i - 1][1] for i in range(len(P))); s = 1 if A > 0 else -1; out = []
-    for i in range(len(P)):
-        a, b = P[i - 1], P[(i + 1) % len(P)]; dx, dz = b[0] - a[0], b[1] - a[1]; l = math.hypot(dx, dz) or 1; out.append((P[i][0] - dz / l * w * s, P[i][1] + dx / l * w * s))
-    return out
-def plate(name, loops, half, y, m, bev=.006, axis="y"):
-    """Loops (the first the outside, the rest holes) as a slab of that half thickness about y (or, axis z, lying at that height)."""
-    c = D.curves.new(name, "CURVE"); c.dimensions = "2D"; c.fill_mode = "BOTH"; c.extrude = half - bev; c.bevel_depth = bev; c.bevel_resolution = 0; c.offset = -bev
-    for L in loops:
-        s = c.splines.new("POLY"); s.points.add(len(L) - 1); s.use_cyclic_u = True
-        for p, q in zip(s.points, L): p.co = (*q, 0, 1)
-    o = D.objects.new(name, c); C.scene.collection.objects.link(o)
-    if axis == "y": o.rotation_euler = (PI / 2, 0, 0); o.location = (0, y, 0)
-    else: o.location = (0, 0, y)
-    C.view_layer.update(); o = K.real(o); o.data.materials.clear(); o.data.materials.append(m); return o
+from kit import rounded, inset, plate
+
+# ---- castings: thin web, thick rims ----
 def web(L, half, y, m):
     """The thin plate inside the rims: its edges lie inside them, so it has none."""
     o = plate("web", [inset(L[0], .012)] + [inset(q, -.012) for q in L[1:]], half, y, m, 0); b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.delete(b, geom=[f for f in b.faces if abs(f.normal.z) < .5], context="FACES"); b.to_mesh(o.data); b.free(); return o
@@ -68,8 +44,8 @@ def noise(s, size, *a, **k):
     return o
 K.G.noise = noise
 AT = dict(frame=0, wheels=6, coupler=12, couplerfree=12, locoframe=20, locowheels=30)
-cast = W("cast", (.165, .105, .072), foot=.75, seed=1); dark = W("dark", (.085, .07, .058), foot=.7, seed=2, wear=.35, rough=.6); spring = W("spring", (.21, .115, .068), seed=3, edge=.002); shoe = W("shoe", (.12, .105, .092), seed=4, wear=.3, rough=.85)
-wheel = W("wheel", (.2, .108, .062), seed=5, wear=.6, colour=ring, rough=.78); cap = W("cap", (.13, .1, .078), seed=6, wear=.45, rough=.55); rubber = W("rubber", (.05, .048, .046), seed=7, wear=0, runs=0, rough=.75, dirt=.75)
+cast = W("cast", (.175, .135, .108), foot=.75, seed=1); dark = W("dark", (.085, .07, .058), foot=.7, seed=2, wear=.35, rough=.6); spring = W("spring", (.21, .115, .068), seed=3, edge=.002); shoe = W("shoe", (.12, .105, .092), seed=4, wear=.3, rough=.85)
+wheel = W("wheel", (.225, .145, .098), seed=5, wear=.6, colour=ring, rough=.78); cap = W("cap", (.13, .1, .078), seed=6, wear=.45, rough=.55); rubber = W("rubber", (.05, .048, .046), seed=7, wear=0, runs=0, rough=.75, dirt=.75)
 black = W("black", (.105, .1, .094), foot=1.0, seed=8, wear=.42, runs=.7, rough=.6); fresh = W("fresh", (.3, .27, .22), seed=9, wear=.35, rough=.55)
 def ground():
     # ground bright by the rail: fine scratches run round, a few dull bands

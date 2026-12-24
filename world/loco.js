@@ -3,9 +3,9 @@
 // Blender (bake/blend/running.py, loco.py) and set down in the train's own
 // frame: x along from the nose, y up from the ground, z 0 its centre line.
 import * as THREE from "three";
-import { FINE } from "./tex.js";
 import { built, wear } from "./built.js";
 
+const CABLIGHT = 0.5;
 const TOP = 0.295, NEAR = 15; // the rail heads; metres along within which a truck is drawn whole
 const AXLES = { truck: [-0.875, 0.875], loco: [-2.07, 0, 2.07] }, R = { truck: 0.419, loco: 0.508 };
 /** The engine's own: two trucks of three axles, a coupler at each end (what running() is given besides the cars'). */
@@ -59,3 +59,20 @@ export async function running(list) {
 }
 // the lighter shapes for what is far off, the same file for every machine
 const far = (file) => built(file, "");
+
+/** The engine without its trucks, x 0 (the nose) to 22.5, its platform and pilot reaching to -0.55. lamp: the material for the
+ *  lamps' faces (the headlight pair at x -0.1, rail top + 3.07; two low on the deck). -> meshes "loco", "glass", "lamps". */
+export async function loco({ lamp } = {}) {
+  const S = await built("loco"), put = (name, mat) => { const m = new THREE.Mesh(S[name].geo, mat); m.position.y = TOP; m.name = name; m.castShadow = name === "loco"; m.receiveShadow = true; m.userData.moves = true; return m; };
+  // a small lamp is on over the desk: what is in the cab stands in its light, and no farther than its walls
+  const cab = (m) => {
+    m.onBeforeCompile = (s) => {
+      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vIn, vInN;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvIn = position; vInN = normal;");
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vIn, vInN;").replace("#include <emissivemap_fragment>", `
+  if (vIn.x > 1.945 && vIn.x < 4.915 && vIn.y > 2.5 && vIn.y < 4.41 && abs(vIn.z) < 1.445) { vec3 d = vec3(2.7, 4.15, 0.55) - vIn; float q = dot(d, d); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.56, 0.24) * CABLIGHT * (0.12 + max(dot(normalize(vInN), d / sqrt(q)), 0.0)) / (0.15 + q); }`.replace("CABLIGHT", CABLIGHT.toFixed(3)));
+    };
+    m.customProgramCacheKey = () => "cab";
+  };
+  const glass = new THREE.MeshStandardMaterial({ color: 0x0c0e10, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false }); glass.envMapIntensity = 0.5;
+  return [put("loco", await wear("loco", { patch: cab })), put("glass", glass), put("lamps", lamp ?? new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.86, 0.66) }))];
+}
