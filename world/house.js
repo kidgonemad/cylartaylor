@@ -40,10 +40,10 @@ const PH = { none: 0, wood: 1, boards: 2, rock: 3, cloth: 4, art: 5, plaid: 6, d
 // the lamps: where, colour times strength, how big the glowing thing is
 const WARM = [1.0, 0.74, 0.48];
 const LAMPS = [
-  { p: [0, 2.72, -5.3], c: WARM, k: 0.62, r: 0.14, clear: 0.34 }, // the lantern over the room
-  { p: [3.55, 1.5, -8.5], c: WARM, k: 0.42, r: 0.09, clear: 0.3, throw: [0.68, 0.76, 0.42], gain: 1.7 }, // the floor lamp by the sofa
-  { p: [-3.72, 1.3, -5.05], c: WARM, k: 0.26, r: 0.06, clear: 0.22, throw: [0.7, 0.72, 0.42], gain: 1.7 }, // the desk lamp
-  { p: [-3.7, 1.52, -8.15], c: WARM, k: 0.4, r: 0.09, clear: 0.28, throw: [0.68, 0.76, 0.42], gain: 1.7 }, // the lamp in his corner
+  { p: [0, 2.72, -5.3], c: WARM, k: 0.62, r: 0.14, clear: 0.34, shade: [0.15, 0.17] }, // the lantern over the room
+  { p: [3.55, 1.5, -8.5], shade: [0.19, 0.13], c: WARM, k: 0.42, r: 0.09, clear: 0.3, throw: [0.68, 0.76, 0.42], gain: 1.7 }, // the floor lamp by the sofa
+  { p: [-3.72, 1.3, -5.05], shade: [0.13, 0.09], c: WARM, k: 0.26, r: 0.06, clear: 0.22, throw: [0.7, 0.72, 0.42], gain: 1.7 }, // the desk lamp
+  { p: [-3.7, 1.52, -8.15], shade: [0.19, 0.13], c: WARM, k: 0.4, r: 0.09, clear: 0.28, throw: [0.68, 0.76, 0.42], gain: 1.7 }, // the lamp in his corner
   { p: [3.6, 1.95, -3.9], c: [1.0, 0.74, 0.46], k: 0.24, r: 0.05, clear: 0.2, throw: [0.42, 2, 0.05], gain: 4.4 }, // over the counter
 ];
 const HEARTH = { p: [0, 0.72, -8.35], k: 0.85, r: 0.2 }; // (before the opening, for light laid on at the corners: it goes round nothing)
@@ -692,10 +692,14 @@ const CLEAR = `uniform float uGain; ${MIRROR}
 varying vec3 vW, vN;
 const vec3 LP[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.p.map((v) => v.toFixed(3))})`)});
 const vec3 LC[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.c.map((v) => (v * L.k).toFixed(3))})`)});
+const vec2 LS[${NL}] = vec2[${NL}](${lampGLSL.map((L) => `vec2(${(L.shade ?? [L.r, 0]).map((v) => v.toFixed(3))})`)}); // (radius and half the height of the shade)
 void main(){
   vec3 v = normalize(cameraPosition - vW), n = normalize(vN); if (dot(n, v) < 0.) n = -n;
   float c = max(dot(n, v), 0.), f = .05 + .95*pow(1. - c, 5.); vec3 r = reflect(-v, n), s = uRoom > .5 ? fvRoom(vW, r, .5)*f*1.2 : vec3(0.), d = vec3(0.);
-  for (int i = 0; i < ${NL}; i++) { vec3 to = LP[i] - vW; float l2 = dot(to, to); to /= sqrt(l2); s += LC[i]*(pow(max(dot(r, to), 0.), 1400.)*60. + pow(max(dot(r, to), 0.), 90.)*.5)*f/(l2 + .3); d += LC[i]*(.3 + .7*abs(dot(n, to)))/(l2 + .3); }
+  for (int i = 0; i < ${NL}; i++) { vec3 to = LP[i] - vW; float l2 = dot(to, to); to /= sqrt(l2); { // (the lamp itself, by its outline: a shade is a drum, the bulb over the sink a ball; and the faint bloom old glass gives it)
+      vec3 q = LP[i] - vW; q -= r*dot(q, r); vec2 z = LS[i]; float w = .01 + .005*sqrt(l2), x = abs(dot(q, normalize(vec3(-r.z, 0., r.x))));
+      float in_ = step(0., dot(r, to))*(z.y > 0. ? smoothstep(w, -w, x - z.x*(1. + .22*clamp(q.y/z.y, -1., 1.)))*smoothstep(w, -w, abs(q.y) - z.y) : smoothstep(w, -w, length(q) - z.x));
+      s += (LC[i]/max(max(LC[i].r, LC[i].g), 1e-4)*in_*.62 + LC[i]*pow(max(dot(r, to), 0.), 90.)*.35/(l2 + .3))*f; } d += LC[i]*(.3 + .7*abs(dot(n, to)))/(l2 + .3); }
   float dust = .035 + .05*pow(1. - c, 2.), edge = .30*pow(1. - c, 3.);
   gl_FragColor = vec4((s + vec3(.34, .31, .26)*d*dust*.32)*uGain, clamp(dust + edge + f*.5, 0., .8));
   #include <colorspace_fragment>
