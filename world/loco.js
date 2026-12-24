@@ -9,6 +9,7 @@ import { YARD } from "./yardlight.js";
 import { SNOW } from "./snow.js";
 
 const CABLIGHT = 0.3; // the lamp over the engineer's desk
+const BOARD = 1.8; // and those behind its numbers
 const TOP = 0.295, NEAR = 15; // the rail heads; metres along within which a truck is drawn whole
 const AXLES = { truck: [-0.875, 0.875], loco: [-2.07, 0, 2.07] }, R = { truck: 0.419, loco: 0.508 };
 /** The engine's own: two trucks of three axles, a coupler at each end (what running() is given besides the cars'). */
@@ -60,7 +61,7 @@ void trLamp(vec3 c, vec3 I, float size, vec3 P, vec3 N, vec3 R, float ro, inout 
 }`).replace("#include <lights_fragment_end>", `{
   vec3 tP = (((vec4(geometryPosition, 1.0) - viewMatrix[3]) * viewMatrix)).xyz, tN = normalize(normal * mat3(viewMatrix)), tV = normalize(cameraPosition - tP), tR = reflect(-tV, tN), tE = vec3(0.0), tS = vec3(0.0);
   float up = 0.5 + 0.5 * tN.y, ro = material.roughness, low = exp(-0.5 * max(tP.y - 0.2, 0.0)), f = 0.045 + 0.5 * pow(1.0 - max(dot(tV, tN), 0.0), 5.0) * (1.0 - 0.6 * ro);
-  tE += uTrSky * vec3(0.86, 1.0, 1.16) * (1.25 * up * up + (1.0 - up) * mix(0.35, 1.0, low) * (0.2 + 1.5 * uTrSnow.x));
+  tE += uTrSky * vec3(0.86, 1.0, 1.16) * (0.35 + 1.5 * up * up + (1.0 - up) * mix(0.35, 1.0, low) * (0.2 + 1.5 * uTrSnow.x));
   tS += uTrSky * vec3(0.86, 1.0, 1.16) * 0.55 * mix(0.25 + uTrSnow.x, 1.0, smoothstep(-0.25, 0.35, tR.y)) * (1.0 - 0.5 * ro);
   vec3 warm = uTrHouse * HOUSE;
   trLamp(vec3(-2.9, 1.75, -2.2), warm, 0.6, tP, tN, tR, ro, tE, tS); trLamp(vec3(2.9, 1.75, -2.2), warm, 0.6, tP, tN, tR, ro, tE, tS);
@@ -75,7 +76,7 @@ void trLamp(vec3 c, vec3 I, float size, vec3 P, vec3 N, vec3 R, float ro, inout 
   m.customProgramCacheKey = () => key + "-trainlight";
   return m;
 };
-const HOUSE = 26, RED = 30; // (candela: a lit window, the signal)
+const HOUSE = 34, RED = 30; // (candela: a lit window, the signal)
 
 /** What the train runs on. list: [{ x, kind: "truck" | "loco" | "coupler", turn: 0 | PI, free }]: a truck by its middle, a
  *  coupler by the line where it meets its mate (turn 0: its car lies toward +x), free: nothing is coupled to it, the hose
@@ -121,7 +122,9 @@ export async function loco({ lamp } = {}) {
       grain(s, metres(S.loco.geo), 0.4, 0.15, 0.22);
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vIn, vInN;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvIn = position; vInN = normal;");
       s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vIn, vInN;").replace("#include <emissivemap_fragment>", `
-  if (vIn.x > 1.945 && vIn.x < 4.915 && vIn.y > 2.5 && vIn.y < 4.41 && abs(vIn.z) < 1.445) { diffuseColor.rgb *= 0.5; vec3 d = vec3(2.7, 4.15, 0.55) - vIn; float q = dot(d, d); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.56, 0.24) * CABLIGHT * (0.12 + max(dot(normalize(vInN), d / sqrt(q)), 0.0)) / (0.15 + q); }`.replace("CABLIGHT", CABLIGHT.toFixed(3)));
+  if (vIn.x > 1.945 && vIn.x < 4.915 && vIn.y > 2.5 && vIn.y < 4.41 && abs(vIn.z) < 1.445) { diffuseColor.rgb *= 0.5; vec3 d = vec3(2.7, 4.15, 0.55) - vIn; float q = dot(d, d); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.56, 0.24) * CABLIGHT * (0.12 + max(dot(normalize(vInN), d / sqrt(q)), 0.0)) / (0.15 + q); }`.replace("CABLIGHT", CABLIGHT.toFixed(3)) + `
+  // the number boards: milky glass, two bulbs behind each
+  if (vIn.x < 1.8 && vIn.x > 1.7 && vIn.y > 4.378 && vIn.y < 4.582 && abs(vIn.z) > 0.6) { float a = abs(vIn.z) - 0.93; totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.78, 0.5) * ${BOARD.toFixed(2)} * (0.45 + exp(-pow((abs(a) - 0.14) * 9.0, 2.0) - pow((vIn.y - 4.47) * 9.0, 2.0))); }`);
     };
     m.customProgramCacheKey = () => "cab"; trainLight(m);
   };
@@ -133,5 +136,36 @@ export async function loco({ lamp } = {}) {
     const by = Math.hypot(Math.max(0, Math.abs(eye.x - 11) - 11.5), eye.z) < (is ? 24 : 23); if (by !== is) body.userData.next = (is = by) ? S.loco.geo : F.loco.geo;
   };
   body.onAfterRender = () => { if (body.userData.next) { body.geometry = body.userData.next; body.userData.next = null; } };
-  return [body, put("glass", glass), put("lamps", lamp ?? new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.86, 0.66) }))];
+  return [body, exhaust(), put("glass", glass), put("lamps", lamp ?? new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.86, 0.66) }))];
+}
+
+/** What leaves the stack: over the hatch the air shivers with heat, behind it a thin smoke is laid back along the roofs by
+ *  the engine's own wind, paler and wider the farther, lit by the sky and, from below, by nothing. Thirty-odd soft
+ *  discs in one draw, each a place on the plume that the time runs through. */
+function exhaust() {
+  const N = 34, one = new THREE.PlaneGeometry(1, 1), geo = new THREE.InstancedBufferGeometry(), k = new Float32Array(N * 2);
+  for (let i = 0; i < N; i++) { k[i * 2] = (N - 1 - i) / N; const s = Math.sin(i * 78.233 + 1.7) * 43758.5; k[i * 2 + 1] = s - Math.floor(s); }
+  geo.index = one.index; geo.setAttribute("position", one.attributes.position); geo.setAttribute("aK", new THREE.InstancedBufferAttribute(k, 2)); geo.instanceCount = N;
+  const roll = { value: 0 }, mat = new THREE.ShaderMaterial({
+    uniforms: { uX: roll, uSky: YARD.uYSky }, transparent: true, depthWrite: false, fog: false,
+    vertexShader: `attribute vec2 aK; uniform float uX; varying vec2 vQ; varying float vA, vS;
+void main() {
+  // (the time is read off the way it has gone: it stands when the picture stands)
+  float t = fract(aK.x + uX * 0.022), s = aK.y * 6.2832, back = 17.0 * pow(t, 1.25), r = 0.16 + 1.15 * pow(t, 0.7);
+  vec3 p = vec3(8.7 + back, 4.9 + 1.25 * (1.0 - exp(-t * 9.0)) + 0.9 * t, 0.0) + vec3(0.25, 0.22, 0.3) * r * sin(vec3(1.0, 1.7, 2.3) * s + uX * 0.05);
+  vec4 c = modelViewMatrix * vec4(p, 1.0); float a = s + t * 3.0; vec2 q = position.xy * 2.0;
+  c.xy += mat2(cos(a), sin(a), -sin(a), cos(a)) * q * r; gl_Position = projectionMatrix * c;
+  vQ = q; vS = s; vA = smoothstep(0.0, 0.03, t) * pow(1.0 - t, 1.6) * 0.34 / (1.0 + 2.2 * t) * smoothstep(0.6, 3.0, -c.z);
+}`,
+    fragmentShader: `varying vec2 vQ; varying float vA, vS; uniform vec3 uSky;
+float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.0), f.x), f.y); }
+void main() {
+  float d = length(vQ), w = n(vQ * 2.3 + vS * 7.0) * 0.6 + n(vQ * 5.7 + vS * 3.0) * 0.4, a = vA * smoothstep(1.0, 0.1, d + 0.55 * (w - 0.35)) * (0.35 + 1.1 * w);
+  gl_FragColor = vec4(uSky * vec3(0.105, 0.112, 0.125) * (0.6 + 0.8 * w), a);
+}`,
+  });
+  const m = new THREE.Mesh(geo, mat); m.name = "exhaust"; m.frustumCulled = false; m.castShadow = m.receiveShadow = false; m.renderOrder = 3; m.userData.moves = true;
+  m.onBeforeRender = () => { roll.value = -m.matrixWorld.elements[12] + 400; };
+  return m;
 }
