@@ -6,7 +6,7 @@
 //      PORT; EV=file.js run once loaded; LT load limit ms; ST picture limit ms
 const {chromium}=require('playwright'),fs=require('fs');(async()=>{const [,,pre,...jobs]=process.argv,t0=Date.now(),E=process.env,ph=E.SHAPE==='phone';
 const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
-const p=await b.newPage({viewport:{width:+(E.W||(ph?393:960)),height:+(E.H||(ph?669:540))},...(ph&&!E.FINE?{hasTouch:true,isMobile:true,deviceScaleFactor:+(E.DPR||2)}:{deviceScaleFactor:+(E.DPR||1)})});const e=[];
+const p=await b.newPage({viewport:{width:+(E.W||(ph?393:960)),height:+(E.H||(ph?669:540))},...(ph&&!E.FINE?{hasTouch:true,isMobile:true,deviceScaleFactor:+(E.DPR||3)}:{deviceScaleFactor:+(E.DPR||1)})});const e=[];
 p.on('pageerror',x=>e.push(x.message));p.on('console',m=>m.type()==='error'&&e.push(m.text().slice(0,400)));p.on('response',r=>r.status()>=400&&e.push(r.status()+' '+r.url()));
 const P=[['main.js','const shotParam = params','let shotParam = params'],['main.js','if (DEBUG) window.__fv = {','window.__set = (v, m, f) => { if (typeof v === "number") { shotParam = v - 1; w.player.setShot(shotParam); } else w.player.setShot({ pos: v.slice(0, 3), look: v.slice(3), roll: 0 }); followSong(m); MOOD.flash = f; frame = 0; stage.render(); }; if (DEBUG) window.__fv = {']];
 await p.route('**/world/main.js*',async r=>{const x=await r.fetch();let t=await x.text();for(const [,s,d] of P){if(!t.includes(s))e.push('no match '+s.slice(0,50));t=t.replace(s,()=>d)}await r.fulfill({response:x,body:t})});

@@ -1,0 +1,10 @@
+// one built file by itself, in plain light: node view.cjs out.png file ex,ey,ez,ax,ay,az [low]
+const {chromium}=require('playwright');(async()=>{const [,,out,file,eye,q]=process.argv,e=eye.split(',').map(Number);
+const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}),p=await b.newPage({viewport:{width:900,height:600}});p.on('pageerror',x=>console.log('ERR',x.message));p.on('console',m=>console.log(m.text().slice(0,300)));p.on('response',r=>r.status()>=400&&console.log(r.status(),r.url()));
+const html=`<!doctype html><body style="margin:0"><script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script><script type="module">
+import * as THREE from "three";import {packedFor} from "./tex.js";import {built,wear} from "./built.js";
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(900,600);document.body.append(r.domElement);r.toneMapping=THREE.ACESFilmicToneMapping;packedFor(r);
+const s=new THREE.Scene();s.background=new THREE.Color(.35,.42,.55);s.add(new THREE.HemisphereLight(0xaabbdd,0x443322,1.6));const l=new THREE.DirectionalLight(0xfff0dd,3.2);l.position.set(-3,6,5);s.add(l);
+const f=await built("${file}");let n=0;for(const [k,o] of Object.entries(f)){s.add(new THREE.Mesh(o.geo,await wear(o.sheet)));n+=o.geo.index.count/3;o.geo.computeBoundingBox();console.log(k,o.sheet,o.geo.index.count/3,JSON.stringify(o.geo.boundingBox.min.toArray().map(x=>+x.toFixed(3))),JSON.stringify(o.geo.boundingBox.max.toArray().map(x=>+x.toFixed(3))))}
+const c=new THREE.PerspectiveCamera(40,1.5,.05,300);c.position.set(${e.slice(0,3)});c.lookAt(${e.slice(3)});r.render(s,c);r.render(s,c);window.done=1;</script>`;
+await p.route('**/world/t.html*',r=>r.fulfill({contentType:'text/html',body:html}));await p.goto('http://127.0.0.1:8134/world/t.html'+(q?'?quality=low':''));await p.waitForFunction('window.done',null,{timeout:60000});await p.screenshot({path:out});await b.close()})()
