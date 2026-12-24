@@ -282,7 +282,7 @@ def ground_things():
             q = V[abs(V[:, 0] - x) < .2]
             if not len(q): continue
             z = q[q[:, 1].argmax(), 2]
-            if V[:, 1].max() > .35 and np.hypot(x - 4, z - 20) > 1.95 and z < 18.7: heap((x, z), (.13, .10), .035, 500 + i, bv=own(t), y0=.8)
+            if V[:, 1].max() > .35 and np.hypot(x - 4, z - 20) > 3.0: heap((x, z), (.13, .10), .035, 500 + i, bv=own(t), y0=.8)
     # the woodpile's roof: its edges
     W_ = tree("yard things"); cap([(-6.80, -9.85), (-6.80, -5.35)], (-1, 0), .05, .45, .06, 520, y0=2.4, bv=W_, gaps=[(1.2, 1.5), (3.2, 3.3)], step=.05); cap([(-6.72, -5.22), (-5.05, -5.22)], (0, 1), .05, .42, .06, 521, y0=2.4, bv=W_, gaps=[(.7, .85)], step=.045)
 def drifts():
