@@ -1,254 +1,194 @@
-// His laptop on the desk under the left window. From the room its screen is a
-// picture that lives with the record; tapped, the visitor leans in to it and
-// it can be used: his songs, where to listen, the tour map, the store and a
-// note about him, on a desktop of his own ink and paper. The desktop is real
-// page content laid exactly on the screen, so it is sharp, can be read out and
-// its links are links.
+// The laptop on the desk under the left window: the one of vibe2vibe.it,
+// (c) 2026 DVERSO STUDIO S.R.L., all rights reserved, used with permission
+// (laptop/NOTICE). Its body is built with the room (indoors.js); this is its
+// lit screen, and what happens when someone uses it, as it happens there: the
+// visitor leans in until the screen nearly fills the view, and on a phone the
+// desktop then grows out of the lid until it is the whole display. While it is
+// that, the place behind it is not drawn at all.
 import * as THREE from "three";
 import { TRACKS } from "../desk2/tracks.js";
-import { PEAKS } from "./peaks.js";
 
-// the lit picture (bake/blend/laptop.py builds the body round it): its middle,
-// its size in metres, how far it leans back
-export const SCREEN = { at: [-3.768, 0.902, -4.35], w: 0.31, h: 0.2, tilt: 0.25 };
-const MID = new THREE.Vector3(...SCREEN.at), OUT = new THREE.Vector3(Math.cos(SCREEN.tilt), Math.sin(SCREEN.tilt), 0);
-const UP = new THREE.Vector3(-Math.sin(SCREEN.tilt), Math.cos(SCREEN.tilt), 0), RIGHT = new THREE.Vector3(0, 0, -1);
-const CORNER = MID.clone().addScaledVector(RIGHT, -SCREEN.w / 2).addScaledVector(UP, SCREEN.h / 2);
+// the lit glass: how large, its middle, how far the lid leans back
+const W = 0.34, H = 0.229, LEAN = 0.35, UNITS = [1200, 808];
+const OUT = new THREE.Vector3(Math.cos(LEAN), Math.sin(LEAN), 0), UP = new THREE.Vector3(-Math.sin(LEAN), Math.cos(LEAN), 0), RIGHT = new THREE.Vector3(0, 0, -1);
+const MID = new THREE.Vector3(-3.7782, 0.9204, -4.35);
 const FACING = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(RIGHT, UP, OUT));
 export const SEAT = [-2.72, -4.35, Math.PI / 2]; // where he stands before it, and the way he faces
+const FILL = 0.86, FADE = 0.22, GROW = 0.9; // (of the view's height, on a computer; seconds)
+const STILL = { state: () => ({ title: TRACKS[0].title, playing: false, time: 0, length: 0 }), play() {}, next() {}, toggle() {}, seek() {} }; // (a page without sound)
 
-const here = (p) => new URL(p, import.meta.url).href, INK = "../kern/assets/ink/";
-const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const cover = (k) => here("../desk2/" + TRACKS[k].cover);
-const year = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" });
-const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-// what each song does to the night outside (moods.js)
-const NIGHTS = { "Love Doesn't Leave": "a clear, quiet night", Alone: "a storm over the lake", "Must We": "fog on the lake", "Blue Mountain": "a big, bright moon", "Somebody's Knockin'": "wind, and a loose shutter" };
-const APPS = [["songs", "Songs", ["star.webp"]], ["listen", "Listen", ["heart.webp"]], ["tour", "Tour", ["hammer.png"]], ["store", "Store", ["sheet.webp"]], ["about", "About", ["eyes-out.webp", "eyes-in.webp"]]];
-const loud = (t) => [...PEAKS[t][1]].map((c) => 0.06 + 0.94 * (parseInt(c, 36) / 35));
+// the glass is cut round the corners and round the camera at the top
+const CUT = /* glsl */ `float glass(vec2 u, float px){ vec2 p = (u - .5)*vec2(${W}, ${H}), h = vec2(${W}, ${H})*.5; float r = p.y > 0. ? .003 : .0012; vec2 q = abs(p) - h + r; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r;
+  vec2 n = abs(p - vec2(0., h.y)) - vec2(.0092, .0042) + .0014; float k = length(max(n, 0.)) + min(max(n.x, n.y), 0.) - .0014; return clamp(.5 - max(d, -k)/px, 0., 1.); }`;
 
-// a scrap of paper torn by hand: points round it, 0..1
-function scrap(seed, ax = 1, ay = 1) {
-  let s = seed * 9301 + 49297; const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280), out = [], n = 9;
-  for (let side = 0; side < 4; side++) for (let i = 0; i < n; i++) {
-    const u = i / n, d = (side % 2 ? ax : ay) * (0.012 + r() * 0.03 + (i === 0 ? 0.03 : 0)), q = [[u, d], [1 - d, u], [1 - u, 1 - d], [d, 1 - u]][side];
-    out.push(q);
-  }
-  return out;
-}
-const SCRAPS = APPS.map((_, i) => scrap(i + 3)), NOTE = scrap(11, 0.42, 1);
-const cut = (pts) => `polygon(${pts.map(([x, y]) => `${(x * 100).toFixed(1)}% ${(y * 100).toFixed(1)}%`).join(",")})`;
-
-/** Where everything lies on a desktop of w x h page pixels: the picture and the page both follow it. */
-function plan(w, h) {
-  const small = w < 560, bar = small ? 25 : 30, tile = small ? Math.min(50, h * 0.17) : Math.min(64, h * 0.105), cell = small ? w / 5 : 96, row = tile + (small ? 21 : 30);
-  const icons = APPS.map((_, i) => small ? [cell * (i + 0.5), h - row - 5] : [58, bar + 20 + i * row]);
-  const nw = small ? w - 28 : Math.min(400, w * 0.46), nh = small ? h - bar - row - 26 : nw * 0.4;
-  return { small, bar, tile, row, icons, note: small ? [14, bar + 10, nw, nh] : [w - nw - 26, h - nh - 26, nw, nh] };
-}
-
-// (a page without sound still shows the first song)
-const STILL = { state: () => ({ title: TRACKS[0].title, index: 0, playing: false, wanted: false, time: 0, length: PEAKS[TRACKS[0].title][0] }), play() {}, next() {}, toggle() {}, seek() {} };
-
-export function createLaptop({ scene, player, camera, record: his, fine = true, calm = false, onChange = () => {} }) {
+export function createLaptop({ scene, renderer, canvas, camera, player, record: his, fine = true, calm = false, wake = () => {}, onChange = () => {}, post, picture: place }) {
   const record = () => his() ?? STILL;
-  // ---- the picture on the screen, from the room
-  const pw = fine ? 1024 : 512, ph = Math.round((pw * SCREEN.h) / SCREEN.w), cv = document.createElement("canvas"); cv.width = pw; cv.height = ph;
-  const g = cv.getContext("2d"), map = new THREE.CanvasTexture(cv);
-  map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN.w, SCREEN.h), new THREE.MeshBasicMaterial({ map, color: new THREE.Color(0.62, 0.62, 0.62) }));
-  quad.position.copy(MID); quad.quaternion.copy(FACING); quad.name = "laptop screen"; quad.matrixAutoUpdate = false; quad.updateMatrix();
-  scene.add(quad);
-  g.fillStyle = "#0d1420"; g.fillRect(0, 0, pw, ph);
-  const pics = {}; let have = null;
-  const load = () => (have ??= Promise.all([
-    ...[["wall", here(`./textures/laptop-wall${fine ? "" : "1"}.webp`)], ...APPS.flatMap(([, , f]) => f.map((x) => [x, here(INK + x)])), ...TRACKS.map((_, k) => ["c" + k, cover(k)])]
-      .map(([n, src]) => new Promise((ok) => { const im = new Image(); im.onload = () => { pics[n] = im; ok(); }; im.onerror = ok; im.src = src; })),
-    document.fonts?.load('20px "UglyDave"').catch(() => {}),
-  ]).then(paint));
-  let size = [800, 516];
-  function paint() {
-    if (!pics.wall) return;
-    const [w, h] = size, k = pw / w, L = plan(w, h), s = record().state(), i = s.index;
-    const path = (pts, x, y, a, b) => { g.beginPath(); pts.forEach(([u, v], j) => g[j ? "lineTo" : "moveTo"](x + u * a, y + v * b)); g.closePath(); };
-    const text = (t, x, y, px, face = "UglyDave", align = "left") => { g.font = `${px}px "${face}", sans-serif`; g.textAlign = align; g.fillText(t, x, y); };
-    g.setTransform(k, 0, 0, ph / h, 0, 0); g.drawImage(pics.wall, 0, 0, w, h);
-    g.fillStyle = "rgba(20,14,10,.72)"; g.fillRect(0, 0, w, L.bar); g.fillStyle = "#efe4cd"; text("cylar", 12, L.bar * 0.72, L.bar * 0.72);
-    text(new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }), w - 12, L.bar * 0.68, L.bar * 0.44, "Inter Variable", "right");
-    APPS.forEach(([, name, files], j) => {
-      const [x, y] = L.icons[j]; g.fillStyle = "#eadfc7"; path(SCRAPS[j], x - L.tile / 2, y, L.tile, L.tile); g.fill();
-      for (const f of files) { const im = pics[f]; if (!im) continue; const q = (L.tile * 0.7) / Math.max(im.width, im.height); g.drawImage(im, x - (im.width * q) / 2, y + (L.tile - im.height * q) / 2, im.width * q, im.height * q); }
-      g.fillStyle = "#f3ead8"; text(name, x, y + L.tile + (L.small ? 14 : 18), L.small ? 14 : 17, "UglyDave", "center");
-    });
-    const [x, y, a, b] = L.note; g.fillStyle = "#eadfc7"; path(NOTE, x, y, a, b); g.fill();
-    const pad = b * 0.12, art = b - pad * 2, tx = x + pad + art + b * 0.12, tw = x + a - pad * 1.2 - tx; if (pics["c" + i]) g.drawImage(pics["c" + i], x + pad, y + pad, art, art);
-    g.fillStyle = "#241a12"; let px = Math.min(30, b * 0.2); g.font = `${px}px "UglyDave"`; const over = g.measureText(s.title).width / tw; if (over > 1) px /= over; text(s.title, tx, y + pad + b * 0.17, px);
-    const v = loud(s.title), bars = L.small ? 48 : 64, u = s.length ? s.time / s.length : 0;
-    for (let j = 0; j < bars; j++) { const m = Math.max(...v.slice(Math.floor((j * 160) / bars), Math.floor(((j + 1) * 160) / bars))), hh = b * 0.3 * m; g.fillStyle = j / bars < u ? "#8d2f1d" : "rgba(36,26,18,.38)"; g.fillRect(tx + (j * tw) / bars, y + b * 0.53 - hh / 2, (tw / bars) * 0.6, hh); }
-    g.setTransform(1, 0, 0, 1, 0, 0); map.needsUpdate = true;
-  }
+  // ---- the picture on the lid
+  const D0 = fine ? 1.5 : 1, picture = new THREE.WebGLRenderTarget(UNITS[0] * D0, UNITS[1] * D0, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  picture.texture.anisotropy = fine ? 8 : 4;
+  const lit = { value: 0 }, face = new THREE.ShaderMaterial({
+    uniforms: { t: { value: picture.texture }, uLit: lit },
+    vertexShader: "varying vec2 vU; varying float vF; void main(){ vU = uv; vec4 p = modelViewMatrix*vec4(position, 1.); vF = dot(normalize(-p.xyz), normalize(normalMatrix*normal)); gl_Position = projectionMatrix*p; }",
+    // (seen from the side it is dimmer; round it the glass is black to the edge of the lid)
+    fragmentShader: `uniform sampler2D t; uniform float uLit; varying vec2 vU; varying float vF; ${CUT} void main(){ vec2 p = (vU - .5)*vec2(EDGE), q = abs(p) - vec2(EDGE)*.5 + .0065; if (length(max(q, 0.)) > .0065) discard;
+      vec2 u = (p - vec2(0., .002))/vec2(${W}, ${H}) + .5; vec3 c = pow(texture2D(t, clamp(u, 0., 1.)).rgb, vec3(2.2))*GAIN*(.35 + .65*clamp(vF*1.25, 0., 1.)); gl_FragColor = vec4(mix(vec3(.003), c, uLit*glass(u, max(fwidth(p.y), .00005))), 1.); }`,
+    defines: { GAIN: "1.7", EDGE: ".351, .244" },
+  });
+  const lid = new THREE.Mesh(new THREE.PlaneGeometry(0.351, 0.244), face);
+  lid.name = "laptop screen"; lid.position.copy(MID).addScaledVector(UP, -0.002); lid.quaternion.copy(FACING); lid.matrixAutoUpdate = false; lid.updateMatrix(); lid.userData.passable = true; scene.add(lid);
+  // ---- over the finished picture, sharp
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms: { t: { value: picture.texture }, uOwn: { value: 0 }, uCorner: { value: 0 }, uPx: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
+    vertexShader: "varying vec2 vU; void main(){ vU = uv; gl_Position = vec4(position.xy, 0., 1.); }",
+    fragmentShader: `uniform sampler2D t; uniform float uOwn, uCorner, uPx; varying vec2 vU; ${CUT} void main(){ float g = glass(vU, uPx); gl_FragColor = uCorner > 0. ? vec4(vec3(.02), (1. - g)*uCorner) : vec4(texture2D(t, vU).rgb, g*uOwn); }`,
+  })), front = new THREE.Scene(), eyeless = new THREE.Camera();
+  pane.frustumCulled = false; front.add(pane);
+  // (on a computer the place goes on round the lid: its picture is painted here first, so that the canvas can have the display's own pixels)
+  const behind = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }), back = new THREE.Scene();
+  back.add(new THREE.Mesh(pane.geometry, new THREE.ShaderMaterial({ uniforms: { t: { value: behind.texture } }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: pane.material.vertexShader, fragmentShader: "uniform sampler2D t; varying vec2 vU; void main(){ gl_FragColor = vec4(texture2D(t, vU).rgb, 1.);\n#include <colorspace_fragment>\n}" })));
+  back.children[0].frustumCulled = false;
+  const canvasAt = (r) => { const w = Math.round(cssW * r), h = Math.round(cssH * r); renderer.getSize(size); if (size.x === w && size.y === h) return false; renderer.setSize(w, h, false); return true; };
+  const restore = () => { post.out = null; renderer.setSize(place().w, place().h, false); };
 
-  // ---- leaning in: so far away that the screen fills the picture, straight before it
-  let vw = 0, vh = 0, box = [0, 0, 800, 516];
-  const fit = () => {
-    const w = innerWidth, h = document.documentElement.clientHeight || innerHeight; if (w === vw && h === vh) return false;
-    vw = w; vh = h; const tall = w / h < 1.05, s = Math.min((w * (tall ? 0.975 : 0.9)) / SCREEN.w, (h * (h < 480 ? 0.86 : 0.8)) / SCREEN.h);
-    const W = Math.round(s * SCREEN.w), H = Math.round(s * SCREEN.h);
-    box = [Math.round((w - W) / 2), Math.round((h - H) / 2 - (tall ? h * 0.07 : h * 0.035)), W, H]; size = [W, H];
-    return true;
-  };
-  fit();
-  const lean = (pos, quat) => {
-    fit(); const per = SCREEN.h / box[3], far = (SCREEN.h * vh) / box[3] / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-    pos.copy(MID).addScaledVector(OUT, far).addScaledVector(UP, (box[1] + box[3] / 2 - vh / 2) * per).addScaledVector(RIGHT, (vw / 2 - box[0] - box[2] / 2) * per);
-    quat.copy(FACING);
-  };
+  let os = null, loading = null, on = false, own = 0, grown = 0, grows = false, full = false, sharp = false, stale = true, leaning = false, asked = null, cssW = 1, cssH = 1, dpr = 1, last = "", wait = 0;
+  const load = () => (loading ??= import("./laptop/os.js").then(({ VibeOs }) => VibeOs.load(calm, fine ? 2 : Math.min(3, devicePixelRatio || 1), fine, true)).then(async (o) => {
+    o.fit(...UNITS, D0); await renderer.compileAsync(o, o.camera).catch(() => {});
+    Object.assign(o, { onControls: controls, onFields: fields, onFocus: (f) => { asked = f; if (f && !inputs[f]) field(f).style.cssText = "left:12%;top:8%;width:60%;height:5%"; attend(); }, onField: write, onCursor: (c) => { root.style.cursor = c; }, onOpen: (u) => window.open(u, "_blank", "noopener"), onOff: () => leave(),
+      onPlay: (yes) => { wake(); if (yes !== record().state().playing) record().toggle(); }, onSong: (k) => { wake(); record().play(k); }, onStep: (by) => { wake(); const s = record().state(); record().play((TRACKS.findIndex((t) => t.title === s.title) + by + TRACKS.length) % TRACKS.length); },
+      onSeek: (s) => { const l = record().state().length; if (l) record().seek(s / l); } });
+    os = o; stale = true; onChange(on);
+  }).catch((e) => { console.error("laptop", e?.message ?? e); loading = null; if (on) leave(); }));
 
-  // ---- the desktop
-  // (who uses the keys is taken along by the focus; a finger or a mouse sees nothing of it)
-  let keyed = false; addEventListener("keydown", () => { keyed = true; }, true); addEventListener("pointerdown", () => { keyed = false; }, true);
-  const focus = (b) => (keyed ? b : el)?.focus({ preventScroll: true });
-  let el = null, on = false, seen = -1, top = 5;
-  const $ = (q, r = el) => r.querySelector(q);
-  const button = (f) => { const b = document.createElement("button"); b.type = "button"; f(b); return b; };
-  function build() {
-    el = document.createElement("div"); el.className = "lap"; el.hidden = true; el.tabIndex = -1; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Cylar's laptop");
-    el.innerHTML = `<div class="lap-wall"></div>
-      <div class="lap-bar"><span class="hand">cylar</span><button type="button" class="lap-out">Step back</button><time></time></div>
-      <div class="lap-icons"></div>
-      <section class="lap-note" aria-label="Now playing"><div class="lap-paper"></div><button type="button" class="lap-art" aria-label="Songs"><img alt=""></button>
-        <div class="lap-now"><p class="hand"></p><div class="lap-wave" role="slider" tabindex="0" aria-label="Place in the song" aria-valuemin="0" aria-valuemax="100"></div>
-        <div class="lap-keys"><button type="button" class="lap-play"></button><button type="button" class="lap-next" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M5 5c3 2 6.5 4.5 9.5 7.200C11.500 14.800 8.300 17 5.300 19.200C5 14.500 5 9.700 5 5zM18.200 5c.3 4.700.2 9.400 0 14"/></svg></button><span class="lap-time"></span></div></div></section>
-      <div class="lap-glass" aria-hidden="true"></div>`;
-    document.body.append(el);
-    $(".lap-wall").style.backgroundImage = `url(${here(`./textures/laptop-wall${fine ? "" : "1"}.webp`)})`;
-    $(".lap-paper").style.clipPath = cut(NOTE);
-    APPS.forEach(([id, name, files], i) => $(".lap-icons").append(button((b) => {
-      b.className = "lap-icon"; b.dataset.app = id; b.innerHTML = `<span class="lap-tile"><i style="clip-path:${cut(SCRAPS[i])}"></i>${files.map((f) => `<img src="${here(INK + f)}" alt="">`).join("")}</span><span class="hand">${name}</span>`; b.onclick = () => open(id);
-    })));
-    $(".lap-out").onclick = () => leave();
-    $(".lap-art").onclick = () => open("songs");
-    $(".lap-play").onclick = () => record().toggle();
-    $(".lap-next").onclick = () => record().next();
-    const wave = $(".lap-wave"), seek = (u) => { record().seek(Math.max(0, Math.min(0.995, u))); tick(true); };
-    wave.innerHTML = `<svg preserveAspectRatio="none" viewBox="0 0 160 40"><path/><path class="gone"/></svg>`;
-    let drag = false; const at = (e) => { const r = wave.getBoundingClientRect(); return (e.clientX - r.left) / r.width; };
-    wave.onpointerdown = (e) => { drag = true; wave.setPointerCapture(e.pointerId); seek(at(e)); };
-    wave.onpointermove = (e) => { if (drag) seek(at(e)); };
-    wave.onpointerup = wave.onpointercancel = () => { drag = false; };
-    wave.onkeydown = (e) => { const d = { ArrowLeft: -5, ArrowRight: 5 }[e.key], s = record().state(); if (d) { e.preventDefault(); e.stopPropagation(); seek((s.time + d) / s.length); } };
-    lay(); tick(true); document.fonts?.ready.then(() => tick(true));
+  // ---- what a pointer, a keyboard and a screen reader touch: it lies on the picture
+  const root = document.createElement("div"), nav = document.createElement("nav"); root.className = "lap"; root.hidden = true; root.tabIndex = -1; nav.setAttribute("aria-label", "Laptop"); root.append(nav); document.body.append(root);
+  const inputs = {}, at = (e) => { const b = root.getBoundingClientRect(); return [((e.clientX - b.left) / b.width) * os.v.w, ((e.clientY - b.top) / b.height) * os.v.h]; };
+  const lay = (el, q) => { const k = 100 / os.v.w, l = 100 / os.v.h; el.style.cssText = `left:${q.x * k}%;top:${q.y * l}%;width:${q.w * k}%;height:${q.h * l}%`; };
+  function controls(list) {
+    const had = document.activeElement?.dataset?.id; const kept = new Map([...nav.children].map((b) => [b.dataset.id, b]));
+    nav.replaceChildren(...list.map((c) => { let b = kept.get(c.id); if (!b) { b = document.createElement("button"); b.type = "button"; b.dataset.id = c.id; b.onfocus = () => b.matches(":focus-visible") && os.mark(c.id); b.onblur = () => os.mark(null); b.onclick = () => os.act(c.id); } b.setAttribute("aria-label", c.label); lay(b, c); return b; }));
+    if (had && document.activeElement?.dataset?.id !== had) nav.querySelector(`[data-id="${CSS.escape(had)}"]`)?.focus({ preventScroll: true });
   }
-  const lay = () => {
-    if (!el) return; const [, , w, h] = box, L = plan(w, h);
-    el.style.width = w + "px"; el.style.height = h + "px"; el.classList.toggle("small", L.small); el.style.setProperty("--bar", L.bar + "px"); el.style.setProperty("--tile", L.tile + "px"); el.style.setProperty("--note", L.note[3] + "px");
-    [...$(".lap-icons").children].forEach((b, i) => { b.style.left = L.icons[i][0] + "px"; b.style.top = L.icons[i][1] + "px"; });
-    const n = $(".lap-note"); [n.style.left, n.style.top, n.style.width, n.style.height] = L.note.map((v) => v + "px");
-    for (const q of el.querySelectorAll(".lap-win")) place(q);
-  };
-  const PLAY = '<svg viewBox="0 0 24 24"><path d="M7 4.5c4 2.300 8 4.800 11.800 7.600C15 14.900 11 17.300 7.200 19.600C6.900 14.600 6.900 9.500 7 4.500z"/></svg>', PAUSE = '<svg viewBox="0 0 24 24"><path d="M8 5c-.2 4.700-.1 9.300.1 14M16 5c.2 4.700.1 9.300-.1 14"/></svg>';
-  let shown = {};
-  /** What is playing and how far it is, on the desktop. */
-  function tick(all) {
-    if (!el) return; const s = record().state(), u = s.length ? s.time / s.length : 0;
-    if (all || s.title !== shown.title) {
-      const v = loud(s.title), d = v.map((a, i) => `M${i + 0.5} ${20 - a * 19}V${20 + a * 19}`).join("");
-      const p0 = $(".lap-now p"); p0.textContent = s.title; p0.style.fontSize = ""; const over = p0.scrollWidth / p0.clientWidth; if (over > 1) p0.style.fontSize = (parseFloat(getComputedStyle(p0).fontSize) / over) * 0.985 + "px"; $(".lap-art img").src = cover(s.index);
-      for (const p of el.querySelectorAll(".lap-wave path")) p.setAttribute("d", d);
+  // (made in the tap that asks for it, not a picture later: a phone brings its keyboard up for nothing else)
+  const field = (name) => inputs[name] ??= (() => {
+    const i = Object.assign(document.createElement("input"), { type: "text", autocomplete: "off", spellcheck: false, maxLength: 120, value: os.desk.fields[name].value }); i.setAttribute("autocapitalize", "off"); i.setAttribute("autocorrect", "off"); i.setAttribute("aria-label", name === "search" ? "Search" : "Terminal");
+    const read = () => os.input(name, i.value, i.selectionStart ?? i.value.length, i.selectionEnd ?? i.value.length);
+    for (const t of ["input", "keyup", "select"]) i.addEventListener(t, read);
+    i.onfocus = () => os.focused(name); i.onblur = () => setTimeout(() => { if (!(document.activeElement instanceof HTMLInputElement)) scrollTo(0, 0); // (where a phone's keyboard had pushed the page)
+      if (asked === name && document.activeElement !== inputs[name]) { asked = null; os.focused(null); } });
+    root.append(i); return i;
+  })();
+  function fields(list) {
+    for (const k of Object.keys(inputs)) if (!list.some((f) => f.name === k)) { inputs[k].remove(); delete inputs[k]; }
+    for (const f of list) {
+      const i = field(f.name);
+      lay(i, f);
     }
-    if (all || s.playing !== shown.playing || s.title !== shown.title) {
-      const b = $(".lap-play"); b.innerHTML = s.playing ? PAUSE : PLAY; b.setAttribute("aria-label", s.playing ? "Pause" : "Play");
-      for (const r of el.querySelectorAll(".lap-song")) { const now = +r.dataset.k === s.index && s.wanted; r.classList.toggle("now", now); r.classList.toggle("on", now && s.playing); r.firstElementChild.setAttribute("aria-label", `${now && s.playing ? "Pause" : "Play"} ${TRACKS[r.dataset.k].title}`); }
-      for (const r of el.querySelectorAll("[data-now]")) r.textContent = s.title;
-    }
-    $(".lap-wave .gone").style.clipPath = `inset(0 ${(100 - u * 100).toFixed(2)}% 0 0)`; $(".lap-wave").setAttribute("aria-valuenow", Math.round(u * 100));
-    const t = `${clock(s.time)} / ${clock(s.length)}`; if (t !== shown.t) $(".lap-time").textContent = t;
-    const c = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); if (all || c !== shown.c) $("time").textContent = c;
-    shown = { title: s.title, playing: s.playing, t, c };
+    attend();
   }
+  const attend = () => { const i = asked && inputs[asked], a = document.activeElement; if (!on) return; if (i) i !== a && i.focus({ preventScroll: true }); else if (!asked && a instanceof HTMLInputElement && root.contains(a)) a.blur(); };
+  const write = (name, f) => { const i = inputs[name]; if (i && i.value !== f.value) { i.value = f.value; i.setSelectionRange(f.from, f.to); } };
+  const point = (what, e) => os?.pointer(what, ...at(e));
+  root.addEventListener("pointerdown", (e) => { if (!os || e.button) return; os.touch = e.pointerType !== "mouse"; if (!(e.target instanceof HTMLInputElement)) root.setPointerCapture(e.pointerId); point("down", e); });
+  root.addEventListener("mousedown", (e) => { if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); }); // (or the press would take the focus back from a field)
+  root.addEventListener("pointermove", (e) => point("move", e));
+  root.addEventListener("pointerup", (e) => { if (!os) return; point("up", e); if (e.pointerType !== "mouse") point("leave", e); });
+  for (const t of ["pointercancel", "pointerleave"]) root.addEventListener(t, (e) => point("leave", e));
+  root.addEventListener("contextmenu", (e) => e.preventDefault());
+  // (while he is at it, no key walks)
+  addEventListener("keydown", (e) => {
+    if (!on) return;
+    e.stopPropagation(); if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.target instanceof HTMLButtonElement && (e.key === "Enter" || e.key === " ")) return;
+    if (e.target instanceof HTMLInputElement && e.key === "Enter") { e.preventDefault(); return os?.submit(Object.keys(inputs).find((k) => inputs[k] === e.target)); }
+    if (os?.key(e.key)) e.preventDefault(); else if (e.key === "Escape") { e.preventDefault(); leave(); }
+  }, true);
 
-  // ---- windows: sheets of paper; on a small screen one at a time, and it fills it
-  const TITLE = Object.fromEntries(APPS.map(([a, b]) => [a, b])), WANT = { songs: [470, 400], listen: [420, 330], tour: [540, 400], store: [340, 220], about: [360, 330] };
-  const FILL = {
-    songs: (b) => { b.innerHTML = `<ol class="lap-songs">${TRACKS.map((t, k) => `<li class="lap-song" data-k="${k}"><button type="button"><img src="${cover(k)}" alt=""><span><b class="hand">${esc(t.title)}</b><em>${NIGHTS[t.title]}</em></span><i class="lap-eq" aria-hidden="true"><s></s><s></s><s></s><s></s></i></button><a href="${t.apple}" target="_blank" rel="noopener" aria-label="${esc(t.title)} on Apple Music">${year(t.out)}</a></li>`).join("")}</ol>`;
-      for (const r of b.querySelectorAll(".lap-song")) r.firstElementChild.onclick = () => { const s = record().state(), k = +r.dataset.k; if (k === s.index && s.wanted) record().toggle(); else record().play(k); }; },
-    listen: async (b) => { const { PLATFORMS } = await import("../shared/platforms.js"); b.innerHTML = `<ul class="lap-links">${PLATFORMS.map((p) => `<li><a href="${esc(p.url)}" target="_blank" rel="noopener">${p.svg.replace("#b3202c", "#eadfc7")}<span>${esc(p.name)}</span></a></li>`).join("")}</ul>`; },
-    tour: async (b) => {
-      const { VIEW, STATES, BOUNDS, CITIES } = await import("../desk2/map.js"), all = [0, 0, ...VIEW], [[x0, y0], [x1, y1]] = BOUNDS.Montana, near = [x0 - 14, y0 - 22, x1 - x0 + 28, y1 - y0 + 44];
-      b.innerHTML = `<svg class="lap-map" viewBox="${all.join(" ")}" role="img" aria-label="Map of the United States. Montana can be opened.">${STATES.map((s) => `<path d="${s.d}"${s.name === "Montana" ? ' class="home"' : ""}/>`).join("")}<g class="lap-towns">${CITIES.Montana.map((c) => `<circle cx="${c.x}" cy="${c.y}" r="${c.capital ? 2 : 1.5}"/><text x="${c.x + 3}" y="${c.y + 2}">${c.n}</text>`).join("")}</g></svg><button type="button" class="hand lap-say">Dates coming soon. Tap Montana</button>`;
-      const svg = b.querySelector("svg"); let v = [...all], inn = false, raf = 0;
-      const go = () => { inn = !inn; svg.classList.toggle("in", inn); b.querySelector(".lap-say").textContent = inn ? "Montana, where he's from. Tap to go back" : "Dates coming soon. Tap Montana"; const a = [...v], z = inn ? near : all, t0 = performance.now(); cancelAnimationFrame(raf);
-        const step = (t) => { const u = calm ? 1 : Math.min(1, (t - t0) / 850), e = u * u * (3 - 2 * u); v = a.map((q, i) => q + (z[i] - q) * e); svg.setAttribute("viewBox", v.map((q) => q.toFixed(2)).join(" ")); if (u < 1) raf = requestAnimationFrame(step); }; raf = requestAnimationFrame(step); };
-      svg.onclick = (e) => { if (inn || e.target.classList.contains("home")) go(); }; b.querySelector(".lap-say").onclick = go;
-    },
-    store: (b) => { b.innerHTML = `<p class="hand lap-soon">Coming soon</p>`; },
-    about: (b) => { b.innerHTML = `<div class="lap-about"><p><b>Name</b>Cylar Taylor</p><p><b>Job</b>making music</p><p><b>From</b>Montana</p><p><b>Now playing</b><span data-now></span></p><p><b>New music</b>${esc(TRACKS[0].title)}, out now</p><p><b>Find me</b><a href="https://www.instagram.com/cylartaylor/" target="_blank" rel="noopener">@cylartaylor</a></p></div>`; },
-  };
-  const place = (q) => {
-    const [, , w, h] = box, L = plan(w, h), [a, b] = WANT[q.dataset.app];
-    if (L.small) { q.style.cssText = `left:5px;top:${L.bar + 4}px;width:${w - 10}px;height:${h - L.bar - 9}px;z-index:${q.style.zIndex}`; return; }
-    const W = Math.min(a, w - 150), H = Math.min(b, h - L.bar - 40), i = APPS.findIndex(([n]) => n === q.dataset.app);
-    q.style.width = W + "px"; q.style.height = H + "px"; q.style.left = Math.min(w - W - 16, 128 + i * 30) + "px"; q.style.top = Math.min(h - H - 14, L.bar + 16 + i * 22) + "px";
-  };
-  function open(id) {
-    let q = $(`.lap-win[data-app="${id}"]`);
-    if (!q) {
-      q = document.createElement("section"); q.className = "lap-win"; q.dataset.app = id; q.setAttribute("aria-label", TITLE[id]);
-      q.innerHTML = `<div class="lap-sheet"></div><header><h2 class="hand">${TITLE[id]}</h2><button type="button" class="lap-x" aria-label="Close ${TITLE[id]}"><img src="${here(INK + "cross-6.webp")}" alt=""></button></header><div class="lap-in"></div>`;
-      $(".lap-sheet", q).style.backgroundImage = `url(${here("../desk2/paper/crease.webp")})`;
-      el.insertBefore(q, $(".lap-glass")); place(q);
-      $(".lap-x", q).onclick = () => { const back = $(`.lap-icon[data-app="${id}"]`); q.classList.add("shut"); setTimeout(() => q.remove(), calm ? 0 : 150); focus(back); };
-      q.onpointerdown = () => { q.style.zIndex = ++top; };
-      const bar = $("header", q); let from = null; // (dragged by its top edge)
-      bar.onpointerdown = (e) => { if (el.classList.contains("small") || e.target.closest("button")) return; from = [e.clientX - q.offsetLeft, e.clientY - q.offsetTop]; bar.setPointerCapture(e.pointerId); };
-      bar.onpointermove = (e) => { if (!from) return; q.style.left = Math.max(60 - q.offsetWidth, Math.min(box[2] - 60, e.clientX - from[0])) + "px"; q.style.top = Math.max(plan(box[2], box[3]).bar, Math.min(box[3] - 40, e.clientY - from[1])) + "px"; };
-      bar.onpointerup = bar.onpointercancel = () => { from = null; };
-      Promise.resolve(FILL[id]($(".lap-in", q))).then(() => tick(true));
-      focus($(".lap-x", q));
-    }
-    q.style.zIndex = ++top;
-  }
-
-  // ---- in and out
+  document.addEventListener("visibilitychange", () => { stale = true; }); // (a canvas that was out of sight may have been cleared)
   const enter = () => {
-    if (on) return; on = true; load(); fit(); if (!el) build(); lay(); paint();
-    player.lean(lean); document.body.classList.add("at-laptop"); onChange(true);
+    if (on) return;
+    on = true; load(); grows = matchMedia("(pointer: coarse)").matches || innerWidth < 600; leaning = true;
+    player.lean((p, q) => {
+      const e = camera.projectionMatrix.elements, far = Math.max((H / 2) * e[5] / (grows ? 1 : FILL), (W / 2) * e[0] / (grows ? 1 : 0.95)); // (as near as its height allows, its width too)
+      p.copy(MID).addScaledVector(OUT, far); q.copy(FACING);
+    });
+    document.body.classList.add("at-laptop"); onChange(true);
   };
   const leave = () => {
-    if (!on) return; on = false; paint(); if (el) { el.classList.remove("up"); el.inert = true; }
-    player.lean(null); document.body.classList.remove("at-laptop"); onChange(false);
+    if (!on) return;
+    on = false; asked = null; root.hidden = true; if (root.contains(document.activeElement)) document.activeElement.blur();
+    os?.pointer("leave", 0, 0); if (full) { full = false; restore(); }
+    stale = true; onChange(false);
   };
-  addEventListener("keydown", (e) => { if (on && (e.key === "Escape" || /^Key[WASD]$/.test(e.code))) { e.preventDefault(); leave(); } });
-  const m = new THREE.Matrix4(), c = [0, 1, 2].map(() => new THREE.Vector4()), eye = new THREE.Vector3(), d = new THREE.Vector3();
-  let wait = 0;
+  const eye = new THREE.Vector3(), d = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), size = new THREE.Vector2();
+  // where the glass is in the view, in page pixels
+  const glass = () => { a.copy(MID).addScaledVector(RIGHT, -W / 2).addScaledVector(UP, H / 2).project(camera); b.copy(MID).addScaledVector(RIGHT, W / 2).addScaledVector(UP, -H / 2).project(camera); const x = ((a.x + 1) / 2) * cssW, y = ((1 - a.y) / 2) * cssH; return { x, y, w: ((b.x + 1) / 2) * cssW - x, h: ((1 - b.y) / 2) * cssH - y }; };
+  // ...and on its way to being all of it
+  const now = () => { const q = glass(), k = grown < 0.5 ? 4 * grown ** 3 : 1 - 4 * (1 - grown) ** 3, x = q.x * (1 - k), y = q.y * (1 - k); return { x, y, w: q.x + q.w + (cssW - q.x - q.w) * k - x, h: q.y + q.h + (cssH - q.y - q.h) * k - y, per: (q.w / UNITS[0]) ** (1 - k), k }; };
+  const cover = (q) => { Object.assign(root.style, { left: q.x + "px", top: q.y + "px", width: q.w + "px", height: q.h + "px" }); };
+  const drawn = (target, scene_, cam, view) => {
+    const was = renderer.getRenderTarget(), clear = renderer.autoClear, tone = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(target); renderer.autoClear = false;
+    if (view) { renderer.setViewport(...view); renderer.setScissor(...view); renderer.setScissorTest(true); }
+    renderer.render(scene_, cam);
+    if (view) { renderer.getSize(size); renderer.setScissorTest(false); renderer.setViewport(0, 0, size.x, size.y); renderer.setScissor(0, 0, size.x, size.y); }
+    renderer.setRenderTarget(was); renderer.autoClear = clear; renderer.toneMapping = tone;
+  };
+
   return {
     get open() { return on; },
+    /** There is something of it still to come, though nobody moves. */
+    get busy() { return on || own > 0 || player.leaned > 0; },
+    /** It is the whole display: nothing else needs drawing. */
+    get full() { return full; },
+    get os() { return os; },
     load, enter, leave,
-    /** Is the laptop under a tap at (x, y), -1..1 across the picture, and near enough? Then lean in. */
+    /** Is it under a tap at (x, y), -1..1 across the picture, and near enough? Then lean in. */
     tap(x, y) {
       camera.getWorldPosition(eye); d.set(x, y, 0.5).unproject(camera).sub(eye).normalize();
       if (eye.z > -2.2 || eye.z < -9.4 || Math.abs(eye.x) > 4.4) return false;
-      const to = MID.clone().addScaledVector(OUT, 0.06).sub(eye), along = to.dot(d); if (along < 0 || along > 4) return false;
+      const to = a.copy(MID).addScaledVector(OUT, 0.06).sub(eye), along = to.dot(d); if (along < 0 || along > 4) return false;
       if (to.addScaledVector(d, -along).length() > 0.25) return false;
       enter(); return true;
     },
     /** Once a frame, after the camera is where it will be. */
     update(dt) {
-      camera.getWorldPosition(eye); const room = eye.z < -1.2 && eye.z > -9.4 && Math.abs(eye.x) < 4.4;
-      wait -= dt; if (room && !on && wait < 0) { wait = 1; load(); if (pics.wall && eye.distanceTo(MID) < 5) paint(); }
-      const k = player.leaned; if (!el || (k === 0 && seen === 0 && !on)) return;
-      if (on && fit()) lay();
-      const show = on && k > 0.72; el.hidden = !(show || (el.classList.contains("up") || k > 0.6)); el.classList.toggle("up", show); el.inert = !(on && k > 0.95);
-      if (show && seen <= 0.72) tick(true);
-      if (on && k >= 1 && seen < 1) { if (!el.contains(document.activeElement)) focus($(".lap-icon")); }
-      seen = k; if (el.hidden) return;
-      tick(false);
-      if (k >= 1) { el.style.transform = `translate(${box[0]}px,${box[1]}px)`; return; }
-      // laid on the screen as the camera sees it
-      m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-      c[0].set(...RIGHT.toArray(), 0).multiplyScalar(SCREEN.w / box[2]).applyMatrix4(m); c[1].set(...UP.toArray(), 0).multiplyScalar(-SCREEN.h / box[3]).applyMatrix4(m); c[2].set(...CORNER.toArray(), 1).applyMatrix4(m);
-      const f = (v) => [(v.x + v.w) * 0.5 * vw, (v.w - v.y) * 0.5 * vh, 0, v.w].map((q) => q.toFixed(9)).join(","); 
-      el.style.transform = `matrix3d(${f(c[0])},${f(c[1])},0,0,1,0,${f(c[2])})`;
+      camera.getWorldPosition(eye); const room = eye.z < 1 && eye.z > -9.4 && Math.abs(eye.x) < 4.4, k = player.leaned;
+      if (!os) { if (room && (wait += dt) > 0.6) load(); if (!on && leaning) { leaning = false; player.lean(null); document.body.classList.remove("at-laptop"); } return; }
+      cssW = canvas.clientWidth || innerWidth; cssH = canvas.clientHeight || innerHeight;
+      const s = record().state(), said = `${s.title}|${s.playing}|${Math.round((s.time || 0) * 4)}|${Math.round(s.length || 0)}`; if (said !== last) { last = said; os.heard(s.time || 0, s.length || 0, s.playing, s.title); }
+      if (room || on || k > 0) stale = os.step(dt) || stale;
+      lit.value = dt ? Math.min(1, lit.value + dt / 0.8) : 1;
+      const quick = calm ? 1 : dt;
+      if (on && k >= 1) { // there: its own picture over the room's, then (on a phone) all of the display
+        if (own < 1) own = Math.min(1, own + quick / FADE);
+        else if (grows && grown < 1) grown = Math.min(1, grown + quick / GROW);
+        if (own === 1 && (!grows || grown === 1) && root.hidden) { root.hidden = false; root.focus({ preventScroll: true }); os.dirty = true; attend(); }
+      } else if (!on && (own > 0 || grown > 0)) { if (grown > 0) { grown = Math.max(0, grown - quick / GROW); if (!grown) { os.fit(...UNITS, D0); stale = true; } } else own = Math.max(0, own - quick / FADE); }
+      if (!on && !own && !grown && leaning) { leaning = false; player.lean(null); document.body.classList.remove("at-laptop"); }
+      document.body.classList.toggle("lap-full", grown > 0);
+      if (!full && grown === 1 && on) { full = true; dpr = 0; }
+      if (full) { // (the canvas at the display's own pixels while there is nothing else on it)
+        const r = Math.min(3, devicePixelRatio || 1);
+        if (canvasAt(r) || dpr !== r) { dpr = r; os.fit(cssW, cssH, r); cover({ x: 0, y: 0, w: cssW, h: cssH }); stale = true; }
+        return;
+      }
+      if (own > 0 && !grows) { canvasAt(Math.min(2, devicePixelRatio || 1)); const { w, h } = place(); if (behind.width !== w || behind.height !== h) behind.setSize(w, h); post.out = behind; sharp = true; }
+      else if (sharp) { sharp = false; restore(); }
+      if (grown > 0) { const q = now(), per = q.per; os.fit(q.w / per, q.h / per, per); stale = false; return; }
+      if (own === 1 && on && !grows) cover(glass());
+      if (stale && own < 1) { os.look.density.value = D0; drawn(picture, os, os.camera); stale = false; }
+    },
+    /** After the picture is finished: what of it goes over it. */
+    cover() {
+      if (!os || !own) return;
+      if (sharp) drawn(null, back, eyeless);
+      renderer.getSize(size); const f = size.x / cssW;
+      if (full) { if (stale) { os.look.density.value = f; drawn(null, os, os.camera, [0, 0, size.x, size.y]); stale = false; } return; }
+      const q = grown > 0 ? now() : { ...glass(), k: 0 }, x = Math.round(q.x * f), y = Math.round(q.y * f), w = Math.round((q.x + q.w) * f) - x, h = Math.round((q.y + q.h) * f) - y, view = [x, Math.round(cssH * f) - y - h, w, h], u = pane.material.uniforms;
+      u.uPx.value = H / h;
+      if (own < 1) { u.uCorner.value = 0; u.uOwn.value = own * own * (3 - 2 * own); return drawn(null, front, eyeless, view); }
+      os.look.density.value = w / os.v.w; drawn(null, os, os.camera, view);
+      if (q.k < 1) { u.uCorner.value = 1 - q.k; drawn(null, front, eyeless, view); }
+      if (grown === 0) stale = !on;
     },
   };
 }

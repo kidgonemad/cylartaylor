@@ -9,7 +9,7 @@ import { built } from "./built.js";
 import { FINE, photo } from "./tex.js";
 
 /** Files that stand in the room: models/<file>.glb. */
-export const ROOM = ["hearth", "kitchen", "desk", "room", "furniture", "cloth", "mantel"];
+export const ROOM = ["hearth", "kitchen", "desk", "room", "furniture", "cloth", "mantel", "laptop"];
 
 /** Stuff with threads to be seen close up: how wide its sheet is in metres, which weave lies over it (house.js, fvYarn) and how often in a metre. */
 export const WEAVE = { "cloth-curtain": [3.62, 1, 4.5], "cloth-rug": [2.84, 0, 2.4], "cloth-soft": [2.4, 1, 4.5] };
