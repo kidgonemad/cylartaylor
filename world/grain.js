@@ -9,7 +9,7 @@ import { FINE } from "./tex.js";
 const TILE = 0.25; // metres
 /** Which way the grain runs on a sheet, region by region, the last that holds a
  *  corner counts: x0, y0, x1, y1 (of the sheet, from its top left corner), and
- *  "u" along it, "v" across it, a number of degrees, "g" grit, "l" leather. */
+ *  "u" along it, "v" across it, a number of degrees, "g" grit, "l" leather, "-" none. */
 const RUNS = {
   "room-board": [[0, 0, 9, 1, "u"]],
   "room-log": [[0, 0, 9, 0.86, "u"], [0, 0.86, 9, 1, "g"]],
@@ -24,6 +24,7 @@ const RUNS = {
   "furn-sofa": [[0.03, 0.35, 0.76, 0.66, "l"]],
   "fire-stones": [[0, 0, 1, 1, "g"]],
   "fire-logs": [[0, 0, 0.86, 0.48, "u"], [0.5, 0.45, 1, 1, "v"], [0.86, 0, 1, 1, "v"]],
+  "porch-chair": [[0, 0, 1, 1, "v"], [0, 0, 0.195, 0.308, "-"], [0.195, 0, 0.448, 0.026, "-"]],
   yard: [[0, 0, 1, 1, "v"], [0.354, 0, 1, 0.31, "g"], [0.354, 0, 0.417, 1, "g"], [0.79, 0.52, 1, 1, "g"], [0.417, 0.31, 1, 0.52, "u"]],
 };
 const KIND = { g: 1, l: 2 };
@@ -49,7 +50,7 @@ export async function grained(geo, sheet) {
     const x = u.getX(i), y = u.getY(i); let w = null;
     for (const [x0, y0, x1, y1, r] of runs) if (x >= x0 && x <= x1 && y >= y0 && y <= y1) w = r;
     const X = x * mu, Y = y * mv;
-    A.set(w === null ? [0, 0, -1] : w === "v" ? [Y, X, 0] : [X, Y, KIND[w] ?? 0], i * 3);
+    A.set(w === null || w === "-" ? [0, 0, -1] : w === "v" ? [Y, X, 0] : [X, Y, KIND[w] ?? 0], i * 3);
   }
   geo.setAttribute("aGr", new THREE.BufferAttribute(A, 3));
   return geo;
