@@ -1,7 +1,8 @@
 // The fireside, built in Blender (bake/blend/fireside.py): the pile of logs he
-// sits on and the second log, the ring of field stones, and the guitar with
-// its strap, leaning on the second log where bark meets it. Three draws. (The
-// burning wood is fire.js's.)
+// sits on and the second log, the ring of field stones, the guitar with its
+// strap, leaning on the second log where bark meets it, and what one leaves at
+// a fire (firethings.py): coffee pot, mug, iron pot, blanket, hatchet, matches,
+// split wood. Four draws. (The burning wood is fire.js's.)
 import * as THREE from "three";
 import { FINE } from "./tex.js";
 import { built, wear } from "./built.js";
@@ -16,12 +17,13 @@ const HOLD = (c) => (s) => { PLACE(s); s.fragmentShader = s.fragmentShader.repla
 const PATCH = {
   logs: (m) => { m.onBeforeCompile = HOLD("7.0"); m.customProgramCacheKey = () => "seat"; },
   stones: (m) => { m.onBeforeCompile = HOLD("13.0"); m.customProgramCacheKey = () => "ring"; },
+  things: (m) => { m.onBeforeCompile = HOLD("7.0"); m.customProgramCacheKey = () => "seat"; },
   // (its lacquer also mirrors the lamp: that image is held down apart)
   guitar: (m) => { m.onBeforeCompile = (s) => { HOLD("7.0")(s); s.fragmentShader = s.fragmentShader.replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.directSpecular /= 1.0 + 2.5 * max(reflectedLight.directSpecular.r, reflectedLight.directSpecular.b);"); }; m.customProgramCacheKey = () => "lacquer"; },
 };
 export async function buildFireside(scene) {
-  await Promise.all(["logs", "stones", "guitar"].map(async (name) => {
-    const [f, m] = await Promise.all([built("fire-" + name), wear("fire-" + name, { patch: PATCH[name], env: name === "guitar" ? 0.12 : 0.025 })]), o = new THREE.Mesh(f[name].geo, m);
+  await Promise.all(["logs", "stones", "guitar", "things"].map(async (name) => {
+    const [f, m] = await Promise.all([built("fire-" + name), wear("fire-" + name, { patch: PATCH[name], env: name === "guitar" ? 0.12 : name === "things" ? 0.06 : 0.025 })]), o = new THREE.Mesh(Object.values(f)[0].geo, m);
     if (name === "guitar") { m.color.setScalar(0.72); for (const t of [m.map, m.normalMap]) t.anisotropy = FINE ? 16 : 8; } // (strings and grain, seen aslant)
     o.name = "fireside " + name; o.castShadow = o.receiveShadow = true; o.position.set(...AT); o.updateMatrixWorld(); o.matrixAutoUpdate = false;
     scene.add(o);

@@ -102,7 +102,7 @@ class G(K.G):
     def mul(s, *a): q = a[0]; [q := s.math("MULTIPLY", q, b) for b in a[1:]]; return q
     def inv(s, a): return s.math("SUBTRACT", 1.0, a)
     def img(s, i, vec, **k): q = s.n("TexImage", {"Vector": vec}, **k); q.image = i; return q.outputs[0]
-    def shut(s, d=.12): return s.inv(s.n("AmbientOcclusion", {"Distance": d}, samples=8).outputs["AO"])
+    def shut(s, d=.12): return s.inv(s.n("AmbientOcclusion", {"Distance": d}, samples=4).outputs["AO"])
     def attr(s, n): return s.sep(s.n("Attribute", attribute_name=n).outputs["Vector"])
     def done(s, c, r, h=None, dist=1.0):
         nn = s.nrm if h is None else s.n("Bump", {"Strength": 1.0, "Distance": dist, "Height": h, "Normal": s.nrm}).outputs[0]; b = s.n("BsdfPrincipled", {"Base Color": c, "Roughness": r, "Metallic": 0.0, "Normal": nn}); s.n("OutputMaterial", {"Surface": b}); return s.m
@@ -124,7 +124,7 @@ def bark(name, scan, r, val=1.3, sat=.8, tint=(1, 1, 1), grey=.35, deep=.008, so
     if soot: d = g.n("VectorMath", {0: g.pos, 1: (*soot[0], .2)}, operation="DISTANCE").outputs["Value"]; k = g.mul(g.ramp(g.add(d, g.mul(mid, .25)), soot[1], soot[1] - .4), .55); c = g.mix(k, c, g.mix(1.0, c, (.3, .27, .25, 1), "MULTIPLY")) # (smoked on the side of the fire)
     c = g.mix(1.0, c, g.grey(g.inv(g.mul(g.shut(.09), .6))), "MULTIPLY"); return g.done(c, g.math("SUBTRACT", g.add(.88, g.mul(mo, .08)), g.mul(seat, .40)), h)
 ENDS = os.environ.get("ENDS", "/tmp/ends") # (four sawn ends, ../ends.py: end0.png to end3.png)
-def sawn(name="sawn", val=.7, soil=.10):
+def sawn(name="sawn", val=.7, soil=.10, green=.45):
     g = G(name); q = g.attr("m"); w = g.mul(q[2], 5.3); which = g.math("FLOOR", g.mul(g.math("FRACT", g.mul(q[2], .7317)), 4.0)); ca, sa = g.math("COSINE", w), g.math("SINE", w)
     P = g.n("CombineXYZ", {0: g.add(.5, g.mul(.49, g.math("SUBTRACT", g.mul(q[0], ca), g.mul(q[1], sa)))), 1: g.add(.5, g.mul(.49, g.add(g.mul(q[0], sa), g.mul(q[1], ca))))}).outputs[0]; c = hh = None
     for i in range(4):
@@ -133,7 +133,7 @@ def sawn(name="sawn", val=.7, soil=.10):
         else: b = g.math("GREATER_THAN", which, i - .5); c = g.mix(b, c, k); hh = g.add(g.mul(hh, g.inv(b)), g.mul(a, b))
     mid, fine = g.noise(.05, 5, seed=3), g.noise(.004, 3, seed=6); R = g.math("SQRT", g.add(g.mul(q[0], q[0]), g.mul(q[1], q[1]))); c = g.n("HueSaturation", {"Color": c, "Saturation": 1.05, "Value": val}).outputs[0]; c = g.mix(g.mul(g.ramp(mid, .4, .66), .65), c, g.mix(1.0, c, (.50, .51, .50, 1), "MULTIPLY"))
     saw = g.n("TexWave", {"Vector": g.n("CombineXYZ", {0: g.add(q[0], g.mul(q[1], .3)), 1: 0.0}), "Scale": 9.0, "Distortion": .6}).outputs[1]; c = g.mix(g.mul(saw, .14), c, g.mix(1.0, c, (.45, .43, .4, 1), "MULTIPLY"))
-    rim = g.ramp(g.add(R, g.mul(g.math("SUBTRACT", mid, .5), .03)), .915, .935); c = g.mix(rim, c, g.mix(fine, (.055, .036, .026, 1), (.20, .13, .085, 1))); alg = g.mul(g.ramp(g.add(mid, g.mul(q[1], .16)), .5, .7), .45); c = g.mix(alg, c, (.12, .14, .07, 1))
+    rim = g.ramp(g.add(R, g.mul(g.math("SUBTRACT", mid, .5), .03)), .915, .935); c = g.mix(rim, c, g.mix(fine, (.055, .036, .026, 1), (.20, .13, .085, 1))); alg = g.mul(g.ramp(g.add(mid, g.mul(q[1], .16)), .5, .7), green); c = g.mix(alg, c, (.12, .14, .07, 1))
     c = g.mix(g.mul(g.ramp(g.add(g.sep(g.pos)[2], g.mul(mid, .05)), soil + .03, .02), .7), c, (.075, .058, .042, 1)); c = g.mix(1.0, c, g.grey(g.inv(g.mul(g.shut(.09), .55))), "MULTIPLY"); return g.done(c, .9, g.add(g.mul(hh, .0065), g.mul(saw, .0005), g.mul(fine, .0004)))
 def shelf(name="shelf", warm=(.30, .19, .10)):
     g = G(name); f = g.attr("f"); fine, mid = g.noise(.002, 3, seed=2), g.noise(.02, 4, seed=4); k = g.add(f[0], g.mul(g.math("SUBTRACT", mid, .5), .12)); band = g.math("FRACT", g.mul(k, 5.5)); c = g.mix(g.ramp(band, .1, .75), (.10, .065, .045, 1), (*warm, 1)); c = g.mix(g.ramp(band, .72, .95), c, (.36, .33, .28, 1)); c = g.mix(g.ramp(k, .86, .97), c, (.58, .52, .41, 1)); c = g.mix(f[2], (.50, .44, .33, 1), c)
