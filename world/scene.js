@@ -44,6 +44,7 @@ import { drawClouds } from "./clouds.js";
 import { buildInsects } from "./insects.js";
 import { NIGHT, MOON_DIR, MIST_GLSL, setNight, buildRange } from "./night.js";
 import { SNOW, setSnowTrain } from "./snow.js";
+import { buildWinter } from "./winter.js";
 import { MOOD } from "./moods.js";
 
 const V = (a, b, c) => new THREE.Vector3(a, b, c);
@@ -1476,6 +1477,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   const walls = buildWalls(scene).then((o) => { loose.parts = [o.shutter]; loose.logs = o.logs; }).catch((e) => console.error("walls", e));
   const roof = buildRoof(scene).catch((e) => console.error("roof", e));
   let rocks = null; const porch = buildPorch(scene).then((f) => { rocks = f; }).catch((e) => console.error("porch", e));
+  let lies = null; const winter = buildWinter(scene).then((f) => { lies = f; }).catch((e) => console.error("winter", e));
   const fireside = buildFireside(scene).catch((e) => console.error("fireside", e));
   lightYard(scene);
   return {
@@ -1484,7 +1486,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     lake,
     // the scanned plants, stumps and stones: fetched once the house is up,
     // so he is not kept waiting for grass
-    more: () => (new URLSearchParams(location.search).has("noscan") ? null : Promise.all([growFlora(scene), placeScans(scene), tracks, walls, roof, porch, things, fireside, Promise.all([walls, roof, tracks]).then(train.bring)]).then(async (r) => { if (!DAY) insects = await buildInsects(scene, { light: PHONE }).catch((e) => (console.warn("insects:", e.message), null)); lightYard(scene); return r; })),
+    more: () => (new URLSearchParams(location.search).has("noscan") ? null : Promise.all([growFlora(scene), placeScans(scene), tracks, walls, roof, porch, things, winter, fireside, Promise.all([walls, roof, tracks]).then(train.bring)]).then(async (r) => { if (!DAY) insects = await buildInsects(scene, { light: PHONE }).catch((e) => (console.warn("insects:", e.message), null)); lightYard(scene); return r; })),
     // the fire: flames over the bed, sparks going up on its draught
     fires: [{ x: FIRE_AT.x, y: 0.06, z: FIRE_AT.z, r: 0.3, h: 0.62 }, ...HEARTH_FIRES],
     embers: [{ at: [FIRE_AT.x, 0.45, FIRE_AT.z], size: [0.18, 0.12, 0.18], count: 26, rise: 1.2, life: 2.2, hot: 1 }, { at: [FIRE_AT.x, 0.3, FIRE_AT.z], size: [0.16, 0.08, 0.16], count: PHONE ? 26 : 60, rise: 2.3, life: 2.6, hot: 1.3, burst: true }],
@@ -1496,7 +1498,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
       insects?.update(time, camera.position, NIGHT.uSkyM.value.w);
       // the porch bulb on its cord (its lamp goes with it: lights.js)
       if (meshes.bulb) { const [sx, sz] = swayAt(time); meshes.bulb.position.set(sx * 0.09, 0, sz * 0.09); }
-      shutter(time, sound, steady); rocks?.(time, steady);
+      shutter(time, sound, steady); rocks?.(time, steady); lies?.(time);
       // the storm's own sounds: rain on the coals, off the eaves, and the last of it dripping
       { const m = MOOD.now, wet = WIND.uDrench.value = uniforms.uWet.value;
         if (sound?.started) { sound.bed("eaves", Math.min(1, m.rain * 1.2)); sound.bed("drips", Math.min(1, wet * 2.5) * (1 - Math.min(1, m.rain * 2))); }
