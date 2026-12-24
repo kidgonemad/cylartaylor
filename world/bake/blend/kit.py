@@ -223,3 +223,16 @@ def plate(name, loops, half, y, m, bev=.006, axis="y"):
     if axis == "y": o.rotation_euler = (math.pi / 2, 0, 0); o.location = (0, y, 0)
     else: o.location = (0, 0, y)
     C.view_layer.update(); o = real(o); o.data.materials.clear(); o.data.materials.append(m); return o
+def packs(sizes, big=(170, 170), small=(120, 130)):
+    """As pack(), many sheets at once, the phone's pressed harder: {name: (computer's size, phone's size)}; sheets not baked are left alone."""
+    from PIL import Image
+    from concurrent.futures import ThreadPoolExecutor
+    os.makedirs(WORLD + "/textures/built", exist_ok=True); B = os.environ.get("NODE_DIR", "/tmp/blend-node") + "/node_modules/basisu/bin/linux/x64/basisu"; os.chmod(B, 0o755); jobs = []
+    for name, two in sizes.items():
+        for tail, kind in (("", ["-mip_srgb"]), ("-n", ["-linear", "-separate_rg_to_color_alpha"])):
+            if not os.path.exists(f"{OUT}/{name}{tail}.png"): continue
+            im = Image.open(f"{OUT}/{name}{tail}.png"); ch = im.split()
+            for t, z, q in zip(("", "1"), two, (big, small)):
+                z = min(z, im.width); f = f"{OUT}/{name}{tail}{t}-{z}.png"; (im if z == im.width else Image.merge(im.mode, [c.resize((z, z), Image.LANCZOS) for c in ch])).save(f, compress_level=1); jobs.append((f"{WORLD}/textures/built/{name}{tail}{t}.ktx2", f, q[bool(tail)], kind))
+    def one(j): o, f, q, kind = j; p = subprocess.run([B, "-ktx2", "-mipmap", "-comp_level", "1", "-q", str(q), "-output_file", o, *kind, "-file", f], capture_output=True, text=True); return f"{os.path.basename(o)} {os.path.getsize(o) >> 10 if p.returncode == 0 else 'FAILED ' + p.stdout[-300:]} KB"
+    for t in ThreadPoolExecutor(2).map(one, jobs): print(t, flush=True)
