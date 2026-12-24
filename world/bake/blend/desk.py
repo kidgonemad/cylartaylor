@@ -318,5 +318,14 @@ for i, o in enumerate(out): # (each sheet its own colour: pack.mjs takes materia
     if not k: k = m.node_tree.nodes.new("ShaderNodeBsdfPrincipled"); e = m.node_tree.nodes.new("ShaderNodeOutputMaterial"); m.node_tree.links.new(k.outputs[0], e.inputs[0])
     k.inputs["Base Color"].default_value = (.2 + .2 * sorted(objs).index(m.name[5:]), .5, .5, 1)
     for a in ("g", "st", "t", "metal"): o.data.attributes.remove(o.data.attributes[a])
+# (room for the two monitors, which the window's board keeps from the wall: the notebook nearer to him and to the end, the headphones round to the lamp.
+# Moved when all is baked, so that the sheets stay as they are: what lies in a box x0, x1, z0, z1, its spot, the new spot, the turn. house.js, writing(): the notebook's again)
+for (x0, x1, z0, z1), (ax, az), (bx_, bz), turn in (((-3.78, -3.39, -4.125, -3.735), (-3.57, -3.93), (-3.49, -3.775), -.09), ((-3.78, -3.44, -4.90, -4.54), (-3.595, -4.76), (-3.55, -4.985), .61)):
+    N = T((bx_, -bz, 0)) @ Matrix.Rotation(turn, 4, "Z") @ T((-ax, az, 0))
+    for o in out:
+        if o.name.startswith("desk-wood"): continue
+        L = [v for v in o.data.vertices if x0 < v.co.x < x1 and z0 < -v.co.y < z1 and .7845 < v.co.z < .86]; print("moved", o.name, len(L))
+        for v in L: v.co = N @ v.co
+        a = o.data.attributes.get("custom_normal"); print("normals:", a and a.data_type) # (INT16_2D: kept relative to the faces round about, they turn along)
 K.save("desk", out, float(os.environ.get("PHONE", "1")))
 K.packs({"desk-" + k: (SIZE, min(SIZE, 2048), 1024) for k in sorted(objs.keys() & set(WHICH))}, big=(210, 220), small=(200, 160)) # (the phone's relief at half the size)
