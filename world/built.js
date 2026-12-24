@@ -23,6 +23,7 @@ export const built = (file, tag = FINE ? "" : "1") => (files[file] ??= L.loadAsy
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(P, 3)); geo.setAttribute("normal", new THREE.BufferAttribute(Q, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(U, 2)); geo.setIndex(g.index);
+    if (g.attributes.color) geo.setAttribute("color", g.attributes.color); // (a shade of its own at each corner: walls.js)
     let k = o.name || o.parent?.name; while (out[k]) k += "_"; // (a shape with two sheets comes as two)
     out[k] = { geo, sheet: o.material.name };
   });
