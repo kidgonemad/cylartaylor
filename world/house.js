@@ -114,39 +114,12 @@ export function gable(each) {
 }
 
 function shell() {
-  const { x0, x1, z0, z1, h, eave } = HOUSE, cz = (z0 + z1) / 2, IN = 0.2;
-  const log = (a, b) => put(timber(a, b, LOG_R, FINE ? { around: 22, step: 0.13 } : { around: 12, step: 0.22, wild: 0.8 }), LOGC, { ph: PH.wood, axis: Math.abs(a.x - b.x) > 0.01 ? 0 : 2, gloss: 0.12, jitter: 0.16 });
-  const chink = (g) => put(g, 0xa3937a, { ph: PH.rock, jitter: 0.05 });
-  for (const [z, holes] of [[z1 - IN, [DOOR, ...WINDOWS.front]], [z0 + IN, WINDOWS.back]])
-    // (each ends inside the wall it meets: 10 cm further its corner came out
-    // between the logs outside, a string of lit beads down the house's edge)
-    courses(x0 + 0.21, x1 - 0.21, LOG_R, eave + 0.1, holes, (p, q, y) => { log(V(p, y, z), V(q, y, z)); chink(bx(q - p, 0.06, 0.2, (p + q) / 2, y + COURSE / 2, z)); });
-  for (const [x, holes] of [[x0 + IN, WINDOWS.left], [x1 - IN, WINDOWS.right]]) {
-    courses(z0 + 0.21, z1 - 0.21, LOG_R + COURSE / 2, eave + 0.1, holes, (p, q, y) => { log(V(x, y, p), V(x, y, q)); chink(bx(0.2, 0.06, q - p, x, y + COURSE / 2, (p + q) / 2)); });
-    log(V(x, LOG_R - COURSE / 2, z0 + 0.21), V(x, LOG_R - COURSE / 2, z1 - 0.21)); // (the half log these walls start with, down into the floor; its mortar: sills())
-    gable((p0, q0, y) => { const p = p0 + 0.09, q = q0 - 0.09; if (q - p < 0.1) return; log(V(x, y, p), V(x, y, q)); chink(bx(0.2, 0.06, q - p, x, y + COURSE / 2, (p + q) / 2)); });
-  }
-  // the floor, board by board
-  for (let x = x0 + 0.2; x < x1 - 0.2; x += 0.17) {
-    let z = z0 + 0.2 - R() * 2;
-    while (z < z1 + 0.02) {
-      const l = 1.6 + R() * 2.2, a = Math.max(z, z0 + 0.2), b = Math.min(z + l, Math.abs(x + 0.085) < 0.62 ? z1 + 0.02 : z1 - 0.2);
-      if (b - a > 0.05) put(bx(0.166, 0.03, b - a - 0.004, x + 0.085, 0.045, (a + b) / 2, 0, 0.09), 0x7a4e2c, { ph: PH.boards, axis: 2, gloss: 0.35, jitter: 0.2 });
-      z += l;
-    }
-  }
-  // the ceiling: boards on the roof's slope, rafters, purlins, three tied trusses
-  const run = (z1 - z0) / 2 - 0.1, rise = h - eave, pitch = Math.atan2(rise, (z1 - z0) / 2), len = run / Math.cos(pitch);
-  for (const s of [1, -1]) {
-    const tan = Math.tan(pitch);
-    for (let k = 0; k < 24; k++) {
-      const t = (k + 0.5) / 24, z = cz + s * run * t, y = h - 0.1 - run * t * tan;
-      const g = new THREE.BoxGeometry(x1 - x0 - 0.5, 0.02, len / 24 - 0.006, 36, 1, 1).rotateX(s * pitch).translate(0, y, z);
-      put(g, BOARD, { ph: PH.boards, axis: 0, gloss: 0.08, jitter: 0.16 });
-    }
-    for (let x = x0 + 0.6; x < x1 - 0.3; x += 0.95) R(), R(); // (rafters, ridge and trusses: bake/blend/hearth.py; the draws stay)
-  }
-  for (let k = 0; k < 5; k++) R(), R();
+  // (walls, mortar, floor, ceiling and skirting: bake/blend/room.py; the draws stay, so that the rest falls as it did)
+  const { x0, x1, z0, z1, eave } = HOUSE;
+  for (const holes of [[DOOR, ...WINDOWS.front], WINDOWS.back]) courses(x0 + 0.21, x1 - 0.21, LOG_R, eave + 0.1, holes, () => gone(2));
+  for (const holes of [WINDOWS.left, WINDOWS.right]) { courses(z0 + 0.21, z1 - 0.21, LOG_R + COURSE / 2, eave + 0.1, holes, () => gone(2)); gone(1); gable((p, q) => { if (q - p - 0.18 >= 0.1) gone(2); }); }
+  for (let x = x0 + 0.2; x < x1 - 0.2; x += 0.17) for (let z = z0 + 0.2 - R() * 2; z < z1 + 0.02; ) { const l = 1.6 + R() * 2.2; if (Math.min(z + l, Math.abs(x + 0.085) < 0.62 ? z1 + 0.02 : z1 - 0.2) - Math.max(z, z0 + 0.2) > 0.05) gone(1); z += l; }
+  gone(2 * (24 + 9) + 5);
 }
 
 /** Frames, sills, bars and curtains round one opening; the glass is separate. */
@@ -187,11 +160,8 @@ function windowIn(wall, a0, a1, y0, y1) {
   }
 }
 
-/** The mortar over the half logs the side walls start with. */
-function sills() {
-  const { x0, x1, z0, z1 } = HOUSE;
-  for (const x of [x0 + 0.2, x1 - 0.2]) put(bx(0.2, 0.06, z1 - z0 - 0.4, x, LOG_R, (z0 + z1) / 2), 0xa3937a, { ph: PH.rock, jitter: 0.05 });
-}
+/** (The mortar over the half logs the side walls start with: room.py; its draws.) */
+function sills() { gone(2); }
 
 /** The doorway from inside is built (bake/blend/hearth.py); its draws stay. */
 function doorIn() { for (let k = 0; k < 9; k++) R(), R(); }
@@ -626,7 +596,7 @@ ${[[[0, -2.3], [0.15, -4.4]], [[0.15, -4.4], [-0.3, -7.9]], [[-0.3, -7.9], [-2.9
 // the scans: their own colour, relief and roughness, in the same baked light
 const SVERT = `attribute vec4 aBake; varying vec3 vW, vN; varying vec2 vU; varying vec3 vB; varying float vS;
 #ifdef FV_TONE
-attribute vec3 color; varying vec3 vT;
+attribute vec4 color; varying vec4 vT;
 #endif
 void main(){
 #ifdef FV_TONE
@@ -636,7 +606,7 @@ void main(){
 const SFRAG = `uniform sampler2D tMap, tNor, tMet; uniform float uTime, uGain; uniform vec2 uLift; ${MIRROR}
 varying vec3 vW, vN; varying vec2 vU; varying vec3 vB; varying float vS;
 #ifdef FV_TONE
-varying vec3 vT; // (what a shape carries at its corners: shade, soot, its own tone; bake/blend/hearth.py)
+varying vec4 vT; // (what a shape carries at its corners: shade, soot, its own tone, bake/blend/hearth.py; the shell's, room.py, how dull it is as well)
 #endif
 const vec3 LP[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.p.map((v) => v.toFixed(3))})`)});
 const vec3 LC[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.c.map((v) => (v * L.k).toFixed(3))})`)});
@@ -646,7 +616,11 @@ ${LIGHT}
 void main(){
   vec3 n0 = normalize(vN), v = normalize(cameraPosition - vW), alb; vec4 cl = texture2D(tMap, vU); alb = pow(cl.rgb, vec3(uLift.x))*uLift.y; if (!gl_FrontFacing) n0 = -n0;
 #ifdef FV_TONE
-  alb *= vT*vT*1.6;
+#if FV_TONE == 4
+  alb *= vT.rgb*1.6; cl.a *= vT.a*1.6;
+#else
+  alb *= vT.rgb*vT.rgb*1.6;
+#endif
 #endif
 #ifdef FV_CUT
   if (cl.a < .35) discard;
@@ -829,7 +803,7 @@ export async function buildHouse({ scene, uniforms }) {
   // what was built in Blender for the room (indoors.js), in the same light
   const made = await indoors();
   for (const s of made) { bake(s.geo);
-    add(s.geo, new THREE.ShaderMaterial({ defines: { ...(s.metal ? { FV_BARE: 1 } : {}), ...(s.geo.attributes.color ? { FV_TONE: 1 } : {}) }, uniforms: { tMap: { value: s.map }, tNor: { value: s.nor }, ...(LAMPLIGHT ? ROOMLIGHT : {}), uLift: { value: new THREE.Vector2(1, 1) }, uTime: uniforms.uTime, ...vol, uGain: { value: GAIN * FILL } }, vertexShader: SVERT, fragmentShader: SFRAG, side: THREE.DoubleSide }), "made " + s.name); }
+    add(s.geo, new THREE.ShaderMaterial({ defines: { ...(s.metal ? { FV_BARE: 1 } : {}), ...(s.geo.attributes.color ? { FV_TONE: s.geo.attributes.color.itemSize } : {}) }, uniforms: { tMap: { value: s.map }, tNor: { value: s.nor }, ...(LAMPLIGHT ? ROOMLIGHT : {}), uLift: { value: new THREE.Vector2(1, 1) }, uTime: uniforms.uTime, ...vol, uGain: { value: GAIN * FILL } }, vertexShader: SVERT, fragmentShader: SFRAG, side: THREE.DoubleSide }), "made " + s.name); }
   // (?dump: the room as the baker wants it, bake/bake.mjs)
   if (new URLSearchParams(location.search).has("dump")) window.__room = dumpRoom([{ geo: g }, ...scans, ...made]);
   { const e = buildEmbers({ scene, uniforms, at: { x: 0, y: 0.32, z: -8.86 }, k: 0.82, gain: 2.6 }); e.userData.indoor = true; }
