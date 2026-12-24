@@ -10,6 +10,7 @@ import { AURORA, AURORA_GLSL } from "./aurora.js";
 import { NOISE, VR_VERT, VR_VERT_END, VR_FRAG, VR_SURFACE } from "./glsl.js";
 import { DAY, WORLD } from "./config.js";
 import { NIGHT, CLOUD_GLSL } from "./night.js";
+import { CLOUD_U, CLOUDS_GLSL } from "./clouds.js";
 import { FINE } from "./tex.js";
 
 // Daylight (config.js DAY): an overcast sky, one grey-white source a little
@@ -139,15 +140,14 @@ void main() {
 // scene's ambient; this is only what the lens sees.
 function moonGlsl(m) {
   const f = new THREE.Vector3(...m.dir).normalize(), r = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)).normalize(), u = new THREE.Vector3().crossVectors(r, f), v = (q) => v3(q.toArray());
-  return `{
-    // (its face: bake/sky.py, as it hangs there; bright enough to be looked at, not a hole in the sky)
+  return `// (its face: bake/sky.py, as it hangs there; bright enough to be looked at, not a hole in the sky)
     vec3 fvMoon = ${v(f)}; vec2 mq = vec2(dot(d, ${v(r)}), dot(d, ${v(u)})) / ${m.r.toFixed(5)};
     float md = acos(clamp(dot(d, fvMoon), -1.0, 1.0)), face = texture2D(tMoon, clamp(mq / 2.04 + 0.5, 0.0, 1.0)).g;
-    float disc = step(0.0, dot(d, fvMoon)) * (1.0 - smoothstep(${(m.r * 0.985).toFixed(5)} - fp, ${m.r.toFixed(5)} + fp * 0.5, md)), veil = (1.0 - 0.8 * fvCloud * (0.4 + 0.6 * uCover)) * (1.0 - fvOver);
-    col = mix(col, max(col, vec3(1.0, 0.95, 0.85) * ${m.radiance.toFixed(3)} * 1.2 * face), disc * uDisc * veil); // (its dark rim is behind the same lit air as the sky)
+    float disc = step(0.0, dot(d, fvMoon)) * (1.0 - smoothstep(${(m.r * 0.985).toFixed(5)} - fp, ${m.r.toFixed(5)} + fp * 0.5, md));
+    col = mix(col, max(col, vec3(1.0, 0.95, 0.85) * ${m.radiance.toFixed(3)} * 1.2 * face), disc * uDisc); // (its dark rim is behind the same lit air as the sky)
     // the light round it: in the thin air close by, and wide
-col += vec3(0.72, 0.82, 1.0) * ${m.glow.toFixed(4)} * (exp(-max(md - ${m.r.toFixed(4)}, 0.0) / 0.026) + 0.22 * exp(-md / 0.13)) * (1.0 - fvOver) * (1.0 - 0.45 * uCover);
-  }`;
+    col += vec3(0.72, 0.82, 1.0) * ${m.glow.toFixed(4)} * (exp(-max(md - ${m.r.toFixed(4)}, 0.0) / 0.026) + 0.22 * exp(-md / 0.13));
+  `;
 }
 
 // A photographed night sky in place of the made one (sky.photo: { url,
@@ -162,7 +162,7 @@ function photoSkyGlsl(ph) {
     float air = smoothstep(0.0, 0.3, d.y);
     col = ${v3(look_night_of(ph))} * 0.9 + vec3(0.0105, 0.0112, 0.0140) * milk * air * mix(vec3(1.0, 0.86, 0.7), vec3(1.0), air);
     // (air: the moon's light in the air itself, thicker low down, so roofs and treetops stand dark against it all the way round)
-    ${ph.air ? `col += ${v3(ph.air)} * (0.45 + 1.7 * exp(-up * 3.2)) * (1.0 - 0.45 * uCover) * (0.75 + 0.5 * side);` : ""}
+    ${ph.air ? `col += ${v3(ph.air)} * (0.45 + 1.7 * exp(-up * 3.2)) * (0.75 + 0.5 * side);` : ""}
     ${AURORA_GLSL}
   }`;
 }
@@ -183,6 +183,7 @@ function clearSkyFrag(look) {
   return /* glsl */ `
 uniform float uTime; uniform float uStatic; uniform float uFvNvg; uniform float uCover; uniform float uDisc; uniform vec4 uSkyM; uniform float uFlash; uniform vec3 uFlashDir; uniform float uBolt;
 ${look.photo ? "uniform sampler2D tSkyPhoto, tMoon, tAur; uniform float uAur;" : ""}
+${look.moon ? CLOUDS_GLSL : ""}
 varying vec3 vDir;
 ${NOISE}
 ${VR_FRAG}
@@ -254,7 +255,7 @@ ${look.photo ? "" : `  // the Milky Way: a soft, patchy band across the sky
   // above), and in the near infrared the airglow is several times brighter
   // (sky.nir, 5 unless a place says)
   col *= ${(look.gain ?? 1).toFixed(4)} * (1.0 + ${((look.nir ?? 5) - 1).toFixed(4)} * uFvNvg);
-  ${look.moon ? CLOUD_GLSL + moonGlsl(look.moon) : ""}
+  ${look.moon ? moonGlsl(look.moon) + CLOUD_GLSL.replaceAll("uMoonR", look.moon.r.toFixed(5)) : ""}
   if (d.y < 0.0) col = mix(col, ${v3(look.below)}, smoothstep(0.0, -0.05, d.y));
   gl_FragColor = vec4(col, 1.0);
   ${VR_SURFACE}
@@ -315,6 +316,7 @@ export function skyMaterial(uniforms, isStatic = false, sky = {}) {
       uDisc: NIGHT.uDisc,
       uSkyM: NIGHT.uSkyM,
       uBolt: NIGHT.uBolt,
+      ...CLOUD_U,
       ...(({ ...SKY, ...sky }).photo ? { tSkyPhoto: { value: skyPhoto(({ ...SKY, ...sky }).photo.url) }, tMoon: { value: skyPhoto(({ ...SKY, ...sky }).photo.moon) }, ...AURORA_U } : {}),
     },
     vertexShader: /* glsl */ `varying vec3 vDir; ${VR_VERT} void main(){ vDir = (modelMatrix * vec4(position, 0.0)).xyz; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; ${VR_VERT_END} }`,
