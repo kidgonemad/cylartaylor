@@ -12,7 +12,7 @@ import { cars } from "./cars.js";
 import { paintMaterial, lampMaterial, emit, KIND } from "./materials.js";
 
 const V = (a, b, c) => new THREE.Vector3(a, b, c);
-const H = Math.PI / 2;
+const H = Math.PI / 2, TMP = new THREE.Vector3();
 
 /** When and how it runs. x of the engine's nose: from +start, down x at speed. */
 export const TRAIN = {
@@ -251,6 +251,9 @@ void fvAge(inout vec3 coat, inout float rough, float y, float edge, float seed, 
   };
   const PLAIN = /* glsl */ `{ vec3 coat = diffuseColor.rgb; float y = vWp2.y - ${(TRAIN.top + 1.25).toFixed(3)}; fvAge(coat, fvAged, y, 0.35 * smoothstep(0.6, 0.2, y), 3.7, -0.03); diffuseColor.rgb = coat; }`;
   const GRIME = /* glsl */ `{ vec3 c = mix(diffuseColor.rgb, vec3(0.1, 0.045, 0.02) * fvSc, smoothstep(0.42, 0.66, fv_fbm(vWp2.xy * 3.1 + vWp2.z * 2.0))); diffuseColor.rgb = mix(c, vec3(0.05, 0.043, 0.034), 0.45 * fv_noise(vWp2.xy * 5.0)); fvAged = 0.86; }`;
+  // (its lamps are round, however far off: the patch that stands for a small lamp is a box, and as bright as these are it showed)
+  const head = lampMaterial(uniforms, new THREE.Color(1.0, 0.86, 0.66), 60000), core = head.userData.core, boxy = "fv_reach(u.x, vBox.x) * fv_reach(u.y, vBox.y)";
+  if (core.fragmentShader.includes(boxy)) core.fragmentShader = core.fragmentShader.replace(boxy, "fv_reach(length(u * sqrt(vBox.x * vBox.y) / max(vBox.xy, vec2(1e-3))), sqrt(vBox.x * vBox.y)) * fv_reach(0.0, sqrt(vBox.x * vBox.y))");
   const holder = new THREE.Scene();
   holder.userData.glow = scene.userData.glow; // (its lamps are among the place's: materials.js addGlow)
   const meshes = emit(holder, P, {
@@ -262,10 +265,12 @@ void fvAge(inout vec3 coat, inout float rough, float y, float edge, float seed, 
     tread: paint(0xa39e96, 0.34, 0.85, 0.3, KIND.metal), // ground bright by the rails
     rail: paint(0x6b6250, 0.6, 0.2, 1.0),
     glass: paint(0x0c0e10, 0.12, 0.1, 0, KIND.glass),
-    head: lampMaterial(uniforms, new THREE.Color(1.0, 0.86, 0.66), 60000),
+    head,
     cab: lampMaterial(uniforms, new THREE.Color(1.0, 0.56, 0.24), 0.3),
     tail: lampMaterial(uniforms, new THREE.Color(1.0, 0.025, 0.012), 260),
   });
+  // (reflectors throw forward: full in the face, a tenth of it from the side)
+  { const h = meshes.head, u = h.material.uniforms.uColor.value, full = u.clone(), at = new THREE.Vector3(); h.onBeforeRender = (r, s, cam) => { if (cam.isOrthographicCamera) return; at.setFromMatrixPosition(cam.matrixWorld).sub(TMP.set(h.matrixWorld.elements[12], 2.6, TRAIN.z)); u.copy(full).multiplyScalar(0.05 + 0.95 * Math.max(0, -at.x / Math.max(1, at.length())) ** 6); }; }
   const group = new THREE.Group();
   group.userData.moves = true;
   for (const [name, m] of Object.entries(meshes)) {
