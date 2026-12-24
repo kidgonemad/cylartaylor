@@ -3,6 +3,7 @@
 # casings and shutters.
 #   walls.py log | bits   the two sheets, drawn strip by strip over scans
 #                         (Poly Haven rough_wood, rock_boulder_dry, rock_boulder_cracked, rough_plaster_03: CC0)
+#   walls.py ship         packs both again
 #   walls.py save         the shapes, computer's and phone's; every log wears a stretch of a strip
 # A sheet holds 1024 dots to the metre at 4096. Also needs scipy.
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -14,6 +15,16 @@ STRIPS = 7; ROW = 512; ENDS = (3584, 512)          # log sheet: seven strips of 
 BOARD = [(0, 224), (224, 224), (448, 224), (672, 224)]; PAINT = [(896, 224), (1120, 224)]
 MORT = [(1344 + 128 * i, 128) for i in range(4)]; STONE = (1856, 512); IRON = (2880, 128); BED = (3008, 512) # (STONE: two rows of eight)
 
+def ship(name): # (only the logs' colour goes out at full size: files small enough for a phone)
+    from PIL import Image
+    B = os.environ.get("NODE_DIR", "/tmp/blend-node") + "/node_modules/basisu/bin/linux/x64/basisu"; os.chmod(B, 0o755); run = []; log = name == "walls-log"
+    for tail, sizes, q in (("", (4096 if log else 2048, 2048), (75, 100) if log else (130, 100)), ("-n", (2048, 2048 if log else 1024), (130, 105) if log else (120, 170))):
+        im = Image.open(f"{K.OUT}/{name}{tail}.png")
+        for t, z, k in zip(("", "1"), sizes, q):
+            f = f"{K.OUT}/{name}{tail}-{z}.png"; (im if z == im.width else Image.merge(im.mode, [c.resize((z, z), Image.LANCZOS) for c in im.split()])).save(f, compress_level=1); o = f"{K.WORLD}/textures/built/{name}{tail}{t}.ktx2"
+            run.append((o, K.subprocess.Popen([B, "-ktx2", "-mipmap", "-comp_level", "2", "-q", str(k), "-output_file", o, *(["-linear", "-separate_rg_to_color_alpha"] if tail else ["-mip_srgb"]), "-file", f], stdout=K.subprocess.DEVNULL)))
+    for o, p in run: print(os.path.basename(o), "FAILED" if p.wait() else os.path.getsize(o) >> 10, "KB", flush=True)
+if what == "ship": ship("walls-log"); ship("walls-bits")
 if what in ("log", "bits"):
     from scipy import ndimage as I
     from PIL import Image
@@ -69,15 +80,15 @@ if what in ("log", "bits"):
         cav = np.clip((I.gaussian_filter(H, 7, mode=("nearest", "wrap")) - H) * .05, -.12, .35)[..., None]; col[y:y + h, x:x + w] = c * (1 - cav); rou[y:y + h, x:x + w] = ro; nor[y:y + h, x:x + w] = n
     def done(name):
         g = np.clip(col, 0, 1); g = np.where(g < .0031308, g * 12.92, 1.055 * g ** (1 / 2.4) - .055); u8 = lambda a: (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)
-        Image.fromarray(u8(np.dstack([g, rou]))).save(f"{K.OUT}/{name}.png", compress_level=1); Image.fromarray(u8(nor * .5 + .5)).save(f"{K.OUT}/{name}-n.png", compress_level=1); K.pack(name, (SIZE, SIZE // 2))
+        Image.fromarray(u8(np.dstack([g, rou]))).save(f"{K.OUT}/{name}.png", compress_level=1); Image.fromarray(u8(nor * .5 + .5)).save(f"{K.OUT}/{name}-n.png", compress_level=1); ship(name)
     wood = scan("rough_wood")
 
 if what == "log":
-    TINT = [(.20, .118, .066), (.165, .098, .058), (.225, .142, .082), (.15, .094, .06), (.19, .12, .074), (.21, .125, .068), (.175, .115, .076)]; GREY = [.42, .62, .3, .72, .5, .36, .85]
+    TINT = [(.20, .128, .08), (.165, .105, .068), (.225, .15, .094), (.15, .1, .068), (.19, .126, .084), (.21, .134, .08), (.175, .122, .086)]; GREY = [.5, .66, .4, .74, .56, .46, .85]
     for i in range(STRIPS): put(i * ROW, ROW, 0, N, *timber(ROW, N, wood, TINT[i], GREY[i], checks=4 + i % 3, knots=8 + i % 4, adze=(0, 0, .8, 0, 1, 0, 0)[i]), steep=.55); print("strip", i, flush=True)
     for i in range(8): # the ends: rings round an own middle, checks from the heart out, saw or axe marks
         n = 512; Y, X = np.mgrid[0:n, 0:n].astype(np.float32); Y, X = (Y - 256) / 232, (X - 256) / 232; ox, oy = r.uniform(-.16, .16, 2); a = np.arctan2(Y - oy, X - ox); rad = np.hypot(X, Y); ho = np.hypot(X - ox * (1 - rad), Y - oy * (1 - rad)); wob = noise(n, n, 130, 130, 3) - .5; q = ho + .05 * wob + .012 * np.sin(3 * a + i) + .01 * np.sin(5 * a)
-        k = r.uniform(20, 32); ph = (q * k + 1.1 * np.interp(q, np.linspace(0, 1.4, 40), r.random(40))) % 1; ring = ph ** 3; c = np.zeros((n, n, 3), np.float32) + np.array((.225, .165, .105)) * r.uniform(.8, 1.1); c *= (1 - .5 * ring)[..., None] * (.75 + .5 * noise(n, n, 7, 7, 2))[..., None]; g = st(noise(n, n, 120, 120, 4), .3, .7)[..., None]; c = c * (1 - .7 * g) + .7 * g * np.array((.17, .158, .14)) * (1 - .4 * ring)[..., None]
+        k = r.uniform(20, 32); ph = (q * k + 1.1 * np.interp(q, np.linspace(0, 1.4, 40), r.random(40))) % 1; ring = ph ** 3; c = np.zeros((n, n, 3), np.float32) + np.array((.225, .165, .105)) * r.uniform(.62, 1.2); c *= (1 - .68 * ring)[..., None] * (.75 + .5 * noise(n, n, 7, 7, 2))[..., None]; g = st(noise(n, n, 120, 120, 4), .3, .7)[..., None]; f = r.uniform(.45, .95); c = c * (1 - f * g) + f * g * np.array((.17, .158, .14)) * (1 - .4 * ring)[..., None]
         ck = np.zeros((n, n), np.float32); H = -1.6 * ring + 2.5 * wob
         for j in range(r.integers(5, 10)):
             t0 = r.uniform(-math.pi, math.pi); big = j < 2; L0, L1 = (0, 1.1) if j == 0 else (r.uniform(0, .5), r.uniform(.6, 1.1)); da = (a - t0 - .12 * np.sin(q * 6 + j) * .6 + math.pi) % (2 * math.pi) - math.pi; d = np.abs(da) * q * 232; w = (r.uniform(4, 9) if big else r.uniform(1.2, 3)) * np.clip((q - L0) * 5, 0, 1) * np.clip((L1 - q) * 5, 0, 1) * (.4 + q); ck = np.maximum(ck, np.clip(w / 2 - d + .5, 0, 1) * np.clip(w, 0, 1))
@@ -87,7 +98,7 @@ if what == "log":
 if what == "bits":
     for i, (y, h) in enumerate(BOARD): put(y, h, 0, N, *timber(h, N, wood, [(.15, .092, .055), (.13, .088, .058), (.17, .11, .066), (.12, .08, .054)][i], [.6, .8, .5, .9][i], checks=3, knots=9, fine=30, scale=2.2), steep=.5)
     for y, h in PAINT: # an old green, let go along the grain and at the edges
-        c, ro, H = timber(h, N, wood, (.15, .1, .065), .8, checks=2, knots=7, fine=26, scale=2.2); e = np.minimum(np.arange(h), np.arange(h)[::-1])[:, None] / 40; v = noise(h, N, 13, 240, 4) * .55 + noise(h, N, 90, 420, 4) * .5 + .2 * np.clip(1 - e, 0, 1) - .012 * H; bare = st(v, .56, .62); g = np.array((.052, .083, .064)) * (.7 + .6 * noise(h, N, 60, 300, 4))[..., None]; g = g * (.72 + .28 * (c / c.mean((0, 1)))); put(y, h, 0, N, g * (1 - bare[..., None]) + c * bare[..., None], ro * .5 + .5 * (.62 + .3 * bare), H + 1.2 * (1 - bare), .5)
+        c, ro, H = timber(h, N, wood, (.15, .1, .065), .8, checks=2, knots=7, fine=26, scale=2.2); e = np.minimum(np.arange(h), np.arange(h)[::-1])[:, None] / 40; v = noise(h, N, 13, 240, 4) * .55 + noise(h, N, 90, 420, 4) * .5 + .2 * np.clip(1 - e, 0, 1) - .012 * H; bare = st(v, .56, .62); g = np.array((.066, .083, .068)) * (.7 + .6 * noise(h, N, 60, 300, 4))[..., None]; g = g * (.72 + .28 * (c / c.mean((0, 1)))); put(y, h, 0, N, g * (1 - bare[..., None]) + c * bare[..., None], ro * .5 + .5 * (.62 + .3 * bare), H + 1.2 * (1 - bare), .5)
     pl, rk, rc = scan("rough_plaster_03"), scan("rock_boulder_dry"), scan("rock_boulder_cracked")
     def lime(h, tone):
         Y, X = np.meshgrid(np.arange(h, dtype=np.float32), np.arange(N, dtype=np.float32), indexing="ij"); t = lay(pl, Y, X, 1.33); u = lay(rk, Y, X, 1.8); g = noise(h, N, 5, 5, 2); grit = st(noise(h, N, 9, 9, 1), .74, .84); c = np.zeros((h, N, 3), np.float32) + np.array((.27, .245, .2)) * tone; c *= (.55 + .45 * u["c"].mean(-1) / u["c"].mean())[..., None] * (.8 + .4 * g)[..., None] * (.7 + .6 * noise(h, N, 90, 330, 4))[..., None]; c = c * (1 - .35 * grit[..., None])
@@ -98,7 +109,7 @@ if what == "bits":
         ck = np.clip(I.gaussian_filter(ck, .8, mode=("nearest", "wrap")) * 1.7, 0, 1); return c * (1 - .75 * ck[..., None]), np.full((h, N), .95, np.float32), H - 7 * ck
     for (y, h), t in zip(MORT, (1, .84, 1.08, .92)): put(y, h, 0, N, *lime(h, t), steep=.55)
     put(BED[0], BED[1], 0, N, *lime(BED[1], .7), steep=.6)
-    TONE = [(.2, .19, .175), (.15, .148, .145), (.21, .175, .135), (.13, .125, .115), (.18, .16, .14), (.165, .17, .17), (.19, .145, .115), (.145, .14, .125)]
+    TONE = [(.2, .19, .175), (.15, .148, .145), (.2, .178, .148), (.13, .125, .115), (.18, .16, .14), (.165, .17, .17), (.175, .15, .13), (.145, .14, .125)]
     for i in range(16): # field stones: seen from in front, moss and earth below
         n = 512; Y, X = np.mgrid[0:n, 0:n].astype(np.float32); s = rk if i % 3 else rc; t = lay(s, Y, X, 1.5); l = t["c"] / t["c"].mean(); l = l * .45 + .55 * l.mean(-1, keepdims=True); c = l ** 1.1 * np.array(TONE[(i * 5) % 8]); H = 34 * (t["h"] - .5) + 10 * (noise(n, n, 110, 110, 3) - .5)
         m = noise(n, n, 60, 60, 5) + .3 * np.linspace(-1, 1, n)[:, None]; g = st(m, .55, .75); c = c * (1 - .75 * g[..., None]) + .75 * g[..., None] * np.array((.06, .075, .028)) * (.6 + .8 * noise(n, n, 6, 6, 2))[..., None]; li = st(noise(n, n, 34, 34, 4), .74, .8)[..., None]; c = c * (1 - .55 * li) + .55 * li * np.array((.27, .275, .22)); put(STONE[0] + 512 * (i // 8), n, (i % 8) * 512, n, c, np.full((n, n), .9, np.float32), H + 5 * g, .5, False)
@@ -158,14 +169,14 @@ if what == "save":
             if s.slope: L = np.maximum(HALF(Y), .02); U = np.clip(U, CZ - L, CZ + L)
             P = w.at(U, Y, O); m = around; F = np.vstack([grid(n, m), np.stack([np.arange(n - 1) * m + m - 1, np.arange(n - 1) * m, np.arange(1, n) * m, np.arange(1, n) * m + m - 1], -1)]); shade = weather(w, P) * s.tone
             gap = np.clip((np.abs(A) - .62) / .5, 0, 1); shade = shade * (1 - .38 * gap)[..., None]
-            H.add(P, F, s.uv(U, A), shade.reshape(-1, 3), w.flip)
+            H.add(P, F, s.uv(U, A), shade.reshape(-1, 3), not w.flip)
             for e, over in zip((-1, 1), s.ends):
                 if over: s.end(H, step, around, e, over)
         def end(s, H, step, around, e, over):
             """The log run on past the corner, whole, and its cut end."""
             w = s.w; c = s.p if e < 0 else s.q; h = lambda j: s.h(j + (90 if e < 0 else 120)); a0 = c; a1 = c + e * over; m = around + 5; a = np.linspace(-math.pi, math.pi, m + 1)[:-1]; n = max(4, int(round(over / step * 1.2)) + 2); tilt = (h(1) - .5) * .16, (h(2) - .5) * .12
             u = np.linspace(a0 - e * .05, a1, n)[:, None] + 0 * a[None]; A = np.broadcast_to(a, u.shape); Y, O = s.surf(u, A); u = u + (np.linspace(0, 1, n)[:, None] ** 2) * e * (np.sin(a) * tilt[0] + np.cos(a) * tilt[1]) * s.r; P = w.at(u, Y, O); near = np.clip(np.abs(u - c) / .09, 0, 1); shade = weather(w, P) * s.tone * (.6 + .4 * near)[..., None]; a2 = np.r_[a, math.pi]; pad = lambda q: np.concatenate([q, q[:, :1]], 1)
-            uu = pad(u); H.add(pad(P), grid(n, m + 1), s.uv(uu, np.broadcast_to(a2, uu.shape)), pad(shade).reshape(-1, 3), w.flip)
+            uu = pad(u); H.add(pad(P), grid(n, m + 1), s.uv(uu, np.broadcast_to(a2, uu.shape)), pad(shade).reshape(-1, 3), w.flip == (e < 0))
             # the end: a worn rim, then the cut
             y0, o0 = Y[-1].mean(), O[-1].mean(); rho = np.array((1, .955, .86, .45, 0.)); push = np.array((0, .009, .014, .015 + .008 * h(3), .015 + .01 * h(4))); k = int(h(5) * 8); spin = h(6) * 6.283; G = []; T = []
             for q, d in zip(rho, push): jag = (.0025 * np.sin(a * 5 + h(7) * 9) if 0 < q < 1 else 0); G.append(w.at(u[-1] + e * (d + jag), y0 + (Y[-1] - y0) * q, o0 + (O[-1] - o0) * q)); ra = min(q, .985) * 232; T.append(np.stack([k * 512 + 256 + ra * np.cos(a + spin), ENDS[0] + 256 + ra * np.sin(a + spin)], -1))
@@ -210,9 +221,10 @@ if what == "save":
             sm = np.clip(S(f, 2.7) + .6 * S(f + 1, 6.1) + rough * .8 - .5, 0, 1); a = 1.0 - .3 * sm - .12 * rough; Y, O = o.surf(u, sg * a); Y2, O2 = o.surf(u, sg * (a - .1)); return (Y - sg * .001, O + .002 - .03 * hole), (Y2 - sg * .012, O2 - .012), sm
         e1, i1, s1 = edge(l, 1, 4); e2, i2, s2 = edge(up, -1, 6); mid = lambda t: (e1[0] * (1 - t) + e2[0] * t, back + .004 * np.sin(u * 17 + t * 9))
         R = [i1, e1, mid(.3), mid(.7), e2, i2]; Y = np.array([a for a, _ in R]).T; O = np.array([b for _, b in R]).T; U = np.broadcast_to(u[:, None], Y.shape)
+        free = ~np.any([(u >= o.p - .02) & (u <= o.q + .02) for o in ups] or [u < -99], 0) & (l.y + CO < EAVE + .1); Y = np.where(free[:, None], np.minimum(Y, l.y + CO / 2 - .025), Y) # (under a window: struck off below its sill)
         if l.slope or l.k >= 10 and not w.X: L = np.maximum(HALF(Y), .02); U = np.clip(U, CZ - L, CZ + L)
         P = w.at(U, Y, O); arc = np.cumsum(np.hypot(np.diff(Y, axis=1, prepend=Y[:, :1]), np.diff(O, axis=1, prepend=O[:, :1])), 1); arc = arc - arc.mean(1, keepdims=True); k = int(h01(l.k, w.face, 9) * 4); t = (.85 + .3 * h01(l.k, w.face, p, 5)); sh = weather(w, P) * t; sh = sh * np.where(np.arange(6)[None] % 5 == 0, .55, 1.0)[..., None] * (1 - .6 * hole)[:, None, None]
-        H.add(P, grid(n, 6), np.stack([l.off + (U - p) * PX, MORT[k][0] + 64 + np.clip(arc * PX, -60, 60)], -1), sh.reshape(-1, 3), not w.flip)
+        H.add(P, grid(n, 6), np.stack([l.off + (U - p) * PX + 30, MORT[k][0] + 64 + np.clip(arc * PX, -60, 60)], -1), sh.reshape(-1, 3), not w.flip)
 
     # ---- boards, nails, stones
     seed = [1.0]
