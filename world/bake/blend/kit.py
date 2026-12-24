@@ -223,3 +223,10 @@ def plate(name, loops, half, y, m, bev=.006, axis="y"):
     if axis == "y": o.rotation_euler = (math.pi / 2, 0, 0); o.location = (0, y, 0)
     else: o.location = (0, 0, y)
     C.view_layer.update(); o = real(o); o.data.materials.clear(); o.data.materials.append(m); return o
+
+def savetoned(file, objs, packer="pack.mjs", *share):
+    """As save(), with the tone each corner carries (the active colour) in the file as well."""
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs: o.select_set(True)
+    f = f"{OUT}/{file}.glb"; bpy.ops.export_scene.gltf(filepath=f, export_format="GLB", use_selection=True, export_apply=True, export_yup=True, export_tangents=False, export_materials="EXPORT", export_image_format="NONE", export_vertex_color="ACTIVE", export_all_vertex_colors=False)
+    print(file, subprocess.run(["node", f"{HERE}/{packer}", f, f"{WORLD}/models/{file}", *map(str, share)], capture_output=True, text=True).stdout)
