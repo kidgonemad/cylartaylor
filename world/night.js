@@ -24,40 +24,42 @@ export const NIGHT = {
 const M = new THREE.Vector3(...MOON_DIR).normalize(), glv = (v) => `vec3(${[v.x, v.y, v.z].map((c) => c.toFixed(5)).join(", ")})`;
 const fold = new URLSearchParams(location.search).get("cover"); // (lookdev: ?cover=0..1 holds the cloud)
 
-/** The clock's part: a bank of cloud comes over the moon every minute and a
- *  half or so, takes ten seconds to close and as long to go. */
+/** How much cloud stands before the moon at t, 0..1, before the mood's share: a
+ *  bank comes over every three minutes or so, takes half a minute to close and
+ *  as long to go. The clouds themselves are made by the same curve (clouds.js),
+ *  so what one sees there and what falls on the ground are one. */
+export const passing = (t) => { const s = 0.5 + 0.32 * Math.sin(t * 0.0323 - 1.9) + 0.22 * Math.sin(t * 0.01332 - 0.6), k = Math.min(1, Math.max(0, (s - 0.62) / 0.3)); return k * k * (3 - 2 * k); };
+passing.glsl = "float fvPassing(float t) { return smoothstep(0.62, 0.92, 0.5 + 0.32 * sin(t * 0.0323 - 1.9) + 0.22 * sin(t * 0.01332 - 0.6)); }";
+
+/** The clock's part. */
 export function setNight() {
   const t = NIGHT.run, over = NIGHT.uSkyM.value.x;
-  const s = 0.5 + 0.32 * Math.sin(t * 0.071 - 1.9) + 0.22 * Math.sin(t * 0.0293 - 0.6), k = Math.min(1, Math.max(0, (s - 0.62) / 0.3));
-  NIGHT.uCover.value = fold !== null ? Number(fold) : Math.min(1, k * k * (3 - 2 * k) * NIGHT.drift);
+  NIGHT.uCover.value = fold !== null ? Number(fold) : Math.min(1, passing(t) * NIGHT.drift);
   const open = (1 - 0.45 * NIGHT.uCover.value) * NIGHT.moon;
   NIGHT.uMoonGain.value = open * (1 - 0.55 * over);
   NIGHT.uDirect.value = open * Math.max(0, 1 - over) ** 1.6;
 }
 
-/** In the sky's shader, after its photograph and before its moon: two thin
- *  sheets of cloud going over at their own speeds, lit where they pass near
- *  the moon; stars that tremble low down; now and then one that falls. */
-export const CLOUD_GLSL = `float fvCloud = 0.0, fvOver = 0.0;
-  {
-    vec3 mn = ${glv(M)}; float md = acos(clamp(dot(d, mn), -1.0, 1.0));
-    vec2 q = d.xz / (up + 0.14), dr = vec2(${WIND.uWindG.value.x.toFixed(3)}, ${WIND.uWindG.value.y.toFixed(3)}) * (uSkyM.z * (1.0 - uStatic));
-    float a = fv_fbm(q * vec2(0.55, 0.8) + 3.0 - dr * 0.0045), b = fv_fbm(q * vec2(1.5, 3.1) + a * 1.7 - dr * 0.011);
-    float c = smoothstep(0.4 - 0.34 * uCover * exp(-md * md * 7.0), 0.86, a * 0.72 + b * 0.42) * smoothstep(0.015, 0.16, d.y) * uSkyM.y;
-    vec3 lit = vec3(0.62, 0.74, 1.0) * (0.0062 + 0.026 * exp(-md / 0.32) + 0.1 * exp(-md / 0.07)) * (0.7 + 0.6 * b);
-    col = mix(col, lit, c * 0.8);
-    fvCloud = c;
-    // the storm's deck: it shuts from the lake's side, and the stars go out under it
-    fvOver = smoothstep(0.0, 1.0, uSkyM.x * 2.0 - (0.5 - 0.5 * d.z));
-    if (fvOver > 0.0) {
-      float c1 = fv_fbm(q * 0.5 - dr * 0.006 + 11.0), c2 = fv_fbm(q * vec2(1.3, 1.9) + c1 * 2.2 - dr * 0.012);
-      vec3 dk = vec3(0.62, 0.74, 1.0) * (0.0021 + 0.0066 * smoothstep(0.25, 0.8, c1 * 0.6 + c2 * 0.5) + 0.004 * exp(-md / 0.4) * c2) * (0.7 + 0.8 * exp(-up * 4.0));
-      if (uFlash > 0.002) {
-        // lightning, from inside the cloud: bright round the strike, a breath of it all over
-        float f = max(dot(d, normalize(uFlashDir)), 0.0), f2 = f * f, f8 = f2 * f2; f8 *= f8;
-        dk += vec3(0.66, 0.76, 1.0) * uFlash * (0.34 * f8 * f2 + 0.07 * f8 + 0.012) * (0.25 + 1.5 * smoothstep(0.2, 0.75, c2));
-      }
-      col = mix(col, dk, fvOver);
+/** In the sky's shader, over its stars' own light and its moon (md: how far
+ *  off that is): the veils, the ring of colour the moon draws in what is thin,
+ *  the clouds (clouds.js), lightning, and now and then a star that falls. */
+export const CLOUD_GLSL = `{
+    vec4 cl = fvClouds(d); float vl = fvVeil(d, log2(fp * 260.0 / (up + 0.12) + 1.0)), thin = cl.a * (1.0 - cl.a);
+    // (threads of ice in the moon's light: bright round it, a breath elsewhere)
+    col = col * (1.0 - 0.5 * vl) + vec3(0.70, 0.80, 1.0) * uClo.y * vl * (0.0032 + 0.018 * exp(-md / 0.36) + 0.06 * exp(-md / 0.085));
+    // its corona: small drops bend red farther than blue
+    { vec3 x = max(md - uMoonR * 0.55, 0.0) * 62.0 / vec3(1.24, 1.03, 0.86), y = x - 5.2, z = x - 8.6;
+      col += (exp(-x * x * 0.21) * 0.10 + exp(-y * y * 0.8) * 0.013 + exp(-z * z * 0.7) * 0.004) * vec3(1.0, 0.93, 0.84) * uClo.y * min(1.0, 0.10 + 1.1 * vl + 2.2 * thin) * (1.0 - 0.7 * uSkyM.x); }
+    // the clouds: silver from the moon, a little from the sky and the northern lights
+    vec3 lit = mix(vec3(0.62, 0.76, 1.06), vec3(0.96, 0.97, 1.0), exp(-md * 3.2)) * uClo.y * (0.2 * cl.r / (1.0 + 0.5 * cl.r)) + (vec3(0.0046, 0.0066, 0.0112) * (0.35 + 0.65 * uClo.y) + uCloTint * 0.012) * cl.g;
+    // (and the lit air before them, the farther the more)
+    lit += vec3(0.0022, 0.0040, 0.0088) * (0.3 + 0.7 * uClo.y) * (1.0 - cl.a) * (1.0 - exp(-cl.b / (1.02 - cl.a) / 22.0));
+    if (uFlash > 0.002) {
+      // lightning, from inside them: bright round the strike, a breath of it all over
+      float f = max(dot(d, normalize(uFlashDir)), 0.0), f2 = f * f, f8 = f2 * f2; f8 *= f8;
+      lit += vec3(0.66, 0.76, 1.0) * uFlash * (0.42 * f8 * f2 + 0.10 * f8 + 0.014) * (1.0 - cl.a) * (0.12 + 2.6 * cl.g * cl.g);
+    }
+    col = col * cl.a + lit;
       if (uFlash > 0.03 && uBolt > 0.5 && d.y > 0.0) {
         // and now and then the stroke itself, down to the far shore
         float e = d.y / max(uFlashDir.y, 0.2), k = uBolt * 7.13, y = d.y * 34.0;
@@ -68,7 +70,6 @@ export const CLOUD_GLSL = `float fvCloud = 0.0, fvOver = 0.0;
         float e0 = 0.55 + 0.25 * fract(k), bx = x - (e0 - e) * (fract(k * 3.7) > 0.5 ? 0.3 : -0.3) - (fv_noise(vec2(y * 1.7, k + 21.0)) - 0.5) * 0.05;
         b += 0.4 * exp(-abs(bx) / w) * step(e, e0) * smoothstep(e0 - 0.4, e0 - 0.05, e);
         col += vec3(0.8, 0.87, 1.0) * uFlash * (2.6 * b + 0.05 * exp(-abs(x) / 0.02) * step(e, 1.05));
-      }
     }
     // a star that falls: one in a minute or so, gone in under a second
     float n = floor(uTime / 47.0), s = uTime - n * 47.0 - 20.0;
@@ -76,7 +77,7 @@ export const CLOUD_GLSL = `float fvCloud = 0.0, fvOver = 0.0;
       float h1 = fract(sin(n * 12.9898) * 43758.5453), h2 = fract(sin(n * 78.233) * 43758.5453), az = (h1 - 0.5) * 1.5, el = 0.45 + 0.4 * h2;
       vec3 p0 = vec3(sin(az) * cos(el), sin(el), cos(az) * cos(el)), v = normalize(cross(p0, vec3(h2 - 0.5, 0.35, 0.5 - h1))); if (v.y > 0.0) v = -v;
       vec3 e = d - (p0 + v * s * 0.42); float al = clamp(dot(e, -v), 0.0, 0.11); float off = length(e + v * al);
-      col += vec3(0.8, 0.9, 1.0) * (0.22 * sin(s / 0.7 * 3.1416) * (1.0 - al / 0.11) * smoothstep(max(fp * 1.2, 0.0011), 0.0, off)) * (1.0 - c);
+      col += vec3(0.8, 0.9, 1.0) * (0.22 * sin(s / 0.7 * 3.1416) * (1.0 - al / 0.11) * smoothstep(max(fp * 1.2, 0.0011), 0.0, off)) * cl.a;
     }
   }
   `;

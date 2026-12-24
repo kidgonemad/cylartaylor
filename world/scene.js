@@ -38,6 +38,7 @@ import { buildFlora } from "./flora.js";
 import { hillAt, hillSheet } from "./hill.js";
 import { drawAurora, AURORA } from "./aurora.js";
 import { buildStars } from "./stars.js";
+import { drawClouds } from "./clouds.js";
 import { NIGHT, MOON_DIR, MIST_GLSL, setNight, buildRange } from "./night.js";
 import { MOOD } from "./moods.js";
 
@@ -1513,7 +1514,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
       // (the far range by that moon too: almost gone when the sky shuts, but for the lightning)
       if (!DAY) (range ??= scene.getObjectByName("range"))?.material.color.setScalar(Math.min(1.5, 0.12 + 0.88 * NIGHT.uDirect.value + 5 * uniforms.uFlash.value));
       hemi ??= scene.getObjectByProperty("isHemisphereLight", true);
-      if (gl && !DAY) drawAurora(gl, time, steady);
+      if (gl && !DAY) { drawAurora(gl, time, steady); drawClouds(gl, time, steady); }
       // (the northern lights fall on everything a little)
       if (hemi && !DAY) { day0 ??= hemi.color.clone(); const l = AURORA.level; hemi.color.setRGB(day0.r + 0.01 * l, day0.g + 0.13 * l, day0.b + 0.035 * l); }
       if (hemi && !DAY) hemi.intensity = PLACE.ambient.strength * (0.35 + 0.65 * NIGHT.uMoonGain.value);

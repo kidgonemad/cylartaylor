@@ -8,6 +8,7 @@ import { NOISE, VR_VERT, VR_VERT_END, VR_FRAG, VR_SURFACE, RIPPLES } from "./gls
 import { WIND, WIND_GLSL } from "./wind.js";
 import { AURORA, AURORA_GLSL } from "./aurora.js";
 import { NIGHT, MOON_DIR } from "./night.js";
+import { CLOUD_U, CLOUDS_GLSL } from "./clouds.js";
 
 export const SHORE_Z = 25.2;
 /** Where the still water ends: small bays and points of shingle. */
@@ -59,7 +60,7 @@ export function buildLake({ scene, uniforms, light = false }) {
   const M = new THREE.Vector3(...MOON_DIR).normalize(), Z0 = SHORE_Z - 1.4, Z1 = 214;
   const u = {
     uTime: uniforms.uTime, tFvAir: uniforms.tFvAir, uFvProjInv: uniforms.uFvProjInv,
-    tMirror: { value: null }, tAur: AURORA.tAur, uAur: AURORA.uAur, uGreen: AURORA.uGreen, uTexMatrix: { value: new THREE.Matrix4() }, tWaves: { value: waveTile() },
+    tMirror: { value: null }, ...CLOUD_U, tAur: AURORA.tAur, uAur: AURORA.uAur, uGreen: AURORA.uGreen, uTexMatrix: { value: new THREE.Matrix4() }, tWaves: { value: waveTile() },
     uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, uMoonGain: NIGHT.uMoonGain, uDirect: NIGHT.uDirect, uRain: uniforms.uRain, uWet: uniforms.uWet, uFlash: uniforms.uFlash,
     uRing: { value: new THREE.Vector3(0, 0, -1) }, // where a fish rose, and how long ago
   };
@@ -75,6 +76,7 @@ ${RIPPLES}
 ${VR_FRAG}
 ${WIND_GLSL}
 ${SHORE_GLSL}
+${CLOUDS_GLSL}
 uniform sampler2D tMirror, tWaves, tAur; uniform float uAur, uGreen; uniform mat4 uTexMatrix; uniform float uTime, uMoonGain, uDirect, uRain, uWet, uFlash; uniform vec3 uRing;
 varying vec3 vWp;
 const vec3 MOON = ${vec([M.x, M.y, M.z])};
@@ -140,6 +142,7 @@ void main() {
   float sg = sqrt(var * 0.5), j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uTime * 7.31), a0 = j * 6.2832, wsum = 0.0;
   float lod = clamp(log2(1.0 + sg * 26.0), 0.0, 3.0);
   vec3 sky = vec3(0.0), mist = vec3(0.62, 0.74, 1.0) * uMoonGain + vec3(0.02, 0.55, 0.19) * uGreen;
+  float open; { vec3 r = reflect(-V, normalize(vec3(-s.x, 1.0, -s.y))); open = fvThrough(normalize(vec3(r.x, 0.13 + abs(r.y) * 2.6, r.z))); } // (where no cloud hides them)
   const int TAPS = ${light ? 3 : 6};
   for (int i = 0; i < TAPS; i++) {
     float rr = sqrt(-2.0 * log(1.0 - (float(i) + j) / float(TAPS) * 0.93)), a = a0 + float(i) * 2.39996;
@@ -155,7 +158,7 @@ void main() {
     float o = 1.0 - exp(-0.02 / (r.y + 0.03)), k = dot(r, MOON);
     c = mix(c, mist * 2.6 * (0.0052 + 0.026 * hg(k, 0.55) + 0.02 * hg(k, 0.2)), o);
     // (the northern lights reach the whole length of it: the range would hide them from a facet that lies flat)
-    { vec3 d = normalize(vec3(r.x, 0.13 + r.y * 2.6, r.z)), col = vec3(0.0); ${AURORA_GLSL} c += col * 0.55; }
+    { vec3 d = normalize(vec3(r.x, 0.13 + r.y * 2.6, r.z)), col = vec3(0.0); ${AURORA_GLSL} c += col * 0.55 * open; }
     sky += min(c, vec3(0.5)) * see; wsum += see;
   }
   sky /= max(wsum, 1e-4);
