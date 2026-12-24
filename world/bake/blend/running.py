@@ -20,13 +20,13 @@ def rim(L, w): return [L, inset(L, w)]
 def coil(at, r, z0, z1, turns, wire, m, step=9, sides=4, left=False):
     n = int(turns * step); s = -1 if left else 1; P = []
     for i in range(n + 1): t = i / n; a = s * 2 * PI * turns * t; P.append((at[0] + r * math.cos(a), at[1] + r * math.sin(a), z0 + wire + (z1 - z0 - 2 * wire) * min(1, max(0, (t * turns - .5) / (turns - 1)))))
-    return tube("coil", P, wire, m, sides)
+    return tube("coil", P, wire, m, 12)
 def bolt(x, y, z, r, h, m, axis="y"): return lathe("bolt", [(0, 0), (r, 0), (r, h * .8), (r * .75, h), (0, h)], m, 6, axis, (x, y, z))
-def rod(pts, r, m, s=6): return tube("rod", pts, r, m, s)
+def rod(pts, r, m, s=6): return tube("rod", pts, r, m, 12) # (eight sides: smooth at 50 degrees)
 def rbox(*a, m=None, b=.008, seg=1): return box("b", *a, m, b, seg)
 def half(name, L, at):
     """One half (y > 0) joined, its cut faces at y = 0 left out, moved clear of the others for the bake."""
-    o = K.join(name, L); b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.delete(b, geom=[f for f in b.faces if all(abs(v.co.y) < 1e-4 for v in f.verts)], context="FACES"); b.to_mesh(o.data); b.free()
+    o = K.join(name, L, 50); b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.delete(b, geom=[f for f in b.faces if all(abs(v.co.y) < 1e-4 for v in f.verts)], context="FACES"); b.to_mesh(o.data); b.free()
     o.data.transform(K.Matrix.Translation((at, 0, 0))); return o
 
 # ---- what it is made of ----
@@ -45,7 +45,7 @@ def noise(s, size, *a, **k):
 K.G.noise = noise
 AT = dict(frame=0, wheels=6, coupler=12, couplerfree=12, locoframe=20, locowheels=30)
 cast = W("cast", (.175, .135, .108), foot=.75, seed=1); dark = W("dark", (.085, .07, .058), foot=.7, seed=2, wear=.35, rough=.6); spring = W("spring", (.21, .115, .068), seed=3, edge=.002); shoe = W("shoe", (.12, .105, .092), seed=4, wear=.3, rough=.85)
-wheel = W("wheel", (.225, .145, .098), seed=5, wear=.6, colour=ring, rough=.78); cap = W("cap", (.13, .1, .078), seed=6, wear=.45, rough=.55); rubber = W("rubber", (.05, .048, .046), seed=7, wear=0, runs=0, rough=.75, dirt=.75)
+wheel = W("wheel", (.2, .15, .112), seed=5, wear=.6, colour=ring, rough=.78); cap = W("cap", (.13, .1, .078), seed=6, wear=.45, rough=.55); rubber = W("rubber", (.05, .048, .046), seed=7, wear=0, runs=0, rough=.75, dirt=.75)
 black = W("black", (.105, .1, .094), foot=1.0, seed=8, wear=.42, runs=.7, rough=.6); fresh = W("fresh", (.3, .27, .22), seed=9, wear=.35, rough=.55)
 def ground():
     # ground bright by the rail: fine scratches run round, a few dull bands
@@ -122,7 +122,7 @@ def coupler(free):
     P.append(rod(B, .0205, rubber, 8)); P.append(rod([B[0], B[1]], .026, dark, 8)); P.append(rod([B[-2], B[-1]], .025, dark, 8))
     e = H[-1]; g = [box("g", -.055, .02, -.02, .02, -.025, .025, dark, .008, 1), lathe("face", [(0, -.026), (.034, -.026), (.036, -.016), (.036, .012), (0, .02)], dark, 12, "y", (-.045, 0, .02)), box("lip", -.095, -.05, -.026, -.014, -.012, .05, dark, .004, 1)]
     for q in g: q.data.transform((K.Matrix.Translation((e[0], e[1] + (.03 if not free else 0), e[2] + .015)) if not free else K.Matrix.Translation((e[0], e[1], e[2] - .03)) @ K.Matrix.Rotation(-PI / 2, 4, "Y"))); P.append(q)
-    n = "couplerfree" if free else "coupler"; o = K.join(n, P); o.data.transform(K.Matrix.Translation((AT[n], 0, 0))); return o
+    n = "couplerfree" if free else "coupler"; o = K.join(n, P, 50); o.data.transform(K.Matrix.Translation((AT[n], 0, 0))); return o
 
 # ---- the engine's truck: three axles 2.07 apart, one casting a side, coils over the boxes ----
 def locoframe():
@@ -178,10 +178,10 @@ out = []
 for i, n in enumerate(names):
     o = K.copy(all_); o.data = all_.data.copy(); b = bmesh.new(); b.from_mesh(o.data); k = b.faces.layers.int["part"]; bmesh.ops.delete(b, geom=[f for f in b.faces if f[k] != i], context="FACES"); b.to_mesh(o.data); b.free()
     o.data.transform(K.Matrix.Translation((-AT[n], 0, 0))); o.data.attributes.remove(o.data.attributes["part"])
-    if n in TWICE: AT[n] = 0; m = turned(o, n); o = K.join(n, [o, m]) 
+    if n in TWICE: AT[n] = 0; m = turned(o, n); o = K.join(n, [o, m], 50)
     o.name = o.data.name = n; out.append(o)
 D.objects.remove(all_)
 K.save("running", out, 1)
 import subprocess
-for f, *a in (("running1", "wheels=.8,locowheels=.8,frame=.62,.55", ".006"), ("runningfar", ".13", ".04")): print(subprocess.run(["node", K.HERE + "/lighter.mjs", K.OUT + "/running.glb", f"{K.WORLD}/models/{f}.glb", *a], capture_output=True, text=True).stdout.split("\n")[-2]) # (far: what is far off, for both)
+for f, *a in (("running1", "wheels=.8,locowheels=.8,frame=.5,.45", ".006"), ("runningfar", ".1", ".04")): print(subprocess.run(["node", K.HERE + "/lighter.mjs", K.OUT + "/running.glb", f"{K.WORLD}/models/{f}.glb", *a], capture_output=True, text=True).stdout.split("\n")[-2]) # (far: what is far off, for both)
 K.pack("running", (SIZE, SIZE // 2))

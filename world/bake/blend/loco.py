@@ -44,7 +44,7 @@ inside = M("inside", (.2, .215, .19), seed=13, wear=.1, dirt=.4, runs=0, colour=
 
 # ---- shapes ----
 def b(x0, x1, y0, y1, z0, z1, m=body, bev=.008, seg=1, to=S): o = box("b", x0, x1, y0, y1, z0, z1, m, bev, seg); to.append(o); return o
-def rod(pts, r, m=rail, s=8, to=S): o = tube("rod", pts, r, m, s); to.append(o); return o
+def rod(pts, r, m=rail, s=8, to=S): o = tube("rod", pts, r, m, 12 if s > 5 else s); to.append(o); return o
 def add(o, to=S): to.append(o); return o
 def bolt(x, y, z, r, h, m, axis="y", to=S): return add(lathe("bolt", [(0, 0), (r, 0), (r, h * .8), (r * .75, h), (0, h)], m, 6, axis, (x, y, z)), to)
 def wall(loops, half, x, m, bev=.006, to=S):
@@ -181,11 +181,14 @@ for x in (T0 + .5, 10.4, 13.9): b(x, x + .3, 1.448, 1.46, .55, .75, frame, .003)
 
 # ---- the numbers (each its own way round) ----
 num = picture("num", 1024, 512, lambda d: letters(d, (512, 262), "4417", 500)); bd = picture("board", 1024, 384, lambda d: letters(d, (512, 200), "4417", 390)); 
-small = picture("small", 1024, 512, lambda d: [letters(d, (512, 80 + 105 * i), s, 92) for i, s in enumerate(("FUEL CAP 4400 GAL", "SAND 48 CU FT", "BLT 6-91  LT WT 391000", "DO NOT HUMP"))])
+def sheet_(e, z0, z1, m, n):
+    """A mere film of paint: no edge to it."""
+    o = K.mesh("film", [(*e[0], z0), (*e[1], z0), (*e[1], z1), (*e[0], z1)], [(0, 1, 2, 3)], m)
+    if o.data.polygons[0].normal.dot(Vector(n)) < 0: o.data.flip_normals()
+    U.append(o)
 for s in (-1, 1):
-    a, c = (2.55, 4.45) if s < 0 else (4.45, 2.55); m = M(f"num{s}", DARK, seed=1, foot=2.35, colour=stencil(num, 0, a, c, 2.12, 3.07, (.42, .405, .36, 1))); b(2.5, 4.5, *sorted((s * W, s * (W + .003))), 2.14, 3.05, m, .001, 1, U)
-    a, c = (8.9, 10.5) if s < 0 else (10.5, 8.9); m = M(f"small{s}", (.075, .078, .076), seed=5, foot=1.0, colour=stencil(small, 0, a, c, .5, 1.0 + .3, (.36, .35, .31, 1), 1)) if 0 else None
-    y0, y1 = (1.22, .64) if s > 0 else (-.64, -1.22); m = M(f"board{s}", (.022, .022, .022), seed=3, wear=.1, runs=.2, colour=stencil(bd, 1, y0, y1, 4.38, 4.58, (.55, .54, .5, 1), 1)); b(CX0 - .137, CX0 - .125, *sorted((y0, y1)), 4.38, 4.58, m, .002, 1, U)
+    a, c = (2.55, 4.45) if s < 0 else (4.45, 2.55); m = M(f"num{s}", DARK, seed=1, foot=2.35, colour=stencil(num, 0, a, c, 2.12, 3.07, (.42, .405, .36, 1))); sheet_(((2.5, s * (W + .002)), (4.5, s * (W + .002))), 2.14, 3.05, m, (0, s, 0))
+    y0, y1 = (1.22, .64) if s > 0 else (-.64, -1.22); m = M(f"board{s}", (.022, .022, .022), seed=3, wear=.1, runs=.2, colour=stencil(bd, 1, y0, y1, 4.38, 4.58, (.55, .54, .5, 1), 1)); sheet_(((CX0 - .132, y0), (CX0 - .132, y1)), 4.38, 4.58, m, (-1, 0, 0))
 
 # ---- put together ----
 def cut(o):
@@ -193,7 +196,7 @@ def cut(o):
     m = bmesh.new(); m.from_mesh(o.data); bmesh.ops.bisect_plane(m, geom=m.verts[:] + m.edges[:] + m.faces[:], dist=1e-5, plane_co=(0, 0, 0), plane_no=(0, 1, 0), clear_inner=True); bmesh.ops.delete(m, geom=[f for f in m.faces if all(abs(v.co.y) < 1e-4 for v in f.verts)], context="FACES"); m.to_mesh(o.data); m.free(); return o
 def mirror(o):
     n = K.copy(o); n.data = o.data.copy(); n.data.transform(Matrix.Scale(-1, 4, (0, 1, 0))); n.data.flip_normals(); return n
-half = cut(K.join("half", S)); one = K.join("one", U); print("side", K.tris(half), "single", K.tris(one), flush=True)
+half = cut(K.join("half", S, 50)); one = K.join("one", U, 50); print("side", K.tris(half), "single", K.tris(one), flush=True)
 gm = K.G("glass").m; lm = K.G("lamps").m; g = [] # glass: panes set in the gaskets
 for s in (-1, 1):
     for L in side: g.append(K.mesh("pane", [(x, s * (W - .03), z) for x, z in L], [tuple(range(len(L)))], gm))
@@ -211,7 +214,7 @@ mate = mirror(half); n = len(half.data.polygons)
 for i, o in enumerate((half, one)): o.data.attributes.new("part", "INT", "FACE").data.foreach_set("value", [i] * len(o.data.polygons))
 bpy.ops.object.select_all(action="DESELECT"); half.select_set(True); one.select_set(True); C.view_layer.objects.active = half; bpy.ops.object.join(); K.unwrap(half, 66, .0008); K.sheet(half, "loco", SIZE); D.objects.remove(mate)
 m2 = K.copy(half); m2.data = half.data.copy(); q = bmesh.new(); q.from_mesh(m2.data); k = q.faces.layers.int["part"]; bmesh.ops.delete(q, geom=[f for f in q.faces if f[k] == 1], context="FACES"); q.to_mesh(m2.data); q.free(); m2.data.transform(Matrix.Scale(-1, 4, (0, 1, 0))); m2.data.flip_normals()
-loco = K.join("loco", [half, m2]); loco.data.attributes.remove(loco.data.attributes["part"])
+loco = K.join("loco", [half, m2], 50); loco.data.attributes.remove(loco.data.attributes["part"])
 for o, n in ((loco, "loco"), (glass, "glass"), (lamps, "lamps")): o.name = o.data.name = n
 K.save("loco", [loco, glass, lamps], 1)
 import subprocess; print(subprocess.run(["node", K.HERE + "/lighter.mjs", K.OUT + "/loco.glb", K.WORLD + "/models/loco1.glb", "glass=1,lamps=1,.5", ".002"], capture_output=True, text=True).stdout.split("\n")[-2])
