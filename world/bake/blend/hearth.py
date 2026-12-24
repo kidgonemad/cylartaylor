@@ -312,7 +312,7 @@ if PART == "wood":
     door, mantel, logs, small = [], [], [], []
     # the door, standing open: five planks, ledges, a brace; nails and hinges are iron
     y = 2.598; W_ = [.27, .235, .262, .222, .255]
-    for i, w in enumerate(W_): door.append(bd(-.7425 + rr(-.002, .002), -.6975 + rr(-.002, .002), y + .0018, y + w - .0018, .07 + rr(0, .006), 2.268 + rr(-.004, .004), "z", OM, .004, .003, .14)); y += w
+    for i, w in enumerate(W_): door.append(bd(-.7425 + rr(-.002, .002), -.6975 + rr(-.002, .002), y + rr(.0022, .0036), y + w - rr(.0022, .0036), .07 + rr(0, .006), 2.268 + rr(-.004, .004), "z", OM, .006, .003, .14)); y += w
     for z in (.45, 1.85): door.append(bd(-.699, -.662, 2.655, 3.80, z - .062, z + .062, "y", OM, .009, .004, .14, hide=[(-1, 0, 0)]))
     a, b = Vector((0, 2.75, .505)), Vector((0, 3.70, 1.795)); l = (b - a).length; o = bd(-.699, -.664, -.055, .055, 0, l, "z", OM, .009, .004, .14, hide=[(-1, 0, 0)]); t = math.atan2(b.y - a.y, b.z - a.z); o.data.transform(Matrix.Translation((0, a.y, a.z)) @ Matrix.Rotation(-t, 4, "X"))
     for v in o.data.vertices: v.co.z = max(.505, min(1.795, v.co.z)) # (cut to lie against the ledges)
@@ -404,7 +404,7 @@ if PART == "sash":
     for s in (-1, 1):
         add(*sorted((s * .608, s * .627)), 2.21, 2.61, .055, Y - .022, "z", TM, .004, .001, hide=[(s, 0, 0)]); add(*sorted((s * .59, s * .609)), 2.322, 2.358, .07, Y - .04, "z", SM, .005, .001); add(*sorted((s * .632, s * .775)), 2.555, 2.594, .06, Y + .005, "z", TM, .006, .004, hide=[(0, -1, 0)])
     add(-.625, .625, 2.21, 2.61, Y - .042, Y - .023, "x", TM, .004, .001, hide=[(0, 0, 1)]); add(-.60, .60, 2.322, 2.358, Y - .06, Y - .041, "x", SM, .005, .001); add(-.83, .83, 2.555, 2.600, Y + .006, Y + .155, "x", TM, .006, .004, hide=[(0, -1, 0)]); add(-.845, .845, 2.555, 2.624, Y + .156, Y + .178, "x", TM, .008, .003, hide=[(0, -1, 0)])
-    add(-.622, .622, 2.22, 2.52, .05, .078, "x", TM, .008, .002, .06, hide=[(0, 0, -1)], wear=lambda p: (p[0], p[1], p[2] - (.009 * math.exp(-((p[0] - .06) / .27) ** 2) if p[2] > .065 else 0)))
+    add(-.622, .622, 2.22, 2.52, .05, .078, "x", TM, .008, .002, .06, hide=[(0, 0, -1)], wear=lambda p: (p[0], p[1], p[2] - (.014 * math.exp(-((p[0] - .06) / .27) ** 2) if p[2] > .065 else 0)))
     walls.append(finish2("door", L)); o = K.join("sash", walls, 42); o.data.name = "sash"; print("sash", K.tris(o))
     if SIZE == 9: pics([((1.6, 5.4, 1.6), (1.6, 2.4, 1.5), 28), ((2.0, 3.3, 1.5), (1.5, 2.4, 1.0), 30), ((2.7, 3.2, 1.75), (2.4, 2.35, 1.75), 45), ((-2.4, 4.4, 1.6), (-4.2, 4.4, 1.5), 32)]); pass
     keep([o] if PART in ("stone", "wood", "sash") else G_)
@@ -557,7 +557,14 @@ def tones(o):
         hand = np.exp(-(((x + .7) / .2) ** 2 + ((y - 3.74) / .13) ** 2 + ((z - 1.06) / .2) ** 2)) + .8 * np.exp(-(((y - 3.86) / .05) ** 2 + ((z - 1.1) / .5) ** 2 + ((x + .72) / .1) ** 2)); T *= 1 - (.45 * np.clip(hand + .3 * hand * f1, 0, 1))[:, None]
         T *= (1 + .30 * f2 * .5 + .22 * f1 * .5)[:, None]; low = smooth(-(z + f1 * .06), -.24, -.07) * ((y < 4) & (ax < .8)); T *= 1 - (.4 * low)[:, None] # (boots)
         wn = np.clip(cv * 1.4 - .12, 0, 1) * np.clip(.6 + 1.2 * f1, 0, 1.3); T *= 1 + (.42 * wn)[:, None] * np.array((1, .93, .84))
-        tr = np.exp(-((x - .06) / .3) ** 2) * ((z < .09) & (ax < .63) & (y < 2.56)); T *= 1 + (.35 * tr)[:, None]
+        tr = np.exp(-((x - .06) / .3) ** 2) * ((z < .09) & (ax < .63) & (y < 2.56)); T *= 1 + (.75 * tr * np.clip(1 + .8 * f1, .4, 1.4))[:, None] * np.array((1, .96, .88))
+        E_ = 2.598 + np.cumsum([0, .27, .235, .262, .222, .255]); leaf = (x < -.6855) & (x > -.75) & (y > 2.59) & (y < 3.85); ao = np.where(leaf, np.maximum(ao, .8), ao); e = np.empty(len(m.edges) * 2, np.int32); m.edges.foreach_get("vertices", e); e = e.reshape(-1, 2); lb = np.arange(len(co))
+        while True: # (each plank whole: its corners wander over the joints)
+            q = np.minimum(lb[e[:, 0]], lb[e[:, 1]]); n_ = lb.copy(); np.minimum.at(n_, e[:, 0], q); np.minimum.at(n_, e[:, 1], q); n_ = n_[n_]
+            if (n_ == lb).all(): break
+            lb = n_
+        k = np.clip(np.searchsorted(E_, (np.bincount(lb, y, len(y)) / np.maximum(np.bincount(lb, minlength=len(y)), 1))[lb]) - 1, 0, 4) # (five planks from five trees, black in the joints)
+        T *= np.where(leaf, np.array((1.04, .74, 1.2, .86, 1.1))[k] * (1 - .55 * np.exp(-np.minimum(y - E_[k], E_[k + 1] - y).clip(0) / .005)), 1)[:, None]
     dark = np.where(is_("mortar", "putty"), .45, .62); out = c[:, :3] * T[vi] * (1 - dark * (1 - np.clip(ao[vi] * 1.12, 0, 1)) ** 1.1)[:, None]
     c[:, :3] = np.sqrt(np.clip(out / 1.6, .0004, 1)); m.color_attributes["Col"].data.foreach_set("color", c.ravel()); m.color_attributes.active_color = m.color_attributes["Col"]; m.color_attributes.render_color_index = 0; m.attributes.remove(m.attributes["kind"]); print("tones", o.name, "%.2f" % float(out.mean()), flush=True)
 
