@@ -1811,8 +1811,6 @@ ${
   const api = {
     /** where the finished picture goes: null, the canvas (laptop.js) */
     out: null,
-    /** where the finished picture goes: null, the canvas (laptop.js) */
-    out: null,
     sceneRT,
     showsRT,
     final,
