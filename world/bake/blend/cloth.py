@@ -159,12 +159,12 @@ def blanket(S):
     tree = BVHTree.FromPolygons([v.co.copy() for v in S.data.vertices], [tuple(p.vertices) for p in S.data.polygons]); pin = {}
     for j in range(nv + 1): # (where it bears on the arm's back it stays: wool on cloth does not slide)
         if abs((j / nv - .5) * h + .10) > .045: continue
-        for i in range(6, nu - 5):
+        for i in range(12, nu - 11, 3):
             v = o.data.vertices[j * (nu + 1) + i]; hit = tree.ray_cast(Vector((v.co.x, v.co.y, 1.4)), Vector((0, 0, -1)))[0]
-            if hit and hit.z < .9: v.co.z = hit.z + .008 + .012 * max(0, math.sin(i * .55 + 1)); pin[j * (nu + 1) + i] = .9
+            if hit and hit.z < .9: v.co.z = hit.z + .009; pin[j * (nu + 1) + i] = .6
     print("held by", len(pin), flush=True); o = fall(o, 60, pin, mass=.45, stiff=12, bend=2.2, hit=True, self_=True)
     # thick wool: a second face a few millimetres in, the edge between them round
-    m = K.mod(o, "SOLIDIFY", thickness=.0045, offset=-1.0); o = K.real(o); SOFT.L.append(o); said("blanket")
+    K.mod(o, "SMOOTH", factor=.5, iterations=7); m = K.mod(o, "SOLIDIFY", thickness=.0045, offset=-1.0); o = K.real(o); SOFT.L.append(o); said("blanket")
     yarn = SOFT.lay(.05, .3, cord, tone=(.52, .45, .34)); q = np.array([v.co for v in o.data.vertices])[:(nu + 1) * (nv + 1)].reshape(nv + 1, nu + 1, 3)
     for e, d in ((0, 1), (nv, -1)): # a short fringe, falling as the edge falls
         for i in range(1, nu):
@@ -238,13 +238,13 @@ def coat():
     P = []
     for j in range(9):
         t = j / 8; row = []
-        for i in range(41): th = math.pi * (-.12 + 1.24 * i / 40); f = math.sin(math.pi * i / 40); a, b, z = spline([(.040, .024, 1.838), (.049, .034, 1.868), (.062, .046, 1.862), (.092 + .012 * f, .058, 1.815), (.112 + .010 * f, .062, 1.782 + .018 * f)], t); row.append((X + a * math.cos(th) * 1.05, Y + b * math.sin(th) + .003, z + .004 * math.sin(i * .7) * t))
+        for i in range(41): th = math.pi * (-.12 + 1.24 * i / 40); f = math.sin(math.pi * i / 40); a, b, z = spline([(.040, .024, 1.838), (.049, .034, 1.868), (.062, .046, 1.862), (.088 + .010 * f, .050, 1.815), (.104 + .008 * f, .052, 1.785 + .018 * f)], t); row.append((X + a * math.cos(th) * 1.05, Y + b * math.sin(th) + .003, z + .004 * math.sin(i * .7) * t))
         P.append(row)
     at = SOFT.lay(.34, .11, cord_uroy); o = cut("collar", P, SOFT, at, (.34, .11), False); K.mod(o, "SOLIDIFY", thickness=.005, offset=0); SOFT.L.append(K.real(o))
     at = SOFT.lay(.03, .12, cord, tone=(.10, .065, .035)); SOFT.L.append(rope(SOFT, at, [(X - .02, 2.612, 1.835), (X - .012, 2.632, 1.862), (X + .006, 2.638, 1.8655), (X + .021, 2.628, 1.855), (X + .024, 2.612, 1.832)], .0028, 6)); said("coat")
 def felt_hat():
     """A brimmed felt hat, its crown pinched, on the peg by its crown: the brim to the wall."""
-    M = Matrix.Translation((.845, 2.700, 1.795)) @ Matrix.Rotation(.13, 4, "X") @ Matrix.Rotation(-math.pi / 2, 4, "X") @ Matrix.Rotation(.35, 4, "Z") ; n = 88
+    M = Matrix.Translation((.815, 2.728, 1.79)) @ Matrix.Rotation(.13, 4, "X") @ Matrix.Rotation(-math.pi / 2, 4, "X") @ Matrix.Rotation(.35, 4, "Z") ; n = 88
     cr = [(0, .098), (.030, .101), (.052, .103), (.066, .099), (.075, .086), (.081, .060), (.086, .030), (.089, .008), (.094, .000)]; br = [(.094, .0), (.104, -.0015), (.120, -.001), (.140, .001), (.158, .004), (.168, .007)]
     def pt(r, h, th, lift=0.0):
         c, s = math.cos(th), math.sin(th); ox, oy = r * .93, r * 1.10
@@ -360,17 +360,17 @@ def coir(u, v, w, h, g):
     tr = np.exp(-(((u - .43) / .26) ** 2 + ((v - .26) / .17) ** 2)); c = mix(c, np.float32([.25, .195, .13]) * (.4 + .8 * f * tip + .2)[..., None], np.clip(tr * (.35 + .8 * nz(u, v, .08, 22)), 0, .75)); mud = st(.60, .72, nz(u, v, .035, 23)) * tr; c = mix(c, (.105, .078, .052), mud * .8); return c, np.full_like(u, .95), .0030 * tip * (1 - .5 * tr) + .001 * f
 def throw(u, v, w, h, g):
     s, hh = shade("poly_wool_herringbone", u, v, .42); s2, h2 = shade("wool_boucle", u, v, .6); e = .0022; band = lambda a, b: st(a - e, a + e, v) * (1 - st(b - e, b + e, v)); wob = .003 * (nz(u, v, .1, 30) - .5); v = v + wob
-    zig = .5 + .5 * np.sin((v + np.abs(np.mod(u, .024) - .012)) * TAU / .0068); c = mix(np.broadcast_to(np.float32([.47, .40, .29]), (*u.shape, 3)), (.30, .245, .175), zig * .42)
+    zig = .5 + .5 * np.sin((v + np.abs(np.mod(u, .024) - .012)) * TAU / .0068); c = mix(np.broadcast_to(np.float32([.47, .40, .29]), (*u.shape, 3)), (.30, .245, .175), zig * .26)
     for m in (0, 1):
         q = lambda a, b: band(a, b) if m == 0 else band(h - b, h - a)
         for a, b, t in ((.10, .185, (.075, .10, .115)), (.200, .212, (.36, .19, .055)), (.225, .310, (.20, .052, .034)), (.323, .335, (.075, .10, .115))): c = mix(c, t, q(a, b) * (.86 + .1 * zig))
-    c = c * ((.50 + .25 * s + .25 * s2) * (.80 + .4 * nz(u, v, .35, 31)))[..., None]; a, p = stitch(u - .010, v, .009, .0012); b, p2 = stitch(u - w + .010, v, .009, .0012); c = mix(c, (.40, .33, .22), np.maximum(a, b)); return c, np.full_like(u, .94), .0003 * hh + .00035 * h2 + .00035 * zig - .0007 * np.maximum(p, p2)
+    c = c * ((.55 + .10 * s + .35 * s2) * (.80 + .4 * nz(u, v, .35, 31)))[..., None]; a, p = stitch(u - .010, v, .009, .0012); b, p2 = stitch(u - w + .010, v, .009, .0012); c = mix(c, (.40, .33, .22), np.maximum(a, b)); return c, np.full_like(u, .94), .0003 * hh + .00035 * h2 + .00035 * zig - .0007 * np.maximum(p, p2)
 def woven(u, v, w, h, g, tone, kind):
-    if kind == "herring": s, hh = shade("poly_wool_herringbone", u, v, .34); zig = .5 + .5 * np.sin((v + np.abs(np.mod(u, .028) - .014)) * TAU / .0074); s = s * .5 + .3 + .42 * zig; hh = hh * .5 + zig
+    if kind == "herring": s, hh = shade("poly_wool_herringbone", u, v, .34); zig = .5 + .5 * np.sin((v + np.abs(np.mod(u, .028) - .014)) * TAU / .0074); s = s * .5 + .15 + .72 * zig; hh = hh * .5 + 1.5 * zig
     else: s, hh = shade("ribbed_corduroy", v, u, .40) if kind == "cord" else shade("rough_linen", u, v, .5)
-    e = np.minimum(np.minimum(u, w - u), np.minimum(v, h - v)); c = np.float32(tone) * ((.40 + .60 * s) * (.78 + .45 * nz(u, v, .2, 33)))[..., None]; mid = np.exp(-(((u / w - .5) / .26) ** 2 + ((v / h - .5) / .26) ** 2)); c = mix(c, c * 1.35 + .02, mid * .35 * nz(u, v, .05, 34)); d = np.exp(-(e / .006) ** 2); return c * (1 - .35 * d)[..., None], np.full_like(u, .92), .00035 * hh - .0009 * d + .0007 * d * np.sin(np.where(np.minimum(u, w - u) < np.minimum(v, h - v), v, u) * TAU / .021)
+    e = np.minimum(np.minimum(u, w - u), np.minimum(v, h - v)); c = np.float32(tone) * ((.40 + .60 * s) * (.62 + .45 * nz(u, v, .2, 33) + .35 * nz(u, v, .025, 35)))[..., None]; mid = np.exp(-(((u / w - .5) / .26) ** 2 + ((v / h - .5) / .26) ** 2)); c = mix(c, c * 1.35 + .02, mid * .35 * nz(u, v, .05, 34)); d = np.exp(-(e / .006) ** 2); return c * (1 - .35 * d)[..., None], np.full_like(u, .92), .00035 * hh - .0009 * d + .0007 * d * np.sin(np.where(np.minimum(u, w - u) < np.minimum(v, h - v), v, u) * TAU / .021)
 def canvas(u, v, w, h, g, cuff=False):
-    s, hh = shade("denim_fabric", u, v, .30); z = g["pos"][..., 2]; low = nz(u, v, .16, 40); c = np.float32([.275, .165, .075]) * ((.42 + .58 * s) * (.72 + .5 * low))[..., None]; crease = nz(u, v * 1.6, .022, 41); c = mix(c, np.float32([.42, .30, .17]) * (.5 + .5 * s)[..., None], .20 * st(.5, .8, crease)) # (the wax gone along the folds)
+    s, hh = shade("denim_fabric", u, v, .30); z = g["pos"][..., 2]; low = nz(u, v, .16, 40); c = np.float32([.275, .165, .075]) * ((.25 + .75 * s) * (.60 + .72 * low))[..., None]; crease = nz(u, v * 1.6, .022, 41); c = mix(c, np.float32([.42, .30, .17]) * (.5 + .5 * s)[..., None], .20 * st(.5, .8, crease)) # (the wax gone along the folds)
     th, dr = np.zeros_like(u), np.zeros_like(u)
     lines = [(v - h + (.0 if h < .1 else .024), u), (v - h + (.0 if h < .1 else .030), u)]
     if h > .3: lines += [(u - w * .5 + .004, v), (u - w * .5 - .004, v)] + ([] if cuff else [(v - .20, u), (v - .206, u)])
@@ -378,10 +378,11 @@ def canvas(u, v, w, h, g, cuff=False):
     c = mix(c * (1 - .30 * dr)[..., None], (.46, .34, .17), th * .8)
     if h > .3 and not cuff: # two pockets, their flaps, on the side that shows
         for m in (-1, 1): a, b = np.abs(u - w * (.25 + .115 * m)) - .058, np.abs(v - h + .19) - .075; e = np.maximum(a, b); q, p = stitch(e + .005, np.where(a > b, v, u), .0042, .0008); inn = st(.0008, -.0008, e); c = mix(c * (1 + .06 * inn - .45 * np.exp(-(e / .0016) ** 2))[..., None], (.46, .34, .17), q * .8); dr = np.maximum(dr, p * .5); dr = dr - inn * .8
-    grime = np.maximum(st(.66, .80, nz(u, v, .11, 42)), st(.07, 0, h - v) * .7 * (1 if cuff else .5)); c = mix(c, (.075, .055, .036), .55 * grime); return c, .80 - .16 * st(.4, .7, low), .00028 * hh - .0010 * dr + .0004 * th + .0009 * crease
+    grime = np.maximum(st(.66, .80, nz(u, v, .11, 42)), st(.07, 0, h - v) * .7 * (1 if cuff else .5)); c = mix(c, (.075, .055, .036), .55 * grime); return c, .80 - .16 * st(.4, .7, low), .00045 * hh - .0014 * dr + .0005 * th + .0012 * crease
 def cord_uroy(u, v, w, h, g): s, hh = shade("ribbed_corduroy", u, v, .24); return np.float32([.125, .068, .034]) * ((.35 + .65 * s) * (.8 + .4 * nz(u, v, .05, 45)))[..., None], np.full_like(u, .88), .0006 * hh
 def felt(u, v, w, h, g):
-    s, hh = shade("polar_fleece", u, v, .45); l = nz(u, v, .06, 50); c = np.float32([.235, .165, .105]) * ((.72 + .28 * s) * (.72 + .55 * l))[..., None]; sweat = st(.02, 0, np.abs(v - h * .52)) if h > .12 else 0 * u; c = mix(c, (.085, .055, .034), .5 * sweat * nz(u, v, .02, 51)); dust = st(.6, .78, nz(u, v, .04, 52)); c = mix(c, (.40, .33, .25), .3 * dust); rim = st(.006, .002, h - v) if h > .15 else 0 * u; c = mix(c, c * .6, rim); return c, np.full_like(u, .93), .00012 * hh + .0002 * nz(u, v, .003, 53, 2)
+    flat = (u, v); u, v = g["pos"][..., 0] + .6 * g["pos"][..., 1], g["pos"][..., 2] + .6 * g["pos"][..., 1] # (by where it is: laid out round its middle, everything ran together there)
+    s, hh = shade("polar_fleece", u, v, .45); l = nz(u, v, .06, 50); c = np.float32([.235, .165, .105]) * ((.72 + .28 * s) * (.72 + .55 * l))[..., None]; sweat = st(.02, 0, np.abs(flat[1] - h * .52)) if h > .12 else 0 * u; c = mix(c, (.085, .055, .034), .5 * sweat * nz(u, v, .02, 51)); dust = st(.6, .78, nz(u, v, .04, 52)); c = mix(c, (.40, .33, .25), .3 * dust); rim = st(.006, .002, h - flat[1]) if h > .15 else 0 * u; c = mix(c, c * .6, rim); return c, np.full_like(u, .93), .00012 * hh + .0002 * nz(u, v, .003, 53, 2)
 def strap(u, v, w, h, g, tone): s, hh = shade("brown_leather", u, v, .35); return np.float32(tone) * ((.4 + .6 * s) * (.7 + .5 * nz(u, v, .03, 55)))[..., None], .50 + .2 * nz(u, v, .02, 56), .0002 * hh
 def knit(u, v, w, h, g):
     # stocking stitch: vees in rows, the cuff in ribs
@@ -423,8 +424,8 @@ def paint(S, o, size):
 if __name__ == "__main__":
     S = solid(sofa()); curtains(); rug(); blanket(S)
     Rz = lambda a, x: Matrix.Rotation(a, 4, x)
-    c1 = cushion((2.95, 7.22, .82), Rz(.16, "Z") @ Rz(math.radians(-68), "Y") @ Rz(.10, "Z"), .47, woven, S, 1, tone=(.36, .20, .055), kind="cord")
-    c2 = cushion((2.95, 6.66, .80), Rz(-.16, "Z") @ Rz(math.radians(-60), "Y") @ Rz(.07, "Z"), .42, woven, S, 4, tone=(.115, .150, .100), kind="herring"); piping(c1, SOFT, (.20, .10, .03)); piping(c2, SOFT, (.42, .35, .23)); said("cushions")
+    c1 = cushion((2.95, 7.22, .82), Rz(.16, "Z") @ Rz(math.radians(-68), "Y") @ Rz(.10, "Z"), .47, woven, S, 1, tone=(.235, .118, .032), kind="cord")
+    c2 = cushion((2.95, 6.66, .80), Rz(-.16, "Z") @ Rz(math.radians(-60), "Y") @ Rz(.07, "Z"), .42, woven, S, 4, tone=(.056, .062, .042), kind="herring"); piping(c1, SOFT, (.20, .10, .03)); piping(c2, SOFT, (.30, .24, .15)); said("cushions")
     coat(); felt_hat(); knit_cap(); boots()
     ob = {}
     for s in (CUR, RUG, SOFT, SMALL): ob[s.name] = K.join(s.name.replace("cloth-", "") if s is not CUR else "curtain", s.L, 180 if s is not SMALL else 50); print(s.name, K.tris(ob[s.name]), "triangles; full to", round(float(s.top.max()), 2), "of", s.m, flush=True)
@@ -441,5 +442,5 @@ if __name__ == "__main__":
         W = Image.new("RGB", (1500, 1040))
         for i, (e, a, l, u) in enumerate(V): K.look(f"{K.OUT}/cl{i}.png", e, a, l, (500, 520), u, 12); W.paste(Image.open(f"{K.OUT}/cl{i}.png").convert("RGB"), (i % 3 * 500, i // 3 * 520))
         W.save(f"{K.OUT}/cloth-look.png"); said("look")
-    K.packs({s.name: (SIZE if s is not SMALL else min(SIZE, 2048), 1024) for s in (CUR, RUG, SOFT, SMALL)}, (190, 190), (150, 150))
+    K.packs({s.name: (min(SIZE, 2048), 2048 if s is SOFT else 1024) for s in (CUR, RUG, SOFT, SMALL)}, (200, 200), (140, 130))
     K.save("cloth", list(ob.values()), .42)
