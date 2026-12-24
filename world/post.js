@@ -1575,6 +1575,7 @@ ${
   float e3 = luma(fv_tonemap(sceneAt(at - vec2(0.0, px.y)) * gain * ${LIFT}));
   float lt = luma(tm);
   float sharp = clamp((lt - (e0 + e1 + e2 + e3) * 0.25) * uSharpen.y, -0.05, 0.05);
+  sharp = max(sharp, min(0.0, min(min(e0, e1), min(e2, e3)) * 0.95 - lt)); // (never darker than what stands round it: no black ring about a star or a lamp)
   // (beside a blown-out neighbour there is no detail to bring out, only a
   // dark ring to dig round the lamp)
   // (by day the white air and the snow are bright but not blown out, and they
