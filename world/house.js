@@ -92,7 +92,6 @@ function block(x0, x1, y0, y1, z0, z1, stop = true) {
   if (stop) solids.push(solid((x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2));
 }
 
-const SINK = [3.5, 3.86, -4.17, -3.63]; // the bowl let into the counter: x0, x1, z0, z1
 const LOGC = 0xa87a56, BOARD = 0x8a5a32, DARKW = 0x4a2d1a, TRIMC = 0x6e4526;
 
 /** Courses of a log wall, cut round its openings. each(from, to, y) */
@@ -399,11 +398,9 @@ function furnish(art) {
   fr(3, 0.42, 3.98, 1.72, -7.2, -H); fr(4, 0.42, 3.98, 1.72, -6.5, -H);
   // the kitchen along the right wall
   const kz0 = -5.05, kz1 = -2.62, kc = (kz0 + kz1) / 2, kl = kz1 - kz0;
-  put(bx(0.58, 0.6, kl, 3.74, 0.38, kc), 0x4a4f45, { ph: PH.boards, axis: 1, jitter: 0 }); put(rb(0.66, 0.05, SINK[2] - kz0 + 0.02, 0.012, 3.71, 0.9, (SINK[2] + kz0 - 0.02) / 2), 0xa87848, { ph: PH.wood, axis: 2, gloss: 0.5, jitter: 0.02 }); // (cut round the sink; the rest of it: kitchen())
-  for (let k = 0; k < 4; k++) { const z = kz0 + (k + 0.5) * (kl / 4); put(rb(0.02, 0.66, kl / 4 - 0.05, 0.006, 3.445, 0.5, z), 0x565c50, { ph: PH.boards, axis: 1, jitter: 0.03 }); put(new THREE.SphereGeometry(0.016, 10, 8).translate(3.425, 0.7, z + 0.2), 0xb08a4a, { gloss: 0.8 }); }
+  for (let k = 0; k < 28; k++) R(); // (the worktop, the cupboards and the mugs: built in Blender, bake/blend/kitchen.py, indoors.js; the dice go on as before)
   R(); R(); R(); R(); R(); R(); // (the sink and its tap)
   R(); R(); R(); R(); // (the kettle)
-  for (let k = 0; k < 4; k++) put(new THREE.LatheGeometry([[0, 0], [0.032, 0], [0.036, 0.006], [0.039, 0.082], [0.0375, 0.084], [0.036, 0.08], [0.033, 0.012], [0, 0.009]].map(([p, q]) => new THREE.Vector2(p, q)), 20).translate(3.62 + (k % 2) * 0.12 + (k > 1 ? 0.03 : 0), 0.926, -2.95 + Math.floor(k / 2) * 0.12), [0xc8b48c, 0x7a3a28, 0x3d5c66, 0xd8d0c0][k], { gloss: 0.6 });
   block(3.4, 4.05, 0.06, 0.92, kz0, kz1);
   // his corner: a lamp, and the state on the wall, on old paper
   lampBody(-3.7, 0.06, -8.15, 1.52, 0.19, 0.26); solids.push(solid(-3.7, -8.15, 0.14, 0.14));
@@ -842,61 +839,10 @@ function turntable() {
   put(cy(0.005, 0.004, 0.05, at(0.13).x, 0.988, at(0.13).z, 8), 0x2a2622, { gloss: 0.4 });
   for (const k of [0, 1]) put(cy(0.013, 0.012, 0.014, -2.925 + k * 0.0, 0.99, z + 0.1 + k * 0.036, 16), k ? 0xd9d2c2 : 0x2f2b28, { gloss: 0.6 });
 }
-/** The kitchen, close up: a white enamel sink let into the counter, its brass
- *  tap, plates in a rack, mugs on hooks, a kettle, bread on its board, a cloth. */
+/** The kitchen stands in models/kitchen.glb (bake/blend/kitchen.py, indoors.js):
+ *  here only the throws of the dice it used to take, and the rug's fringe. */
 function kitchen() {
-  const [x0, x1, z0, z1] = SINK, zc = (z0 + z1) / 2, kz1 = -2.62, enamel = 0xd2c6ac, brass = 0xa8823e, wood = { ph: PH.wood, axis: 2, gloss: 0.5, jitter: 0.02 }, white = { gloss: 0.75, jitter: 0 };
-  // the counter goes on past it, and a strip before and behind
-  put(rb(0.66, 0.05, kz1 + 0.02 - z1, 0.012, 3.71, 0.9, (z1 + kz1 + 0.02) / 2), 0xa87848, wood);
-  put(rb(4.04 - x1, 0.05, z1 - z0 + 0.02, 0.006, (4.04 + x1) / 2, 0.9, zc), 0xa87848, wood);
-  // its cupboard under the top either side of the bowl, and the plinth the doors stand over
-  for (const [a, b] of [[-5.05, z0 - 0.02], [z1 + 0.02, kz1]]) put(bx(0.58, 0.2, b - a, 3.74, 0.78, (a + b) / 2), 0x4a4f45, { ph: PH.boards, axis: 1, jitter: 0 });
-  // the bowl: a front that shows, four sides and a floor seen from within, a rolled rim
-  const d = 0.2, y = 0.925, w = 0.022;
-  put(rb(w, d + 0.03, z1 - z0 + 0.03, 0.01, x0 - 0.045, y - d / 2, zc), enamel, white);
-  put(rb(w, d, z1 - z0 + 0.03, 0.008, x1, y - d / 2 - 0.004, zc), enamel, white);
-  for (const z of [z0, z1]) put(rb(x1 - x0 + 0.06, d, w, 0.008, (x0 + x1) / 2 - 0.02, y - d / 2 - 0.004, z), enamel, white);
-  put(bx(x1 - x0 + 0.05, 0.014, z1 - z0, (x0 + x1) / 2 - 0.02, y - d + 0.012, zc, 0, 0.08), 0xc4b89e, white);
-  for (const z of [z0, z1]) put(rodI(V(x0 - 0.045, y + 0.002, z), V(x1, y + 0.002, z), 0.0135, 10), enamel, white);
-  for (const x of [x0 - 0.045, x1]) put(rodI(V(x, y + 0.002, z0), V(x, y + 0.002, z1), 0.0135, 10), enamel, white);
-  for (const x of [x0 - 0.045, x1]) for (const z of [z0, z1]) put(new THREE.SphereGeometry(0.0135, 10, 8).translate(x, y + 0.002, z), enamel, white);
-  put(cy(0.024, 0.024, 0.004, 3.7, y - d + 0.019, zc, 18), 0x6c6860, { gloss: 0.8 }); put(cy(0.015, 0.015, 0.002, 3.7, y - d + 0.022, zc, 14), 0x15130f, {});
-  // the tap: a bridge on two legs, a swan's neck over the bowl, two crosses to turn
-  const tx = 3.935, ty = 0.99, metal = { gloss: 0.9, jitter: 0 };
-  for (const s of [-1, 1]) {
-    put(cy(0.02, 0.016, 0.014, tx, 0.925, zc + s * 0.085, 16), brass, metal); put(cy(0.0085, 0.0085, 0.075, tx, 0.925, zc + s * 0.085, 12), brass, metal);
-    put(cy(0.012, 0.01, 0.022, tx, 0.995, zc + s * 0.085, 14), brass, metal);
-    for (const a of [0.5, 0.5 + H]) put(rodI(V(tx - Math.cos(a) * 0.03, 1.02, zc + s * 0.085 - Math.sin(a) * 0.03), V(tx + Math.cos(a) * 0.03, 1.02, zc + s * 0.085 + Math.sin(a) * 0.03), 0.0045, 8), brass, metal);
-  }
-  put(rodI(V(tx, ty, zc - 0.085), V(tx, ty, zc + 0.085), 0.0085, 12), brass, metal);
-  put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(tx, ty, zc), V(tx, 1.1, zc), V(tx - 0.012, 1.175, zc), V(tx - 0.07, 1.222, zc), V(tx - 0.14, 1.2, zc), V(tx - 0.168, 1.14, zc), V(tx - 0.17, 1.105, zc)]), 30, 0.0095, 12), brass, metal);
-  put(cy(0.0125, 0.011, 0.014, tx - 0.17, 1.095, zc, 14), brass, metal);
-  // by the bowl: soap in its dish, a scrubbing brush
-  put(rb(0.075, 0.012, 0.11, 0.005, 3.955, 0.932, z1 + 0.09), 0xc6bfae, { gloss: 0.6 }); put(rb(0.045, 0.022, 0.075, 0.009, 3.955, 0.95, z1 + 0.09, 0.15), 0xcdbf8e, { gloss: 0.35 });
-  // the kettle on its ring: a body, a shoulder, a spout, a lid, a handle over the top
-  const kx = 3.72, kz = -4.72, ink = 0x24434e, coat = { gloss: 0.7, jitter: 0 };
-  put(new THREE.LatheGeometry([[0, 0], [0.085, 0], [0.1, 0.018], [0.102, 0.05], [0.09, 0.095], [0.062, 0.122], [0.05, 0.128]].map(([a, b]) => new THREE.Vector2(a, b)), 28).translate(kx, 0.926, kz), ink, coat);
-  put(new THREE.LatheGeometry([[0.056, 0], [0.05, 0.008], [0.03, 0.017], [0.008, 0.021], [0, 0.021]].map(([a, b]) => new THREE.Vector2(a, b)), 22).translate(kx, 1.053, kz), ink, coat); put(new THREE.SphereGeometry(0.012, 12, 8).translate(kx, 1.083, kz), 0x17130f, { gloss: 0.4 });
-  put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(kx - 0.05, 0.965, kz + 0.06), V(kx - 0.082, 0.99, kz + 0.098), V(kx - 0.1, 1.035, kz + 0.12), V(kx - 0.118, 1.052, kz + 0.14)]), 14, 0.0135, 10), ink, coat);
-  put(new THREE.TorusGeometry(0.075, 0.0055, 8, 24, Math.PI).rotateY(0.9).translate(kx, 1.055, kz), 0x17130f, { gloss: 0.4 }); put(rodI(V(kx - 0.026, 1.13, kz + 0.033), V(kx + 0.026, 1.13, kz - 0.033), 0.0105, 10), 0x6a4024, { ph: PH.wood });
-  // the board against the wall, the loaf and its knife on the other
-  put(rb(0.02, 0.34, 0.22, 0.008, 3.965, 1.1, -4.42, 0, 0, -0.16), 0x9a6a3c, { ph: PH.wood, axis: 1, gloss: 0.15 });
-  const loaf = new THREE.SphereGeometry(0.1, 24, 16).scale(0.62, 0.5, 1.15), lp = loaf.attributes.position;
-  for (let i = 0; i < lp.count; i++) { const z = lp.getZ(i), u = lp.getY(i); lp.setY(i, Math.max(-0.028, u * (1 - 0.1 * Math.max(0, Math.sin(z * 62)) * (u > 0 ? 1 : 0)))); }
-  loaf.computeVertexNormals(); put(loaf.rotateY(0.25).translate(3.6, 0.989, -3.44), 0x9a5f2c, { ph: PH.rock, gloss: 0.06 });
-  put(rb(0.016, 0.004, 0.17, 0.0015, 3.52, 0.966, -3.44, 0.1), 0xb4b2ac, { gloss: 0.85 }); put(rb(0.02, 0.014, 0.1, 0.005, 3.51, 0.97, -3.305, 0.1), 0x3a2416, { ph: PH.wood, gloss: 0.3 });
-  // the shelf over the kettle: jars above, mugs on hooks below, plates standing at the end
-  const o = -2.12, a = -3.42 + o, b = -2.72 + o, sy = 1.62;
-  put(rb(0.19, 0.026, b - a, 0.006, 3.9, sy, (a + b) / 2), 0x8a5a32, { ph: PH.wood, axis: 2, gloss: 0.2 });
-  for (const z of [a + 0.07, b - 0.07]) put(rb(0.15, 0.022, 0.022, 0.005, 3.92, sy - 0.03, z), 0x5a3820, { ph: PH.wood }), put(rodI(V(3.85, sy - 0.03, z), V(3.975, sy - 0.15, z), 0.009, 8), 0x5a3820, { ph: PH.wood });
-  [[-3.3, 0.042, 0.13, 0xb9a06a], [-3.2, 0.036, 0.1, 0x6e2f1c], [-3.115, 0.04, 0.145, 0xd8cba6]].forEach(([z_, r, h, c]) => { const z = z_ + o; put(cy(r, r * 0.97, h, 3.9, sy + 0.013, z, 18), c, { gloss: 0.7 }); put(cy(r * 0.9, r * 0.9, 0.016, 3.9, sy + 0.013 + h, z, 18), 0x7a5a34, { ph: PH.wood }); });
-  for (let k = 0; k < 4; k++) put(new THREE.LatheGeometry([[0, 0], [0.045, 0], [0.07, 0.006], [0.098, 0.014], [0.1, 0.018], [0.096, 0.019], [0.066, 0.011], [0, 0.007]].map(([p, q]) => new THREE.Vector2(p, q)), 30).rotateZ(H - 0.14).translate(3.955 - k * 0.026, sy + 0.112, -2.87 + o), [0xd6d2c4, 0xcfcabb, 0x3f6470, 0xd6d2c4][k], { gloss: 0.75, jitter: 0.02 });
-  [[-3.3, 0x7a2e22], [-3.16, 0xd2cbb8], [-3.02, 0x35545e], [-2.88, 0xa9853c]].forEach(([z_, c], k) => {
-    const z = z_ + o, g = [new THREE.LatheGeometry([[0, 0], [0.034, 0], [0.039, 0.008], [0.04, 0.078], [0.0375, 0.08], [0.036, 0.076], [0.035, 0.012], [0, 0.009]].map(([p, q]) => new THREE.Vector2(p, q)), 20), new THREE.TorusGeometry(0.024, 0.0055, 8, 14, Math.PI).rotateZ(-H).translate(0.038, 0.042, 0)];
-    put(new THREE.TorusGeometry(0.011, 0.002, 6, 10, Math.PI * 1.4).translate(3.885, sy - 0.024, z), 0x15120f, { gloss: 0.5 });
-    // (by its handle, so the cup hangs mouth to the side and a little down)
-    for (const q of g) put(q.translate(-0.062, -0.042, 0).rotateZ(H + 0.22 + k * 0.03).rotateY(0.35 + k * 0.4).translate(3.885, sy - 0.036, z), c, { gloss: 0.7, jitter: 0 });
-  });
+  for (let k = 0; k < 142; k++) R();
   // the rug's fringe, at its two ends
   // (knotted: a cord of twisted ends every two centimetres, each lying its own way)
   for (const s of [-1, 1]) for (let k = 0; k < 98; k++) {
@@ -906,15 +852,7 @@ function kitchen() {
     cord.computeVertexNormals(); put(cord.rotateY(an).translate(0.35 + s * 1.345, 0.0655, z), 0x9c8a6c, o);
     put(new THREE.SphereGeometry(0.0074, 7, 5).translate(0.35 + s * 1.354, 0.0735, z), 0x9c8a6c, o);
   }
-  // a cloth over the front of the sink, three stripes near its hem
-  const cloth = (v0, v1, n, lift, color) => {
-    const cl = new THREE.PlaneGeometry(0.2, 1, 14, n), p = cl.attributes.position;
-    for (let i = 0; i < p.count; i++) { const u = p.getX(i), v = v0 + (0.5 - p.getY(i)) * (v1 - v0), over = Math.max(0, 0.05 - v); p.setXYZ(i, x0 - 0.074 - lift + over * 1.3 + Math.sin(u * 46) * 0.006 * Math.min(1, v * 4), y + 0.02 - Math.max(0, v - 0.05) - over * 0.05, zc + 0.12 + u * (1 - 0.12 * v)); }
-    cl.computeVertexNormals(); const cb = cl.clone(), ci = Array.from(cb.index.array); for (let i = 0; i < ci.length; i += 3) [ci[i], ci[i + 1]] = [ci[i + 1], ci[i]]; cb.setIndex(ci); cb.computeVertexNormals();
-    for (const k of [cl, cb]) put(k, color, { ph: PH.cloth, jitter: 0 });
-  };
-  cloth(0, 0.4, 16, 0, 0xc9bfa6);
-  for (const [q, h] of [[0.3, 0.007], [0.318, 0.022], [0.351, 0.007]]) cloth(q, q + h, 2, 0.0025, 0x7a2a20);
+  for (let k = 0; k < 16; k++) R(); // (the towel)
 }
 /** How far round the tone arm stands when its needle is r metres from the spindle (0: straight at it). */
 export const armAt = (r) => { const D = Math.hypot(TURN.at[0] - TURN.pivot[0], TURN.at[1] - TURN.pivot[2]), L = TURN.reach; return Math.acos(Math.max(-1, Math.min(1, (D * D + L * L - r * r) / (2 * D * L)))); };
