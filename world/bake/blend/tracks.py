@@ -214,7 +214,7 @@ if what == "save":
     h = Heap(-13.5, 16.5, -3.2, 3.2); X, Z = h.grid(); step = 8; h.H[:] = np.kron(np.array([[bedY(x, -z) for z in Z[::step]] for x in X[::step]]), np.ones((step, step)))[:h.nx, :h.nz]; r = np.random.default_rng(5); out = []
     def free(sz):
         def at():
-            x = 1.3 + r.choice((-1, 1)) * (r.random() ** 1.6) * 14.2; z = r.uniform(-1.9, 1.9) if r.random() < .84 else r.choice((-1, 1)) * (1.9 + abs(r.normal()) * .38); e = abs(z); rad = .021 * sz; pile = abs(((x + 59.7) / PITCH + .5) % 1 - .5) * PITCH
+            x = 1.3 + r.choice((-1, 1)) * (r.random() ** 1.6) * 14.2; z = r.uniform(-1.9, 1.9) if r.random() < .9 else r.choice((-1, 1)) * (1.9 + abs(r.normal()) * .38); e = abs(z); rad = .021 * sz; pile = abs(((x + 59.7) / PITCH + .5) % 1 - .5) * PITCH
             if e > 3.1 or not -13.4 < x < 16.4 or (-.02 - rad < x < 2.62 + rad and e < 1.33 + rad): return None, None
             if e < 1.31 + rad * .5 and pile < .116 + rad * .75 and r.random() > .035: return None, None
             if e < 1.31 and pile < .15 and abs(e - HALF) < .2: return None, None
@@ -227,7 +227,7 @@ if what == "save":
             p = h.drop(r, sz, free(sz), 3, .72)
             if p: break
         if not p: continue
-        k, f, x, y, z = p; e = abs(z); onTie = e < 1.29 and abs(((x + 59.7) / PITCH + .5) % 1 - .5) * PITCH < .11; near = math.exp(-((e - HALF) / .2) ** 2); fresh = h.H is not None and y - bedY(x, -z) < .02 * sz + .008; y = max(y, .152 + .012 * sz) if onTie else y - (sink if fresh else .002)
+        k, f, x, y, z = p; e = abs(z); onTie = e < 1.29 and abs(((x + 59.7) / PITCH + .5) % 1 - .5) * PITCH < .11; near = math.exp(-((e - HALF) / .2) ** 2); fresh = h.H is not None and y - bedY(x, -z) < .02 * sz + .008; sink = .011 * sz if e > 1.95 else sink; y = max(y, .152 + .012 * sz) if onTie else y - (sink if fresh else .002)
         # Blender (x, back, up) -> the page (x, up, -back): the heap was built on (x, z), so its second axis is the page's -z
         out.append((x, y, z, f, sz, k, r.uniform(0, 1), near * r.uniform(.4, 1)))
     n = len(out); I = np.zeros((n, 7), "<i2"); B = np.zeros((n, 4), "u1")
