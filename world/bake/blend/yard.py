@@ -19,7 +19,7 @@ X0, X1, Y0, Y1, H = -6.6, -5.2, 5.6, 9.6, 1.3 # (scene.js WOODPILE)
 
 # ---- the pieces, each once, laid out side by side ------------------------------
 barks = [TR.bark("pbark", "pine_bark", .09, 1.15, .6, (1, .95, .88), .3, .008, -9), TR.bark("fbark", "bark_brown_02", .09, 1.25, .55, (1, .94, .85), .4, .008, -9), TR.bark("wbark", "bark_willow_02", .09, 1.0, .75, (1, .95, .88), .3, .008, -9)]
-rv, sw = TR.riven(), TR.sawn("sends", 1.0, -9, .12); LIB = [] # (object, wide, tall)
+rv, sw = TR.riven(), TR.sawn("sends", 1.75, -9, .10, 15, (1.12, .93, .70)); LIB = [] # (object, wide, tall)
 def add(o, i, w, h): o.data.transform(Tr(0, 0, 20 + i)); LIB.append((o, w, h, 20 + i)); return o
 for i, (l, r, wd) in enumerate(((.56, .125, PI * .5), (.52, .120, PI * .42), (.58, .130, PI * .36), (.50, .118, PI * .55), (.55, .090, PI * .98), (.57, .085, PI * 1.02), (.53, .125, PI * .46), (.60, .115, PI * .5), (.54, .130, PI * .33), (.51, .110, PI * .6))): add(TR.splitwood(l, r, -wd / 2 + PI / 2, wd, i * 4.7 + 100, (barks[i % 3], rv, sw), nx=9), i, 2 * r * math.sin(min(wd, PI) / 2), r)
 for i, (l, r) in enumerate(((.55, .056), (.52, .066), (.58, .048))): add(TR.trunk("round", l, r, 50 + i * 3.3, (barks[(i + 1) % 3], sw), ("bark_brown_02", "bark_willow_02", "pine_bark")[i], na=18, step=.06, thick=.005, bend=.006, bare=-.1, moss=-.8, checks=1, strips=2, block=99), 10 + i, 2 * r, 2 * r)
@@ -50,9 +50,9 @@ P0 = len(LIB)
 for i, (l, r) in enumerate(((2.05, .056), (1.9, .052), (4.55, .042))): add(TR.trunk("post", l, r, 70 + i * 5.1, (barks[1], sw), "bark_brown_02", na=16 if i < 2 else 12, step=.10, thick=.004, bend=.010, bare=.55, moss=-.55, checks=1, strips=2, block=99), 30 + i, 2 * r, 2 * r)
 def tin():
     """Corrugated sheet, its zinc grey where it still holds, rust eating in from the edges and round the nails."""
-    g = G("tinsheet"); m = g.attr("m"); mid, fine, big = g.noise(.03, 5, seed=2), g.noise(.003, 3, seed=4), g.noise(.22, 4, seed=5); e = g.math("MAXIMUM", g.ramp(g.math("ABSOLUTE", m[1]), .55, .88), g.ramp(g.math("ABSOLUTE", m[0]), .20, .34)); r = g.ramp(g.add(g.mul(e, .35), g.mul(big, .75), g.mul(mid, .4)), .62, .82); c = g.mix(mid, (.17, .175, .18, 1), (.30, .31, .32, 1)); c = g.mix(r, c, g.mix(fine, (.075, .030, .014, 1), (.25, .105, .042, 1))); c = g.mix(g.mul(g.ramp(r, .1, .4), g.ramp(r, .7, .4), .6), c, (.38, .37, .34, 1)); c = g.mix(1.0, c, g.grey(g.add(.75, g.mul(g.noise(.02, 4, (1, 1, 1), seed=9), .45))), "MULTIPLY"); return g.done(c, g.add(.42, g.mul(r, .45)), g.add(g.mul(r, fine, .0008), g.mul(r, .0004)))
+    g = G("tinsheet"); m = g.attr("m"); mid, fine, big = g.noise(.03, 5, seed=2), g.noise(.003, 3, seed=4), g.noise(.22, 4, seed=5); e = g.math("MAXIMUM", g.ramp(g.math("ABSOLUTE", m[1]), .55, .88), g.ramp(g.math("ABSOLUTE", m[0]), .20, .34)); r = g.ramp(g.add(g.mul(e, .20), g.mul(big, .95), g.mul(mid, .55)), .66, .92); c = g.mix(mid, (.17, .175, .18, 1), (.30, .31, .32, 1)); c = g.mix(r, c, g.mix(fine, (.075, .030, .014, 1), (.25, .105, .042, 1))); c = g.mix(g.mul(g.ramp(r, .1, .4), g.ramp(r, .7, .4), .6), c, (.38, .37, .34, 1)); c = g.mix(1.0, c, g.grey(g.add(.75, g.mul(g.noise(.02, 4, (1, 1, 1), seed=9), .45))), "MULTIPLY"); return g.done(c, g.add(.42, g.mul(r, .45)), g.add(g.mul(r, fine, .0008), g.mul(r, .0004)))
 tn = tin(); T0 = len(LIB)
-nx, ny, l, w = 20, 90, 1.78, .70; V = []
+nx, ny, l, w = 7, 56, 1.78, .70; V = []
 for i in range(nx + 1):
     for j in range(ny + 1): x, y = (i / nx - .5) * l, (j / ny - .5) * w; V.append((x, y, .0085 * math.sin(y / .076 * 2 * PI) + .010 * fbm((x * 1.2, y * 2, 4), .5) + .035 * max(0, (x / l + .5) - .9) * 10 * max(0, y / w + .1) + .02 * math.exp(-((x - .3) ** 2 + (y + .1) ** 2) / .01) * -1))
 F = [(i * (ny + 1) + j, (i + 1) * (ny + 1) + j, (i + 1) * (ny + 1) + j + 1, i * (ny + 1) + j + 1) for i in range(nx) for j in range(ny)]; n = len(V); V += [(x, y, z - .0012) for x, y, z in V]; F += [tuple(n + q for q in f[::-1]) for f in F]; rim = [j for j in range(ny + 1)] + [i * (ny + 1) + ny for i in range(1, nx + 1)] + [nx * (ny + 1) + j for j in range(ny - 1, -1, -1)] + [i * (ny + 1) for i in range(nx - 1, 0, -1)]; F += [(rim[(i + 1) % len(rim)], rim[i], n + rim[i], n + rim[(i + 1) % len(rim)]) for i in range(len(rim))]
@@ -71,7 +71,7 @@ for i, (o, *_) in enumerate(LIB):
 one = K.join("lib", [o for o, *_ in LIB], 40); zof = [z for *_, z in LIB]
 def share(c, n):
     i = round(c[2]) if abs(c[2] - round(c[2])) < .3 else 0
-    if 20 <= i < 40: return 1.0 if abs(n[0]) < .7 or i >= 30 else 1.35 # (the ends show most)
+    if 20 <= i < 40: return .92 if abs(n[0]) < .7 or i >= 30 else 1.7 # (the ends show most)
     if 40 <= i < 50: return .75 if n[2] > 0 else .55 # (the boards)
     if 50 <= i < 60: return .7 if i < 52 else .5
     return .7 if n[2] > 0 else .3
@@ -80,11 +80,15 @@ if SIZE and not os.environ.get("SHAPES"): K.sheet(one, "yard", SIZE)
 # (the relief is in the sheet now: the shapes need fewer corners, on the phone fewer still)
 def pieces(thin):
     """The library again as plain lists, each piece about its own middle."""
-    global PC; one_ = D.objects.new("thin", one.data.copy()); C.scene.collection.objects.link(one_); q = one_.modifiers.new("thin", "DECIMATE"); q.ratio = thin; o = K.real(one_); print("thinned to", K.tris(o), flush=True)
-    me = o.data; lib = np.empty(len(me.polygons), np.int32); me.attributes["lib"].data.foreach_get("value", lib); co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3); uv = np.empty(len(me.loops) * 2, np.float32); me.uv_layers[0].data.foreach_get("uv", uv); uv = uv.reshape(-1, 2); mi = np.array([p.material_index for p in me.polygons]); PC = []
-    for i in range(len(LIB)):
-        ps = [p for p in me.polygons if lib[p.index] == i]; vs = sorted({v for p in ps for v in p.vertices}); at = {v: k for k, v in enumerate(vs)}; pts = co[vs] - np.array((0, 0, zof[i])); PC.append((np.c_[pts, np.ones(len(vs))], [tuple(at[v] for v in p.vertices) for p in ps], [uv[p.loop_start:p.loop_start + p.loop_total] for p in ps], [p.material_index for p in ps]))
-    D.objects.remove(o)
+    global PC; PC = []; ks = [i for i in range(len(LIB)) if i != T0]
+    for keep, k in ((ks, thin), ([T0], 1.0)): # (the tin keeps its waves)
+        o = D.objects.new("thin", one.data.copy()); C.scene.collection.objects.link(o); b = bmesh.new(); b.from_mesh(o.data); la = b.faces.layers.int["lib"]; bmesh.ops.delete(b, geom=[f for f in b.faces if f[la] not in keep], context="FACES"); b.to_mesh(o.data); b.free()
+        if k < 1: q = o.modifiers.new("thin", "DECIMATE"); q.ratio = k; o = K.real(o)
+        print("thinned to", K.tris(o), flush=True); me = o.data; lib = np.empty(len(me.polygons), np.int32); me.attributes["lib"].data.foreach_get("value", lib); co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3); uv = np.empty(len(me.loops) * 2, np.float32); me.uv_layers[0].data.foreach_get("uv", uv); uv = uv.reshape(-1, 2)
+        for i in keep:
+            ps = [p for p in me.polygons if lib[p.index] == i]; vs = sorted({v for p in ps for v in p.vertices}); at = {v: k for k, v in enumerate(vs)}; pts = co[vs] - np.array((0, 0, zof[i])); PC.append((i, (np.c_[pts, np.ones(len(vs))], [tuple(at[v] for v in p.vertices) for p in ps], [uv[p.loop_start:p.loop_start + p.loop_total] for p in ps], [0] * len(ps))))
+        D.objects.remove(o)
+    PC = dict(PC)
 
 def shade(o, damp, reach=.22):
     """Shade where it is shut in, damp and moss low down, silver on top: into the corners' tones, 1.6 to the byte's 255."""
