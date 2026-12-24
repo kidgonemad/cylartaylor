@@ -290,8 +290,7 @@ function furnish(art) {
   mapOnWall();
   // lamps, and the lantern on its chain over the room
   lampBody(3.55, 0.06, -8.5, 1.5, 0.21, 0.28); solids.push(solid(3.55, -8.5, 0.14, 0.14));
-  put(cy(0.008, 0.008, 2.2, 0, 3.0, -5.3, 6), 0x15120f); put(cy(0.19, 0.03, 0.12, 0, 2.86, -5.3, 24), 0x1a1613, { gloss: 0.4 }); put(new THREE.LatheGeometry([[0.135, 0], [0.17, 0], [0.172, 0.012], [0.17, 0.025], [0.135, 0.025], [0.135, 0]].map(([p, q]) => new THREE.Vector2(p, q)), 28).translate(0, 2.52, -5.3), 0x1a1613, { gloss: 0.4 });
-  for (let k = 0; k < 6; k++) { const a = k * 1.0472; put(cy(0.007, 0.007, 0.34, Math.cos(a) * 0.16, 2.53, -5.3 + Math.sin(a) * 0.16, 6), 0x1a1613, { gloss: 0.4 }); }
+  gone(3 + 6); // (its iron and its chain: bake/blend/furniture.py)
   put(cy(0.075, 0.075, 0.24, 0, 2.58, -5.3, 18), 0xffc88a, { emit: 2.2 });
   R(); R(); R(); R(); /* (its shade and cord: bake/blend/kitchen.py) */ put(new THREE.SphereGeometry(0.045, 12, 10).translate(3.6, 1.98, -3.9), 0xffd9a0, { emit: 4 });
   // the door, open against the wall inside, and the mat
@@ -305,31 +304,32 @@ function furnish(art) {
 /** Photo-scanned furniture and small things (Poly Haven, CC0; packed by
  *  bake/room.mjs): what of the pack, size, place, turn (tip: forward, roll: to
  *  the side), and the boxes [x0, x1, y0, y1, z0, z1] it shades with, in its own
- *  frame. fine: only on a computer. */
+ *  frame. made: it stands there out of models/furniture.glb now (bake/blend/furniture.py), but for
+ *  the part named; its boxes stay. */
 const SCANS = [
-  { f: "sofa", lift: [0.78, 1.75], s: 0.88, at: [3.42, 0.06, -6.75], ry: -H, box: [[-1.32, 1.32, 0.1, 0.46, -0.45, 0.45], [-1.32, 1.32, 0.46, 0.95, -0.45, -0.18]], stop: [-1.2, 1.2, -0.41, 0.41] },
-  { f: "table", s: 0.74, at: [2.12, 0.075, -6.75], ry: H, box: [[-0.88, 0.88, 0.46, 0.54, -0.31, 0.31]], stop: [-0.67, 0.67, -0.25, 0.25] },
-  { f: "rocker", s: 1.05, at: [-1.55, 0.06, -6.95], ry: 2.45, box: [[-0.28, 0.28, 0.38, 0.45, -0.25, 0.28]], stop: [-0.36, 0.36, -0.4, 0.4] },
-  { f: "armchair", s: 0.95, at: [-3.28, 0.06, -7.2], ry: 1.95, box: [[-0.34, 0.34, 0.32, 0.46, -0.32, 0.36], [-0.32, 0.32, 0.46, 0.98, -0.42, -0.26]], stop: [-0.4, 0.4, -0.45, 0.45] },
-  { f: "stool", s: 1.05, at: [-3.0, 0.06, -4.45], ry: 0.5, box: [[-0.15, 0.15, 0.4, 0.44, -0.15, 0.15]], stop: [-0.18, 0.18, -0.18, 0.18] },
-  { f: "clock", s: 0.95, at: [0, 1.565, -8.44], ry: 0 },
-  { f: "lantern", s: 0.8, at: [-0.92, 0.3, -8.24], ry: 0.4 },
-  { f: "cases", s: 0.95, at: [-2.35, 0.06, -2.72], ry: Math.PI + 0.08, box: [[-0.8, 0.8, 0, 0.5, -0.1, 0.1]], stop: [-0.8, 0.8, -0.14, 0.14] },
+  { f: "sofa", made: "fringe", lift: [0.78, 1.75], s: 0.88, at: [3.42, 0.06, -6.75], ry: -H, box: [[-1.32, 1.32, 0.1, 0.46, -0.45, 0.45], [-1.32, 1.32, 0.46, 0.95, -0.45, -0.18]], stop: [-1.2, 1.2, -0.41, 0.41] },
+  { f: "table", made: 1, s: 0.74, at: [2.12, 0.075, -6.75], ry: H, box: [[-0.88, 0.88, 0.46, 0.54, -0.31, 0.31]], stop: [-0.67, 0.67, -0.25, 0.25] },
+  { f: "rocker", made: 1, s: 1.05, at: [-1.55, 0.06, -6.95], ry: 2.45, box: [[-0.28, 0.28, 0.38, 0.45, -0.25, 0.28]], stop: [-0.36, 0.36, -0.4, 0.4] },
+  { f: "armchair", made: 1, s: 0.95, at: [-3.28, 0.06, -7.2], ry: 1.95, box: [[-0.34, 0.34, 0.32, 0.46, -0.32, 0.36], [-0.32, 0.32, 0.46, 0.98, -0.42, -0.26]], stop: [-0.4, 0.4, -0.45, 0.45] },
+  { f: "stool", made: 1, s: 1.05, at: [-3.0, 0.06, -4.45], ry: 0.5, box: [[-0.15, 0.15, 0.4, 0.44, -0.15, 0.15]], stop: [-0.18, 0.18, -0.18, 0.18] },
+  { f: "clock", made: 1, s: 0.95, at: [0, 1.565, -8.44], ry: 0 },
+  { f: "lantern", made: 1, s: 0.8, at: [-0.92, 0.3, -8.24], ry: 0.4 },
+  { f: "cases", made: 1, s: 0.95, at: [-2.35, 0.06, -2.72], ry: Math.PI + 0.08, box: [[-0.8, 0.8, 0, 0.5, -0.1, 0.1]], stop: [-0.8, 0.8, -0.14, 0.14] },
   { f: "axe", s: 1.1, at: [1.94, 0.06, -8.8], ry: 1.2, tip: -0.16 },
   // what a man leaves lying about
   { f: "pillows", s: 0.9, at: [3.47, 0.44, -7.32], ry: -H },
-  { f: "teapot", s: 1, at: [2.06, 0.482, -6.42], ry: 0.7 },
-  { f: "saucer", s: 1, at: [2.27, 0.482, -6.86], ry: 0 }, { f: "cup", s: 1, at: [2.27, 0.49, -6.86], ry: 2.2 },
-  { f: "book", s: 1, at: [2.02, 0.482, -7.08], ry: 0.35, roll: H }, { f: "book", s: 1, at: [2.03, 0.52, -7.07], ry: 0.62, roll: H },
-  { f: "books", s: 1, at: [-2.42, 0.878, -8.86], ry: 0 },
-  { f: "basket", s: 1.15, at: [1.42, 0.06, -8.5], ry: 0.3 },
-  { f: "brasspot", s: 0.72, at: [0.98, 0.3, -8.28], ry: 0.8 },
+  { f: "teapot", made: 1, s: 1, at: [2.06, 0.482, -6.42], ry: 0.7 },
+  { f: "saucer", made: 1, s: 1, at: [2.27, 0.482, -6.86], ry: 0 }, { f: "cup", made: 1, s: 1, at: [2.27, 0.49, -6.86], ry: 2.2 },
+  { f: "book", made: 1, s: 1, at: [2.02, 0.482, -7.08], ry: 0.35, roll: H }, { f: "book", made: 1, s: 1, at: [2.03, 0.52, -7.07], ry: 0.62, roll: H },
+  { f: "books", made: 1, s: 1, at: [-2.42, 0.878, -8.86], ry: 0 },
+  { f: "basket", made: 1, s: 1.15, at: [1.42, 0.06, -8.5], ry: 0.3 },
+  { f: "brasspot", made: 1, s: 0.72, at: [0.98, 0.3, -8.28], ry: 0.8 },
   { f: "bowl", s: 1, at: [3.66, 0.926, -4.35], ry: 0.4 }, { f: "apple", s: 0.9, at: [3.63, 0.945, -4.31], ry: 0.4, tip: 0.2 }, { f: "apple", s: 0.86, at: [3.7, 0.945, -4.37], ry: 2.4, tip: -0.3 }, { f: "apple", s: 0.88, at: [3.65, 0.985, -4.38], ry: 4.1, tip: 0.5 },
   { f: "pan", s: 0.95, at: [3.7, 0.926, -3.115], ry: H - 0.05 }, { f: "board", s: 0.9, at: [3.61, 0.926, -3.44], ry: 1.67 },
   { f: "lamp", s: 0.62, at: [3.78, 0.926, -4.82], ry: 0.9 },
   { f: "boots", s: 0.95, at: [1.02, 0.06, -2.7], ry: Math.PI - 0.12 },
   { f: "hat", s: 1, at: [0.78, 1.7, -2.62], ry: 0, tip: -H },
-  { f: "binocular", s: 1, at: [-3.56, 0.786, -3.82], ry: 0.9 },
+  { f: "binocular", made: 1, s: 1, at: [-3.56, 0.786, -3.82], ry: 0.9 },
 ];
 /** Each scan as one mesh per finish, standing where it goes, ready to be lit. */
 async function furniture() {
@@ -338,7 +338,7 @@ async function furniture() {
     const h = head[d.f], M = new THREE.Matrix4().compose(V(...d.at), new THREE.Quaternion().setFromEuler(new THREE.Euler(d.tip ?? 0, d.ry, 0, "YXZ")), V(d.s, d.s, d.s));
     // (laid on its side: it turns about its own long middle and lies on what it lies on)
     if (d.roll) M.multiply(new THREE.Matrix4().makeTranslation(0, h.b[3], 0)).multiply(new THREE.Matrix4().makeRotationZ(d.roll)).multiply(new THREE.Matrix4().makeTranslation(0, -h.b[4] / 2, 0));
-    const out = h.parts.filter((q) => !/glass/.test(q.m)).map((q) => ({ name: d.f, lift: d.lift, geo: shape(h, q).applyMatrix4(M), m: q.m }));
+    const out = h.parts.filter((q) => !/glass/.test(q.m) && (!d.made || (d.made !== 1 && q.m.includes(d.made)))).map((q) => ({ name: d.f, lift: d.lift, geo: shape(h, q).applyMatrix4(M), m: q.m }));
     // what it shades, as boxes along the room's axes
     for (const [x0, x1, y0, y1, z0, z1] of d.box ?? []) {
       const co = Math.cos(d.ry), si = Math.sin(d.ry), xs = [], zs = [];
