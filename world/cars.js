@@ -151,6 +151,7 @@ void fvCar(inout vec3 col) {
     float d = length(q), R = 0.0125, ok = step(foot + 0.06, y) * step(y, head - 0.05) * smoothstep(0.02, 0.008, fp);
     rivet = smoothstep(R + fp * 0.6, R - fp * 0.6, d) * ok; ring = smoothstep(0.034, 0.012, d) * ok; dome = vec2(q.x * sx, q.y) / R * rivet * 0.85;
   }
+  dent *= min(1.0, 0.17 / max(length(dent), 1e-4)); // (never so steep that snow would lie on it)
   // --- the paint: an older coat under the last one, chalked by the sun, washed by the rain
   float lum = dot(vCoat, vec3(0.26, 0.6, 0.14)), h1 = fv_hash12(vec2(seed, 3.3)); vec3 old = lum < 0.05 ? vec3(0.085, 0.066, 0.054) : lum > 0.22 ? (h1 < 0.5 ? vec3(0.155, 0.062, 0.043) : vec3(0.10, 0.125, 0.12)) : (h1 < 0.5 ? vec3(0.31, 0.28, 0.215) : vec3(0.235, 0.145, 0.062));
   float high = smoothstep(1.5, 4.3, y), ink = 0.0;
@@ -251,8 +252,8 @@ vec3 cnFill(vec3 p, vec3 n, vec3 eye, vec3 alb) {
   float up = clamp(0.5 + 0.5 * dot(n, normalize(vec3(0.12, 0.78, -0.62))) * 1.0, 0.0, 1.0), dn = clamp(0.5 - 0.62 * n.y, 0.0, 1.0);
   vec3 E = sky * 1.05 * up * up + (sky * 0.35 + moonlit * 0.11) * dn * dn * snow * mix(1.0, 0.55, smoothstep(1.0, 4.4, p.y));
   vec3 out_ = alb * 0.318 * E * fvCave;
-  vec3 r = reflect(-eye, n); float F = (0.05 + 0.55 * pow(1.0 - nov, 4.0)) * (1.0 - 0.75 * smoothstep(0.55, 0.95, ro)) * fvSheen, soft = 0.08 + 0.75 * ro * ro;
-  vec3 seen = mix(moonlit * 0.055 * snow + sky * 0.08, mix(sky * 0.05, sky * 0.55 + moonlit * 0.03, smoothstep(0.16 - soft * 0.4, 0.34 + soft * 0.4, r.y)), smoothstep(-soft * 0.4, soft * 0.4, r.y));
+  vec3 r = reflect(-eye, n); float F = (0.05 + 0.20 * pow(1.0 - nov, 3.0)) * (1.0 - 0.75 * smoothstep(0.55, 0.95, ro)) * fvSheen, soft = 0.08 + 0.75 * ro * ro;
+  vec3 seen = 0.6 * mix(moonlit * 0.055 * snow + sky * 0.08, mix(sky * 0.05, sky * 0.55 + moonlit * 0.03, smoothstep(0.16 - soft * 0.4, 0.34 + soft * 0.4, r.y)), smoothstep(-soft * 0.4, soft * 0.4, r.y));
   if (r.z < -0.04) {
     float t = (p.z + 2.08) / -r.z, w = t * soft * 0.42; vec2 at = p.xy + r.xy * t; vec3 warm = uCHouse;
     if (t > 0.0) { for (int i = 0; i < 2; i++) { vec2 q = abs(at - vec2(i == 0 ? -2.4 : 2.4, 1.55)); vec2 c = smoothstep(vec2(0.62, 0.58) + w, vec2(0.62, 0.58) - w, q) * min(vec2(1.0), vec2(0.62, 0.58) / w * 0.8); seen += warm * 3.2 * c.x * c.y; }
