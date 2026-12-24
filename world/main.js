@@ -998,8 +998,8 @@ function render(t, dt, draws) {
   if (!world || vr?.presenting) return;
   read(dt);
   renderer.info.reset();
-  govern(dt);
-  resize();
+  const away = !!laptop?.full; // (his laptop is the whole display: the place is not drawn, nor measured)
+  if (!away) { govern(dt); resize(); }
   // each lookdev frame is taken at its own moment so the lens water and the
   // weather differ between them, as they would in real footage
   const time = shotParam !== null ? 6.0 + shotParam * 7.3 : t;
@@ -1098,6 +1098,7 @@ function render(t, dt, draws) {
       from: world.place.callFrom ?? null,
     });
   }
+  if (away) return laptop.cover();
   // the ground's mirror first, unshifted: what the ground shows of it is
   // blurred far beyond a pixel, so a shift would only add noise (none on snow,
   // none on a scene's own uneven ground)
@@ -1167,6 +1168,7 @@ function render(t, dt, draws) {
   const per = dt > 0 ? (1 / 30) / dt : 1; // per-frame motion at 30 fps readout
   skew.set(Math.max(-0.03, Math.min(0.03, -dYaw * per * BODY.rolling / hfov)), Math.max(-0.03, Math.min(0.03, dPitch * per * BODY.rolling / THREE.MathUtils.degToRad(camera.fov))));
   world.post.render(scene, drops, camera, Math.max(dt, 1 / 60), frame++, frame === 1, prevVP, skew, draws);
+  laptop?.cover();
   drawn.calls = renderer.info.render.calls;
   drawn.triangles = renderer.info.render.triangles;
 }
@@ -1181,7 +1183,7 @@ build()
     // (a capture or a held frame shows everything from its first picture)
     if (fixedSize) await w.place.more?.();
     world = w;
-    if (DEBUG) window.__fv = { world, camera, scene, drops, renderer, uniforms };
+    if (DEBUG) window.__fv = { world, camera, scene, drops, renderer, uniforms, get laptop() { return laptop; }, get record() { return record; } };
     // what the automated checks read: the walker, the place and the camera body
     window.__SKILLBAY__.study = () => ({
       sample: BRIEF.sample === true,
@@ -1328,7 +1330,7 @@ function calmFrame(now) {
   const dt = Math.min(0.1, (now - calmLast) / 1000);
   calmLast = now;
   render(stage.time, dt);
-  if (world.player.active) calmUntil = now + 400;
+  if (world.player.active || laptop?.busy) calmUntil = now + 400;
   calmRaf = now < calmUntil ? requestAnimationFrame(calmFrame) : 0;
 }
 function kickCalm() {
@@ -1364,17 +1366,16 @@ function padEngaged() {
 }
 
 let record = null; // his songs (record.js)
-let laptop = null; // what can be used on his desk (laptop.js); not opened to visitors yet: ?laptop tries it
-const DESK = new URLSearchParams(location.search).has("laptop");
+let laptop = null; // what can be used on his desk (laptop.js)
 // near something that answers to a tap, a word about it
-const TAPS = [...(DESK ? [[[-3.7, 0.9, -4.35], 2.4, "his laptop"]] : []), [[-3.15, 1.0, -8.86], 2.2, "the record player"]];
+const TAPS = [[[-3.76, 0.92, -4.35], 2.4, "his laptop"], [[-3.15, 1.0, -8.86], 2.2, "the record player"]];
 let hinted = 0, hintEl = null, touch = null; // (touch: the door and the candles, touch.js)
 function hint(dt) {
   if (!hintEl || (hinted += dt) < 0.2) return;
   hinted = 0;
   const p = camera.position, e = camera.matrixWorld.elements;
   let say = "";
-  if (world.player.engaged && !laptop?.open && world.player.leaned === 0)
+  if (world.player.engaged && !laptop?.busy)
     for (const [at, r, name] of [...(p.z < -2.2 ? TAPS : []), ...(touch?.near ?? [])]) {
       const [x, y, z] = typeof at === "function" ? at() : at; if ((z < -8.3) !== (p.z < -2.2) && Math.abs(z - p.z) > 3) continue;
       const dx = x - p.x, dy = y - p.y, dz = z - p.z, d = Math.hypot(dx, dy, dz);
@@ -1383,10 +1384,11 @@ function hint(dt) {
   if (say) hintEl.textContent = say;
   hintEl.classList.toggle("on", !!say);
 }
+const computer = (o) => createLaptop({ scene, renderer, canvas, camera, player: world.player, record: () => record, fine: quality !== "low" && !PHONES, calm: reducedMotion && !captureMode, post: world.post, picture: () => size, ...o });
 function setupUI() {
   if (captureMode || shotParam !== null) {
     ui.hidden = true;
-    laptop = createLaptop({ scene, camera, player: world.player, record: () => null, fine: quality !== "low" });
+    laptop = computer();
     laptop.load();
     return;
   }
@@ -1429,17 +1431,15 @@ function setupUI() {
   addEventListener("click", wake, true); addEventListener("pointerup", wake, true); addEventListener("keydown", wake, true);
   // the laptop: a tap leans in to it, and the button up here goes there from anywhere
   hintEl = document.getElementById("hint");
-  laptop = createLaptop({
-    scene, camera, player: world.player, record: () => record, fine: quality !== "low", calm: reducedMotion && !captureMode,
-    onChange(on) { if (on && document.pointerLockElement) document.exitPointerLock(); if (!on && matchMedia("(pointer: fine)").matches) canvas.requestPointerLock?.()?.catch?.(() => {}); kickCalm(); },
+  laptop = computer({
+    wake() { if (!world.sound.started) { world.sound.start(); record?.start(); } if (world.sound.muted) { world.sound.setMuted(false); record?.setMuted(false); } syncSound(); },
+    onChange(open) { if (open && pause.classList.contains("paused")) pause.click(); if (open && document.pointerLockElement) document.exitPointerLock(); if (!open && matchMedia("(pointer: fine)").matches) canvas.requestPointerLock?.()?.catch?.(() => {}); kickCalm(); },
   });
-  setTimeout(() => laptop.load(), 6000);
-  document.getElementById("desk").hidden = !DESK;
   ui.querySelector(".lap-back").addEventListener("click", () => laptop.leave());
   document.getElementById("desk").addEventListener("click", () => {
     const p = world.player.position, near = p.z < -2.6 && Math.hypot(p.x - SEAT[0], p.z - SEAT[1]) < 3.4, blink = ui.querySelector(".lap-blink");
     if (!world.sound.started) { world.sound.start(); record?.start(); syncSound(); }
-    world.player.engage(); card.hidden = true; if (!stage.playing && !reducedMotion) stage.play();
+    world.player.engage(); card.hidden = true; if (pause.classList.contains("paused")) pause.click();
     if (near) return laptop.enter();
     blink.classList.add("on"); laptop.load();
     setTimeout(() => { world.player.place(SEAT[0], SEAT[1]); world.player.face(SEAT[2]); kickCalm(); setTimeout(() => { blink.classList.remove("on"); laptop.enter(); }, 180); }, 300);
@@ -1448,10 +1448,10 @@ function setupUI() {
   canvas.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now(), on: world.player.engaged }; });
   canvas.addEventListener("pointerup", (e) => {
     if (!down?.on || !record || performance.now() - down.t > 350 || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) return;
-    if (laptop?.open) return laptop.leave();
+    if (laptop.open) return laptop.leave();
     const locked = document.pointerLockElement === canvas, b = canvas.getBoundingClientRect();
     const x = locked ? 0 : ((e.clientX - b.left) / b.width) * 2 - 1, y = locked ? 0 : 1 - ((e.clientY - b.top) / b.height) * 2;
-    if (DESK && laptop?.tap(x, y)) return;
+    if (laptop.tap(x, y)) return;
     if (touch?.tap(camera, x, y)) return;
     if (record.tap(camera, x, y) && world.sound.muted) { world.sound.setMuted(false); record.setMuted(false); }
     syncSound();
@@ -1488,7 +1488,7 @@ function setupUI() {
     if (!stage.playing) stage.play();
   });
   canvas.addEventListener("click", () => {
-    if (world.player.engaged && !laptop?.open && document.pointerLockElement !== canvas && matchMedia("(pointer: fine)").matches) canvas.requestPointerLock?.();
+    if (world.player.engaged && !laptop?.busy && document.pointerLockElement !== canvas && matchMedia("(pointer: fine)").matches) canvas.requestPointerLock?.();
   });
   document.addEventListener("pointerlockchange", () => {
     if (document.pointerLockElement !== canvas && world.player.engaged) card.hidden = true;
