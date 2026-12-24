@@ -159,7 +159,7 @@ function windowIn(wall, a0, a1, y0, y1) {
   // (lining, casings, stool, sash and bars: bake/blend/hearth.py; the draws stay)
   const nu = Math.max(2, Math.round(w / 0.62));
   for (let k = 0; k < 8 + (nu - 1) + 1 + 4; k++) R(), R();
-  PANES.push({ alongX, u: c, y: m, w: w - 0.06, h: hh - 0.06, at: face + s * 0.15, s });
+  PANES.push({ nu, full: [w, hh], alongX, u: c, y: m, w: w - 0.06, h: hh - 0.06, at: face + s * 0.15, s });
   // curtains: folds of cloth on a rod, drawn back
   if (wall === "right") return;
   const at = (u, y, d) => (alongX ? V(u, y, face + s * d) : V(face + s * d, y, u));
@@ -625,9 +625,19 @@ ${[[[0, -2.3], [0.15, -4.4]], [[0.15, -4.4], [-0.3, -7.9]], [[-0.3, -7.9], [-2.9
 
 // the scans: their own colour, relief and roughness, in the same baked light
 const SVERT = `attribute vec4 aBake; varying vec3 vW, vN; varying vec2 vU; varying vec3 vB; varying float vS;
-void main(){ vS = aBake.w; vW = position; vN = normal; vU = uv; vB = vec3(aBake.x*aBake.x, aBake.y*aBake.y, aBake.z)*vec3(1.6,1.6,1.0); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
+#ifdef FV_TONE
+attribute vec3 color; varying vec3 vT;
+#endif
+void main(){
+#ifdef FV_TONE
+  vT = color;
+#endif
+  vS = aBake.w; vW = position; vN = normal; vU = uv; vB = vec3(aBake.x*aBake.x, aBake.y*aBake.y, aBake.z)*vec3(1.6,1.6,1.0); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
 const SFRAG = `uniform sampler2D tMap, tNor, tMet; uniform float uTime, uGain; uniform vec2 uLift; ${MIRROR}
 varying vec3 vW, vN; varying vec2 vU; varying vec3 vB; varying float vS;
+#ifdef FV_TONE
+varying vec3 vT; // (what a shape carries at its corners: shade, soot, its own tone; bake/blend/hearth.py)
+#endif
 const vec3 LP[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.p.map((v) => v.toFixed(3))})`)});
 const vec3 LC[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.c.map((v) => (v * L.k).toFixed(3))})`)});
 ${RELIEF}
@@ -635,6 +645,9 @@ ${SIGHT}
 ${LIGHT}
 void main(){
   vec3 n0 = normalize(vN), v = normalize(cameraPosition - vW), alb; vec4 cl = texture2D(tMap, vU); alb = pow(cl.rgb, vec3(uLift.x))*uLift.y; if (!gl_FrontFacing) n0 = -n0;
+#ifdef FV_TONE
+  alb *= vT*vT*1.6;
+#endif
 #ifdef FV_CUT
   if (cl.a < .35) discard;
 #endif
@@ -667,13 +680,21 @@ void main(){
 }`;
 
 const GLASS = `uniform float uTime, uGain; ${MIRROR}
-varying vec3 vW, vN; varying vec2 vQ;
+varying vec3 vW, vN; varying vec2 vQ; varying vec4 vP; varying vec2 vF;
+float pn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); vec4 h = fract(sin(vec4(dot(i,vec2(12.9,78.2)), dot(i+vec2(1.,0.),vec2(12.9,78.2)), dot(i+vec2(0.,1.),vec2(12.9,78.2)), dot(i+1.,vec2(12.9,78.2))))*4375.5); return mix(mix(h.x,h.y,f.x), mix(h.z,h.w,f.x), f.y); }
 const vec3 LP[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.p.map((v) => v.toFixed(3))})`)});
 const vec3 LC[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.c.map((v) => (v * L.k).toFixed(3))})`)});
 void main(){
   vec3 v = normalize(cameraPosition - vW), n = normalize(vN); bool inside = dot(n, v) > 0.0; if (!inside) n = -n; // vN looks into the room
   // old panes: never quite flat, each hung a hair differently
-  vec2 pane = floor(vQ * vec2(1.6, 1.5)); vec3 wob = vec3(sin(vQ.x*5.0+vQ.y*3.1), sin(vQ.y*6.3+vQ.x*2.0), 0.0)*.006 + vec3(sin(pane.x*7.1+pane.y*3.3), sin(pane.y*5.7+pane.x), 0.0)*.008;
+  float pw = vF.x/vP.z, hz = vF.y*.66; vec2 pane = vec2(floor(vP.x/pw), step(hz, vP.y)), at = vec2(vP.x - pane.x*pw, pane.y > .5 ? vP.y - hz : vP.y), size = vec2(pw, pane.y > .5 ? vF.y - hz : hz);
+  // (what is left of each pane inside its frame and bars)
+  vec2 a0 = vec2(pane.x < .5 ? .071 : (vP.z*.5 == pane.x ? .031 : .014), pane.y > .5 ? .014 : .108), a1 = size - vec2(pane.x > vP.z - 1.5 ? .071 : (vP.z*.5 == pane.x + 1. ? .031 : .014), pane.y > .5 ? .097 : .014), lo = max(at - a0, 0.), hi = max(a1 - at, 0.);
+  vec2 sd = pane*vec2(3.7,9.1) + vP.w*17.; float edge = min(min(lo.x, hi.x), min(lo.y, hi.y));
+  // drawn glass: long ripples across the draw, a slow belly, more of both by the edges
+  vec2 g = vec2(at.x*9. + .5*pn(at*4. + sd), at.y*2.2) + sd; const float E = .02; float w0 = pn(g) + .3*pn(g*3.1);
+  vec2 rip = vec2(pn(g + vec2(E*9.,0.)) + .3*pn((g + vec2(E*9.,0.))*3.1) - w0, pn(g + vec2(0.,E*2.2)) + .3*pn((g + vec2(0.,E*2.2))*3.1) - w0);
+  vec3 wob = vec3(rip*(.075 + .12*exp(-edge*28.)) + vec2(sin(pane.x*7.1+pane.y*3.3+sd.x), sin(pane.y*5.7+pane.x+sd.x))*.008, 0.0);
   n = normalize(n + (abs(n.z) > .5 ? wob.xyz : wob.zyx));
   float fr = .08 + .92*pow(1.0 - max(dot(n, v), 0.0), 5.0); vec3 r = reflect(-v, n), c;
   if (inside) { c = uRoom > .5 ? fvRoom(vW, r, .4) : vec3(.012,.009,.007)*(.8+.5*r.y); // the room, on dark glass
@@ -683,8 +704,12 @@ void main(){
     vec3 m = normalize(vec3(-.35,.36,1.)); c += vec3(.8,.9,1.)*(.8*smoothstep(.99985,.99995,dot(r,m)) + .03*pow(max(dot(r,m),0.),180.));
     vec3 f = vec3(4.,.45,20.)-vW; float a = acos(clamp(dot(r,normalize(f)),-1.,1.))*length(f); c += vec3(1.,.42,.12)*.9*exp(-a*a*3.0); }
   ${SUN ? `if (!inside) { c = mix(vec3(.02,.02,.022), ${SUNGL.sky}*.36*vec3(1.1,.95,.9), smoothstep(-.02,.1,r.y)); c += ${SUNGL.e}*.05*pow(max(dot(r,${SUNGL.dir}),0.),40.); c *= uGain; }` : ""}
-  // a little dust at the edges of the panes
-  gl_FragColor = vec4(c*fr*(inside ? 2.5 : 1.4), 0.0); // (two faces to a pane, and a dark night behind it)
+  // dust: blown into the corners, more along the bottom, a film with the marks of a rag in it
+  vec2 q = min(lo, hi); float n1 = pn(at*38. + sd), n2 = pn(at*170. + sd), cor = exp(-length(vec2(q.x, lo.y))*(17. + 14.*n1)) + .5*exp(-length(q)*(26. + 14.*n1)) + .45*exp(-lo.y*(70. + 50.*n1)) + .22*exp(-edge*110.);
+  float dust = clamp(cor*(.55 + .7*n2) + .035*(.4 + pn(vec2(at.x*3. + at.y*2., at.y*21. - at.x*9.) + sd)), 0., .8); vec3 lit = vec3(0.);
+  for (int i=0;i<${NL};i++){ vec3 d = LP[i]-vW; float l2 = dot(d,d); lit += LC[i]*(.25 + .75*abs(dot(n, d/sqrt(l2))))/(l2+.3); }
+  ${SUN ? `lit += ${SUNGL.sky}*.5;` : ""} vec3 du = vec3(.36,.32,.26)*dust*lit*.32*uGain*(inside ? 1. : .6);
+  gl_FragColor = vec4(c*fr*(inside ? 2.5 : 1.4)*(1. - .7*dust) + du, dust*.5); // (two faces to a pane, and a dark night behind it)
   #include <colorspace_fragment>
 }`;
 
@@ -804,14 +829,14 @@ export async function buildHouse({ scene, uniforms }) {
   // what was built in Blender for the room (indoors.js), in the same light
   const made = await indoors();
   for (const s of made) { bake(s.geo);
-    add(s.geo, new THREE.ShaderMaterial({ defines: s.metal ? { FV_BARE: 1 } : {}, uniforms: { tMap: { value: s.map }, tNor: { value: s.nor }, ...(LAMPLIGHT ? ROOMLIGHT : {}), uLift: { value: new THREE.Vector2(1, 1) }, uTime: uniforms.uTime, ...vol, uGain: { value: GAIN * FILL } }, vertexShader: SVERT, fragmentShader: SFRAG, side: THREE.DoubleSide }), "made " + s.name); }
+    add(s.geo, new THREE.ShaderMaterial({ defines: { ...(s.metal ? { FV_BARE: 1 } : {}), ...(s.geo.attributes.color ? { FV_TONE: 1 } : {}) }, uniforms: { tMap: { value: s.map }, tNor: { value: s.nor }, ...(LAMPLIGHT ? ROOMLIGHT : {}), uLift: { value: new THREE.Vector2(1, 1) }, uTime: uniforms.uTime, ...vol, uGain: { value: GAIN * FILL } }, vertexShader: SVERT, fragmentShader: SFRAG, side: THREE.DoubleSide }), "made " + s.name); }
   // (?dump: the room as the baker wants it, bake/bake.mjs)
   if (new URLSearchParams(location.search).has("dump")) window.__room = dumpRoom([{ geo: g }, ...scans, ...made]);
   { const e = buildEmbers({ scene, uniforms, at: { x: 0, y: 0.32, z: -8.86 }, k: 0.82, gain: 2.6 }); e.userData.indoor = true; }
   buildCandles({ scene, uniforms, at: CANDLES.map(({ x, y, z }, i) => [x, y + 0.004, z, 0.036 + 0.004 * i, 46]) }).userData.indoor = true;
   // the glass
-  const pg = mergeGeometries(PANES.map(({ alongX, u, y, w, h, at, s }) => { const q = new THREE.PlaneGeometry(w, h); if (alongX) { if (s < 0) q.rotateY(Math.PI); q.translate(u, y, at); } else { q.rotateY(s * H); q.translate(at, y, u); } return q; }));
-  const glass = add(pg, new THREE.ShaderMaterial({ uniforms: { uTime: uniforms.uTime, tRoom: vol.tRoom, uRoom: vol.uRoom, uGain: { value: GAIN * FILL } }, vertexShader: "varying vec3 vW, vN; varying vec2 vQ; void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; vN = normal; vQ = vec2(abs(normal.z)>.5?w.x:w.z, w.y); gl_Position = projectionMatrix*viewMatrix*w; }", fragmentShader: GLASS, transparent: true, premultipliedAlpha: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), "house glass");
+  const pg = mergeGeometries(PANES.map(({ alongX, u, y, w, h, at, s, nu, full }, k) => { const q = new THREE.PlaneGeometry(w, h), uv = q.attributes.uv, P = [], F = []; for (let i = 0; i < 4; i++) { const x = (uv.getX(i) - 0.5) * w + full[0] / 2; P.push(x, (uv.getY(i) - 0.5) * h + full[1] / 2, nu, k); F.push(...full); } q.setAttribute("aP", new THREE.Float32BufferAttribute(P, 4)); q.setAttribute("aF", new THREE.Float32BufferAttribute(F, 2)); if (alongX) { if (s < 0) q.rotateY(Math.PI); q.translate(u, y, at); } else { q.rotateY(s * H); q.translate(at, y, u); } return q; }));
+  const glass = add(pg, new THREE.ShaderMaterial({ uniforms: { uTime: uniforms.uTime, tRoom: vol.tRoom, uRoom: vol.uRoom, uGain: { value: GAIN * FILL } }, vertexShader: "attribute vec4 aP; attribute vec2 aF; varying vec4 vP; varying vec2 vF; varying vec3 vW, vN; varying vec2 vQ; void main(){ vP = aP; vF = aF; vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; vN = normal; vQ = vec2(abs(normal.z)>.5?w.x:w.z, w.y); gl_Position = projectionMatrix*viewMatrix*w; }", fragmentShader: GLASS, transparent: true, premultipliedAlpha: true, blending: THREE.NormalBlending, depthWrite: false, side: THREE.DoubleSide }), "house glass");
   glass.renderOrder = 4;
   { // dust hanging in the moonlight: a grain shows only where the light finds it
     const n = 1400, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) p.set([Math.random() * 8 - 4, Math.random() * 2.6, Math.random() * 6.8 - 9], i * 3);
