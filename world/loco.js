@@ -76,7 +76,7 @@ export async function running(list) {
 /** The engine without its trucks, x 0 (the nose) to 22.5, its platform and pilot reaching to -0.55. lamp: the material for the
  *  lamps' faces (the headlight pair at x -0.1, rail top + 3.07; two low on the deck). -> meshes "loco", "glass", "lamps". */
 export async function loco({ lamp } = {}) {
-  const [S] = await Promise.all([built("loco"), grit()]), put = (name, mat) => { const m = new THREE.Mesh(S[name].geo, mat); m.position.y = TOP; m.name = name; m.castShadow = name === "loco"; m.receiveShadow = true; m.userData.moves = true; return m; };
+  const [S, F] = await Promise.all([built("loco"), built("locofar", ""), grit()]), put = (name, mat) => { const m = new THREE.Mesh(S[name].geo, mat); m.position.y = TOP; m.name = name; m.castShadow = name === "loco"; m.receiveShadow = true; m.userData.moves = true; return m; };
   // a small lamp is on over the desk: what is in the cab stands in its light, and no farther than its walls
   const cab = (m) => {
     m.onBeforeCompile = (s) => {
@@ -88,5 +88,12 @@ export async function loco({ lamp } = {}) {
     m.customProgramCacheKey = () => "cab";
   };
   const glass = new THREE.MeshStandardMaterial({ color: 0x0c0e10, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false }); glass.envMapIntensity = 0.5;
-  return [put("loco", await wear("loco", { patch: cab, gain: 0.88 })), put("glass", glass), put("lamps", lamp ?? new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.86, 0.66) }))];
+  const body = put("loco", await wear("loco", { patch: cab, gain: 0.88 })), eye = new THREE.Vector3(); let is = true;
+  body.onBeforeRender = (r, s, cam) => { // (the lighter shape from where its hinges are less than a dot)
+    if (cam.isOrthographicCamera) return;
+    eye.setFromMatrixPosition(cam.matrixWorld).applyMatrix4(new THREE.Matrix4().copy(body.matrixWorld).invert());
+    const by = Math.hypot(Math.max(0, Math.abs(eye.x - 11) - 11.5), eye.z) < (is ? 24 : 23); if (by !== is) body.userData.next = (is = by) ? S.loco.geo : F.loco.geo;
+  };
+  body.onAfterRender = () => { if (body.userData.next) { body.geometry = body.userData.next; body.userData.next = null; } };
+  return [body, put("glass", glass), put("lamps", lamp ?? new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.86, 0.66) }))];
 }

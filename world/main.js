@@ -1109,7 +1109,7 @@ function render(t, dt, draws) {
     uniforms.uBias.value = 0;
     const hide = lake
       ? (lakeHide ??= scene.children.filter((o) => !o.isLight && !/^(sky|range|farTrees)$/.test(o.name)))
-      : (mirrorHide ??= [world.ground, ...scene.children.filter((o) => o.userData.passable || o.userData.indoor || /^(stone|pebble|wetstone|rosette|clover|thatch|stalk|yarrow|mullein|dryleaf|twig|cone|chrome|dark|binding|fret|string|gtop|gback|guard|board|neck|split|endgrain|chink|planks|sleeper|tyre|truck)/.test(o.name))]);
+      : (mirrorHide ??= [world.ground, ...scene.children.filter((o) => o.userData.passable || o.userData.indoor || /^(track ties|track iron|track stones .|stone|pebble|wetstone|rosette|clover|thatch|stalk|yarrow|mullein|dryleaf|twig|cone|chrome|dark|binding|fret|string|gtop|gback|guard|board|neck|split|endgrain|chink|planks|sleeper|tyre|truck)/.test(o.name))]);
     NIGHT.uDisc.value = lake ? 0 : 1;
     world.mirror.render(scene, camera, hide);
     NIGHT.uDisc.value = 1;

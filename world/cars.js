@@ -88,16 +88,15 @@ void fvCar(inout vec3 col) {
   fvSn = normalize(Nb + scan * mix(0.16, 0.9, max(bare, 1.0 - isBody)) - G); fvSn.xz *= vWay;
 }`;
 
-/** The cars' meshes, two draws in all, in the train's frame; first: the first car's front, step: from one to the next, top: the rails. */
+const NEAR = 17;
+/** The cars' meshes, two or three draws in all, in the train's frame; first: the first car's front, step: from one to the next, top: the rails. */
 export async function cars({ env, uniforms, first, step, top }) {
-  const [shapes, ...pics] = await Promise.all([built("cars"), ...["hopper", "hopper-n", "boxcar", "boxcar-n"].map((f) => photo("built/" + f + (FINE ? "" : "1"), { anisotropy: FINE ? 12 : 4 }))]), tStencil = { value: stencils() }, out = [];
+  const [shapes, light, ...pics] = await Promise.all([built("cars"), built("carsfar", ""), ...["hopper", "hopper-n", "boxcar", "boxcar-n"].map((f) => photo("built/" + f + (FINE ? "" : "1"), { anisotropy: FINE ? 12 : 4 }))]), tStencil = { value: stencils() }, out = [];
   for (const [n, kind] of ["hopper", "boxcar"].entries()) {
-    const mine = LIST.map((l, i) => [l, i]).filter(([l]) => l[0] === kind), geo = shapes[kind].geo.clone(), coat = [], car = [], way = [], mats = [];
-    for (const [[, c, worn, dirt, turned], i] of mine) {
-      coat.push(...COATS[c]); car.push(i, worn, dirt, n); way.push(turned ? -1 : 1);
-      mats.push(new THREE.Matrix4().makeRotationY(turned ? Math.PI : 0).setPosition(first + i * step + (turned ? LONG : 0), top, 0));
-    }
-    geo.setAttribute("aCoat", new THREE.InstancedBufferAttribute(new Float32Array(coat), 3)); geo.setAttribute("aCar", new THREE.InstancedBufferAttribute(new Float32Array(car), 4)); geo.setAttribute("aWay", new THREE.InstancedBufferAttribute(new Float32Array(way), 1));
+    const mine = LIST.map((l, i) => [l, i]).filter(([l]) => l[0] === kind), N = mine.length;
+    const each = mine.map(([[, c, worn, dirt, turned], i]) => ({ at: first + (i + 0.5) * step, coat: COATS[c], car: [i, worn, dirt, n], way: turned ? -1 : 1, set: new THREE.Matrix4().makeRotationY(turned ? Math.PI : 0).setPosition(first + i * step + (turned ? LONG : 0), top, 0) }));
+    const own = (g) => { const geo = g.clone(); for (const [k, w] of [["aCoat", 3], ["aCar", 4], ["aWay", 1]]) geo.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(N * w), w)); return geo; };
+    const fill = (mesh, list) => { list.forEach((q, k) => { mesh.setMatrixAt(k, q.set); mesh.geometry.attributes.aCoat.array.set(q.coat, k * 3); mesh.geometry.attributes.aCar.array.set(q.car, k * 4); mesh.geometry.attributes.aWay.array[k] = q.way; }); for (const k of ["aCoat", "aCar", "aWay"]) mesh.geometry.attributes[k].needsUpdate = true; mesh.instanceMatrix.needsUpdate = true; mesh.count = list.length; };
     const m = paintMaterial({ env, uniforms, color: 0xffffff, rough: 0.6, metal: 0, rust: 0, kind: KIND.paint }), ob = m.onBeforeCompile;
     m.onBeforeCompile = (s, r) => {
       ob(s, r);
@@ -116,8 +115,17 @@ export async function cars({ env, uniforms, first, step, top }) {
     const o2 = m.onBeforeCompile;
     m.onBeforeCompile = (s, r) => { o2(s, r); s.fragmentShader = s.fragmentShader.replace("fv_r = fvSr;", "fv_r = fvAged;").replace("void main() {", `${WORN}\nvoid main() {`); };
     m.envMapIntensity = 0.03;
-    const mesh = new THREE.InstancedMesh(geo, m, mine.length); mats.forEach((q, i) => mesh.setMatrixAt(i, q)); mesh.computeBoundingSphere();
-    mesh.name = kind; mesh.castShadow = mesh.receiveShadow = true; mesh.userData.moves = true; out.push(mesh);
+    // whole where one stands by it, a lighter shape from NEAR metres on
+    const [near, away] = [shapes, light].map((from) => { const o = new THREE.InstancedMesh(own(from[kind].geo), m, N); o.name = kind; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.userData.moves = true; out.push(o); return o; });
+    const eye = new THREE.Vector3(), back = new THREE.Matrix4(); let was = "";
+    fill(near, each); fill(away, []);
+    near.onBeforeRender = (r, sc, cam) => {
+      if (cam.isOrthographicCamera) return;
+      eye.setFromMatrixPosition(cam.matrixWorld).applyMatrix4(back.copy(near.matrixWorld).invert());
+      const is = each.map((q, k) => (Math.hypot(Math.max(0, Math.abs(q.at - eye.x) - step / 2), eye.z) < NEAR + (was[k] === "1" ? 1 : 0) ? "1" : "0")).join("");
+      if (is === was) return;
+      was = is; fill(near, each.filter((q, k) => is[k] === "1")); fill(away, each.filter((q, k) => is[k] !== "1"));
+    };
   }
   return out;
 }
