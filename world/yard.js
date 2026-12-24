@@ -24,7 +24,6 @@ const YARD = [
   ["bucket", 0.9, -3.86, 0.1, -1.86, 0.5],
   ["broom", 0.95, -1.12, 0.1, -1.86, 0.1, -0.13],
   ["brasspot", 0.95, 4.86, 0.0, 19.42, 0.7],
-  ["pit", 0.93, 4.0, -0.03, 20.0, 0.4],
   ["axe", 1.05, -5.2, 0.81, -2.05, -1.01, 2.0], // (bitten into the chopping block)
   ["spade", 1.05, -5.48, -0.05, -5.38, 0.1, -0.15],
   ["jerry", 1.0, 6.42, 0, -0.62, 0.5], ["tyre", 1.05, 5.16, -0.01, -3.5, H, -0.2],
@@ -42,7 +41,7 @@ export async function placeScans(scene) {
     const h = head[f], hold = new THREE.Group();
     // (its panes were scanned black; the candle's light falls on the lantern itself, on its frame and the wood round it)
     await Promise.all(h.parts.filter((q) => !/glass/.test(q.m)).map(async (q) => {
-      const m = new THREE.Mesh(shape(h, q), await coat(q.m, f === "car" ? canvas : f === "pit" ? sooty : f === "lantern" ? (m) => glow(m, GLOW_AT) : null));
+      const m = new THREE.Mesh(shape(h, q), await coat(q.m, f === "car" ? canvas : f === "lantern" ? (m) => glow(m, GLOW_AT) : null));
       m.castShadow = m.receiveShadow = m.userData.passable = true; hold.add(m);
     }));
     hold.position.set(x, y, z); hold.rotation.set(tip, ry, 0, "YXZ"); hold.scale.setScalar(s);
@@ -68,25 +67,6 @@ async function telegraph(scene, h, shape) {
   const w = new THREE.Mesh(mergeGeometries(wire), new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.6, metalness: 0.4, envMapIntensity: 0.02 }));
   w.name = "wires"; w.userData.passable = true; scene.add(w);
 }
-/** The stones round the campfire: black where they face it, ash in the
- *  hollows. (The fire's lamp is a point a hand away and would burn them
- *  white: a flame is as wide as they are far from it.) */
-function sooty(m) {
-  const before = m.onBeforeCompile;
-  m.onBeforeCompile = (s, r) => {
-    before?.(s, r);
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vPit, vPitN;").replace("#include <project_vertex>", "#include <project_vertex>\nvPit = (modelMatrix * vec4(transformed, 1.0)).xyz; vPitN = mat3(modelMatrix) * objectNormal;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vPit, vPitN; float fvHold = 1.0;")
-      .replace("#include <map_fragment>", `#include <map_fragment>
-{ vec2 q = vPit.xz - vec2(4.0, 20.0); float d = length(q), l = dot(diffuseColor.rgb, vec3(0.33)), face = dot(normalize(vPitN), vec3(-q.x, 0.25, -q.y) / max(d, 0.1));
-  float soot = smoothstep(-0.3, 0.5, face + (l - 0.18) * 1.6) * (1.0 - smoothstep(0.5, 0.74, d)), bed = 1.0 - smoothstep(0.3, 0.5, d);
-  diffuseColor.rgb = mix(vec3(l), diffuseColor.rgb, 0.8) * vec3(1.06, 0.96, 0.82) * mix(vec3(1.0), vec3(0.15, 0.125, 0.105), soot * 0.94);
-  fvHold = mix(1.0, 0.07 + 0.1 * smoothstep(0.02, 0.24, vPit.y), smoothstep(-0.25, 0.35, face) * (1.0 - smoothstep(0.56, 0.86, d))); }`)
-      .replace("#include <opaque_fragment>", "outgoingLight *= fvHold;\n#include <opaque_fragment>");
-  };
-  m.customProgramCacheKey = () => "fv-sooty";
-}
-
 // noise, and how far the cloth hangs out at a point s along the hem, y up: folds
 // that start under the roof and deepen to the hem, a sharp crest and a wide lap
 const CLOTH = `float cvH(vec2 p) { vec3 a = fract(vec3(p.xyx) * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
