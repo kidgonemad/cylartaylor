@@ -5,6 +5,8 @@
 import * as THREE from "three";
 import { built, wear } from "./built.js";
 import { scan, scansReady } from "./surface.js";
+import { YARD } from "./yardlight.js";
+import { SNOW } from "./snow.js";
 
 const CABLIGHT = 0.3; // the lamp over the engineer's desk
 const TOP = 0.295, NEAR = 15; // the rail heads; metres along within which a truck is drawn whole
@@ -38,6 +40,42 @@ const turning = (m, roll, r) => {
   };
   w.customProgramCacheKey = () => key + "-turns" + r; return w;
 };
+
+/** The light that finds the engine's shaded side, for a material that yardlight.js lights: more of the cold sky the
+ *  steeper a face looks up, the snow's pale breath from below, the lit windows and the porch bulb as a warm sheen that
+ *  slides over its bulges as it goes by, the red of the signal down the line. And the moon's own glint held in, so that a
+ *  rail or a flange in it is still iron and rust and never a white line. */
+export const trainLight = (m) => {
+  const before = m.onBeforeCompile, key = m.customProgramCacheKey();
+  m.onBeforeCompile = (s, r) => {
+    before?.call(m, s, r);
+    Object.assign(s.uniforms, { uTrSky: YARD.uYSky, uTrHouse: YARD.uYHouse, uTrShut: YARD.uShut, uTrSnow: SNOW.uSnow });
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
+uniform vec3 uTrSky, uTrHouse; uniform float uTrShut; uniform vec4 uTrSnow;
+// a lamp with a size, at c: what it gives a face, and its image in the paint
+void trLamp(vec3 c, vec3 I, float size, vec3 P, vec3 N, vec3 R, float ro, inout vec3 E, inout vec3 S) {
+  vec3 L = c - P; float d2 = dot(L, L), d = sqrt(d2); E += I * max(dot(N, L) / d, 0.0) / d2;
+  vec3 to = R * dot(L, R) - L; vec3 l = L + to * clamp(size / max(length(to), 1e-3), 0.0, 1.0); float a = max(ro * ro, 0.02), b = clamp(a + size / (2.0 * d), 0.0, 1.0), h = max(dot(normalize(l), R), 0.0);
+  float a2 = a * a, q = 0.5 + 0.5 * h, k = q * (a2 - 1.0) + 1.0; S += I / d2 * a2 / (3.1416 * k * k) * (a / b) * (a / b) * step(0.0, dot(N, L));
+}`).replace("#include <lights_fragment_end>", `{
+  vec3 tP = (((vec4(geometryPosition, 1.0) - viewMatrix[3]) * viewMatrix)).xyz, tN = normalize(normal * mat3(viewMatrix)), tV = normalize(cameraPosition - tP), tR = reflect(-tV, tN), tE = vec3(0.0), tS = vec3(0.0);
+  float up = 0.5 + 0.5 * tN.y, ro = material.roughness, low = exp(-0.5 * max(tP.y - 0.2, 0.0)), f = 0.045 + 0.5 * pow(1.0 - max(dot(tV, tN), 0.0), 5.0) * (1.0 - 0.6 * ro);
+  tE += uTrSky * vec3(0.86, 1.0, 1.16) * (1.25 * up * up + (1.0 - up) * mix(0.35, 1.0, low) * (0.2 + 1.5 * uTrSnow.x));
+  tS += uTrSky * vec3(0.86, 1.0, 1.16) * 0.55 * mix(0.25 + uTrSnow.x, 1.0, smoothstep(-0.25, 0.35, tR.y)) * (1.0 - 0.5 * ro);
+  vec3 warm = uTrHouse * HOUSE;
+  trLamp(vec3(-2.9, 1.75, -2.2), warm, 0.6, tP, tN, tR, ro, tE, tS); trLamp(vec3(2.9, 1.75, -2.2), warm, 0.6, tP, tN, tR, ro, tE, tS);
+  trLamp(vec3(0.0, 1.9, -2.3), warm * (1.5 - uTrShut), 0.7, tP, tN, tR, ro, tE, tS);
+  trLamp(vec3(40.5, 4.8, 7.85), vec3(1.0, 0.03, 0.015) * RED, 0.11, tP, tN, tR, ro, tE, tS);
+  reflectedLight.indirectDiffuse += tE * BRDF_Lambert(material.diffuseColor); reflectedLight.indirectSpecular += tS * f;
+  // (silver, not white)
+  vec3 g = reflectedLight.directSpecular; float gl = max(g.r, max(g.g, g.b)); reflectedLight.directSpecular = g / (1.0 + gl * 7.0) * mix(vec3(1.0), clamp(diffuseColor.rgb * 5.0, 0.25, 1.0), 0.7);
+}
+#include <lights_fragment_end>`.replace("HOUSE", HOUSE.toFixed(1)).replace("RED", RED.toFixed(1)));
+  };
+  m.customProgramCacheKey = () => key + "-trainlight";
+  return m;
+};
+const HOUSE = 26, RED = 30; // (candela: a lit window, the signal)
 
 /** What the train runs on. list: [{ x, kind: "truck" | "loco" | "coupler", turn: 0 | PI, free }]: a truck by its middle, a
  *  coupler by the line where it meets its mate (turn 0: its car lies toward +x), free: nothing is coupled to it, the hose
@@ -85,7 +123,7 @@ export async function loco({ lamp } = {}) {
       s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vIn, vInN;").replace("#include <emissivemap_fragment>", `
   if (vIn.x > 1.945 && vIn.x < 4.915 && vIn.y > 2.5 && vIn.y < 4.41 && abs(vIn.z) < 1.445) { diffuseColor.rgb *= 0.5; vec3 d = vec3(2.7, 4.15, 0.55) - vIn; float q = dot(d, d); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.56, 0.24) * CABLIGHT * (0.12 + max(dot(normalize(vInN), d / sqrt(q)), 0.0)) / (0.15 + q); }`.replace("CABLIGHT", CABLIGHT.toFixed(3)));
     };
-    m.customProgramCacheKey = () => "cab";
+    m.customProgramCacheKey = () => "cab"; trainLight(m);
   };
   const glass = new THREE.MeshStandardMaterial({ color: 0x0c0e10, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false }); glass.envMapIntensity = 0.5;
   const body = put("loco", await wear("loco", { patch: cab, gain: 0.88 })), eye = new THREE.Vector3(); let is = true;
