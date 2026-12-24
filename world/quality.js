@@ -68,8 +68,14 @@ export function detectQuality(gl) {
 /** Render scale per tier: the share of device pixels the scene is drawn at. */
 export function renderScale(quality, software) {
   if (software) return 0.45;
-  return quality === "low" ? 0.7 : 1;
+  return quality === "low" ? 0.7 : 1; // (a phone has its own sum: PHONE_SCENE)
 }
+
+/** On a phone the scene is this many pixels at its first full size (main.js
+ *  steps up and down from there), and the picture built from it is finer, up
+ *  to every pixel the screen has: at three screen pixels to a point a phone
+ *  shows a small picture as a blur. */
+export const PHONE_SCENE = 1.0e6;
 
 /** The most pixels a frame is drawn at, whatever the window and screen. */
 export function pixelBudget(quality) {

@@ -21,6 +21,8 @@ import { captureMode } from "./_shared/stage.js";
 import { BODY, WEATHER, DAY } from "./config.js";
 import { FINE as COMPUTER } from "./tex.js";
 import { NIGHT } from "./night.js";
+import { drawsInSoftware } from "./quality.js";
+import { ROOMLIGHT } from "./roomlight.js";
 import { LIGHT_GLSL } from "./lights.js";
 import { HM_GLSL, SUN_AIR_GLSL } from "./shadows.js";
 import { AIR_GLSL, airLodBias, MEDIA } from "./air.js";
@@ -341,7 +343,9 @@ float fv_mover(vec3 p) {
   const depthTexture = new THREE.DepthTexture(16, 16);
   depthTexture.type = THREE.UnsignedIntType;
   const msaa = params.get("msaa");
-  const sceneRT = rt(16, 16, { depthBuffer: true, depthTexture, samples: msaa !== null ? Number(msaa) : high ? 4 : 0 });
+  // (a phone's card draws in small tiles, where four samples cost it next to nothing; a browser that draws on the CPU gets none)
+  const PHONE_MSAA = high || drawsInSoftware(renderer.getContext()) ? 0 : 4;
+  const sceneRT = rt(16, 16, { depthBuffer: true, depthTexture, samples: msaa !== null ? Number(msaa) : high ? 4 : PHONE_MSAA });
   // the middle drawn again (FOVEA), with its own depth
   const innerDepth = FOVEA ? new THREE.DepthTexture(16, 16) : null;
   if (innerDepth) innerDepth.type = THREE.UnsignedIntType;
@@ -875,10 +879,10 @@ void main() {
   // build-up averages them. Its output takes the scene's place in the
   // build-up; the glow and the meter still read the scene as drawn.
   // (lookdev: ?occ=strength,radius,edge radius,edge strength; ?occ=0 none)
-  // (by night too, on a computer: no snow and no pale edges, but the dark
-  // where the log lies on the log and the chair stands on the floor, which
-  // lamps without bounced light leave out)
-  const OCC = DAY || (high && BODY.shade)
+  // (by night too: no snow and no pale edges, but the dark where the log lies
+  // on the log and the chair stands on the floor, which lamps without bounced
+  // light leave out. A phone that falls behind goes without: shade, below)
+  const OCC = DAY || (BODY.shade && !drawsInSoftware(renderer.getContext()))
     ? (DAY ? [1.4, 0.5, 0.022, 0.14] : BODY.shade).map((d, i) => {
         const v = (params.get("occ") ?? "").split(",")[i];
         return v !== undefined && v !== "" && Number.isFinite(Number(v)) ? Number(v) : d;
@@ -903,7 +907,7 @@ vec3 at(vec2 uv) {
 void main() {
   vec3 col = fv_safe(texture2D(tScene, vUv).rgb);
   gl_FragColor = vec4(col, 1.0);
-  if (texture2D(tDepth, vUv).x > 0.9999) return;
+  if (texture2D(tDepth, vUv).x > 0.9999 || uOcc.x + uOcc.w == 0.0) return;
   vec3 P = at(vUv);
   float dist = -P.z;
 ${
@@ -1023,7 +1027,7 @@ ${LENS_GLSL}
 uniform sampler2D tScene; uniform sampler2D tDepth; uniform sampler2D tVol; uniform sampler2D tHist; uniform sampler2D tAdapt;
 uniform vec2 uRes; uniform vec2 uSRes; uniform vec2 uJit; uniform vec2 uFogJit;
 uniform mat4 uInvViewProj; uniform mat4 uViewProj; uniform mat4 uHistViewProj; uniform vec3 uCamPosF;
-uniform float uKeep; uniform vec2 uSharp; uniform float uTime; uniform float uEV; uniform float uKnee; uniform float uBox; uniform float uWet;
+uniform float uKeep; uniform vec4 uRide; uniform vec2 uSharp; uniform float uTime; uniform float uEV; uniform float uKnee; uniform float uBox; uniform float uWet;
 varying vec2 vUv;
 ${SAFE}
 ${AIR_AT}
@@ -1209,7 +1213,11 @@ ${
     : `    float dc = min(min(min(d0, DN(vec2(1.0, 0.0))), min(DN(vec2(-1.0, 0.0)), DN(vec2(0.0, 1.0)))), min(DN(vec2(0.0, -1.0)), 0.9995));
     vec4 wq = uInvViewProj * vec4(base * 2.0 - 1.0, dc * 2.0 - 1.0, 1.0);`
 }
-    vec4 pp = uHistViewProj * (wq / wq.w);
+    wq /= wq.w;
+    // (the freight carries its own points along: a frame ago each of them stood
+    // a stretch further back up the track)
+    if (uRide.z != 0.0 && wq.x > uRide.x - 0.4 && wq.x < uRide.y + 0.4 && wq.y > 0.34 && wq.y < 5.6 && abs(wq.z - uRide.w) < 1.95) wq.x += uRide.z;
+    vec4 pp = uHistViewProj * wq;
     vec2 was = fv_undistort(pp.xy / max(pp.w, 1e-4) * 0.5 + 0.5).xy;
     if (pp.w > 0.0 && was.x > 0.0 && was.x < 1.0 && was.y > 0.0 && was.y < 1.0) {
       vec4 h = H(was, kap);
@@ -1240,6 +1248,8 @@ ${
       uHistViewProj: { value: new THREE.Matrix4() },
       uCamPosF: { value: new THREE.Vector3() },
       uKeep: { value: 0 },
+      // what drives through the picture along x: from, to, how far it came this frame, and its z (scene.js)
+      uRide: (uniforms.uRide ??= { value: new THREE.Vector4() }),
       // a sample half a picture pixel away counts for 0.6 of one dead on
       // (x: the middle's own drawing, y: the wide one. They differ only on a
       // picture finer than the scene's drawings are counted for, setSize)
@@ -1646,6 +1656,7 @@ ${
   function shake(camera, i) {
     const [jx, jy] = SHAKE[i % SHAKE.length];
     jit.set(jx / SW, jy / SH);
+    ROOMLIGHT.uTurn.value = ((i % 64) * 0.618034) % 1;
     if (!shaken) proj0.copy(camera.projectionMatrix);
     // the picture moves by +jit in the buffer when the projection's centre
     // moves the other way
@@ -1813,6 +1824,10 @@ ${
       const tau = on && NVG?.abc ? NVG.abc : BODY.adapt;
       adaptMat.uniforms.uTau.value.set(tau[0], tau[1]);
     },
+    /** the soft shade, on or off (a phone that falls behind goes without) */
+    shade(on) {
+      if (occl) occl.uniforms.uOcc.value.x = on ? OCC[0] : 0;
+    },
     setMiddle(on) {
       if (!FOVEA) return;
       middleOn = !!on;
@@ -1895,7 +1910,7 @@ ${
         // and both drawings are multisampled less where the picture can be
         // finer (engine.js PICTURE; `light`, which main.js keeps on while
         // the middle is drawn): a target is made anew for it
-        const want = msaa !== null ? Number(msaa) : high ? (light ? PICTURE.samples : 4) : 0;
+        const want = msaa !== null ? Number(msaa) : high ? (light ? PICTURE.samples : 4) : PHONE_MSAA;
         for (const [t, n] of [[sceneRT, want], [innerRT, FOVEA?.samples ?? want]]) {
           if (!t || t.samples === n) continue;
           t.samples = n;

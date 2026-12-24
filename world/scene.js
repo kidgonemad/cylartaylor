@@ -1203,17 +1203,24 @@ const GUITAR_IN = new THREE.Matrix4(); // from the place to the guitar's own mea
 /** The pile of logs he sits on, stacked three and two, and the guitar
  *  leaning on it, its face to the walker. */
 function buildSeat(P) {
+  const pile = []; // (the logs as they are cut, for what leans on them)
   P.group(LOG.x, LOG.z, LOG.ry, (p) => {
     [[-0.27, 0.13, 0.14], [0.005, 0.13, 0.135], [0.28, 0.13, 0.14], [-0.135, 0.355, 0.132], [0.14, 0.355, 0.128]].forEach(([z, y, r], i) => {
       const len = LOG.w - 0.08 - ((i * 0.37) % 1) * 0.16, dx = (((i * 0.61) % 1) - 0.5) * 0.1;
-      p.add("logbark", at(barkLog(len, r, i * 5.3 + 2, 40, 16), dx, y, z));
+      const g = at(barkLog(len, r, i * 5.3 + 2, 40, 16), dx, y, z); pile.push(...g.attributes.position.array); p.add("logbark", g);
       for (const s of [-1, 1]) {
         p.add("sawn", at(sawnEnd(r * 1.02, s, i * 5.3 + s, 32), dx + (s * len) / 2 + s * 0.006, y, z));
       }
     });
   });
   const names = { top: "gtop", back: "gback", binding: "binding", dark: "char", board: "gboard", neck: "gneck", fret: "fret", string: "string" };
-  const m = new THREE.Matrix4().makeRotationY(0.18).multiply(new THREE.Matrix4().makeRotationX(0.32)).multiply(new THREE.Matrix4().makeRotationY(Math.PI)).setPosition(GUITAR.x, 0.03, LOG.z - LOG.d / 2 - 0.21);
+  // (its back against the pile: tipped until it lies on the lowest log and the
+  // one over it both, and moved up until the bark touches it. All in the pile's
+  // own measures, whatever the cut of the logs)
+  const gx = -0.42, half = 0.05, low = (tip) => { const c = Math.cos(tip), s = Math.sin(tip); let d = [9, 9]; for (let i = 0; i < pile.length; i += 3) if (Math.abs(pile[i] - gx) < 0.19) { const k = pile[i + 1] > 0.262 ? 1 : 0; d[k] = Math.min(d[k], pile[i + 2] * c - pile[i + 1] * s); } return d; };
+  let tip = 0.2; while (tip < 0.7 && low(tip)[1] > low(tip)[0]) tip += 0.005;
+  const gy = half * Math.sin(tip) - 0.004, gz = (Math.min(...low(tip)) - 0.0015 - half + gy * Math.sin(tip)) / Math.cos(tip);
+  const m = new THREE.Matrix4().makeRotationY(LOG.ry).setPosition(LOG.x, 0, LOG.z).multiply(new THREE.Matrix4().makeTranslation(gx, gy, gz)).multiply(new THREE.Matrix4().makeRotationX(tip)).multiply(new THREE.Matrix4().makeRotationY(Math.PI));
   GUITAR_IN.copy(m).invert();
   for (const [n, g] of guitarParts(FINE)) P.add(names[n], g.applyMatrix4(m));
 }
@@ -1471,7 +1478,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   PLACE.surface.textures = { tGd, tGn };
   PLACE.surface.uniforms = CONTACT;
   PLACE.surface.lie = (area) => hillSheet(THREE, area, PHONE ? 2 : 1.2);
-  let hemi = null, spots = null, range = null, shows = null, nextHiss = 0, clock = 0, lastHorn = -1e3, lastPop = -1e3, lastCreak = 0;
+  let hemi = null, spots = null, range = null, shows = null, nextHiss = 0, clock = 0, rode = 0, lastHorn = -1e3, lastPop = -1e3, lastCreak = 0;
   // the shutter on the left window has lost its catch: a windy night swings it
   // out and knocks it back on the logs
   const loose = { a: 0, w: 0, t: null, last: 0, parts: null };
@@ -1904,7 +1911,9 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
       prints(time, camera);
       train.update(time); signals(time);
       clock = time;
-      { const nose = noseAt(time); WIND.uWash.value.set(nose, nose + trainLength(), RAIL.z, nose < 90 && nose > -270 ? 0.95 : 0); }
+      { const nose = noseAt(time), came = time > rode && time - rode < 0.3 ? noseAt(rode) - nose : 0; rode = time;
+        uniforms.uRide?.value.set(nose, nose + trainLength(), Math.abs(came) < 12 && nose < 90 && nose > -270 ? came : 0, RAIL.z); // (post.js: its picture is built up along with it)
+        WIND.uWash.value.set(nose, nose + trainLength(), RAIL.z, nose < 90 && nose > -270 ? 0.95 : 0); }
     },
     openness: (pos) => (pos.z < -2.2 && pos.z > -9.4 && Math.abs(pos.x) < 4.4 ? 0.08 : pos.z < -0.2 && Math.abs(pos.x) < 4.4 ? 0.5 : 1), // under the porch roof the wind drops
     lean: (k) => meadow?.lean(k),

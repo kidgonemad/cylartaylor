@@ -15,12 +15,12 @@ import { FINE } from "./surface.js";
 
 const TILE = FINE ? 1024 : 512, COLS = 3, ROWS = 2;
 export const LAMPLIGHT = new URLSearchParams(location.search).get("lamps") !== "0"; // (lookdev: ?lamps=0, the light laid on at the corners)
-export const ROOMLIGHT = { tLampD: { value: null } };
+export const ROOMLIGHT = { tLampD: { value: null }, uTurn: { value: 0 } }; // (uTurn: which way a pixel looks first, another way at every draw, post.js: the build-up makes one soft shadow of them)
 
 /** GLSL: vec2 fvDirect(p, n0, n): the lamps' light on a face at p and the fire's; fvSv[i]: how much of lamp i is seen from there. After LP, uTime. */
 export const lampSight = (lamps) => {
   const N = lamps.length, f = (v) => Number(v).toFixed(4);
-  return `uniform highp sampler2D tLampD; float fvSv[${N}];
+  return `uniform highp sampler2D tLampD; uniform float uTurn; float fvSv[${N}];
 const vec3 LK[${N}] = vec3[${N}](${lamps.map((L) => `vec3(${f(L.k)}, ${f(L.r)}, ${f(L.throw?.[2] ?? 1)})`).join(", ")});
 const vec2 LT[${N}] = vec2[${N}](${lamps.map((L) => `vec2(${f(L.throw?.[0] ?? 2)}, ${f(L.throw?.[1] ?? 2)})`).join(", ")});
 float fvSees(int i, vec3 d){ d /= abs(d.x) + abs(d.y) + abs(d.z); vec2 o = d.y >= 0. ? d.xz : (1. - abs(d.zx))*vec2(d.x >= 0. ? 1. : -1., d.z >= 0. ? 1. : -1.);
@@ -29,7 +29,7 @@ float fvSees(int i, vec3 d){ d /= abs(d.x) + abs(d.y) + abs(d.z); vec2 o = d.y >
 float fvClear(int i, vec3 q, vec3 n, float pn, float bias, out float s){ s = fvSees(i, q); float qn = dot(q, n); return qn > -1e-4 ? 1. : step(length(q)*pn/qn - bias, s); }
 float fvSeen(int i, vec3 p, vec3 n, vec3 lean){
   vec3 d = p - LP[i]; float l = length(d), bias = .006 + ${FINE ? ".0055" : ".008"}*l, pn = dot(d, n), s; vec3 t = normalize(cross(d, abs(d.y) < .9*l ? vec3(0., 1., 0.) : vec3(1., 0., 0.))), b = cross(d/l, t);
-  float a = 6.2832*fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)) + .37*float(i))), far = 0., hits = 0., seen = 0.;
+  float a = 6.2832*fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)) + .37*float(i)) + uTurn), far = 0., hits = 0., seen = 0.;
 ${FINE ? `  // what stands between, and how near the lamp
   for (int k = 0; k < 6; k++) { float r = sqrt((float(k) + .5)/6.)*LK[i].y, h = a + float(k)*2.39996; if (fvClear(i, d + (t*cos(h) + b*sin(h))*r*1.4 + lean, n, pn, bias, s) < .5) { far += s; hits++; } }
   if (hits < .5) return 1.;

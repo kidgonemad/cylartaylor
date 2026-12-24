@@ -121,7 +121,7 @@ function shell() {
     courses(x0 + 0.21, x1 - 0.21, LOG_R, eave + 0.1, holes, (p, q, y) => { log(V(p, y, z), V(q, y, z)); chink(bx(q - p, 0.06, 0.2, (p + q) / 2, y + COURSE / 2, z)); });
   for (const [x, holes] of [[x0 + IN, WINDOWS.left], [x1 - IN, WINDOWS.right]]) {
     courses(z0 + 0.21, z1 - 0.21, LOG_R + COURSE / 2, eave + 0.1, holes, (p, q, y) => { log(V(x, y, p), V(x, y, q)); chink(bx(0.2, 0.06, q - p, x, y + COURSE / 2, (p + q) / 2)); });
-    chink(bx(0.2, 0.3, z1 - z0 - 0.4, x, 0.1, cz));
+    log(V(x, LOG_R - COURSE / 2, z0 + 0.21), V(x, LOG_R - COURSE / 2, z1 - 0.21)); // (the half log these walls start with, down into the floor; its mortar: sills())
     gable((p0, q0, y) => { const p = p0 + 0.09, q = q0 - 0.09; if (q - p < 0.1) return; log(V(x, y, p), V(x, y, q)); chink(bx(0.2, 0.06, q - p, x, y + COURSE / 2, (p + q) / 2)); });
   }
   // the floor, board by board
@@ -180,15 +180,17 @@ function windowIn(wall, a0, a1, y0, y1) {
   // (each pleat its own width and depth, tight under the rod, open at the hem;
   //  the cloth's own measure along the folds goes with it, so the checks turn
   //  in with them, and how deep in a fold it lies, for the shade there)
+  // (they end above what stands under them: the worktop, the desk)
+  const topE = m - 0.02 + (hh + 0.42) / 2, hem = Math.max(topE - hh - 0.42, wall === "left" ? 0.808 : wall === "front" && a0 > 0 ? 0.948 : 0), tall = topE - hem, midE = (topE + hem) / 2;
   rod(at(a0 - 0.34, y1 + 0.2, 0.55), at(a1 + 0.34, y1 + 0.2, 0.55));
   for (const sd of [-1, 1]) {
-    const cw = 0.38, nx = 44, k0 = sd + a0, g = new THREE.PlaneGeometry(cw, hh + 0.42, nx, 9), q = g.attributes.position, U = g.attributes.uv, k = a0 * 3 + sd * 1.7;
+    const cw = 0.38, nx = 44, k0 = sd + a0, g = new THREE.PlaneGeometry(cw, tall, nx, 9), q = g.attributes.position, U = g.attributes.uv, k = a0 * 3 + sd * 1.7;
     let run = 0, lu = 0, ld = 0;
     for (let i = 0; i < q.count; i++) {
-      const u = q.getX(i), y = q.getY(i), f = 0.5 - y / (hh + 0.42), a = (u / cw) * 34 + 1.6 * Math.sin((u / cw) * 5 + k) + 0.5 * f * Math.sin(u * 23 + k), s = Math.sin(a);
+      const u = q.getX(i), y = q.getY(i), f = 0.5 - y / tall, a = (u / cw) * 34 + 1.6 * Math.sin((u / cw) * 5 + k) + 0.5 * f * Math.sin(u * 23 + k), s = Math.sin(a);
       const d = (s + 0.28 * Math.sin(2 * a + k)) * (0.024 + 0.02 * f) * (0.75 + 0.35 * Math.sin(u * 17 + k)), v = u * (0.9 + 0.12 * f);
       run = i % (nx + 1) ? run + Math.hypot(v - lu, d - ld) : 0; lu = v; ld = d;
-      const p = at((sd < 0 ? a0 - 0.15 : a1 + 0.15) + v, m + y - 0.02 + 0.008 * s * f, 0.55 + d);
+      const p = at((sd < 0 ? a0 - 0.15 : a1 + 0.15) + v, midE + y + 0.008 * s * f, 0.55 + d);
       q.setXYZ(i, p.x, p.y, p.z); U.setXY(i, run, 0.5 + 0.5 * s);
     }
     g.computeVertexNormals();
@@ -197,6 +199,12 @@ function windowIn(wall, a0, a1, y0, y1) {
     back.setIndex(idx); back.computeVertexNormals();
     for (const k of [g, back]) put(k, 0x7c2f22, { ph: PH.plaid, axis: 2, uv: [k0 * 0.2, 0, 1, 1], jitter: 0 });
   }
+}
+
+/** The mortar over the half logs the side walls start with. */
+function sills() {
+  const { x0, x1, z0, z1 } = HOUSE;
+  for (const x of [x0 + 0.2, x1 - 0.2]) put(bx(0.2, 0.06, z1 - z0 - 0.4, x, LOG_R, (z0 + z1) / 2), 0xa3937a, { ph: PH.rock, jitter: 0.05 });
 }
 
 /** The doorway from inside: jambs, casings and head like the windows', and a worn sill. */
@@ -384,8 +392,8 @@ function furnish(art) {
   block(sx0, sx1, 0.06, 0.88, -9.05, -8.67);
   // his records, framed: three over the shelf, two by the door
   const fr = (k, w, x, y, z, ry) => { const m = new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z);
-    for (const s of [-1, 1]) { put(new THREE.BoxGeometry(w + 0.07, 0.035, 0.03).translate(0, s * (w / 2 + 0.017), 0).applyMatrix4(m), 0x2a1a10, { gloss: 0.4 }); put(new THREE.BoxGeometry(0.035, w, 0.03).translate(s * (w / 2 + 0.017), 0, 0).applyMatrix4(m), 0x2a1a10, { gloss: 0.4 }); }
-    put(new THREE.PlaneGeometry(w, w, 5, 5).translate(0, 0, 0.004).applyMatrix4(m), 0xffffff, { ph: PH.art, gloss: 0.35, uv: [(k + 0.003) / 5, 0.502, 0.994 / 5, 0.496], jitter: 0 }); };
+    for (const s of [-1, 1]) { put(new THREE.BoxGeometry(w + 0.07, 0.035, 0.03).translate(0, s * (w / 2 + 0.017), 0).applyMatrix4(m), 0x2a1a10, { ph: PH.wood, gloss: 0.06 }); put(new THREE.BoxGeometry(0.035, w, 0.03).translate(s * (w / 2 + 0.017), 0, 0).applyMatrix4(m), 0x2a1a10, { ph: PH.wood, gloss: 0.06 }); }
+    put(new THREE.PlaneGeometry(w, w, 5, 5).translate(0, 0, 0.004).applyMatrix4(m), 0xffffff, { ph: PH.art, gloss: 0.1, uv: [(k + 0.003) / 5, 0.502, 0.994 / 5, 0.496], jitter: 0 }); };
   fr(2, 0.52, -3.3, 1.75, -8.99, 0); fr(0, 0.52, -2.65, 1.75, -8.99, 0); fr(1, 0.52, -2.0, 1.75, -8.99, 0);
   fr(3, 0.42, 3.98, 1.72, -7.2, -H); fr(4, 0.42, 3.98, 1.72, -6.5, -H);
   // the kitchen along the right wall
@@ -437,7 +445,7 @@ const SCANS = [
   { f: "basket", s: 1.15, at: [1.42, 0.06, -8.5], ry: 0.3 },
   { f: "brasspot", s: 0.72, at: [0.98, 0.3, -8.28], ry: 0.8 },
   { f: "bowl", s: 1, at: [3.66, 0.926, -4.35], ry: 0.4 }, { f: "apple", s: 0.9, at: [3.63, 0.945, -4.31], ry: 0.4, tip: 0.2 }, { f: "apple", s: 0.86, at: [3.7, 0.945, -4.37], ry: 2.4, tip: -0.3 }, { f: "apple", s: 0.88, at: [3.65, 0.985, -4.38], ry: 4.1, tip: 0.5 },
-  { f: "pan", s: 1, at: [3.62, 0.926, -3.98], ry: 1.9 }, { f: "board", s: 0.9, at: [3.61, 0.926, -3.44], ry: 1.67 },
+  { f: "pan", s: 0.95, at: [3.7, 0.926, -3.115], ry: H - 0.05 }, { f: "board", s: 0.9, at: [3.61, 0.926, -3.44], ry: 1.67 },
   { f: "lamp", s: 0.62, at: [3.78, 0.926, -4.82], ry: 0.9 },
   { f: "boots", s: 0.95, at: [1.02, 0.06, -2.7], ry: Math.PI - 0.12 },
   { f: "hat", s: 1, at: [0.78, 1.7, -2.62], ry: 0, tip: -H },
@@ -932,12 +940,12 @@ export async function buildHouse({ scene, uniforms }) {
   const L = new THREE.TextureLoader(), tex = async (f) => { const t = await L.loadAsync(new URL(f, import.meta.url).href); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
   const covers = ["lovedoesntleave", "alone", "mustwe", "bluemountain", "somebodysknockin"];
   const [tRock, ...pics] = await Promise.all([tex("./textures/photo/stone.jpg"), ...covers.map((c) => fetch(new URL(`./art/${c}.webp`, import.meta.url)).then((r) => r.blob()).then(createImageBitmap))]);
-  const cv = document.createElement("canvas"); cv.width = 1280; cv.height = 512; await drawMap(cv.getContext("2d")); pics.forEach((b, i) => cv.getContext("2d").drawImage(b, i * 256, 0, 256, 256));
+  const cv = document.createElement("canvas"); cv.width = 3200; cv.height = 1280; const ink = cv.getContext("2d"); ink.imageSmoothingQuality = "high"; ink.scale(2.5, 2.5); await drawMap(ink); pics.forEach((b, i) => ink.drawImage(b, i * 256, 0, 256, 256)); // (as fine as the covers themselves)
   const tArt = new THREE.CanvasTexture(cv); tArt.colorSpace = THREE.SRGBColorSpace; tArt.anisotropy = 8;
-  shell(); for (const [w, list] of Object.entries(WINDOWS)) for (const o of list) windowIn(w, ...o); doorIn(); hearth(); furnish(); turntable(); kitchen(); firewood(); keys(); writing();
+  shell(); for (const [w, list] of Object.entries(WINDOWS)) for (const o of list) windowIn(w, ...o); doorIn(); hearth(); furnish(); turntable(); kitchen(); firewood(); keys(); writing(); sills();
   const [still, fire] = await probes();
   const vol = { tStill: { value: still }, tFire: { value: fire }, uMoonGain: DAY ? { value: 1 } : NIGHT.uBeam, tRoom: { value: null }, uRoom: { value: 0 }, uSteps: { value: matchMedia("(pointer: coarse)").matches ? 6 : 16 } };
-  const cloth = photo(FINE ? "room/cloth" : "room/cloth1", { wrap: true, anisotropy: FINE ? 16 : 4 }).then((c) => (CLOTH.value = c));
+  const cloth = photo("room/cloth", { wrap: true, anisotropy: FINE ? 16 : 4 }).then((c) => (CLOTH.value = c));
   const scans = await furniture(); // (first: what it shades is baked into the room)
   await cloth;
   const g = mergeGeometries(parts); bake(g);
