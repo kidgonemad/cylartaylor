@@ -35,6 +35,8 @@ import { buildTufts, CONTACT, CONTACT_GLSL } from "./tufts.js";
 import { meadowMap, buildMeadow, buildPrints, MEADOW, MEADOW_GLSL, AREA as MEADOW_AREA } from "./grass.js";
 import { buildFlora } from "./flora.js";
 import { hillAt, hillSheet } from "./hill.js";
+import { drawAurora, AURORA } from "./aurora.js";
+import { buildStars } from "./stars.js";
 import { NIGHT, MOON_DIR, MIST_GLSL, setNight, buildRange } from "./night.js";
 import { MOOD } from "./moods.js";
 
@@ -350,10 +352,9 @@ export const PLACE = {
     night: [5e-3, 7e-3, 12e-3], // a moonlit sky: ten times the dark sky, and bluer
     gain: 1,
     below: [0.0004, 0.0005, 0.0007],
-    moon: { dir: MOON_DIR, r: 0.0047, radiance: 1.6, glow: 0.012 },
-    // the stars and the Milky Way as a camera took them (Poly Haven
-    // rogland_clear_night, CC0), its Milky Way over the lake
-    ...(new URLSearchParams(location.search).has("madesky") ? {} : { photo: { url: new URL("./textures/sky.jpg", import.meta.url).href, yaw: 0.6, gain: 2.2, floor: 24, air: [0.0021, 0.0036, 0.0076] } }),
+    moon: { dir: MOON_DIR, r: 0.045, radiance: 0.66, glow: 0.024 }, // (ten times as wide as it is: as big as it feels)
+    // the Milky Way and the moon's face as they stood over a lake in Montana one evening (bake/sky.py)
+    ...(new URLSearchParams(location.search).has("madesky") ? {} : { photo: { url: new URL("./textures/milk.webp", import.meta.url).href, moon: new URL("./textures/moon.webp", import.meta.url).href, air: [0.0013, 0.0026, 0.0064] } }),
   },
   ambient: { sky: [0.32, 0.4, 0.62], ground: [0.02, 0.02, 0.018], strength: BAL[1] }, // moonlight: a few hundredths of a lux
   flames: DAY ? 1400 : 13,
@@ -1337,7 +1338,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   PLACE.surface.textures = { tGd, tGn };
   PLACE.surface.uniforms = CONTACT;
   PLACE.surface.lie = (area) => hillSheet(THREE, area, PHONE ? 2 : 1.2);
-  let hemi = null, spots = null, range = null, shows = null, nextHiss = 0, clock = 0, rode = 0, lastHorn = -1e3, lastPop = -1e3, lastCreak = 0;
+  let gl = null, day0 = null, hemi = null, spots = null, range = null, shows = null, nextHiss = 0, clock = 0, rode = 0, lastHorn = -1e3, lastPop = -1e3, lastCreak = 0;
   // the shutter on the left window has lost its catch: a windy night swings it
   // out and knocks it back on the logs
   const loose = { a: 0, w: 0, t: null, last: 0, parts: null };
@@ -1380,7 +1381,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     ...buildShore(P, rand),
   ];
   buildFar(P, rand);
-  if (!DAY) await buildRange(scene);
+  if (!DAY) await Promise.all([buildRange(scene), buildStars(scene, uniforms, PLACE.sky.moon.r)]);
   const lake = DAY ? null : buildLake({ scene, uniforms, light: PHONE });
   buildSeat(P);
   if (!DAY) {
@@ -1690,6 +1691,9 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
       // (the far range by that moon too: almost gone when the sky shuts, but for the lightning)
       if (!DAY) (range ??= scene.getObjectByName("range"))?.material.color.setScalar(Math.min(1.5, 0.12 + 0.88 * NIGHT.uDirect.value + 5 * uniforms.uFlash.value));
       hemi ??= scene.getObjectByProperty("isHemisphereLight", true);
+      if (gl && !DAY) drawAurora(gl, time, steady);
+      // (the northern lights fall on everything a little)
+      if (hemi && !DAY) { day0 ??= hemi.color.clone(); const l = AURORA.level; hemi.color.setRGB(day0.r + 0.01 * l, day0.g + 0.13 * l, day0.b + 0.035 * l); }
       if (hemi && !DAY) hemi.intensity = PLACE.ambient.strength * (0.35 + 0.65 * NIGHT.uMoonGain.value);
       if (hemi && !DAY) {
         spots ??= scene.getObjectsByProperty("isSpotLight", true); // (they change places with one another as he walks)
@@ -1729,7 +1733,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     },
     openness: (pos) => (pos.z < -2.2 && pos.z > -9.4 && Math.abs(pos.x) < 4.4 ? 0.08 : pos.z < -0.2 && Math.abs(pos.x) < 4.4 ? 0.5 : 1), // under the porch roof the wind drops
     lean: (k) => meadow?.lean(k),
-    mirror: (renderer) => { house.mirror(renderer, PHONE ? 128 : 256); shows = photographYard(renderer, scene); if (!new URLSearchParams(location.search).has("nograss")) buildTufts(scene, renderer, { light: PHONE }).then((t) => { TUFTS = t; lightYard(scene); }); },
+    mirror: (renderer) => { gl = renderer; house.mirror(renderer, PHONE ? 128 : 256); shows = photographYard(renderer, scene); if (!new URLSearchParams(location.search).has("nograss")) buildTufts(scene, renderer, { light: PHONE }).then((t) => { TUFTS = t; lightYard(scene); }); },
     // the freight goes by: the ground shakes under his boots, and he does not
     // stand on the track in front of it
     tremble: ({ x, z }) => washAt(x, z) * 1.6 + Math.exp(-Math.hypot(train.gap(clock, x), z - RAIL.z) / 14),
