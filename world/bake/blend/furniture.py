@@ -139,10 +139,10 @@ def ceiling():
 # ---- together ---------------------------------------------------------------
 BIN = dict(sofa=scan("sofa", "sofa_03", ".", .88, (3.42, .06, -6.75), -H),
   seats=scan("rocker", "Rockingchair_01", ".", 1.05, (-1.55, .06, -6.95), 2.45) + scan("armchair", "modern_arm_chair_01", ".", .95, (-3.28, .06, -7.2), 1.95, weight=1.15) + scan("stool", "wooden_stool_01", ".", 1.05, (-3.0, .06, -4.45), .5, weight=1.2) + table(2.12, -6.75, oak(2.12, -6.75)),
-  things=scan("clock", "mantel_clock_01", ".", .95, (0, 1.565, -8.44), 0, weight=2.2, cut=.38) + scan("lantern", "wooden_lantern_01", ".", .8, (-.92, .3, -8.24), .4, weight=1.3) + scan("cases", "vintage_suitcase", ".", .95, (-2.35, .06, -2.72), PI + .08, weight=1.35, cut=.7)
+  things=scan("clock", "mantel_clock_01", ".", .95, (0, 1.565, -8.44), 0, weight=2.2, cut=.38) + scan("lantern", "wooden_lantern_01", ".", .8, (-.92, .3, -8.24), .4, weight=1.3) + scan("cases", "vintage_suitcase", ".", .95, (-2.35, .06, -2.72), PI + .08, weight=2.3, cut=.7)
     + scan("teapot", "tea_set_01", "teapot", 1, (2.06, .482, -6.42), .7, weight=2.4, cut=.6) + scan("saucer", "tea_set_01", "saucer_circular_03$", 1, (2.27, .482, -6.86), 0, weight=2) + scan("cup", "tea_set_01", "cup_small_01$", 1, (2.27, .49, -6.86), 2.2, weight=2.4, cut=.7)
     + scan("book", "book_encyclopedia_set_01", "book03$", 1, (2.02, .482, -7.08), .35, roll=H, weight=2, cut=.35) + scan("book", "book_encyclopedia_set_01", "book07$", .97, (2.03, .52, -7.07), .62, roll=H, weight=2, cut=.35) + scan("books", "book_encyclopedia_set_01", "book(0[1-9]|10)$", 1, (-2.42, .878, -8.86), 0, weight=1.4, cut=.22)
-    + scan("basket", "wicker_basket_01", ".", 1.15, (1.42, .06, -8.5), .3, weight=1.1, cut=.62) + scan("binocular", "vintage_binocular", ".", 1, (-3.56, .786, -3.82), .9, weight=2.4, cut=.45) + ceiling(),
+    + scan("basket", "wicker_basket_01", ".", 1.15, (1.42, .06, -8.5), .3, weight=.8, cut=.62) + scan("binocular", "vintage_binocular", ".", 1, (-3.56, .786, -3.82), .9, weight=2.4, cut=.45) + ceiling(),
   brass=scan("brasspot", "brass_pot_01", ".", .72, (.98, .3, -8.28), .8))
 NAME = dict(sofa="furn-sofa", seats="furn-seats", things="furn-things", brass="metal-pot"); OUT = {}
 if True:
@@ -164,7 +164,7 @@ if True:
             for p in o.data.polygons: p.select = bool(own[p.index])
             bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=.002); bpy.ops.object.mode_set(mode="OBJECT")
         bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode="OBJECT"); l = o.data.uv_layers["uv"]; l.data.foreach_get("uv", a); w = np.empty(len(o.data.polygons)); o.data.attributes["weight"].data.foreach_get("value", w); n = np.empty(len(o.data.polygons), int); o.data.polygons.foreach_get("loop_total", n)
-        a *= np.repeat(np.repeat(w, n), 2).astype(np.float32); l.data.foreach_set("uv", a); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.pack_islands(rotate=True, margin=.0012, shape_method="CONVEX"); bpy.ops.object.mode_set(mode="OBJECT"); l = o.data.uv_layers["uv"]; l.data.foreach_get("uv", a); np.save(f, a)
+        a *= np.repeat(np.repeat(w, n), 2).astype(np.float32); l.data.foreach_set("uv", a); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.pack_islands(rotate=True, margin=.0006 if k == 'things' else .0012, shape_method="CONVEX"); bpy.ops.object.mode_set(mode="OBJECT"); l = o.data.uv_layers["uv"]; l.data.foreach_get("uv", a); np.save(f, a)
 if __name__ == "__main__":
     from PIL import Image
     for k, o in OUT.items():
@@ -176,7 +176,7 @@ if __name__ == "__main__":
         for q in [q.name for q in o.data.uv_layers if q.name != "uv"]: o.data.uv_layers.remove(o.data.uv_layers[q])
         for q in ("weight", "own", "one"):
             if o.data.attributes.get(q): o.data.attributes.remove(o.data.attributes[q])
-    K.packs({NAME[k]: {"sofa": (4096, 2048), "seats": (SIZE, min(2048, SIZE)), "things": (SIZE, min(2048, SIZE)), "brass": (SIZE // 2, 256)}[k] for k in OUT if k in WHICH}, (130, 130), (135, 110))
+    K.packs({NAME[k]: {"sofa": (4096, 2048), "seats": (SIZE, min(2048, SIZE)), "things": (SIZE, min(2048, SIZE)), "brass": (SIZE // 2, 256)}[k] for k in OUT if k in WHICH}, (130, 130), (165, 110))
     for k in OUT: # (the phone's relief at half the size of its colour)
         if k in WHICH:
             import subprocess; n = f"{K.OUT}/{NAME[k]}-n"; z = {"sofa": 1024, "seats": 1024, "things": 1024, "brass": 128}[k]; Image.merge("RGB", [c.resize((z, z), Image.LANCZOS) for c in Image.open(n + ".png").split()]).save(n + "p.png")
