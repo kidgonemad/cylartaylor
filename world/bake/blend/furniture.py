@@ -1,4 +1,4 @@
-# What stands about in the room: the sofa, the rocker, the armchair and the
+# What stands about in the room: the sofa, the armchair and the
 # stool, clock, lantern, instrument cases, basket, tea things, books and
 # glasses are photo-scanned (Poly Haven, CC0), taken whole at their full size
 # and gathered on three sheets; the bench table and the lantern over the room
@@ -138,7 +138,7 @@ def ceiling():
 
 # ---- together ---------------------------------------------------------------
 BIN = dict(sofa=scan("sofa", "sofa_03", ".", .88, (3.42, .06, -6.75), -H),
-  seats=scan("rocker", "Rockingchair_01", ".", 1.05, (-1.55, .06, -6.95), 2.45) + scan("armchair", "modern_arm_chair_01", ".", .95, (-3.28, .06, -7.2), 1.95, weight=1.15) + scan("stool", "wooden_stool_01", ".", 1.05, (-3.0, .06, -4.45), .5, weight=1.2) + table(2.12, -6.75, oak(2.12, -6.75)),
+  seats=scan("armchair", "modern_arm_chair_01", ".", .95, (-3.28, .06, -7.2), 1.95, weight=1.15) + scan("stool", "wooden_stool_01", ".", 1.05, (-3.0, .06, -4.45), .5, weight=1.2) + table(2.12, -6.75, oak(2.12, -6.75)),
   things=scan("clock", "mantel_clock_01", ".", .95, (0, 1.565, -8.44), 0, weight=2.2, cut=.38) + scan("lantern", "wooden_lantern_01", ".", .8, (-.92, .3, -8.24), .4, weight=1.3) + scan("cases", "vintage_suitcase", ".", .95, (-2.35, .06, -2.72), PI + .08, weight=2.3, cut=.7)
     + scan("teapot", "tea_set_01", "teapot", 1, (2.06, .482, -6.42), .7, weight=2.4, cut=.6) + scan("saucer", "tea_set_01", "saucer_circular_03$", 1, (2.27, .482, -6.86), 0, weight=2) + scan("cup", "tea_set_01", "cup_small_01$", 1, (2.27, .49, -6.86), 2.2, weight=2.4, cut=.7)
     + scan("book", "book_encyclopedia_set_01", "book03$", 1, (2.02, .482, -7.08), .35, roll=H, weight=2, cut=.35) + scan("book", "book_encyclopedia_set_01", "book07$", .97, (2.03, .52, -7.07), .62, roll=H, weight=2, cut=.35) + scan("books", "book_encyclopedia_set_01", "book(0[1-9]|10)$", 1, (-2.42, .878, -8.86), 0, weight=1.4, cut=.22)
