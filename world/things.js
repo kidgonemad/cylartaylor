@@ -1,16 +1,23 @@
-// What stands about the house outside, built in Blender (bake/blend/yard.py)
-// out of one sheet of scanned wood, bark, paint and rust: the pole fence with
-// the crossing sign, and the barrel, the woodpile and the chopping block.
-// Two draws, one material; the candle on the barrel shines on what is near it.
+// What stands about the house outside and at the railway crossing, built in
+// Blender: the barrel, the woodpile and the chopping block (bake/blend/yard.py)
+// on one sheet of scanned wood, bark, paint and rust, the candle on the barrel
+// shining on what is near it; and the crossbuck, the milepost, the pole fence,
+// the boards between the rails, the telegraph poles and the signals' iron
+// (bake/blend/crossing.py) on three painted ones. One draw for each shape.
 import * as THREE from "three";
 import { built, wear } from "./built.js";
 import { glow, GLOW_AT } from "./yard.js";
+import { solidLocal } from "./kit.js";
 
 export async function buildThings(scene) {
-  const [f, m] = await Promise.all([built("yard"), wear("yard", { gain: 1.6, patch: (m) => { m.vertexColors = true; glow(m, GLOW_AT); } })]);
-  for (const [name, { geo }] of Object.entries(f)) {
-    const o = new THREE.Mesh(geo, m);
-    o.name = "yard " + name.replace(/\W?\d+$/, ""); o.castShadow = o.receiveShadow = true; o.matrixAutoUpdate = false;
+  const toned = (m) => { m.vertexColors = true; }, coats = {}, coat = (s) => (coats[s] ??= wear(s, { gain: 1.6, patch: s === "yard" ? (m) => { toned(m); glow(m, GLOW_AT); } : toned }));
+  const [yard, crossing] = await Promise.all([built("yard"), built("crossing")]);
+  await Promise.all([["yard", yard], ["crossing", crossing]].flatMap(([from, f]) => Object.entries(f).map(async ([name, { geo, sheet }]) => {
+    name = name.replace(/\W?\d+$/, ""); if (from === "yard" && name === "fence") return; // (the old fence and sign: built new, crossing.py)
+    const o = new THREE.Mesh(geo, await coat(sheet));
+    o.name = from + " " + name; o.castShadow = o.receiveShadow = true; o.matrixAutoUpdate = false;
     scene.add(o);
-  }
+  })));
 }
+/** What stops a walker there besides the fence and the sign: the milepost. */
+export const crossingSolids = () => [solidLocal(4.55, 8.52, 0.5, -0.09, 0.09, -0.09, 0.09)];
