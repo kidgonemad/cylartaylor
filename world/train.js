@@ -12,7 +12,7 @@ import { cars } from "./cars.js";
 import { paintMaterial, lampMaterial, emit, KIND } from "./materials.js";
 
 const V = (a, b, c) => new THREE.Vector3(a, b, c);
-const H = Math.PI / 2;
+const H = Math.PI / 2, TMP = new THREE.Vector3();
 
 /** When and how it runs. x of the engine's nose: from +start, down x at speed. */
 export const TRAIN = {
@@ -266,6 +266,8 @@ void fvAge(inout vec3 coat, inout float rough, float y, float edge, float seed, 
     cab: lampMaterial(uniforms, new THREE.Color(1.0, 0.56, 0.24), 0.3),
     tail: lampMaterial(uniforms, new THREE.Color(1.0, 0.025, 0.012), 260),
   });
+  // (reflectors throw forward: full in the face, a tenth of it from the side)
+  { const h = meshes.head, u = h.material.uniforms.uColor.value, full = u.clone(), at = new THREE.Vector3(); h.onBeforeRender = (r, s, cam) => { if (cam.isOrthographicCamera) return; at.setFromMatrixPosition(cam.matrixWorld).sub(TMP.set(h.matrixWorld.elements[12], 2.6, TRAIN.z)); u.copy(full).multiplyScalar(0.05 + 0.95 * Math.max(0, -at.x / Math.max(1, at.length())) ** 6); }; }
   const group = new THREE.Group();
   group.userData.moves = true;
   for (const [name, m] of Object.entries(meshes)) {
