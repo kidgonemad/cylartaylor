@@ -1360,9 +1360,10 @@ function padEngaged() {
 }
 
 let record = null; // his songs (record.js)
-let laptop = null; // what can be used on his desk (laptop.js)
+let laptop = null; // what can be used on his desk (laptop.js); not opened to visitors yet: ?laptop tries it
+const DESK = new URLSearchParams(location.search).has("laptop");
 // near something that answers to a tap, a word about it
-const TAPS = [[[-3.7, 0.9, -4.35], 2.4, "his laptop"], [[-3.15, 1.0, -8.86], 2.2, "the record player"]];
+const TAPS = [...(DESK ? [[[-3.7, 0.9, -4.35], 2.4, "his laptop"]] : []), [[-3.15, 1.0, -8.86], 2.2, "the record player"]];
 let hinted = 0, hintEl = null;
 function hint(dt) {
   if (!hintEl || (hinted += dt) < 0.2) return;
@@ -1427,6 +1428,7 @@ function setupUI() {
     onChange(on) { if (on && document.pointerLockElement) document.exitPointerLock(); if (!on && matchMedia("(pointer: fine)").matches) canvas.requestPointerLock?.()?.catch?.(() => {}); kickCalm(); },
   });
   setTimeout(() => laptop.load(), 6000);
+  document.getElementById("desk").hidden = !DESK;
   ui.querySelector(".lap-back").addEventListener("click", () => laptop.leave());
   document.getElementById("desk").addEventListener("click", () => {
     const p = world.player.position, near = p.z < -2.6 && Math.hypot(p.x - SEAT[0], p.z - SEAT[1]) < 3.4, blink = ui.querySelector(".lap-blink");
@@ -1443,7 +1445,7 @@ function setupUI() {
     if (laptop?.open) return laptop.leave();
     const locked = document.pointerLockElement === canvas, b = canvas.getBoundingClientRect();
     const x = locked ? 0 : ((e.clientX - b.left) / b.width) * 2 - 1, y = locked ? 0 : 1 - ((e.clientY - b.top) / b.height) * 2;
-    if (laptop?.tap(x, y)) return;
+    if (DESK && laptop?.tap(x, y)) return;
     if (record.tap(camera, x, y) && world.sound.muted) { world.sound.setMuted(false); record.setMuted(false); }
     syncSound();
   });

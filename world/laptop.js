@@ -10,7 +10,7 @@ import { PEAKS } from "./peaks.js";
 
 // the lit picture (bake/blend/laptop.py builds the body round it): its middle,
 // its size in metres, how far it leans back
-export const SCREEN = { at: [-3.767, 0.93, -4.35], w: 0.284, h: 0.213, tilt: 0.25 };
+export const SCREEN = { at: [-3.768, 0.902, -4.35], w: 0.31, h: 0.2, tilt: 0.25 };
 const MID = new THREE.Vector3(...SCREEN.at), OUT = new THREE.Vector3(Math.cos(SCREEN.tilt), Math.sin(SCREEN.tilt), 0);
 const UP = new THREE.Vector3(-Math.sin(SCREEN.tilt), Math.cos(SCREEN.tilt), 0), RIGHT = new THREE.Vector3(0, 0, -1);
 const CORNER = MID.clone().addScaledVector(RIGHT, -SCREEN.w / 2).addScaledVector(UP, SCREEN.h / 2);
@@ -53,7 +53,7 @@ const STILL = { state: () => ({ title: TRACKS[0].title, index: 0, playing: false
 export function createLaptop({ scene, player, camera, record: his, fine = true, calm = false, onChange = () => {} }) {
   const record = () => his() ?? STILL;
   // ---- the picture on the screen, from the room
-  const pw = fine ? 1024 : 512, ph = pw * 0.75, cv = document.createElement("canvas"); cv.width = pw; cv.height = ph;
+  const pw = fine ? 1024 : 512, ph = Math.round((pw * SCREEN.h) / SCREEN.w), cv = document.createElement("canvas"); cv.width = pw; cv.height = ph;
   const g = cv.getContext("2d"), map = new THREE.CanvasTexture(cv);
   map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN.w, SCREEN.h), new THREE.MeshBasicMaterial({ map, color: new THREE.Color(0.62, 0.62, 0.62) }));
@@ -66,7 +66,7 @@ export function createLaptop({ scene, player, camera, record: his, fine = true, 
       .map(([n, src]) => new Promise((ok) => { const im = new Image(); im.onload = () => { pics[n] = im; ok(); }; im.onerror = ok; im.src = src; })),
     document.fonts?.load('20px "UglyDave"').catch(() => {}),
   ]).then(paint));
-  let size = [800, 600];
+  let size = [800, 516];
   function paint() {
     if (!pics.wall) return;
     const [w, h] = size, k = pw / w, L = plan(w, h), s = record().state(), i = s.index;
@@ -89,7 +89,7 @@ export function createLaptop({ scene, player, camera, record: his, fine = true, 
   }
 
   // ---- leaning in: so far away that the screen fills the picture, straight before it
-  let vw = 0, vh = 0, box = [0, 0, 800, 600];
+  let vw = 0, vh = 0, box = [0, 0, 800, 516];
   const fit = () => {
     const w = innerWidth, h = document.documentElement.clientHeight || innerHeight; if (w === vw && h === vh) return false;
     vw = w; vh = h; const tall = w / h < 1.05, s = Math.min((w * (tall ? 0.975 : 0.9)) / SCREEN.w, (h * (h < 480 ? 0.86 : 0.8)) / SCREEN.h);

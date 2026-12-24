@@ -35,6 +35,7 @@ body { font-family: "Inter Variable", system-ui, sans-serif; color: var(--ink); 
 /* ink icons, as on the Montana page, drawn in chalk on the night */
 .tools { position: fixed; right: max(12px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); display: flex; gap: 4px; align-items: center; }
 .icon { display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; transition: transform .2s; filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.7)); }
+.icon[hidden] { display: none; }
 .icon svg { width: 36px; height: 36px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
 .icon:hover { transform: rotate(-6deg) scale(1.06); }
 .icon:active { transform: scale(.92); }
