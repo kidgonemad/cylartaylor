@@ -1,0 +1,12 @@
+// tap each framed cover and the turntable, as on a phone: does its song play?
+const {chromium,devices}=require('playwright');(async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+const p=await b.newPage({...devices['iPhone 13 landscape'],viewport:{width:420,height:220},deviceScaleFactor:1});p.setDefaultTimeout(100000);const e=[];p.on('pageerror',x=>e.push(x.message));
+await p.addInitScript(()=>{const A=window.Audio;window.Audio=function(){const a=new A();window.__a=a;return a}});
+await p.goto(`http://127.0.0.1:${process.env.PORT||8134}/world/?dbg=1&quality=low`);await p.waitForFunction(()=>document.getElementById('loader').hidden,null,{polling:500});
+await p.tap('#go');await p.waitForTimeout(700);const T=()=>p.evaluate(async()=>{const {TURN}=await import('/world/house.js');return [TURN.uArm.value.x.toFixed(2),TURN.uArm.value.y.toFixed(3),TURN.uDrop.value.map(v=>v.toFixed(3)).join(','),TURN.uSong.value.join('')].join(' ')});for(let i=0;i<5;i++){console.log('start',await T(),await p.evaluate(()=>__a.paused));await p.waitForTimeout(600)}
+const F=[['Must We',[-3.3,1.75,-8.97],[-2.65,-6.4],0],['Love Doesn’t Leave',[-2.65,1.75,-8.97],[-2.65,-6.4],0],['Alone',[-2,1.75,-8.97],[-2.65,-6.4],0],['Blue Mountain',[3.96,1.72,-7.2],[1.2,-5.4],1],['Somebody’s Knockin’',[3.96,1.72,-6.5],[1.2,-5.4],1],['turntable: next',[-3.15,1,-8.86],[-2.65,-6.4],0]];
+for(const [n,at,pos,side] of F){
+ const r=await p.evaluate(async([at,pos])=>{const S=__SKILLBAY__.study(),yaw=Math.atan2(at[0]-pos[0],at[2]-pos[1])+Math.PI;S.act({engage:1,place:pos,face:yaw});await new Promise(r=>setTimeout(r,1500));const c=__fv.camera;c.updateMatrixWorld();const V=c.position.constructor,v=new V(...at).project(c),q=document.querySelector('canvas').getBoundingClientRect();return {x:q.left+(v.x+1)/2*q.width,y:q.top+(1-v.y)/2*q.height,z:v.z,cam:c.position.toArray().map(k=>+k.toFixed(2)),el:document.elementFromPoint(q.left+(v.x+1)/2*q.width,q.top+(1-v.y)/2*q.height)?.tagName}},[at,pos]);
+ await p.touchscreen.tap(Math.round(r.x),Math.round(r.y)).catch(x=>e.push(x.message));await p.waitForTimeout(6500);
+ console.log(await T());console.log(n,'->',await p.evaluate(()=>[document.getElementById('song').textContent,__a.src.split('/').pop(),__a.paused?'paused':'playing',+__a.currentTime.toFixed(1),__a.error&&__a.error.message].join(' | ')),JSON.stringify(r))}
+console.log(JSON.stringify(e));await b.close()})()

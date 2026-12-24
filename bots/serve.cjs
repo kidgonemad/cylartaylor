@@ -1,0 +1,5 @@
+const http=require('http'),fs=require('fs'),path=require('path');
+const root=path.resolve(process.argv[3]||path.join(__dirname,'..'));const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.m4a':'audio/mp4','.woff2':'font/woff2','.json':'application/json','.ico':'image/x-icon','.svg':'image/svg+xml','.bin':'application/octet-stream'};
+http.createServer((q,r)=>{let f=path.join(root,decodeURIComponent(q.url.split('?')[0]));try{if(fs.statSync(f).isDirectory())f=path.join(f,'index.html');const st=fs.statSync(f),ty=T[path.extname(f)]||'application/octet-stream',m=/bytes=(\d*)-(\d*)/.exec(q.headers.range||'');
+if(m){const s=+m[1]||0,e=m[2]?+m[2]:st.size-1;r.writeHead(206,{'Content-Type':ty,'Content-Range':`bytes ${s}-${e}/${st.size}`,'Accept-Ranges':'bytes','Content-Length':e-s+1});fs.createReadStream(f,{start:s,end:e}).pipe(r);}
+else{r.writeHead(200,{'Content-Type':ty,'Accept-Ranges':'bytes','Content-Length':st.size});fs.createReadStream(f).pipe(r);}}catch{r.writeHead(404);r.end();}}).listen(+process.argv[2]||8134);

@@ -1,0 +1,7 @@
+// stands still for half a minute in many spots, inside and out, and watches that the view stays a view: node still.cjs [port]
+const {chromium}=require('playwright');(async()=>{const P=process.argv[2]||8134,b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+const p=await b.newPage({viewport:{width:200,height:120}});const e=[];p.on('pageerror',x=>e.push(x.message));
+await p.route('**/world/main.js*',async r=>{const x=await r.fetch();let t=await x.text();t=t.replace('const player = createPlayer(','const player = window.__pl = createPlayer(');await r.fulfill({response:x,body:t})});
+await p.goto(`http://127.0.0.1:${P}/world/?dbg=1&quality=low`);await p.waitForFunction(()=>window.__pl&&document.getElementById('loader').hidden,null,{timeout:150000,polling:300});
+console.log(await p.evaluate(()=>{const S=__SKILLBAY__.study(),out=[];for(const [x,z] of [[0,-5],[-3,-7],[0,-1.2],[0,2],[2,8],[-9,8],[3,17],[0,21],[6,3]])for(const f of [0,2,4]){S.act({engage:1,place:[x,z],face:f});dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW'}));__pl.update(.1,59,23);dispatchEvent(new KeyboardEvent('keyup',{code:'KeyW'}));S.act({place:[x,z],face:f});let bad=null;for(let i=0;i<360;i++){__pl.update(.1,60+i*.1,23);const q=__fv.camera.quaternion;if(!Number.isFinite(q.x+q.y+q.z+q.w)){bad=(i+1)/10;break}}out.push(`${x},${z}/${f}: ${bad!==null?'BROKEN after '+bad+' s':'ok'}`)}return out.join('\n')}));
+console.log(JSON.stringify(e));await b.close()})()
