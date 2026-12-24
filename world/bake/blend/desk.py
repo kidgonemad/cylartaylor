@@ -1,6 +1,6 @@
 # His corner of the room: the record shelf with some four hundred records, the
 # plant, the frames round the covers, the desk with notebook and headphones,
-# the lamps' bodies, the small amp. The record player: player.py.
+# the lamps' bodies. The record player: player.py, the monitors: monitors.py.
 # models/desk.glb, three sheets: desk-wood, desk-records, desk-things (bare
 # metal shares the last). What moves, glows or is tapped stays in house.js.
 #   python desk.py [sheet size, 0: only look] [samples] [which: wood,records,things]
@@ -27,12 +27,6 @@ def used(g, c, r, h):
     v = g.n("TexVoronoi", {"Vector": g.pos, "Scale": 17.0}).outputs[0]; h = g.math("SUBTRACT", g.math("SUBTRACT", h, g.math("MULTIPLY", s, .00025)), g.math("MULTIPLY", g.ramp(v, .16, .02), .0009))
     return c, r, h
 W1 = dict(rough=.5, wear=.6, dirt=.75, dust=.35)
-def road(g, c, r, h):
-    """Covering that has been carried: rubbed to the thread along its feet and corners, pale scuffs, a ring from a glass, a dull bloom."""
-    y = g.sep(g.pos)[2]; s = g.noise(.009, 2, (.10, 1, .5), seed=7); f = g.math("MULTIPLY", g.ramp(s, .67, .72), g.math("ADD", .12, g.math("MULTIPLY", g.ramp(y, .20, .06), .9))); c = g.mix(g.math("MULTIPLY", f, .75), c, (.26, .20, .13, 1)); d = g.math("ABSOLUTE", g.math("SUBTRACT", spot(g, -3.90, -6.33), .041)); f = g.math("MULTIPLY", g.math("MULTIPLY", g.ramp(d, .003, .001), g.ramp(g.mid, .38, .6)), g.ramp(y, .55, .558)); c = g.mix(g.math("MULTIPLY", f, .5), c, (.22, .19, .15, 1)); f = g.math("MULTIPLY", g.ramp(g.big, .45, .7), .3); return g.mix(f, c, (.10, .085, .07, 1)), g.math("ADD", r, f), h
-def spilt(g, c, r, h):
-    """The grille's cloth: gone brown with smoke from below, a stain with a hard edge, a thread or two pulled."""
-    p = g.sep(g.pos); d = g.math("ADD", g.math("POWER", g.math("ADD", g.math("POWER", g.math("SUBTRACT", p[1], 6.36), 2), g.math("POWER", g.math("SUBTRACT", p[2], .17), 2)), .5), g.math("MULTIPLY", g.math("SUBTRACT", g.mid, .5), .06)); c = g.mix(g.math("ADD", g.math("MULTIPLY", g.ramp(d, .062, .058), .22), g.math("MULTIPLY", g.ramp(g.math("ABSOLUTE", g.math("SUBTRACT", d, .060)), .004, .001), .4)), c, (.09, .05, .024, 1)); f = g.math("MULTIPLY", g.ramp(g.math("ADD", p[2], g.math("MULTIPLY", g.big, -.12)), .20, .05), .5); c = g.mix(f, c, (.10, .062, .035, 1)); s = g.noise(.004, 1, (1, .03, 1), seed=8); return g.mix(g.math("MULTIPLY", g.ramp(s, .80, .83), .6), c, (.50, .42, .30, 1)), r, h
 def both(*F):
     def f(g, c, r, h):
         for q in F: c, r, h = q(g, c, r, h)
@@ -59,7 +53,7 @@ wood_ = stuff("wood", "fine_grained_wood", .9, deep=1.1, hook=used, **W1); old_ 
 paper_ = stuff("paper", None, rough=.85, wear=.1, bare=(.6, .5, .38), edge=.001, dirt=.5); card_ = stuff("card", None, rough=.55, wear=.95, bare=(.52, .43, .31), edge=.0018, dirt=.55, hook=spine, dust=.4); face_ = stuff("face", None, rough=.45, wear=.95, bare=(.55, .46, .34), edge=.003, dirt=.5, hook=ringed)
 plastic_ = stuff("plastic", None, rough=.42, wear=.35, bare=(.2, .19, .17), edge=.0012, dirt=.5, dust=.35); dark_ = stuff("dark", None, rough=.85, wear=0, dirt=.3, dust=.2)
 metal_ = stuff("metal", None, rough=.32, rvar=.3, wear=.7, bare=(.85, .74, .55), edge=.0015, dirt=.9, dust=.12)
-leather_ = stuff("leather", "brown_leather", .35, sat=.3, deep=.9, rough=.48, wear=.55, bare=(.30, .19, .11), relief=.0008, edge=.002, dust=.2); tolex_ = stuff("tolex", None, rough=.55, wear=.8, bare=(.26, .2, .13), edge=.004, dirt=.5, dust=.4, hook=both(road, grain_bump(620, .0005, dark=.35))); grille_ = stuff("grille", None, rough=.8, wear=.2, dirt=.5, hook=both(spilt, weave(.0024, .0005, (.055, .036, .02))))
+leather_ = stuff("leather", "brown_leather", .35, sat=.3, deep=.9, rough=.48, wear=.55, bare=(.30, .19, .11), relief=.0008, edge=.002, dust=.2)
 cloth_ = stuff("cloth", None, rough=.95, wear=.2, dirt=.4, hook=weave(.0011, .0002)); pot_ = stuff("pot", None, rough=.85, wear=.5, bare=(.62, .40, .27), dirt=.5, hook=lime); soil_ = stuff("soil", None, rough=.95, wear=0, dirt=.6, hook=grain_bump(260, .003, dark=.5)); leaf_ = stuff("leaf", None, rough=.34, wear=0, dirt=.3, dust=.3, edge=.0005, hook=veins)
 import pieces; pieces.metal_, pieces.dark_ = metal_, dark_ # (what its screws are made of)
 BRASS, STEEL, IRON = (.60, .41, .17), (.52, .50, .46), (.14, .125, .11)
@@ -289,59 +283,14 @@ def lamp(x, y0, z, y, r, h, floor):
     things.append(tu(curve(P), .0026, cloth_, (.16, .10, .05), 8))
 def lamps(): lamp(-3.7, .06, -8.15, 1.52, .19, .26, True); lamp(3.55, .06, -8.5, 1.5, .21, .28, True); lamp(-3.82, .785, -5.05, 1.24, .13, .18, False)
 
-# ---- the amp: x -3.99..-3.71, y .06...56, z -6.49..-5.91, its face to +x ----
-def amp():
-    global things
-    TX = (.040, .030, .024); x0, x1, y0, y1, z0, z1 = -3.99, -3.712, .072, .560, -6.490, -5.910; t = .020; cz = (z0 + z1) / 2; mx = (x0 + x1) / 2; f = x1 - .014
-    for s in (-1, 1): things.append(bx((mx, (y0 + y1) / 2, cz + s * ((z1 - z0) / 2 - t / 2)), (x1 - x0, y1 - y0, t), tolex_, TX, 1, .007, seg=3))
-    for y in (y0 + t / 2, y1 - t / 2): things.append(bx((mx, y, cz), (x1 - x0 - .001, t - .0004, z1 - z0 - .012), tolex_, TX, 2, .006, seg=3))
-    things.append(bx((x0 + .012, (y0 + y1) / 2, cz), (.010, y1 - y0 - .03, z1 - z0 - .03), tolex_, TX, 2, .002)); things.append(bx((f - .0105, .2545, cz), (.012, .325, z1 - z0 - .041), dark_, (.02, .015, .01), 2, .001))
-    # the cloth, stretched over its board and bellied a little; piping round it; the panel over it leaned back
-    b = bmesh.new(); bmesh.ops.create_grid(b, x_segments=20, y_segments=14, size=1); W, H = (z1 - z0 - .044) / 2, .160
-    for v in b.verts: a, c = v.co.x, v.co.y; v.co = (.0035 * (1 - a ** 8) * (1 - c ** 8) + .0008 * math.sin(a * 5 + c * 3), c * H, -a * W)
-    m = D.meshes.new("g"); b.to_mesh(m); b.free(); o = D.objects.new("grille", m); C.scene.collection.objects.link(o); things.append(put(o, grille_, (.36, .25, .125), 2, T((f - .002, .2545, cz))))
-    q = [(f + .001, .2545 + sy * H, cz + sz * W) for sy, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1))]
-    for a, c in zip(q, q[1:]): things.append(tu([a, c], .0032, plastic_, (.55, .47, .34), 10))
-    things.append(bx((f - .002, .432, cz), (.012, .022, z1 - z0 - .041), tolex_, TX, 2, .003)); things.append(bx((f - .004, .4905, cz), (.006, .092, z1 - z0 - .042), metal_, (.46, .35, .19), 2, .001, metal=1))
-    for sz in (-1, 1):
-        for yy in (.4535, .5275): things.extend(screw((f - .001, yy, cz + sz * .258), .0036, "x", STEEL))
-    for k in range(6):
-        z = -6.38 + k * .07; a = rnd(-2.2, 2.2); knob((f - .001, .485, z), .0145, .017, "x", (.055, .035, .022), a)
-        for i in range(11): A = -PI / 2 - 2.3 + i * .46; L = .0225; things.append(put(K.box("tick", -.0002, .0002, -.0014, .0014, -.0004, .0004, None, 0), dark_, (.02, .015, .01), M=T((f - .0007, .485 - L * math.sin(A), z + L * math.cos(A))) @ Matrix.Rotation(A + PI / 2, 4, "X")))
-        things.append(bx((f - .0007, .4555, z), (.0004, .0032, .020), dark_, (.03, .02, .014), 2, .0001, seg=1))
-    # jack with its nut and plug, the jewel's ring, a switch
-    zj = -6.445; things += [la([(.0045, 0), (.0085, 0), (.0085, .003), (.0065, .0045), (.0045, .0045)], (f - .001, .480, zj), metal_, STEEL, 6, Matrix.Rotation(-PI / 2, 4, "Z"), metal=1), la([(0, .002), (.0055, .002), (.0065, .004), (.0065, .026), (.0050, .034), (.0032, .040), (0, .041)], (f, .480, zj), metal_, STEEL, 20, Matrix.Rotation(-PI / 2, 4, "Z"), metal=1)]
-    things += [la([(.0092, 0), (.0125, 0), (.0125, .002), (.0105, .0045), (.0092, .005)], (f - .001, .48, -5.98), metal_, STEEL, 24, Matrix.Rotation(-PI / 2, 4, "Z"), metal=1), la([(.0032, 0), (.0062, 0), (.0062, .003), (.0032, .004)], (f - .001, .513, -5.94), metal_, STEEL, 6, Matrix.Rotation(-PI / 2, 4, "Z"), metal=1), tu([(f, .513, -5.94), (f + .012, .517, -5.94)], .0021, metal_, STEEL, 8, metal=1)]
-    things.append(tu(curve([(f + .036, .480, zj), (f + .060, .470, zj), (f + .078, .40, zj + .01), (f + .080, .22, zj + .02), (f + .085, .085, zj + .02), (f + .11, .0638, zj + .06), (f + .17, .0638, zj + .16), (f + .10, .0638, zj + .27), (f + .06, .0638, zj + .17), (f + .13, .0705, zj + .09), (f + .19, .0638, zj + .19), (f + .11, .0705, zj + .29), (f + .055, .0710, zj + .19), (f + .10, .077, zj + .10), (f + .17, .071, zj + .24), (f + .13, .0638, zj + .36), (f + .05, .0638, zj + .42)], 9), .0033, dark_, (.026, .024, .022), 8))
-    # corner caps: the corner itself, pressed in tin, a screw on each side
-    for sx, ex in ((-1, x0), (1, x1)):
-        for sy, ey in ((-1, y0), (1, y1)):
-            for sz, ez in ((-1, z0), (1, z1)):
-                b = K.box("cap", -.034, .0014, -.034, .0014, -.034, .0014, None, 0); m = bmesh.new(); m.from_mesh(b.data); bmesh.ops.delete(m, geom=[g for g in m.faces if min(v.co[i] for v in g.verts for i in range(3) if all(abs(w.co[i] + .034) < 1e-6 for w in g.verts)) < 0] if False else [g for g in m.faces if any(all(abs(w.co[i] + .034) < 1e-6 for w in g.verts) for i in range(3))], context="FACES")
-                for v in m.verts:
-                    if sum(abs(v.co[i] + .034) < 1e-6 for i in range(3)) == 2: pass
-                m.to_mesh(b.data); m.free(); K.mod(b, "BEVEL", width=.0075, segments=3, limit_method="ANGLE"); K.mod(b, "SOLIDIFY", thickness=.0012, offset=-1)
-                o = put(b, metal_, (.40, .33, .22), 1, T((ex, ey, ez)) @ Matrix.Diagonal((sx, sy, sz, 1)), metal=1)
-                if sx * sy * sz < 0: o.data.flip_normals()
-                things.append(o); things.extend(screw((ex - sx * .021, ey - sy * .021, ez + sz * .0012), .0036, "z", STEEL) if sz > 0 else [])
-    # the strap on top: leather over steel, its two ends under caps
-    H = curve([(mx, y1 + .003, cz - .125), (mx, y1 + .006, cz - .105), (mx, y1 + .021, cz - .06), (mx, y1 + .0255, cz), (mx, y1 + .021, cz + .06), (mx, y1 + .006, cz + .105), (mx, y1 + .003, cz + .125)]); V = []
-    for i, p in enumerate(H):
-        u = i / (len(H) - 1); w = .011 + .003 * math.sin(PI * u); hh = .0028 + .0032 * math.sin(PI * u) ** 2
-        for j in range(8): a = 2 * PI * j / 8 + PI / 8; V.append((p.x + math.copysign(abs(math.cos(a)) ** .6, math.cos(a)) * w, p.y + math.copysign(abs(math.sin(a)) ** .6, math.sin(a)) * hh, p.z))
-    n = len(H); o = K.mesh("strap", V, [(i * 8 + j, i * 8 + (j + 1) % 8, (i + 1) * 8 + (j + 1) % 8, (i + 1) * 8 + j) for i in range(n - 1) for j in range(8)]); K.fix(o); things.append(put(o, leather_, (.06, .036, .024), 2))
-    for s in (-1, 1): things.append(bx((mx, y1 + .0055, cz + s * .118), (.032, .0115, .034), metal_, (.40, .33, .22), 2, .004, metal=1, seg=3)); things.extend(screw((mx, y1 + .0112, cz + s * .118), .0042, "y", STEEL))
-    for a in (x0 + .045, x1 - .045):
-        for b in (z0 + .06, z1 - .06): things.append(la([(0, 0), (.015, 0), (.018, .003), (.0165, .0125), (0, .0125)], (a, .0602, b), dark_, (.02, .019, .018), 20))
-
-shelf(); records(); plant(); frames(); desk(); notebook(); phones(); lamps(); amp()
+shelf(); records(); plant(); frames(); desk(); notebook(); phones(); lamps()
 def group(name, L):
     o = K.join(name, L, 40); o.data.transform(TURNED); o.data.name = name; print(name, K.tris(o), "triangles", flush=True); return o
 objs = {k: group("desk-" + k, L) for k, L in (("wood", wood), ("records", recs), ("things", things))}
 if SIZE == 0:
     from PIL import Image
-    V = [((-2.3, 7.2, 1.55), (-2.65, 8.9, .75), 30), ((-2.45, 7.9, 1.05), (-2.72, 8.70, .66), 45), ((-2.1, 4.0, 1.6), (-3.75, 4.5, .75), 32), ((-3.1, 4.2, 1.15), (-3.62, 4.4, .8), 40), ((-3.0, 6.6, .75), (-3.85, 6.2, .3), 35), ((-1.9, 8.2, 1.2), (-2.1, 8.86, 1.05), 40)]; I = []
-    pick = [int(k) for k in os.environ.get("V", "012345")]
+    V = [((-2.3, 7.2, 1.55), (-2.65, 8.9, .75), 30), ((-2.45, 7.9, 1.05), (-2.72, 8.70, .66), 45), ((-2.1, 4.0, 1.6), (-3.75, 4.5, .75), 32), ((-3.1, 4.2, 1.15), (-3.62, 4.4, .8), 40), ((-1.9, 8.2, 1.2), (-2.1, 8.86, 1.05), 40)]; I = []
+    pick = [int(k) for k in os.environ.get("V", "01234")]
     for i in pick: e, a, l = V[i]; f = f"{K.OUT}/dk{i}.png"; K.look(f, e, a, l, (760, 560), sun=(.6, -.35, .75), samples=6); I.append(Image.open(f).convert("RGB"))
     n = min(3, len(I)); w = Image.new("RGB", (760 * n, 560 * -(-len(I) // n))); [w.paste(q, (i % n * 760, i // n * 560)) for i, q in enumerate(I)]; w.save(f"{K.OUT}/desk-look.jpg", quality=86); sys.exit()
 def seen(p, n):

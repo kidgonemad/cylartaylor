@@ -52,6 +52,9 @@ export const HEARTH_FIRE = { x: 0, y: 0.35, z: -8.84, r: 0.26, h: 0.56, gain: DA
 /** The candles on the mantel: where each stands and how tall. */
 const CANDLES = [[-0.75, 0.2], [-0.62, 0.13], [0.66, 0.17]].map(([x, h]) => ({ x, z: -8.43, h, y: 1.565 + h }));
 
+/** The monitors on the desk: the middle of each one's ring, and which way it looks. */
+const EMBLEM = [[[-3.79584, 0.99817, -3.98626], [0.94677, 0.06976, -0.31426]], [[-3.80073, 0.99817, -4.71108], [0.94787, 0.06976, 0.31093]]];
+
 const parts = [], boxes = [], solids = [];
 /** One piece: its shape, colour, photograph, how glossy, how much it glows. */
 function put(g, color, { ph = 0, gloss = 0, emit = 0, axis = 0, uv = null, jitter = 0.1, glow = null } = {}) {
@@ -230,10 +233,9 @@ function furnish(art) {
   for (let k = 0; k < 10; k++) R(); // (the notebook, the pencil and the headphones come last: writing())
   lampBody(-3.82, 0.785, -5.05, 1.24, 0.13, 0.18, 0x6a4a1c);
   block(-4.04, -3.36, 0.72, 0.79, dz - 0.85, dz + 0.85);
-  // his amp, and the record shelf with the turntable
+  // the lit rings of his two monitors (bake/blend/monitors.py, whose "emblem" lines are these), and the record shelf with the turntable
   gone(9);
-  put(new THREE.SphereGeometry(0.009, 8, 8).translate(-3.7235, 0.48, -5.98), 0xff2410, { emit: 1.7, gloss: 0.8 });
-  block(-4.0, -3.7, 0.06, 0.56, -6.5, -5.9);
+  put(mergeGeometries(EMBLEM.flatMap(([at, n]) => { const m = new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...n)), new THREE.Vector3(1, 1, 1)); return [new THREE.RingGeometry(0.0034, 0.0052, 40, 1), new THREE.CircleGeometry(0.0011, 16)].map((q) => q.translate(0, 0, 0.0004).applyMatrix4(m)); })), 0xe9eeff, { emit: 1.6, gloss: 0.6 });
   const sx0 = -3.55, sx1 = -1.75, sz = -8.86;
   gone(7);
   for (const y of [0.1, 0.49]) for (let x = sx0 + 0.03; x < sx1 - 0.04; ) { const w = 0.008 + R() * 0.014; R(); if (Math.abs(x - (sx0 + sx1) / 2) > 0.035 && R() > 0.04) { R(); gone(1); } x += w; }
