@@ -3,6 +3,7 @@
 // light behind the dormer's curtain. One draw per material.
 import * as THREE from "three";
 import { built, wear } from "./built.js";
+import { TOUCH, LIGHTS } from "./touch.js";
 
 /** Put it on the house. Resolves when it stands. */
 export async function buildRoof(scene) {
@@ -21,5 +22,7 @@ export async function buildRoof(scene) {
     const o = new THREE.Mesh(R[k].geo, m);
     o.name = "roof " + k; o.castShadow = o.receiveShadow = k !== "glow"; o.matrixAutoUpdate = false;
     scene.add(o);
+    // (the light up there can be put out: touch.js. A curtain with none behind it is a grey thing by the moon)
+    if (k === "glow") { o.geometry.computeBoundingBox(); const c = o.geometry.boundingBox.getCenter(new THREE.Vector3()); LIGHTS[7].at = [c.x, c.y, c.z]; o.onBeforeRender = () => { const v = TOUCH.uAttic.value; m.color.setRGB(0.012 + 1.688 * v, 0.016 + 1.184 * v, 0.024 + 0.826 * v); }; }
   }
 }

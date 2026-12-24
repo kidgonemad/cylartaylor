@@ -109,8 +109,11 @@ export function createRecord({ onChange = () => {} } = {}) {
     from.connect(dull).connect(side).connect(gain).connect(ctx.destination);
   };
   const v = new THREE.Vector3(), d = new THREE.Vector3(), q = new THREE.Vector3(), ray = new THREE.Ray(), hit = new THREE.Box3();
+  const clock = { title: "", time: 0, on: false };
   return {
     state,
+    /** Where he is in the song, for what goes along with his words (words.js); the same object every time. */
+    clock() { clock.title = TRACKS[i].title; clock.time = audio.currentTime || 0; clock.on = wanted && !held && !deck.busy && !audio.paused; return clock; },
     start() { wire(); ctx.resume(); if (wanted) return; wanted = true; change(i); },
     play(k) { wire(); ctx.resume(); wanted = true; held = false; change(k); },
     next() { this.play(i + 1); },

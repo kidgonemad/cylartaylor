@@ -22,11 +22,12 @@ export const YARD = {
   uYFire: { value: new THREE.Vector3() }, // the campfire, in candela, as it flickers
   uYHouse: { value: new THREE.Vector3() }, // the porch bulb's colour
   uShut: TOUCH.uShut, // the front door (touch.js)
+  uOutside: TOUCH.uOutside, // how much of what the porch bulb and the lit room gave is still there
   tShine: { value: null }, uShineAt: { value: new THREE.Vector4(0, 0, 0, 0) }, // the place photographed all round, and from where (w: whether it is there yet)
 };
 
 const GLSL = /* glsl */ `
-uniform highp sampler3D tYard; uniform vec3 uYSky, uYFire, uYHouse; uniform float uShut; uniform samplerCube tShine; uniform vec4 uShineAt;
+uniform highp sampler3D tYard; uniform vec3 uYSky, uYFire, uYHouse; uniform float uShut; uniform vec2 uOutside; uniform samplerCube tShine; uniform vec4 uShineAt;
 ${HILL_GLSL.replaceAll("fvHill", "fvYHill")}
 // one of the four volumes, which lie one above the other in a single texture
 vec4 fvProbe(vec3 q, float which) { return textureLod(tYard, vec3(q.xy, (which * 8.0 + q.z + 0.5) / 32.0), 0.0); }
@@ -74,7 +75,8 @@ vec3 fvYard(vec3 p, vec3 n, float T, vec3 eye, float rough, vec3 f0, out vec3 sh
   vec3 W = normalize(vec3(clamp(p.x, -2.6, 2.6) * 0.8, 1.35, p.z < -9.0 ? -9.0 : p.z < -2.6 ? clamp(p.z, -5.0, -3.4) : -1.9) - p);
   // (what comes out of the doorway in its fan, gone when the door is shut)
   float fan = p.z > -2.3 ? 0.72 * (1.0 - smoothstep(0.55, 1.35, abs(p.x) / (1.0 + 0.5 * max(p.z + 2.2, 0.0)))) * (1.0 - smoothstep(6.0, 16.0, p.z)) : 0.0;
-  sum += uYHouse * f.b * f.b * f.b * 16.0 * 0.18 * (1.0 - uShut * fan) * max(0.05, 1.0 + 1.35 * dot(W, n) * (1.0 - T));
+  float bulb = 0.62 * smoothstep(-2.9, -2.1, p.z) * smoothstep(7.0, 2.5, abs(p.x)) * (1.0 - smoothstep(4.0, 14.0, p.z)); // (the porch's own share of it)
+  sum += uYHouse * mix(uOutside.y, uOutside.x, bulb) * f.b * f.b * f.b * 16.0 * 0.18 * (1.0 - uShut * fan) * max(0.05, 1.0 + 1.35 * dot(W, n) * (1.0 - T));
   return sum;
 }
 `;

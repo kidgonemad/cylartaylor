@@ -94,7 +94,7 @@ void main(){
   // hairlines, in every direction but most the way a cloth goes: they catch a lamp's light round its mirror image
   float hair = 0.; for (int i = 0; i < 5; i++) { float a = float(i)*1.3 + .4*float(i*i); vec2 q = mat2(cos(a), sin(a), -sin(a), cos(a))*vU*vec2(1., 34. + 9.*float(i)); hair += smoothstep(.80, .95, cn(q*vec2(3., 6.) + float(i)*17.)); } hair *= min(1., .0006/max(w, 1e-5));
   vec3 c = fvRoom(vW, r, 1.1 + 2.*cloud)*fr*.8, lit = vec3(0.);
-  for (int i = 0; i < ${NL}; i++) { vec3 d = LP[i] - vW; float l2 = dot(d, d); d /= sqrt(l2); float s = max(dot(r, d), 0.); vec3 e = LC[i]/(l2 + .3); lit += e*(.35 + .65*abs(dot(n, d))); c += e*(fr*22.*pow(s, 420.) + (.05 + .5*hair + .25*hand)*fr*2.2*pow(s, 26.)); }
+  for (int i = 0; i < ${NL}; i++) { vec3 d = LP[i] - vW; float l2 = dot(d, d); d /= sqrt(l2); float s = max(dot(r, d), 0.); vec3 e = LC[i]*uLamp[i]/(l2 + .3); lit += e*(.35 + .65*abs(dot(n, d))); c += e*(fr*22.*pow(s, 420.) + (.05 + .5*hair + .25*hand)*fr*2.2*pow(s, 26.)); }
   float dust = clamp((top ? .07 : .02)*(.4 + cloud) + .05*hand + .10*smoothstep(.06, .0, vU.y)*cloud, 0., .4); vec2 cell = floor(vU*95.); float h = fract(sin(dot(cell, vec2(12.9898, 78.233)))*43758.5453), h2 = fract(h*917.3); float speck = step(.955, h)*(1. - smoothstep(.04 + .05*h2, .09 + .05*h2 + w*290., length(fract(vU*95.) - .2 - .6*vec2(h2, fract(h2*71.)))))*min(1., .0009/max(w, 1e-5)); dust += (top ? .14 : 0.)*speck;
   gl_FragColor = vec4((c + vec3(.34, .29, .22)*lit*dust*.36)*uGain, clamp(mix(.44, .60, 1. - cs) + dust*.4, 0., 1.));
   #include <colorspace_fragment>
