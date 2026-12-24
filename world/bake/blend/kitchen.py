@@ -28,7 +28,7 @@ def loc(o):
 def at(o, M): o.data.transform(M); return o
 def plate(*a):
     """kit's, its turn and place gone into its points, so that at() can move it."""
-    o = K.plate(*a); o.data.transform(o.matrix_world); o.matrix_world = Matrix(); return o
+    o = K.plate(*a); o.data.transform(o.matrix_world); o.matrix_world = Matrix(); return bm(o, lambda b: bmesh.ops.triangulate(b, faces=[f for f in b.faces if len(f.verts) > 4]))
 def add(sheet, *L):
     for o in L: BIN[sheet].append(o)
     return L[0]
@@ -88,17 +88,19 @@ def done(g, c, r, h=None, relief=1.0, dirt=.6, grime=(.05, .04, .028, 1), shade=
 def timber(g, tone, rough=.5, size=1.0, old=.55):
     """-> colour, height, roughness of old wood by "gr": a clean grain, a weathered beam's cracks over it, rings at the sawn ends."""
     q = g.n("SeparateXYZ", {0: g.n("UVMap", uv_map="gr").outputs[0]}).outputs; u, v = q[0], q[1]; g.end = g.math("GREATER_THAN", u, 50.0); g.u, g.v = u, v
-    def tex(img, s, off=0.0): t = g.n("TexImage", {"Vector": g.n("CombineXYZ", {0: g.math("ADD", g.math("DIVIDE", v, s), off), 1: g.math("DIVIDE", u, s)})}); t.image = img; return t.outputs[0]
-    A, B = K.scan("oak_veneer_01"), K.scan("rough_wood"); a = tex(A["c"], .62 * size); b = tex(B["c"], .8 * size, .37); bh = tex(B["h"], .8 * size, .37)
-    bw = g.n("RGBToBW", {0: b}).outputs[0]; k = g.ramp(bw, .02, .26); aw = g.n("RGBToBW", {0: a}).outputs[0]
-    lum = g.math("MULTIPLY", g.math("ADD", .28, g.math("MULTIPLY", g.ramp(aw, .1, .42), 1.05)), g.math("ADD", 1 - old, g.math("MULTIPLY", k, old * 1.35)))
-    tn = g.mix(g.ramp(lum, .25, .95), tuple(q * p for q, p in zip(tone, (.42, .34, .27))) + (1,), (*tone, 1)); c = mul(g, tn, g.math("ADD", .45, g.math("MULTIPLY", lum, .62)))
-    one = g.n("TexWhiteNoise", {"Vector": g.n("CombineXYZ", {0: g.math("FLOOR", g.math("MULTIPLY", g.x, 6.06)), 1: 1.0})}).outputs["Value"]; c = mul(g, c, g.math("ADD", .82, g.math("MULTIPLY", one, .32))) # (no two boards alike)
+    def tex(img, s, off=0.0, turn=False):
+        a, b = (u, v) if turn else (v, u); t = g.n("TexImage", {"Vector": g.n("CombineXYZ", {0: g.math("ADD", g.math("DIVIDE", a, s), off), 1: g.math("DIVIDE", b, s)})}); t.image = img; return t.outputs[0]
+    # grain in its own colour (oak, 1.83 m of it), a used table's scuffs and rubbed oil over it, a beam's open checks
+    A, B, W = K.scan("oak_veneer_01", "4k"), K.scan("rough_wood"), K.scan("wood_table_worn"); a = tex(A["c"], 1.83 * size); gray = lambda c: g.n("RGBToBW", {0: c}).outputs[0]; aw = gray(a)
+    b, bh = gray(tex(B["c"], 1.1 * size, .37)), tex(B["h"], 1.1 * size, .37); w1 = gray(tex(W["c"], .55 * max(size, .5), .11, True)); k = g.ramp(b, .035, .15)
+    lit = g.math("POWER", g.math("DIVIDE", aw, .285), 1.0 + old); rub = g.math("ADD", 1 - .62 * old, g.math("MULTIPLY", g.ramp(w1, .012, .085), 1.05 * old)); open_ = g.math("ADD", 1 - .75 * old, g.math("MULTIPLY", k, .75 * old)); lum = g.math("MULTIPLY", g.math("MULTIPLY", lit, rub), open_)
+    hue = g.mix(g.ramp(lum, .3, 1.2), (*(q * p for q, p in zip(tone, (.88, .78, .68))), 1), (*tone, 1)); c = mul(g, hue, lum)
+    one = g.n("TexWhiteNoise", {"Vector": g.n("CombineXYZ", {0: g.math("FLOOR", g.math("MULTIPLY", g.x, 6.06)), 1: 1.0})}).outputs["Value"]; c = mul(g, c, g.math("ADD", .84, g.math("MULTIPLY", one, .3))) # (no two boards alike)
     # sawn ends: rings about a heart below, checks out from it
     w = g.math("SUBTRACT", u, 100.0); hx = g.math("SUBTRACT", w, .021); hy = g.math("ADD", v, .11); rr = g.math("ADD", g.math("SQRT", g.math("ADD", g.math("MULTIPLY", hx, hx), g.math("MULTIPLY", hy, hy))), g.math("MULTIPLY", g.mid, .012)); ring = g.math("ADD", .5, g.math("MULTIPLY", g.math("SINE", g.math("MULTIPLY", rr, 2000.0)), .5))
     chk = g.ramp(g.n("TexNoise", {"Vector": g.n("CombineXYZ", {0: g.math("MULTIPLY", g.math("ARCTAN2", hx, hy), 26.0), 1: g.math("MULTIPLY", rr, 14.0)}), "Scale": 1.0, "Detail": 3}).outputs[0], .64, .7)
     e = g.mix(ring, tuple(q * .5 for q in tone) + (1,), tuple(q * .27 for q in tone) + (1,)); e = g.mix(chk, e, (.02, .013, .008, 1)); c = g.mix(g.end, c, e)
-    h = g.math("ADD", g.math("MULTIPLY", bh, .0026 * old * 2), g.math("MULTIPLY", aw, .0004)); h = g.mix(g.end, h, g.math("SUBTRACT", g.math("MULTIPLY", ring, .0002), g.math("MULTIPLY", chk, .0012)))
+    h = g.math("ADD", g.math("MULTIPLY", bh, .0032 * old), g.math("ADD", g.math("MULTIPLY", aw, .0016), g.math("MULTIPLY", w1, .003 * old))); h = g.mix(g.end, h, g.math("SUBTRACT", g.math("MULTIPLY", ring, .0002), g.math("MULTIPLY", chk, .0012)))
     return c, h, g.math("ADD", rough, g.math("MULTIPLY", g.math("SUBTRACT", 1.0, k), .2))
 def plain(name, tone, rough=.55, size=1.0, old=.35, dirt=.6):
     g = start(name, .003); c, h, r = timber(g, tone, rough, size, old); c = g.mix(g.math("MULTIPLY", g.near, .45), c, tuple(min(1, q * 1.5) for q in tone) + (1,)); return done(g, c, r, h, .7, dirt)
@@ -118,13 +120,13 @@ def marks():
         a, b = P(x, y); s = r * k; g0 = q.uniform(0, 360); d[2].arc((a - s, b - s, a + s, b + s), g0, g0 + q.uniform(230, 350), fill=f, width=4)
     im[1] = im[1].filter(ImageFilter.GaussianBlur(26)); im[2] = im[2].filter(ImageFilter.GaussianBlur(1.6)); im[0] = im[0].filter(ImageFilter.GaussianBlur(.5)); f = K.OUT + "/kitchen-marks.png"; Image.merge("RGB", im).transpose(Image.FLIP_TOP_BOTTOM).save(f); i = D.images.load(f); i.colorspace_settings.name = "Non-Color"; return i
 def worktop():
-    g = start("worktop", .005, .09); c, h, r = timber(g, (.54, .285, .11), .42, 1.0, .62)
+    g = start("worktop", .005, .09); c, h, r = timber(g, (.52, .315, .138), .40, 1.0, .6)
     uv = g.n("CombineXYZ", {0: g.math("DIVIDE", g.math("SUBTRACT", g.x, TOPX[0]), TOPX[1] - TOPX[0]), 1: g.math("DIVIDE", g.math("SUBTRACT", g.y, TOPY[0]), TOPY[1] - TOPY[0])}); t = g.n("TexImage", {"Vector": uv}); t.image = marks(); m = g.n("SeparateColor", {0: t.outputs[0]}).outputs
     up = g.ramp(g.n("SeparateXYZ", {0: g.n("NewGeometry").outputs["Normal"]}).outputs[2], .4, .9); cut, wet, cup = g.math("MULTIPLY", m[0], up), g.math("MULTIPLY", m[1], g.math("ADD", .3, g.math("MULTIPLY", up, .7))), g.math("MULTIPLY", m[2], up)
     # scrubbed pale where he works, dark with oil and water elsewhere
-    c = g.mix(g.math("MULTIPLY", g.math("MULTIPLY", g.ramp(g.big, .38, .62), up), .5), c, (.60, .365, .165, 1)); c = mul(g, c, g.math("ADD", .72, g.math("MULTIPLY", g.mid, .55)))
-    c = g.mix(g.math("MULTIPLY", g.ramp(g.math("MULTIPLY", wet, g.math("ADD", .45, g.mid)), .25, .95), .8), c, (.085, .05, .028, 1)); c = g.mix(g.math("MULTIPLY", g.ramp(g.math("MULTIPLY", cup, g.math("ADD", .5, g.mid)), .2, .8), .6), c, (.09, .042, .018, 1)); c = g.mix(g.math("MULTIPLY", cut, .55), c, (.12, .065, .03, 1))
-    c = g.mix(g.math("MULTIPLY", g.near, .4), c, (.52, .33, .17, 1)); h = g.math("SUBTRACT", h, g.math("MULTIPLY", cut, .0007)); r = g.math("ADD", g.math("ADD", r, g.math("MULTIPLY", wet, .12)), g.math("MULTIPLY", g.math("SUBTRACT", g.mid, .5), .35), clamp=True); return done(g, c, r, h, .75, .45)
+    c = g.mix(g.math("MULTIPLY", g.math("MULTIPLY", g.ramp(g.big, .38, .62), up), .28), c, mul(g, c, 1.45)); c = mul(g, c, g.math("ADD", .8, g.math("MULTIPLY", g.mid, .4)))
+    c = g.mix(g.math("MULTIPLY", g.ramp(g.math("MULTIPLY", wet, g.math("ADD", .45, g.mid)), .25, .95), .86), c, mul(g, c, .26)); c = g.mix(g.math("MULTIPLY", g.ramp(g.math("MULTIPLY", cup, g.math("ADD", .5, g.mid)), .2, .8), .72), c, mul(g, c, .24)); c = g.mix(g.math("MULTIPLY", cut, .75), c, mul(g, c, .3))
+    c = g.mix(g.math("MULTIPLY", g.near, .5), c, mul(g, c, 1.6)); h = g.math("SUBTRACT", h, g.math("MULTIPLY", cut, .0011)); r = g.math("ADD", g.math("ADD", r, g.math("MULTIPLY", wet, .12)), g.math("MULTIPLY", g.math("SUBTRACT", g.mid, .5), .35), clamp=True); return done(g, c, r, h, .75, .45)
 HANDS = []
 def paint(name, coat, under=(.30, .185, .095), wear=.5, seed=0.0):
     """Two coats, brushed on along the grain: green over an old cream, rubbed through to the wood at edges and where hands go."""
@@ -365,6 +367,17 @@ def kettle():
     grip = turned([(0, -.038), (.0065, -.038, .002), (.0092, -.03, .006), (.0108, 0, .02), (.0092, .03, .006), (.0065, .038, .002), (0, .038)], plain("grip", (.30, .145, .06), .4, .4, .3), 20, "x"); grain(grip, 0); add("wood", at(grip, KM @ T(0, 0, .2195) @ R3(0, 0, b))); return P
 add("ware", *kettle())
 
+def pendant():
+    """An enamelled shade over the sink on its brass holder and a cloth-covered cord; the bulb is house.js's."""
+    m = glaze("shade", (.030, .052, .040), .16, chip=.6, pool=.2); w = glaze("shadein", (.70, .64, .52), .22, stain=.2, pool=.08); k = glaze("cord", (.055, .040, .026), .85); rim = glaze("shaderim", (.02, .02, .022), .25, chip=.5); A = T(3.6, 3.9, 1.99); P = []
+    out = rounded_line([(.142, .0), (.139, .010, .006), (.120, .034, .02), (.078, .062, .02), (.040, .078, .012), (.034, .106, .004), (.026, .110)], 5)
+    P.append(at(loc(lathe_open(out, m)), A)); P.append(at(loc(lathe_open([(r - .0016, z - .0010) for r, z in out][::-1], w)), A)); P.append(at(loc(turned([(.1435, -.0022), (.1450, 0, .001), (.1435, .0022), (.1395, .0012), (.1395, -.0012), (.1435, -.0022)], rim, 56)), A))
+    P.append(loc(horn("cord", [(3.6, 3.9, 2.155), (3.6005, 3.9004, 2.5), (3.5995, 3.8998, 3.0), (3.6, 3.9, 3.5)], .0036, k, 8, 10, up=(1, 0, 0)))); b = metal("holder", (.90, .64, .30), (.40, .24, .10), .3, .55, .5)
+    add("brass", at(turned([(.012, .02), (.0265, .055, .003), (.0265, .108, .002), (.031, .110, .001), (.031, .116, .002), (.0225, .119, .002), (.0225, .142, .003), (.0135, .152, .004), (.0085, .168, .002), (0, .169)], b, 32), A)); return P
+def lathe_open(pr, m, n=56):
+    V = [(r * math.cos(2 * PI * k / n), r * math.sin(2 * PI * k / n), z) for r, z in pr for k in range(n)]; o = K.mesh("open", V, [(i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k) for i in range(len(pr) - 1) for k in range(n)], m); return o
+add("ware", *pendant())
+
 # ---- wood that stands about: shelf, brackets, a board, lids, spoons, brush ----
 def about():
     sh = plain("shelf", (.34, .185, .085), .5, 1.0, .5); P = []; ya, yb = 4.84, 5.54; s = stick(.195, yb - ya, .0265, 1, sh, .003, 16, .0008); P.append(at(s, T(3.9, 5.19, SH + .0128)))
@@ -495,7 +508,7 @@ def towel():
     o.data.vertices.foreach_set("co", A.ravel()); o.data.update(); vg = o.vertex_groups.new(name="hem")
     for i in range(NU + 1):
         for j in range(n): e = min(L * i / NU, L - L * i / NU); vg.add([i * n + j], 1.0 if e < .016 or j < 2 or j > n - 3 else .5, "REPLACE")
-    K.mod(o, "SOLIDIFY", thickness=.0028, offset=0, vertex_group="hem"); return K.real(o)
+    back = m.copy(); back.name = "linenback"; o.data.materials.append(back); K.mod(o, "SOLIDIFY", thickness=.0028, offset=0, vertex_group="hem", material_offset=1); return K.real(o)
 add("soft", towel())
 
 # ---- one shape and one sheet for each kind ----
@@ -523,11 +536,15 @@ def unwrap(o, margin, fresh):
         if len(a) == 2 * len(o.data.loops): l = o.data.uv_layers.new(name="uv"); l.data.foreach_set("uv", a); o.data.uv_layers.active = l; l.active_render = True; return
         print("NOTE", o.name, "has changed: its old sheet no longer fits", flush=True)
     bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); C.view_layer.objects.active = o; l = o.data.uv_layers.new(name="uv"); o.data.uv_layers.active = l; l.active_render = True
-    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=margin, area_weight=.5, correct_aspect=True, rotate_method="AXIS_ALIGNED"); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode="OBJECT")
-    l = o.data.uv_layers["uv"]; small = [i for i, m in enumerate(o.data.materials) if m.name == "dark"] # (seen through the gaps only: few dots)
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=margin, area_weight=.5, correct_aspect=True, rotate_method="AXIS_ALIGNED"); bpy.ops.object.mode_set(mode="OBJECT"); l, w = o.data.uv_layers["uv"], o.data.uv_layers.get("gr"); names = [m.name for m in o.data.materials]
+    for p in o.data.polygons: # (the towel lies flat in its own weave, not cut up along its folds)
+        if names[p.material_index] in ("linen", "linenback"):
+            for j in p.loop_indices: q = w.data[j].uv; l.data[j].uv = (q[0] + (names[p.material_index] == "linenback"), q[1])
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode="OBJECT")
+    l = o.data.uv_layers["uv"]; small = [i for i, m in enumerate(o.data.materials) if m.name in ("dark", "linenback")] # (seen through the gaps only: few dots)
     for p in o.data.polygons:
         if p.material_index in small:
-            for j in p.loop_indices: l.data[j].uv *= .2
+            for j in p.loop_indices: l.data[j].uv *= .3
     bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.pack_islands(rotate=True, rotate_method="CARDINAL", margin=margin); bpy.ops.object.mode_set(mode="OBJECT"); l = o.data.uv_layers["uv"]; a = np.empty(2 * len(o.data.loops), np.float32); l.data.foreach_get("uv", a); np.save(f, a)
 NAME = dict(wood="kitchenwood", paint="kitchenpaint", ware="kitchenware", brass="kitchenbrass", soft="kitchensoft"); OBJ = {}
 if __name__ == "__main__":
@@ -539,12 +556,11 @@ if __name__ == "__main__":
         print("look", time.time() - t0); sys.exit()
     for k, o in OBJ.items():
         unwrap(o, .0012, WHICH is None or k in WHICH)
-        if WHICH is None or k in WHICH: K.sheet(o, NAME[k], SIZE); print(k, round(time.time() - t0), "s", flush=True)
+        if WHICH is None or k in WHICH: K.sheet(o, NAME[k], SIZE * 3 // 2 if k == "wood" else SIZE); print(k, round(time.time() - t0), "s", flush=True)
         else: m = D.materials.new(NAME[k]); o.data.materials.clear(); o.data.materials.append(m); [setattr(p, "material_index", 0) for p in o.data.polygons]
         m = o.data.materials[0]; m.use_nodes = True; next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (.1 * len(m.name) / 2, .1 * list(OBJ).index(k), .5, 1) # (sheets that differ only in name would be packed as one)
         for q in [q.name for q in o.data.uv_layers if q.name != "uv"]: o.data.uv_layers.remove(o.data.uv_layers[q])
         for a in ("loc", "slash"):
             if o.data.attributes.get(a): o.data.attributes.remove(o.data.attributes[a])
-    for k in OBJ:
-        if WHICH is None or k in WHICH: K.pack(NAME[k], (SIZE, 512 if k == "brass" else 1024), (170, 120))
-    K.save("kitchen", list(OBJ.values()), .45)
+    K.packs({NAME[k]: (9999, 512 if k == "brass" else 1536 if k == "wood" else 1024) for k in OBJ if WHICH is None or k in WHICH}, (170, 160), (125, 90))
+    K.savetoned("kitchen", list(OBJ.values()), "pack.mjs", .5, .0005)

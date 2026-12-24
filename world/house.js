@@ -323,7 +323,7 @@ function furnish(art) {
   put(cy(0.008, 0.008, 2.2, 0, 3.0, -5.3, 6), 0x15120f); put(cy(0.19, 0.03, 0.12, 0, 2.86, -5.3, 24), 0x1a1613, { gloss: 0.4 }); put(new THREE.LatheGeometry([[0.135, 0], [0.17, 0], [0.172, 0.012], [0.17, 0.025], [0.135, 0.025], [0.135, 0]].map(([p, q]) => new THREE.Vector2(p, q)), 28).translate(0, 2.52, -5.3), 0x1a1613, { gloss: 0.4 });
   for (let k = 0; k < 6; k++) { const a = k * 1.0472; put(cy(0.007, 0.007, 0.34, Math.cos(a) * 0.16, 2.53, -5.3 + Math.sin(a) * 0.16, 6), 0x1a1613, { gloss: 0.4 }); }
   put(cy(0.075, 0.075, 0.24, 0, 2.58, -5.3, 18), 0xffc88a, { emit: 2.2 });
-  put(cy(0.09, 0.03, 0.1, 3.6, 2.0, -3.9, 18), 0x1a1613, { gloss: 0.4 }); put(cy(0.006, 0.006, 1.4, 3.6, 2.1, -3.9, 6), 0x15120f); put(new THREE.SphereGeometry(0.045, 12, 10).translate(3.6, 1.98, -3.9), 0xffd9a0, { emit: 4 });
+  R(); R(); R(); R(); /* (its shade and cord: bake/blend/kitchen.py) */ put(new THREE.SphereGeometry(0.045, 12, 10).translate(3.6, 1.98, -3.9), 0xffd9a0, { emit: 4 });
   // the door, open against the wall inside, and the mat
   for (let k = 0; k < 9; k++) R(), R(); // (the leaf and its iron: bake/blend/hearth.py)
   block(-0.76, -0.68, 0, 2.27, -3.85, -2.6);
