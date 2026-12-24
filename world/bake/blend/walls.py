@@ -18,7 +18,7 @@ MORT = [(1344 + 128 * i, 128) for i in range(4)]; STONE = (1856, 512); IRON = (2
 def ship(name): # (only the logs' colour goes out at full size: files small enough for a phone)
     from PIL import Image
     B = os.environ.get("NODE_DIR", "/tmp/blend-node") + "/node_modules/basisu/bin/linux/x64/basisu"; os.chmod(B, 0o755); run = []; log = name == "walls-log"
-    for tail, sizes, q in (("", (4096 if log else 2048, 2048), (75, 100) if log else (130, 100)), ("-n", (2048, 2048 if log else 1024), (130, 105) if log else (120, 170))):
+    for tail, sizes, q in (("", (4096 if log else 2048, 2048), (75, 85) if log else (130, 85)), ("-n", (2048, 2048 if log else 1024), (130, 105) if log else (120, 170))):
         im = Image.open(f"{K.OUT}/{name}{tail}.png")
         for t, z, k in zip(("", "1"), sizes, q):
             f = f"{K.OUT}/{name}{tail}-{z}.png"; (im if z == im.width else Image.merge(im.mode, [c.resize((z, z), Image.LANCZOS) for c in im.split()])).save(f, compress_level=1); o = f"{K.WORLD}/textures/built/{name}{tail}{t}.ktx2"
@@ -101,14 +101,14 @@ if what == "bits":
         c, ro, H = timber(h, N, wood, (.15, .1, .065), .8, checks=2, knots=7, fine=26, scale=2.2); e = np.minimum(np.arange(h), np.arange(h)[::-1])[:, None] / 40; v = noise(h, N, 13, 240, 4) * .55 + noise(h, N, 90, 420, 4) * .5 + .2 * np.clip(1 - e, 0, 1) - .012 * H; bare = st(v, .56, .62); g = np.array((.066, .083, .068)) * (.7 + .6 * noise(h, N, 60, 300, 4))[..., None]; g = g * (.72 + .28 * (c / c.mean((0, 1)))); put(y, h, 0, N, g * (1 - bare[..., None]) + c * bare[..., None], ro * .5 + .5 * (.62 + .3 * bare), H + 1.2 * (1 - bare), .5)
     pl, rk, rc = scan("rough_plaster_03"), scan("rock_boulder_dry"), scan("rock_boulder_cracked")
     def lime(h, tone):
-        Y, X = np.meshgrid(np.arange(h, dtype=np.float32), np.arange(N, dtype=np.float32), indexing="ij"); t = lay(pl, Y, X, 1.33); u = lay(rk, Y, X, 1.8); g = noise(h, N, 5, 5, 2); grit = st(noise(h, N, 9, 9, 1), .74, .84); c = np.zeros((h, N, 3), np.float32) + np.array((.27, .245, .2)) * tone; c *= (.55 + .45 * u["c"].mean(-1) / u["c"].mean())[..., None] * (.8 + .4 * g)[..., None] * (.7 + .6 * noise(h, N, 90, 330, 4))[..., None]; c = c * (1 - .35 * grit[..., None])
+        Y, X = np.meshgrid(np.arange(h, dtype=np.float32), np.arange(N, dtype=np.float32), indexing="ij"); t = lay(pl, Y, X, 1.33); u = lay(rk, Y, X, 1.8); g = noise(h, N, 5, 5, 2); grit = st(noise(h, N, 9, 9, 1), .74, .84); c = np.zeros((h, N, 3), np.float32) + np.array((.37, .345, .29)) * tone; c *= (.55 + .45 * u["c"].mean(-1) / u["c"].mean())[..., None] * (.8 + .4 * g)[..., None] * (.7 + .6 * noise(h, N, 90, 330, 4))[..., None]; c = c * (1 - .35 * grit[..., None])
         H = 7 * (t["h"] - .5) + 9 * (u["h"] - .5) + 4 * g + 3 * grit + 9 * (noise(h, N, 40, 70, 3) - .5); ck = np.zeros((h, N), np.float32)
         for _ in range(16): # cracks across it and along
             x0, n = r.uniform(0, N), int(h * 1.4) if r.random() < .6 else int(r.uniform(120, 500)); al = n < h * 1.5; m = np.arange(n); wob = np.cumsum(r.normal(0, .9, n)); px, py = (x0 + I.gaussian_filter1d(wob, 2) + .25 * m, m - 4.) if al else (x0 + m, h * r.uniform(.2, .8) + I.gaussian_filter1d(wob, 2))
             for a in (0, 1): yy = np.clip(py + (0 if al else a), 0, h - 1).astype(int); ck[yy, ((px + (a if al else 0)) % N).astype(int)] = 1
         ck = np.clip(I.gaussian_filter(ck, .8, mode=("nearest", "wrap")) * 1.7, 0, 1); return c * (1 - .75 * ck[..., None]), np.full((h, N), .95, np.float32), H - 7 * ck
     for (y, h), t in zip(MORT, (1, .84, 1.08, .92)): put(y, h, 0, N, *lime(h, t), steep=.55)
-    put(BED[0], BED[1], 0, N, *lime(BED[1], .7), steep=.6)
+    put(BED[0], BED[1], 0, N, *lime(BED[1], .55), steep=.6)
     TONE = [(.2, .19, .175), (.15, .148, .145), (.2, .178, .148), (.13, .125, .115), (.18, .16, .14), (.165, .17, .17), (.175, .15, .13), (.145, .14, .125)]
     for i in range(16): # field stones: seen from in front, moss and earth below
         n = 512; Y, X = np.mgrid[0:n, 0:n].astype(np.float32); s = rk if i % 3 else rc; t = lay(s, Y, X, 1.5); l = t["c"] / t["c"].mean(); l = l * .45 + .55 * l.mean(-1, keepdims=True); c = l ** 1.1 * np.array(TONE[(i * 5) % 8]); H = 34 * (t["h"] - .5) + 10 * (noise(n, n, 110, 110, 3) - .5)
@@ -216,9 +216,9 @@ if what == "save":
         if l.k == 11 and w.X or l.y + CO > RIDGE - .25: return
         n = max(3, int(round((q - p) / step)) + 1); u = np.linspace(p - .01, q + .01, n); S = lambda k, f: np.sin(u * f + l.f[k]) # its own unevenness
         rough = np.array([h01(l.k, w.face, i, 3) for i in range(n)]) - .5; up = next((o for o in ups if o.p <= (p + q) / 2 <= o.q), None) or Log(w, l.k + 1, l.y + CO, p, q, (0, 0))
-        back = -.056 + .008 * S(0, 3.1) + .006 * S(1, 8.3) + .007 * rough; hole = np.clip((S(2, 2.3) + S(3, 3.9) * .8 - 1.45) * 4, 0, 1); back = back - .045 * hole
+        back = -.066 + .008 * S(0, 3.1) + .006 * S(1, 8.3) + .007 * rough; hole = np.clip((S(2, 2.3) + S(3, 3.9) * .8 - 1.45) * 4, 0, 1); back = back - .045 * hole
         def edge(o, sg, f): # where it meets a log; smeared out over it here and there
-            sm = np.clip(S(f, 2.7) + .6 * S(f + 1, 6.1) + rough * .8 - .5, 0, 1); a = 1.0 - .3 * sm - .12 * rough; Y, O = o.surf(u, sg * a); Y2, O2 = o.surf(u, sg * (a - .1)); return (Y - sg * .001, O + .002 - .03 * hole), (Y2 - sg * .012, O2 - .012), sm
+            sm = np.clip(S(f, 2.7) + .6 * S(f + 1, 6.1) + rough * .8 - .5, 0, 1); a = 1.06 - .32 * sm - .12 * rough; Y, O = o.surf(u, sg * a); Y2, O2 = o.surf(u, sg * (a - .1)); return (Y - sg * .001, O + .002 - .03 * hole), (Y2 - sg * .012, O2 - .012), sm
         e1, i1, s1 = edge(l, 1, 4); e2, i2, s2 = edge(up, -1, 6); mid = lambda t: (e1[0] * (1 - t) + e2[0] * t, back + .004 * np.sin(u * 17 + t * 9))
         R = [i1, e1, mid(.3), mid(.7), e2, i2]; Y = np.array([a for a, _ in R]).T; O = np.array([b for _, b in R]).T; U = np.broadcast_to(u[:, None], Y.shape)
         free = ~np.any([(u >= o.p - .02) & (u <= o.q + .02) for o in ups] or [u < -99], 0) & (l.y + CO < EAVE + .1); Y = np.where(free[:, None], np.minimum(Y, l.y + CO / 2 - .025), Y) # (under a window: struck off below its sill)
