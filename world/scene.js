@@ -41,6 +41,7 @@ import { hillAt, hillSheet } from "./hill.js";
 import { drawAurora, AURORA } from "./aurora.js";
 import { buildStars } from "./stars.js";
 import { drawClouds } from "./clouds.js";
+import { buildLife } from "./life.js";
 import { NIGHT, MOON_DIR, MIST_GLSL, setNight, buildRange } from "./night.js";
 import { SNOW, setSnowTrain } from "./snow.js";
 import { MOOD } from "./moods.js";
@@ -1217,7 +1218,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   PLACE.surface.textures = { tGd, tGn };
   PLACE.surface.uniforms = CONTACT;
   PLACE.surface.lie = (area) => hillSheet(THREE, area, PHONE ? 2 : 1.2);
-  let gl = null, day0 = null, hemi = null, spots = null, range = null, shows = null, nextHiss = 0, clock = 0, rode = 0, lastHorn = -1e3, lastPop = -1e3, lastCreak = 0;
+  let gl = null, life = null, day0 = null, hemi = null, spots = null, range = null, shows = null, nextHiss = 0, clock = 0, rode = 0, lastHorn = -1e3, lastPop = -1e3, lastCreak = 0;
   // the shutter on the left window has lost its catch: a windy night swings it
   // out and knocks it back on the logs
   const loose = { a: 0, w: 0, t: null, last: 0, parts: null };
@@ -1484,7 +1485,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     lake,
     // the scanned plants, stumps and stones: fetched once the house is up,
     // so he is not kept waiting for grass
-    more: () => (new URLSearchParams(location.search).has("noscan") ? null : Promise.all([growFlora(scene), placeScans(scene), tracks, walls, roof, porch, things, fireside, train.ready]).then((r) => (lightYard(scene), r))),
+    more: () => (new URLSearchParams(location.search).has("noscan") ? null : Promise.all([growFlora(scene), placeScans(scene), tracks, walls, roof, porch, things, fireside, train.ready]).then(async (r) => { if (!DAY) life = await buildLife(scene, { light: PHONE }); lightYard(scene); return r; })),
     // the fire: flames over the bed, sparks going up on its draught
     fires: [{ x: FIRE_AT.x, y: 0.06, z: FIRE_AT.z, r: 0.3, h: 0.62 }, HEARTH_FIRE],
     embers: [{ at: [FIRE_AT.x, 0.45, FIRE_AT.z], size: [0.18, 0.12, 0.18], count: 26, rise: 1.2, life: 2.2, hot: 1 }, { at: [FIRE_AT.x, 0.3, FIRE_AT.z], size: [0.16, 0.08, 0.16], count: PHONE ? 26 : 60, rise: 2.3, life: 2.6, hot: 1.3, burst: true }],
@@ -1493,7 +1494,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     update({ time, camera, sound, steady }) {
       setWind(time);
       setNight();
-      lake?.update(time, sound);
+      life?.update(time, { eye: camera.position, sound, still: steady });
       // the porch bulb on its cord (its lamp goes with it: lights.js)
       if (meshes.bulb) { const [sx, sz] = swayAt(time); meshes.bulb.position.set(sx * 0.09, 0, sz * 0.09); }
       shutter(time, sound, steady); rocks?.(time, steady);

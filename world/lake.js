@@ -56,13 +56,15 @@ function waveTile() {
 const FAR_WINDOW = [34, 2.6, 207];
 const vec = (v) => `vec3(${v.map((c) => c.toFixed(5)).join(", ")})`;
 
+/** Where a fish broke the water (x, z, how long ago; under 0: nowhere) and what swims on it (x, z, which way): life.js. */
+export const RINGS = { value: [new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 0, -1)] }, WAKES = { value: [new THREE.Vector4(1e4, 1e4, 1, 0), new THREE.Vector4(1e4, 1e4, 1, 0)] };
 export function buildLake({ scene, uniforms, light = false }) {
   const M = new THREE.Vector3(...MOON_DIR).normalize(), Z0 = SHORE_Z - 1.4, Z1 = 214;
   const u = {
     uTime: uniforms.uTime, tFvAir: uniforms.tFvAir, uFvProjInv: uniforms.uFvProjInv,
     tMirror: { value: null }, ...CLOUD_U, tAur: AURORA.tAur, uAur: AURORA.uAur, uGreen: AURORA.uGreen, uTexMatrix: { value: new THREE.Matrix4() }, tWaves: { value: waveTile() },
     uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, uMoonGain: NIGHT.uMoonGain, uDirect: NIGHT.uDirect, uRain: uniforms.uRain, uWet: uniforms.uWet, uFlash: uniforms.uFlash,
-    uRing: { value: new THREE.Vector3(0, 0, -1) }, // where a fish rose, and how long ago
+    uRing: RINGS, uWake: WAKES,
   };
   const mat = new THREE.ShaderMaterial({
     uniforms: u,
@@ -77,7 +79,7 @@ ${VR_FRAG}
 ${WIND_GLSL}
 ${SHORE_GLSL}
 ${CLOUDS_GLSL}
-uniform sampler2D tMirror, tWaves, tAur; uniform float uAur, uGreen; uniform mat4 uTexMatrix; uniform float uTime, uMoonGain, uDirect, uRain, uWet, uFlash; uniform vec3 uRing;
+uniform sampler2D tMirror, tWaves, tAur; uniform float uAur, uGreen; uniform mat4 uTexMatrix; uniform float uTime, uMoonGain, uDirect, uRain, uWet, uFlash; uniform vec3 uRing[2]; uniform vec4 uWake[2];
 varying vec3 vWp;
 const vec3 MOON = ${vec([M.x, M.y, M.z])};
 float hg(float c, float g) { return (1.0 - g * g) / (12.566 * pow(1.0 + g * g - 2.0 * g * c, 1.5)); }
@@ -127,9 +129,15 @@ void main() {
   // the last of them turn to face the shore and come in one by one
   float in_ = exp(-max(deep, 0.0) / 3.5), ph = (p.y - edge) * 3.4 + 6.2832 * (uTime / ${BEAT.toFixed(1)} + 0.16 * sin(p.x * 0.31 + 1.0));
   s.y += in_ * 0.05 * (sin(ph) + 0.35 * sin(ph * 2.0 + 0.6));
-  if (uRing.z >= 0.0) {
-    vec2 r = p - uRing.xy; float l = length(r), e = l - 0.1 - uRing.z * 0.42;
-    s += (l > 1e-3 ? r / l : vec2(0.0)) * 0.34 * exp(-uRing.z * 0.34) * sin(e * 11.0) * exp(-e * e * 5.0) * (1.0 - smoothstep(0.1, 0.35, max(foot.x, foot.y * 0.25)));
+  for (int i = 0; i < 2; i++) if (uRing[i].z >= 0.0) {
+    vec2 r = p - uRing[i].xy; float l = length(r), e = l - 0.1 - uRing[i].z * 0.42;
+    s += (l > 1e-3 ? r / l : vec2(0.0)) * 0.34 * exp(-uRing[i].z * 0.34) * sin(e * 11.0) * exp(-e * e * 5.0) * (1.0 - smoothstep(0.1, 0.35, max(foot.x, foot.y * 0.25)));
+  }
+  // what swims draws two long folds after it, opening as they go
+  for (int i = 0; i < 2; i++) {
+    vec2 r = p - uWake[i].xy; if (dot(r, r) > 90.0) continue;
+    float back = 0.30 - dot(r, uWake[i].zw), side = dot(r, vec2(-uWake[i].w, uWake[i].z)), e = abs(side) - 0.10 - back * 0.30, wide = 0.10 + 0.035 * back;
+    if (back > 0.0) { float k = exp(-back * 0.32) * smoothstep(0.0, 0.35, back) * (1.0 - smoothstep(0.12, 0.4, max(foot.x, foot.y * 0.25))); s += vec2(-uWake[i].w, uWake[i].z) * sign(side) * 0.30 * k * cos(e / wide * 2.4) * exp(-e * e / (wide * wide)) + uWake[i].zw * 0.05 * k * sin(back * 9.0) * exp(-side * side * 9.0); }
   }
   // rain on it: rings where they can be told apart, and past that a roughness
   if (uRain > 0.01) {
@@ -197,18 +205,10 @@ void main() {
   mesh.userData.passable = true;
   scene.add(mesh);
   const box = new THREE.Box3(new THREE.Vector3(-400, 0, Z0), new THREE.Vector3(400, 0.02, Z1)), frustum = new THREE.Frustum(), vp = new THREE.Matrix4();
-  let last = -1;
   return {
     mesh,
     attach(mirror) { u.tMirror.value = mirror.rt.texture; u.uTexMatrix.value = mirror.texMatrix; },
     /** Whether any of it lies before this camera: with none, there is no mirror to draw. */
     seenBy(camera) { camera.updateMatrixWorld(); return frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsBox(box); },
-    /** A fish now and then: near the moon's path, one ring, one soft plop. */
-    update(t, sound) {
-      const n = Math.floor(t / 37), s = t - n * 37 - 14, h = (k) => { const v = Math.sin(n * k) * 43758.5453; return v - Math.floor(v); };
-      const z = 28.5 + 8 * h(12.9898);
-      u.uRing.value.set(1.6 - 0.35 * (z - 23.5) + (h(78.233) - 0.5) * 2.4, z, s >= 0 && s < 11 ? s : -1);
-      if (s >= 0 && s < 1 && n !== last) { last = n; if (sound?.started) sound.shot("fish"); }
-    },
   };
 }
