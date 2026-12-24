@@ -34,7 +34,7 @@ def handle():
 def wool():
     """A camp blanket: grey, two dark bands near its ends, thick yarn, felted, pilled, singed by a spark."""
     g = G("wool"); m = g.attr("m"); mid, big = g.noise(.012, 4, seed=3), g.noise(.09, 4, seed=5); fz = g.noise(.0016, 2, seed=9); tw = g.math("FRACT", g.mul(g.add(m[0], g.mul(m[1], 1.0)), 1 / .0042)); yarn = g.math("ABSOLUTE", g.math("SUBTRACT", tw, .5)); u = g.add(m[1], g.mul(g.math("SUBTRACT", mid, .5), .002))
-    c = g.mix(mid, (.135, .132, .118, 1), (.25, .24, .21, 1)); b = g.math("MAXIMUM", g.mul(g.math("GREATER_THAN", u, .055), g.math("LESS_THAN", u, .095)), g.mul(g.math("GREATER_THAN", u, .115), g.math("LESS_THAN", u, .128))); c = g.mix(g.mul(b, .92), c, g.mix(mid, (.085, .020, .016, 1), (.17, .042, .030, 1))); c = g.mix(1.0, c, g.grey(g.add(.62, g.mul(fz, .5), g.mul(yarn, .5))), "MULTIPLY")
+    c = g.mix(mid, (.19, .17, .135, 1), (.33, .30, .24, 1)); b = g.math("MAXIMUM", g.mul(g.math("GREATER_THAN", u, .055), g.math("LESS_THAN", u, .095)), g.mul(g.math("GREATER_THAN", u, .115), g.math("LESS_THAN", u, .128))); c = g.mix(g.mul(b, .92), c, g.mix(mid, (.10, .017, .013, 1), (.21, .040, .026, 1))); c = g.mix(1.0, c, g.grey(g.add(.62, g.mul(fz, .5), g.mul(yarn, .5))), "MULTIPLY")
     hem = g.ramp(m[2], .55, .6); c = g.mix(g.mul(hem, .8), c, (.045, .04, .036, 1)); c = g.mix(g.mul(g.ramp(big, .58, .72), .5), c, (.09, .07, .05, 1)); s = g.ramp(g.n("TexVoronoi", {"Vector": g.pos, "Scale": 7.0}, feature="F1").outputs[0], .055, .03); c = g.mix(s, c, (.018, .013, .01, 1))
     c = g.mix(1.0, c, g.grey(g.inv(g.mul(g.shut(.03), .7))), "MULTIPLY"); return g.done(c, .97, g.add(g.mul(yarn, .0011), g.mul(fz, .0009), g.mul(mid, .0012)))
 def tinplate():
@@ -97,16 +97,16 @@ def blanket(x0, wide, y0, y1, layers=4, th=.0115):
     for p in hull:
         while len(H) > 1 and (H[-1] - H[-2]).cross(p - H[-1]) > 0: H.pop()
         H.append(p)
-    hz = np.interp(ys, [p.x for p in H], [p.y for p in H]); z = np.array([max(a, b - .035 * math.sin(PI * min(1, max(0, (y - .60) / .40)))) for y, a, b in zip(ys, zs, hz)]); line = [Vector((y, w)) for y, w in zip(ys, z)]; s = [0]; [s.append(s[-1] + (b - a).length) for a, b in zip(line, line[1:])]; n = 58; S = np.linspace(0, s[-1], n); PY_ = np.interp(S, s, ys); PZ = np.interp(S, s, z); m = 30
+    hz = np.interp(ys, [p.x for p in H], [p.y for p in H]); z = np.array([max(a, b - .035 * math.sin(PI * min(1, max(0, (y - .60) / .40)))) for y, a, b in zip(ys, zs, hz)]); line = [Vector((y, w)) for y, w in zip(ys, z)]; s = [0]; [s.append(s[-1] + (b - a).length) for a, b in zip(line, line[1:])]; n = 74; S = np.linspace(0, s[-1], n); PY_ = np.interp(S, s, ys); PZ = np.interp(S, s, z); m = 44
     for k in range(layers):
         V, F, M = [], [], []; sh = (.026 * (h1(k) - .5), .022 * (h1(k + 9) - .5)); prof = []
         for i in range(m + 1): t = i / m * 2 - 1; prof.append((t * wide / 2, .5 + .0 * t))
         def pt(i, j, top):
-            t = i / m * 2 - 1; e = min(1, (1 - abs(t)) * 9); e2 = min(1, min(j, n - 1 - j) / 3); round_ = math.sqrt(1 - (1 - e) ** 2) * math.sqrt(1 - (1 - e2) ** 2) if min(e, e2) < 1 else 1; j_ = max(0, min(n - 1, j)); nx = Vector((PY_[min(n - 1, j_ + 1)] - PY_[max(0, j_ - 1)], PZ[min(n - 1, j_ + 1)] - PZ[max(0, j_ - 1)])).normalized(); no = Vector((-nx.y, nx.x)); x = x0 + t * wide / 2 + sh[0] + .006 * N3.noise(Vector((S[j_] * 9, k * 3.1, t > 0))); w = N3.noise(Vector((x * 7, S[j_] * 7, k * .7))) * .0045 + N3.noise(Vector((x * 22, S[j_] * 16, 5))) * .0018; h = (k + .5) * th + (th * .5 * round_ if top else -th * .5 * round_) + w * (k + 1) / layers; return Vector((x, PY_[j_] + no.x * h + sh[1] * (j_ < n / 2) * .0, PZ[j_] + no.y * h))
+            t = i / m * 2 - 1; e = min(1, (1 - abs(t)) * 9); e2 = min(1, min(j, n - 1 - j) / 3); round_ = math.sqrt(1 - (1 - e) ** 2) * math.sqrt(1 - (1 - e2) ** 2) if min(e, e2) < 1 else 1; j_ = max(0, min(n - 1, j)); nx = Vector((PY_[min(n - 1, j_ + 1)] - PY_[max(0, j_ - 1)], PZ[min(n - 1, j_ + 1)] - PZ[max(0, j_ - 1)])).normalized(); no = Vector((-nx.y, nx.x)); x = x0 + t * wide / 2 + sh[0] + .006 * N3.noise(Vector((S[j_] * 9, k * 3.1, t > 0))); f_ = S[j_] / S[-1]; far = abs(f_ * 2 - 1); x += .016 * N3.noise(Vector((S[j_] * 5, k * .9, 2 + (t > 0)))) * abs(t) + .020 * (f_ - .5) * t; q = x * 15 + 1.3 * N3.noise(Vector((x * 4, S[j_] * 3, 1))) + 2.0 * f_; w = (.006 + .014 * far ** 2) * max(0, math.sin(q)) ** 1.6 + .008 * (.25 + .75 * far) * max(0, 1 - abs((x - x0) * 1.0 + (f_ - .42) * .55 + .03 * N3.noise(Vector((x * 9, 0, 4)))) / .035) ** 1.5 + N3.noise(Vector((x * 7, S[j_] * 7, k * .3))) * .0065 + N3.noise(Vector((x * 24, S[j_] * 18, 5))) * .0022; h = (k + .5) * th + (th * .5 * round_ if top else -th * .5 * round_) + w * (.55 + .45 * k / (layers - 1)); dr = .016 * N3.noise(Vector((x * 6, k * 1.3, f_ > .5))) * max(0, far - .6) / .4; h += abs(dr) * .1; return Vector((x, PY_[j_] + no.x * h + sh[1] * (j_ < n / 2) * .0, PZ[j_] + no.y * h + dr))
         idx = {}
         for top in (1, 0):
             for j in range(n):
-                for i in range(m + 1): idx[(top, i, j)] = len(V); V.append(pt(i, j, top)); M.append((i / m * wide + k * .003, S[j] + .02, 1.0 if (k == layers - 1 and j < 1) else 0.0))
+                for i in range(m + 1): idx[(top, i, j)] = len(V); V.append(pt(i, j, top)); M.append((i / m * wide + k * .003, min(S[j], S[-1] - S[j]) + .02, 1.0 if (k == layers - 1 and j in (0, n - 1)) else 0.0))
         for j in range(n - 1):
             for i in range(m): F += [(idx[1, i, j], idx[1, i + 1, j], idx[1, i + 1, j + 1], idx[1, i, j + 1]), (idx[0, i, j], idx[0, i, j + 1], idx[0, i + 1, j + 1], idx[0, i + 1, j])]
         for j in range(n - 1): F += [(idx[1, 0, j], idx[1, 0, j + 1], idx[0, 0, j + 1], idx[0, 0, j]), (idx[1, m, j], idx[0, m, j], idx[0, m, j + 1], idx[1, m, j + 1])]
@@ -140,4 +140,4 @@ if SIZE == 0:
     w = Image.new("RGB", (560 * min(3, len(I)), 560 * ((len(I) + 2) // 3))); [w.paste(q, (i % 3 * 560, i // 3 * 560)) for i, q in enumerate(I)]; w.save(K.OUT + "/things.jpg", quality=88); sys.exit()
 o = K.join("things", L, 42); o.name = o.data.name = "things"; K.layout(o, lambda c, n: 1.8 if (Vector(c) - Vector((.62, .67, .48))).length < .13 else .35 if n[2] < -.5 or c[2] < .008 else 1.35 if c[0] > .2 and c[1] < .1 else 1, .0010, 66, 2048); K.sheet(o, "fire-things", SIZE)
 for k in ("m", "f"): o.data.attributes.remove(o.data.attributes[k])
-K.save("fire-things", [o], .42); K.packs({"fire-things": (SIZE, 2048, 1024)}, (185, 200), (120, 115))
+K.save("fire-things", [o], .185, .0028); K.packs({"fire-things": (SIZE, 2048, 1024)}, (185, 200), (120, 115))

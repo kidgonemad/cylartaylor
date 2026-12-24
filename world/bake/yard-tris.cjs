@@ -15,7 +15,7 @@ const { chromium, devices } = require("playwright"), fs = require("fs"), q = pro
     const KIND = [["logs", 1], ["chink", 2], ["roof", 3], ["trim", 1], ["shutter", 3], ["shutterhung", 3], ["planks", 1], ["fence", 4], ["sawn", 4], ["barrel", 1], ["split", 4], ["bark", 1], ["sleeper", 1], ["dark", 3], ["pot", 3],
       ["stone", 5], ["ringstone", 5], ["ballast", 6], ["logbark", 1], ["fir wood", 7], ["poles", 1], ["farTrees", 7], ["backTrees", 7], ["binding", 1], ["wetstone", 5]];
     // (what was built in Blender: bake/blend)
-    const BUILT = [["walls logs", 1], ["walls bits", 2], ["walls shutter", 3], ["roof steel", 4], ["roof stone", 5], ["roof timber", 1], ["yard ", 1], ["fireside logs", 1], ["fireside stones", 5], ["fireside guitar", 1]];
+    const BUILT = [["walls logs", 1], ["walls bits", 2], ["walls shutter", 3], ["roof steel", 4], ["roof stone", 5], ["roof timber", 1], ["yard ", 1], ["fireside logs", 1], ["fireside stones", 5], ["fireside guitar", 1], ["fireside things", 3]];
     const kind = (o) => {
       const n = o.name || "";
       if (n.startsWith("near firs")) return 20;
