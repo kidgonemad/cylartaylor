@@ -28,15 +28,15 @@ const APPS = [["songs", "Songs", ["star.webp"]], ["listen", "Listen", ["heart.we
 const loud = (t) => [...PEAKS[t][1]].map((c) => 0.06 + 0.94 * (parseInt(c, 36) / 35));
 
 // a scrap of paper torn by hand: points round it, 0..1
-function scrap(seed) {
+function scrap(seed, ax = 1, ay = 1) {
   let s = seed * 9301 + 49297; const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280), out = [], n = 9;
   for (let side = 0; side < 4; side++) for (let i = 0; i < n; i++) {
-    const u = i / n, d = 0.012 + r() * 0.03 + (i === 0 ? 0.03 : 0), q = [[u, d], [1 - d, u], [1 - u, 1 - d], [d, 1 - u]][side];
+    const u = i / n, d = (side % 2 ? ax : ay) * (0.012 + r() * 0.03 + (i === 0 ? 0.03 : 0)), q = [[u, d], [1 - d, u], [1 - u, 1 - d], [d, 1 - u]][side];
     out.push(q);
   }
   return out;
 }
-const SCRAPS = APPS.map((_, i) => scrap(i + 3)), NOTE = scrap(11);
+const SCRAPS = APPS.map((_, i) => scrap(i + 3)), NOTE = scrap(11, 0.42, 1);
 const cut = (pts) => `polygon(${pts.map(([x, y]) => `${(x * 100).toFixed(1)}% ${(y * 100).toFixed(1)}%`).join(",")})`;
 
 /** Where everything lies on a desktop of w x h page pixels: the picture and the page both follow it. */
@@ -56,7 +56,7 @@ export function createLaptop({ scene, player, camera, record: his, fine = true, 
   const pw = fine ? 1024 : 512, ph = pw * 0.75, cv = document.createElement("canvas"); cv.width = pw; cv.height = ph;
   const g = cv.getContext("2d"), map = new THREE.CanvasTexture(cv);
   map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN.w, SCREEN.h), new THREE.MeshBasicMaterial({ map, color: new THREE.Color(0.44, 0.44, 0.44) }));
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN.w, SCREEN.h), new THREE.MeshBasicMaterial({ map, color: new THREE.Color(0.62, 0.62, 0.62) }));
   quad.position.copy(MID); quad.quaternion.copy(FACING); quad.name = "laptop screen"; quad.matrixAutoUpdate = false; quad.updateMatrix();
   scene.add(quad);
   g.fillStyle = "#0d1420"; g.fillRect(0, 0, pw, ph);
@@ -97,6 +97,7 @@ export function createLaptop({ scene, player, camera, record: his, fine = true, 
     box = [Math.round((w - W) / 2), Math.round((h - H) / 2 - (tall ? h * 0.07 : h * 0.035)), W, H]; size = [W, H];
     return true;
   };
+  fit();
   const lean = (pos, quat) => {
     fit(); const per = SCREEN.h / box[3], far = (SCREEN.h * vh) / box[3] / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     pos.copy(MID).addScaledVector(OUT, far).addScaledVector(UP, (box[1] + box[3] / 2 - vh / 2) * per).addScaledVector(RIGHT, (vw / 2 - box[0] - box[2] / 2) * per);
@@ -136,7 +137,7 @@ export function createLaptop({ scene, player, camera, record: his, fine = true, 
     wave.onpointermove = (e) => { if (drag) seek(at(e)); };
     wave.onpointerup = wave.onpointercancel = () => { drag = false; };
     wave.onkeydown = (e) => { const d = { ArrowLeft: -5, ArrowRight: 5 }[e.key], s = record().state(); if (d) { e.preventDefault(); e.stopPropagation(); seek((s.time + d) / s.length); } };
-    lay(); tick(true);
+    lay(); tick(true); document.fonts?.ready.then(() => tick(true));
   }
   const lay = () => {
     if (!el) return; const [, , w, h] = box, L = plan(w, h);
@@ -238,6 +239,7 @@ export function createLaptop({ scene, player, camera, record: his, fine = true, 
       const k = player.leaned; if (!el || (k === 0 && seen === 0 && !on)) return;
       if (on && fit()) lay();
       const show = on && k > 0.72; el.hidden = !(show || (el.classList.contains("up") || k > 0.6)); el.classList.toggle("up", show); el.inert = !(on && k > 0.95);
+      if (show && seen <= 0.72) tick(true);
       if (on && k >= 1 && seen < 1) { if (!el.contains(document.activeElement)) focus($(".lap-icon")); }
       seen = k; if (el.hidden) return;
       tick(false);
