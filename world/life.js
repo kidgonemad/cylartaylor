@@ -48,11 +48,11 @@ function sheet(n, m, f, uv, tone = 1) {
   return made(P, U, C, X);
 }
 /** Their one skin, wet or dry. */
-async function skin(key, { rough = 0.85, both = false, cut = false, tame = 0.2, vertex = [], uniforms = {}, relief = 1 } = {}) {
+async function skin(key, { cast = 0xffffff, rough = 0.85, both = false, through = both ? 0.3 : 0.01, tint = [1.1, 1, 0.8], cut = false, tame = 0.2, vertex = [], uniforms = {}, relief = 1 } = {}) {
   const small = FINE ? "" : "1", [map, normalMap] = await Promise.all([photo("life/life" + small), photo(`life/life${small}-n`)]);
-  const m = new THREE.MeshStandardMaterial({ map, normalMap, roughness: rough, metalness: 0, vertexColors: true, side: both ? THREE.DoubleSide : THREE.FrontSide, alphaTest: cut ? 0.4 : 0, alphaToCoverage: cut && FINE });
+  const m = new THREE.MeshStandardMaterial({ map, normalMap, color: cast, roughness: rough, metalness: 0, vertexColors: true, side: both ? THREE.DoubleSide : THREE.FrontSide, alphaTest: cut ? 0.4 : 0, alphaToCoverage: cut && FINE });
   m.normalScale.set(relief, -relief); m.envMapIntensity = 0.03;
-  return slopes(leafy(m, { key: "life-" + key, vertex, uniforms, through: both ? 0.3 : 0.01, tint: [1.1, 1, 0.8], tame, sheen: 0.7, silver: rough < 0.5 ? 1 : 0.5 }));
+  return slopes(leafy(m, { key: "life-" + key, vertex, uniforms, through, tint, tame, sheen: 0.7, silver: rough < 0.5 ? 1 : 0.5 }));
 }
 const stand = (scene, g, m, name, shadow = true) => { const o = new THREE.Mesh(g, m); Object.assign(o, { name, castShadow: shadow, receiveShadow: true }); o.userData.moves = o.userData.passable = true; o.frustumCulled = false; scene.add(o); return o; };
 
@@ -65,7 +65,7 @@ function owlShapes() {
   const trunk = loft(22, 28, (s) => { const [, y, z, rx, rz] = c(1 - s); return { p: V(0, y, z), a: V(0, 0, -rz), b: V(rx, 0, 0) }; }, (s, t) => on("body", t, 0.02 + 0.95 * s), (s) => 0.72 + 0.28 * step(0.02, 0.2, s));
   const parts = [trunk];
   // the folded wings: long shells down its sides, their tips crossed over the tail
-  const w = curve([[0, 0.090, 0.330, 0.022, 0.020, 0.040], [0.14, 0.118, 0.296, 0.010, 0.026, 0.070], [0.34, 0.128, 0.225, -0.014, 0.026, 0.084], [0.56, 0.114, 0.140, -0.046, 0.022, 0.074], [0.78, 0.074, 0.045, -0.084, 0.014, 0.048], [1, 0.022, -0.055, -0.112, 0.004, 0.012]]);
+  const w = curve([[0, 0.062, 0.352, 0.004, 0.022, 0.034], [0.14, 0.086, 0.312, -0.006, 0.030, 0.066], [0.34, 0.097, 0.236, -0.026, 0.032, 0.080], [0.56, 0.086, 0.146, -0.052, 0.028, 0.072], [0.78, 0.052, 0.050, -0.082, 0.018, 0.048], [1, 0.014, -0.050, -0.108, 0.005, 0.014]]);
   for (const side of [1, -1]) parts.push(loft(18, 12, (s) => { const [, x, y, z, thick, wide] = w(s), out = V(side * 0.92, 0, -0.39 * (0.3 + s)).normalize(), back = V(0, 1, 0).cross(out).multiplyScalar(side); return { p: V(side * x, y, z), a: out.multiplyScalar(thick), b: back.multiplyScalar(wide * -side) }; }, (s, t) => { const q = t < 0.5 ? t * 2 : 2 - t * 2; return on("wing", 0.06 + 0.62 * s, 0.14 + 0.5 * q * (0.6 + 0.4 * s) + 0.08 * s); }, (s, t) => 0.95 - 0.35 * step(0.3, 0.5, Math.abs(((t + 0.25) % 1) - 0.5))));
   parts.push(sheet(6, 4, (u, v) => [(u - 0.5) * (0.075 + 0.04 * v), 0.055 - 0.185 * v, -0.082 - 0.045 * v - 0.012 * Math.cos((u - 0.5) * PI)], (u, v) => on("tail", u, 0.03 + 0.95 * v)));
   // feathered shanks, three toes over the edge
@@ -82,7 +82,7 @@ function owlShapes() {
   for (const side of [1, -1]) {
     H.push(loft(7, 8, (s) => { const r = 0.017 * (1 - s) ** 0.7 + 0.001; return { p: V(side * (0.044 + 0.020 * s), 0.052 + 0.062 * s, 0.030 - 0.018 * s), a: V(0, 0, -r * 0.55), b: V(r, 0, 0) }; }, (s, t) => on("body", 0.02 + 0.10 * t, 0.4 + 0.12 * s), (s) => 0.75 - 0.3 * s));
     // the eye: a round glass of a thing, looking forward
-    H.push(sheet(10, 10, (u, v) => { const x = (u * 2 - 1), y = 1 - v * 2, X = x * Math.sqrt(1 - 0.5 * y * y), Y = y * Math.sqrt(1 - 0.5 * x * x), r2 = Math.min(1, X * X + Y * Y); return [side * 0.0305 + X * 0.0135, 0.0005 + Y * 0.0135, 0.0605 + 0.0095 * Math.sqrt(1 - 0.92 * r2)]; }, (u, v) => { const x = u * 2 - 1, y = v * 2 - 1; return on("eye", 0.5 + 0.49 * x * Math.sqrt(1 - 0.5 * y * y), 0.5 + 0.49 * y * Math.sqrt(1 - 0.5 * x * x)); }, 1.35));
+    H.push(sheet(10, 10, (u, v) => { const x = (u * 2 - 1), y = 1 - v * 2, X = x * Math.sqrt(1 - 0.5 * y * y), Y = y * Math.sqrt(1 - 0.5 * x * x), r2 = Math.min(1, X * X + Y * Y); return [side * 0.0305 + X * 0.0145, 0.0015 + Y * 0.0145, 0.0700 + 0.0090 * Math.sqrt(1 - 0.92 * r2)]; }, (u, v) => { const x = u * 2 - 1, y = v * 2 - 1; return on("eye", 0.5 + 0.49 * x * Math.sqrt(1 - 0.5 * y * y), 0.5 + 0.49 * y * Math.sqrt(1 - 0.5 * x * x)); }, 1.35));
   }
   H.push(loft(7, 8, (s) => { const r = 0.0095 * (1 - s) ** 0.6 + 0.0004; return { p: V(0, -0.006 - 0.034 * s ** 1.4, 0.078 + 0.017 * Math.sin(Math.min(1, s * 1.25) * 1.9) - 0.006 * s), a: V(0, r * 0.6, r * 0.9), b: V(-r, 0, 0) }; }, (s, t) => on("horn", s, t)));
   const head = mergeGeometries(H);
@@ -161,7 +161,7 @@ function rising(n) {
   return { n, leap, x, z, way, up, along, at: n * EVERY + 5 + 7 * h1(n * 6.1), air: (2 * up) / PULL };
 }
 async function trout(scene, low) {
-  const uSwing = { value: 0 }, fish = stand(scene, troutShape(), await skin("trout", { rough: 0.24, both: true, relief: 0.7, tame: 0.05, uniforms: { uSwing }, vertex: [["#include <common>", "#include <common>\nuniform float uSwing;"], ["#include <begin_vertex>", `vec3 transformed = position; { float s = 0.5 - position.x / ${LONG.toFixed(2)}, w = 0.012 + 0.085 * s * s; transformed.z += w * sin(uSwing - s * 4.2) + 0.03 * sin(uSwing * 0.5) * (s - 0.5) * (s - 0.5); }`]] }), "trout", false);
+  const uSwing = { value: 0 }, fish = stand(scene, troutShape(), await skin("trout", { cast: 0xa9cdf2, rough: 0.2, both: true, through: 0.04, tint: [0.9, 1, 1.05], relief: 0.7, tame: 0.05, uniforms: { uSwing }, vertex: [["#include <common>", "#include <common>\nuniform float uSwing;"], ["#include <begin_vertex>", `vec3 transformed = position; { float s = 0.5 - position.x / ${LONG.toFixed(2)}, w = 0.012 + 0.085 * s * s; transformed.z += w * sin(uSwing - s * 4.2) + 0.03 * sin(uSwing * 0.5) * (s - 0.5) * (s - 0.5); }`]] }), "trout", false);
   fish.visible = false;
   // what it throws up as it breaks the water, and as it falls back
   const many = low ? 34 : 70, b = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(); g.index = b.index; g.setAttribute("position", b.attributes.position); g.setAttribute("aId", new THREE.InstancedBufferAttribute(Float32Array.from({ length: many }, (_, i) => i), 1)); g.instanceCount = many;
@@ -213,7 +213,7 @@ function loonShape() {
   ]);
 }
 async function loons(scene) {
-  const g = loonShape(), m = await skin("loon", { rough: 0.42, both: true, relief: 0.5, tame: 0.1 }), two = [0, 1].map((i) => stand(scene, g, m, "loon", false)), at = V(0, 0, 0), then = V(0, 0, 0);
+  const g = loonShape(), m = await skin("loon", { rough: 0.42, both: true, through: 0.02, tint: [1, 1, 1], relief: 0.5, tame: 0.1 }), two = [0, 1].map((i) => stand(scene, g, m, "loon", false)), at = V(0, 0, 0), then = V(0, 0, 0);
   // a long slow eight across the moon's path; the second keeps to the first
   const way = (t, i, out) => { const a = t * 0.021 + 0.7 - i * 0.055, x = 9.5 * Math.sin(a), z = 41 + 4.2 * Math.sin(2 * a + 0.6); return out.set(x - 3.6 + i * 0.5 * Math.sin(t * 0.09), 0, z + i * (1.1 + 0.5 * Math.sin(t * 0.07 + 1))); };
   return {

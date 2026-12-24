@@ -89,8 +89,8 @@ horn = np.linspace(0, 1, 64)[None, :, None]; rgb[768:832, 64:128] = (np.array((.
 
 # ---- the trout: u from the nose to the tail's root, v from the back's ridge to the belly
 H, W = 192, 512; yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); u, v = xx / W, yy / H; n1, n2 = noise(H, W, 26, 11), noise(H, W, 120, 12)
-c = mix(np.broadcast_to(np.array((.060, .085, .050), np.float32), (H, W, 3)), np.array((.33, .36, .27)), smooth(.12, .46, v + .08 * (n1 - .5))); c = mix(c, np.array((.58, .60, .56)), smooth(.4, .66, v)); c = mix(c, np.array((.86, .85, .80)), smooth(.68, .92, v))
-band = np.exp(-((v - .47 - .02 * np.sin(u * 9)) / .085) ** 2) * smooth(.02, .2, u); c = mix(c, np.array((.62, .21, .17)), band * (.62 + .3 * n1))
+c = mix(np.broadcast_to(np.array((.060, .085, .050), np.float32), (H, W, 3)), np.array((.33, .36, .27)), smooth(.12, .46, v + .08 * (n1 - .5))); c = mix(c, np.array((.46, .50, .50)), smooth(.4, .66, v)); c = mix(c, np.array((.70, .73, .74)), smooth(.68, .92, v))
+band = np.exp(-((v - .47 - .02 * np.sin(u * 9)) / .085) ** 2) * smooth(.02, .2, u); c = mix(c, np.array((.44, .20, .19)), band * (.30 + .3 * n1))
 sx, sy = xx / 6.2, yy / 4.6; row = np.floor(sy); fx = (sx + .5 * (row % 2)) % 1 - .5; fy = sy % 1; sc = np.hypot(fx * 1.05, fy - .1); body = smooth(.22, .27, u); c = c * (1 - .20 * smooth(.42, .62, sc) * body)[..., None] * (.9 + .22 * noise(H, W, 170, 5) * body)[..., None]
 spots = np.zeros((H, W), np.float32)
 for k in range(420):
@@ -98,7 +98,7 @@ for k in range(420):
     if su < .13 and rng.random() < .5: continue
     spots = np.maximum(spots, smooth(1.25, .75, np.hypot((u - su) * W, (v - sv) * H * 1.1) / rng.uniform(1.7, 3.3)) * (1 - .55 * sv))
 c = mix(c, np.array((.018, .020, .016)), spots * .92)
-gill = np.exp(-((u - .215 - .055 * (1 - (2 * v - 1) ** 2)) / .0055) ** 2) * smooth(.2, .3, v) * smooth(.96, .85, v); c = mix(c, np.array((.05, .03, .03)), gill * .85); cheek = np.exp(-(((u - .17) / .05) ** 2 + ((v - .52) / .16) ** 2)); c = mix(c, np.array((.66, .26, .20)), cheek * .6)
+gill = np.exp(-((u - .215 - .055 * (1 - (2 * v - 1) ** 2)) / .0055) ** 2) * smooth(.2, .3, v) * smooth(.96, .85, v); c = mix(c, np.array((.05, .03, .03)), gill * .85); cheek = np.exp(-(((u - .17) / .05) ** 2 + ((v - .52) / .16) ** 2)); c = mix(c, np.array((.66, .26, .20)), cheek * .3)
 e = np.hypot((u - .088) * W, (v - .36) * H) / 9.5; c = mix(c, np.array((.52, .42, .16)), smooth(1.05, .92, e)); c = mix(c, np.array((.004, .004, .004)), smooth(.66, .56, e)); jaw = np.exp(-((v - .60 - .5 * u) / .016) ** 2) * smooth(.115, .085, u); c = mix(c, np.array((.03, .03, .02)), jaw * .85)
 rgb[512:704, 256:768] = c; hgt[512:704, 256:768] = 1.1 * (1 - smooth(.3, .62, sc)) * body - 2.2 * gill + 1.6 * smooth(1.3, .6, e) - 1.5 * jaw
 # fins: rays that fork, spotted near the root
@@ -109,7 +109,7 @@ rgb[512:704, 768:1024] = c; hgt[512:704, 768:1024] = ray * 1.6
 # ---- the loon: u from the breast to the tail, v from the ridge of the back to the water
 H, W = 192, 512; yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); u, v = xx / W, yy / H; ink = np.array((.012, .014, .017), np.float32); white = np.array((.84, .85, .83), np.float32); c = np.broadcast_to(ink, (H, W, 3)).copy(); hh = np.zeros((H, W), np.float32)
 size = 15.; cx, cy = xx / size, yy / size * 1.25; chk = (np.abs((cx % 1) - .5) < .30) & (np.abs((cy % 1) - .5) < .30); saddle = smooth(.20, .26, u + .05 * v) * smooth(.80, .70, u) * smooth(.60, .52, v); c = mix(c, white, (nd.gaussian_filter(chk.astype(np.float32), .8) * saddle))
-dots = np.hypot(((xx + 6 * (np.floor(yy / 9) % 2)) % 13) - 6.5, (yy % 9) - 4.5) < 1.7; c = mix(c, white * .9, nd.gaussian_filter(dots.astype(np.float32), .6) * (1 - saddle) * smooth(.16, .22, u) * smooth(.94, .88, u) * smooth(.80, .72, v)); belly = smooth(.80, .90, v + .10 * smooth(.3, .0, u)); c = mix(c, white, belly)
+dots = np.hypot(((xx + 6 * (np.floor(yy / 9) % 2)) % 13) - 6.5, (yy % 9) - 4.5) < 1.7; c = mix(c, white * .9, nd.gaussian_filter(dots.astype(np.float32), .6) * (1 - saddle) * smooth(.16, .22, u) * smooth(.94, .88, u) * smooth(.80, .72, v)); belly = .8 * smooth(.86, .94, v + .10 * smooth(.3, .0, u)); c = mix(c, white, belly)
 streak = (np.sin((v * 34 + 3 * u) * 2 * math.pi) > .1) * smooth(.21, .15, u) * smooth(.35, .5, v); c = mix(c, white, nd.gaussian_filter(streak.astype(np.float32), .7) * .9); c *= (.86 + .25 * noise(H, W, 150, 21))[..., None]
 rgb[704:896, 256:768] = c; hgt[704:896, 256:768] = 1.2 * noise(H, W, 90, 22) + .8 * (.5 + .5 * np.sin(xx * .8 + yy * .35))
 # its neck and head: v from the crown down to the breast; black with a green gloss, two collars of white strokes
