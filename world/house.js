@@ -41,9 +41,9 @@ const PH = { none: 0, wood: 1, boards: 2, rock: 3, cloth: 4, art: 5, plaid: 6, d
 const WARM = [1.0, 0.74, 0.48];
 const LAMPS = [
   { p: [0, 2.72, -5.3], c: WARM, k: 0.62, r: 0.14, clear: 0.34, shade: [0.15, 0.17] }, // the lantern over the room
-  { p: [3.55, 1.5, -8.5], shade: [0.19, 0.13], c: WARM, k: 0.42, r: 0.09, clear: 0.3, throw: [0.68, 0.76, 0.42], gain: 1.7 }, // the floor lamp by the sofa
-  { p: [-3.72, 1.3, -5.05], shade: [0.13, 0.09], c: WARM, k: 0.26, r: 0.06, clear: 0.22, throw: [0.7, 0.72, 0.42], gain: 1.7 }, // the desk lamp
-  { p: [-3.7, 1.52, -8.15], shade: [0.19, 0.13], c: WARM, k: 0.4, r: 0.09, clear: 0.28, throw: [0.68, 0.76, 0.42], gain: 1.7 }, // the lamp in his corner
+  { p: [3.55, 1.5, -8.5], shade: [0.19, 0.13], c: WARM, k: 0.42, r: 0.14, clear: 0.3, throw: [0.68, 0.76, 0.42], gain: 1.7 }, // the floor lamp by the sofa
+  { p: [-3.72, 1.3, -5.05], shade: [0.13, 0.09], c: WARM, k: 0.26, r: 0.10, clear: 0.22, throw: [0.7, 0.72, 0.42], gain: 1.7 }, // the desk lamp
+  { p: [-3.7, 1.52, -8.15], shade: [0.19, 0.13], c: WARM, k: 0.4, r: 0.14, clear: 0.28, throw: [0.68, 0.76, 0.42], gain: 1.7 }, // the lamp in his corner
   { p: [3.6, 1.95, -3.9], c: [1.0, 0.74, 0.46], k: 0.24, r: 0.05, clear: 0.2, throw: [0.42, 2, 0.05], gain: 4.4 }, // over the counter
 ];
 const HEARTH = { p: [0, 0.72, -8.35], k: 0.85, r: 0.2 }; // (before the opening, for light laid on at the corners: it goes round nothing)
