@@ -194,7 +194,7 @@ def ridge(a, b, d1, d2, seed, w=.20, n=4):
     a, b = A(*a), A(*b); L = np.linalg.norm(b - a); ax = unit(b - a); r = np.random.default_rng(seed); up = A(0, 1, 0)
     for d, lap in ((d1, 0), (d2, 1)):
         d = unit(A(*d)); nn = unit(up - d * d[1]); cuts = [0, *(np.arange(1, n) / n + r.uniform(-.09, .09, n - 1)), 1]
-        for i, (p, q) in enumerate(zip(cuts, cuts[1:])): g = .02 * r.uniform(.3, 1.6); ww = w * r.uniform(.88, 1.08); tw = r.normal(0, .012, 2); s0 = a + ax * (p * L + g); l = ax * ((q - p) * L - g * 1.5) + d * tw[0] + nn * abs(tw[1]) * .7; board(s0 + d * (ww * .5 - (.012 if lap else -.012)) + nn * (.062 + .012 * lap + r.uniform(0, .008)), l, d * ww, nn * .026, SIDING[int(r.integers(11))], A(1.25, 1.22, 1.2) * r.uniform(.7, 1.15), rows=max(4, int((q - p) * L / .45)), warp=.009, rag=.012, t=(lambda k, m: (k, k + m))(*(lambda m: (r.uniform(0, 1 - m), m))(min(1, (q - p) * L / 1.86))), round_=.006)
+        for i, (p, q) in enumerate(zip(cuts, cuts[1:])): g = .02 * r.uniform(.3, 1.6); ww = w * r.uniform(.88, 1.08); tw = r.normal(0, .012, 2); s0 = a + ax * (p * L + g); l = ax * ((q - p) * L - g * 1.5) + d * tw[0] + nn * abs(tw[1]) * .7; board(s0 + d * (ww * .5 - (.012 if lap else -.012)) + nn * ((.062 if n > 2 else .046) + .012 * lap + r.uniform(0, .008)), l, d * ww, nn * .026, SIDING[int(r.integers(11))], A(1.25, 1.22, 1.2) * r.uniform(.7, 1.15), rows=max(4, int((q - p) * L / .45)), warp=.009, rag=.012, t=(lambda k, m: (k, k + m))(*(lambda m: (r.uniform(0, 1 - m), m))(min(1, (q - p) * L / 1.86))), round_=.006)
 
 # ---- stone ------------------------------------------------------------------
 stoneuv = lambda q, a, b: np.stack([(q % 2 + cl(a, .004, .996)) / 2, 1 - (q // 2 + cl(b, .004, .996)) / 2], -1)
