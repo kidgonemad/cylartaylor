@@ -275,7 +275,7 @@ def frame(w, at, ry, tint, tall=0, lift=0):
         g = .00025; V = [((s * (w / 2 + o - g)), side / 2 + o, d) for s in (-1, 1) for o, d in PROF]; o = K.mesh("f", V, [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)] + [tuple(range(n)), tuple(range(n, 2 * n))[::-1]]); K.fix(o); wood.append(put(o, walnut_, shade(tint, .18), 0, M @ Matrix.Rotation(k * PI / 2, 4, "Z")))
         V = [(s * (w / 2 + r), side / 2 + r, d + lift) for r, d in ((.0175, .0098), (.0012, .0098), (-.0018, .0052)) for s in (-1, 1)]
         recs.append(put(K.mesh("m", V, [(1, 0, 2, 3), (3, 2, 4, 5)]), paper_, (.56, .50, .40), 0, M @ Matrix.Rotation(k * PI / 2, 4, "Z")))
-    e, f = wide / 2 + .03, tall / 2 + .03; wood.append(put(K.mesh("back", [(-e, -f, -.012), (e, -f, -.012), (e, f, -.012), (-e, f, -.012)], [(3, 2, 1, 0)]), walnut_, (.1, .07, .05), 0, M))
+    # (no back: picture and mount hide it)
 def frames():
     for x, t in ((-3.3, (.085, .040, .020)), (-2.65, (.095, .046, .022)), (-2.0, (.080, .037, .019))): frame(.52, (x, 1.75, -8.99), 0, t)
     for z in (-7.2, -6.5): frame(.42, (3.98, 1.72, z), -PI / 2, (.09, .042, .02))
@@ -481,7 +481,10 @@ for k, o in objs.items():
         for q, keep in ((o, 0), (m, 1)): b = bmesh.new(); b.from_mesh(q.data); L = b.faces.layers.int["metal"]; bmesh.ops.delete(b, geom=[x for x in b.faces if x[L] != keep], context="FACES"); b.to_mesh(q.data); b.free()
         out.append(m)
     out.append(o)
-for o in out:
+for i, o in enumerate(out): # (each sheet its own colour: pack.mjs takes materials that differ only by name for one)
+    m = o.data.materials[0]; m.use_nodes = True; k = next((q for q in m.node_tree.nodes if q.type == "BSDF_PRINCIPLED"), None)
+    if not k: k = m.node_tree.nodes.new("ShaderNodeBsdfPrincipled"); e = m.node_tree.nodes.new("ShaderNodeOutputMaterial"); m.node_tree.links.new(k.outputs[0], e.inputs[0])
+    k.inputs["Base Color"].default_value = (.2 + .2 * sorted(objs).index(m.name[5:]), .5, .5, 1)
     for a in ("g", "st", "t", "metal"): o.data.attributes.remove(o.data.attributes[a])
 K.save("desk", out, float(os.environ.get("PHONE", "1")))
-for k in WHICH: K.pack("desk-" + k, (SIZE, min(SIZE, 2048)))
+for k in objs.keys() & set(WHICH): K.pack("desk-" + k, (SIZE, min(SIZE, 2048)))

@@ -20,12 +20,13 @@ import { band } from "./bands.js";
 import { buildSignals, lightSignals } from "./signal.js";
 import { buildTracks } from "./tracks.js";
 import { buildWalls } from "./walls.js";
+import { buildThings } from "./things.js";
 import { buildRoof } from "./roof.js";
 import { buildFireside } from "./fireside.js";
 import { buildTrain, headlightLamp, noseAt, trainLength, TRAIN } from "./train.js";
 import { DAY } from "./config.js";
 import { buildHouse, HOUSE, HEARTH_FIRE, stones } from "./house.js";
-import { carSolid, porchSolids, placeScans, buildFence, plantNear, ROAD, LANTERN_FLAME, GLOW_AT, TRUCK } from "./yard.js";
+import { carSolid, porchSolids, placeScans, fenceSolids, plantNear, ROAD, LANTERN_FLAME, GLOW_AT, TRUCK } from "./yard.js";
 import { leafy } from "./foliage.js";
 import { WIND, WIND_GLSL, setWind, washAt, swayAt, gustAt, POP } from "./wind.js";
 import { buildEmbers, buildCandles, buildSmoke, buildFireflies, buildMoths } from "./fire.js";
@@ -535,109 +536,23 @@ function buildCabin(P) {
   const { x1: px1, z1: pz1 } = PORCH, zp = pz1 - 0.12, stops = [];
   for (const x of [PORCH.x0 + 0.15, -1.25, 1.25, px1 - 0.15]) stops.push(solid(x, zp, 0.12, 0.12));
   for (const s of [-1, 1]) stops.push(solid(s * (1.25 + px1 - 0.15) / 2, zp, (px1 - 1.4) / 2, 0.07));
-  buildBarrel(P, 3.95, 0.05, -1.72);
-  P.add("dark", cyl(0.06, 0.05, 0.06, 0, 2.27, -1.9, 12), rod(V(0, 2.75, -2.2), V(0, 2.3, -1.9), 0.012, 6));
   P.add("bulb", cyl(0.035, 0.035, 0.07, 0, 2.2, -1.9, 10));
   return stops;
 }
 
-/** The rain barrel at the end of the porch: two and twenty staves bent round a
- *  bellied middle, a head let in below their ends, six iron hoops. */
-function buildBarrel(P, x, y, z) {
-  const H0 = 0.84, N = 22, R = (h) => 0.283 + 0.052 * (1 - (2 * h / H0 - 1) ** 2), h1 = (i) => { const s = Math.sin(i * 53.1 + 2) * 43758.5453; return s - Math.floor(s); };
-  for (let k = 0; k < N; k++) {
-    const a0 = (k / N) * Math.PI * 2, wide = (Math.PI * 2) / N - 0.012, out = (h1(k) - 0.5) * 0.003, g = new THREE.BoxGeometry(1, H0 - 0.004 * h1(k + 30), 1, 3, 8, 1), q = g.attributes.position;
-    for (let i = 0; i < q.count; i++) { const yy = q.getY(i) + H0 / 2, a = a0 + q.getX(i) * wide, r = R(yy) + out - (0.5 - q.getZ(i)) * 0.024 - (Math.abs(q.getX(i)) > 0.4 && q.getZ(i) > 0 ? 0.002 : 0); q.setXYZ(i, Math.sin(a) * r, yy, Math.cos(a) * r); }
-    g.computeVertexNormals();
-    P.add("barrel", at(g, x, y, z));
-  }
-  for (const [yy, s] of [[H0 - 0.042, 1], [0.05, -1]]) {
-    P.add("barrel", at(new THREE.CylinderGeometry(0.272, 0.272, 0.012, 28), x, y + yy - 0.006, z)); // (seen in the joints)
-    for (let k = 0; k < 6; k++) { // each cut to the round
-      const r = 0.27, a = (k - 3) * 0.09 + 0.0015, b = a + 0.087, p = [], w = (c) => Math.sqrt(Math.max(0, r * r - c * c));
-      for (let i = 0; i <= 6; i++) { const c = a + ((b - a) * i) / 6; p.push([w(c), c]); }
-      for (let i = 6; i >= 0; i--) { const c = a + ((b - a) * i) / 6; p.push([-w(c), c]); }
-      P.add("barrel", at(extrude(p, 0.02).rotateX(-H), x, y + yy + 0.004, z, 0.5));
-    }
-  }
-  for (const [yy, w] of [[0.022, 0.036], [0.125, 0.03], [0.25, 0.03], [0.59, 0.03], [0.715, 0.03], [0.817, 0.036]]) {
-    const o = 0.0035, p = [[R(yy - w / 2) - 0.004, yy - w / 2], [R(yy - w / 2) + o, yy - w / 2 + 0.001], [R(yy) + o, yy], [R(yy + w / 2) + o, yy + w / 2 - 0.001], [R(yy + w / 2) - 0.004, yy + w / 2]].map((v) => new THREE.Vector2(...v));
-    P.add("hoop", at(new THREE.LatheGeometry(p, 44), x, y, z));
-    for (const e of [-0.012, 0.012]) P.add("hoop", at(new THREE.SphereGeometry(0.006, 7, 4), x + Math.sin(yy * 9 + e * 3) * (R(yy) + 0.003), y + yy + e * 0.6, z + Math.cos(yy * 9 + e * 3) * (R(yy) + 0.003)));
-  }
-  P.add("barrel", at(cyl(0.02, 0.016, 0.03, 0, 0, 0, 12), x + Math.sin(0.72) * (R(0.42) + 0.006), y + 0.42, z + Math.cos(0.72) * (R(0.42) + 0.006), 0.72, H)); // the bung
-}
-
-/** A cord of split wood, its pieces lying along x with their ends out: the
- *  face of it is parted into wedges that fit against each other, as they come
- *  to when they are stacked and settle. Some keep their bark, each is cut to
- *  its own length, and the top is as it was left. */
-function cord(P, x, z0, z1, y0, y1) {
-  let s = 1777 + Math.round(x * 100); const R = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-  const W = FINE ? 0.135 : 0.165, HT = W * 0.82, sites = [];
-  for (let j = 0, y = y0 + HT * 0.45; y < y1; y += HT, j++) for (let z = z0 + W * (j % 2 ? 0.5 : 0); z <= z1; z += W) {
-    const p = [z + (R() - 0.5) * W * 0.75, y + (R() - 0.5) * HT * 0.7, R() < 0.16 ? 0.78 : 1];
-    if (p[1] < y1 - 0.05 - 0.1 * Math.abs(Math.sin(z * 2.7 + x)) - 0.05 * R()) sites.push(p);
-  }
-  for (const [cz, cy, own] of sites) {
-    // (its outline: a rough round, cut back halfway to every piece beside it)
-    let poly = Array.from({ length: 9 }, (_, k) => { const a = (k / 9) * 6.283 + cz * 9, r = W * 0.86; return [cz + Math.cos(a) * r, Math.max(y0, cy + Math.sin(a) * r)]; });
-    for (const [oz, oy] of sites) {
-      const dz = oz - cz, dy = oy - cy, dd = dz * dz + dy * dy; if (!dd || dd > W * W * 6) continue;
-      const gap = Math.sqrt(dd) * 0.5 - 0.0035, l = Math.sqrt(dd), f = ([z, y]) => ((z - cz) * dz + (y - cy) * dy) / l - gap, out = [];
-      poly.forEach((p, k) => { const q = poly[(k + 1) % poly.length], a = f(p), b = f(q); if (a <= 0) out.push(p); if (a * b < 0) { const t = a / (a - b); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } });
-      poly = out; if (poly.length < 3) break;
-    }
-    if (poly.length < 3) continue;
-    poly = poly.filter((p, k) => { const q = poly[(k + 1) % poly.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.012; }); if (poly.length < 3) continue;
-    const n = poly.length, half = 0.26 + 0.05 * R(), off = x + (R() - 0.5) * 0.07, tilt = (R() - 0.5) * 0.05, steps = FINE ? 4 : 1, bark = R() < 0.42 ? Math.floor(R() * n) : -9, wide = R() < 0.5 ? 1 : 2;
-    const at3 = (k, i) => { const u = (i / steps) * 2 - 1, [z, y] = poly[k % n], w = i > 0 && i < steps ? 0.94 + 0.1 * R() : 0.97 + 0.03 * R(); return [off + u * half, cy + (y - cy) * w, cz + (z - cz) * w + tilt * u * half]; };
-    const ring = Array.from({ length: n }, (_, k) => Array.from({ length: steps + 1 }, (_, i) => at3(k, i))), wood = [], skin = [];
-    for (let k = 0; k < n; k++) for (let i = 0; i < steps; i++) { const a = ring[k][i], b = ring[(k + 1) % n][i], c = ring[(k + 1) % n][i + 1], d = ring[k][i + 1]; ((k - bark + n) % n < wide && bark >= 0 ? skin : wood).push(...a, ...b, ...c, ...a, ...c, ...d); }
-    for (const [i, o] of [[0, 1], [steps, 0]]) for (let k = 1; k + 1 < n; k++) { const a = ring[0][i], b = ring[k][i], c = ring[k + 1][i]; wood.push(...a, ...(o ? c : b), ...(o ? b : c)); }
-    const made = (v) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return g; };
-    const nm = made(wood); { // (which way round the outline ran: its faces look out)
-      const q = nm.attributes.position, m = nm.attributes.normal; if ((q.getY(0) - cy) * m.getY(0) + (q.getZ(0) - cz) * m.getZ(0) < 0) { for (const v of [wood, skin]) for (let i = 0; i < v.length; i += 9) for (let c = 0; c < 3; c++) [v[i + 3 + c], v[i + 6 + c]] = [v[i + 6 + c], v[i + 3 + c]]; }
-    }
-    P.add((own < 1 ? "logs" : "split") + Math.floor(R() * TONES), made(wood)); if (skin.length) P.add("bark" + Math.floor(R() * TONES), made(skin));
-  }
-}
-
+// (the barrel, the woodpile, the chopping block and the crossing sign: things.js.
+// Here only the throws of the dice they used to take, so that all that is
+// strewn after them stays where it was, and what stops a walker)
 function buildWoodpile(P, rand) {
-  const { x0, x1, z0, z1, h } = WOODPILE, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-  // split firewood in two rows, ends out, on two rails, under a lean-to roof
-  for (const rx of [x0 + 0.33, x1 - 0.33])
-    for (let layer = 0; layer < 8; layer++) {
-      const y = 0.17 + layer * 0.135;
-      for (let z = z0 + 0.12 + (layer % 2) * 0.07; z < z1 - 0.08; z += 0.15) {
-        for (let k = 0; k < 6; k++) rand(); T(""); // (what stood here first drew these: all that is strewn after it stays where it was)
-      }
-    }
-  for (const rx of [x0 + 0.33, x1 - 0.33]) cord(P, rx, z0 + 0.06, z1 - 0.06, 0.17, h - 0.02);
-  for (const x of [x0 + 0.33, x1 - 0.33]) for (const z of [z0 + 0.3, z1 - 0.3]) P.add(T("logs"), box(0.62, 0.1, 0.1, x, 0.05, z));
-  for (const z of [z0 + 0.3, z1 - 0.3]) P.add(T("logs"), box(0.09, 0.1, z1 - z0 - 0.1, x0 + 0.33, 0.12, cz, 0), box(0.09, 0.1, z1 - z0 - 0.1, x1 - 0.33, 0.12, cz));
-  for (const [x, top] of [[x0 + 0.05, h + 0.05], [x1 - 0.05, h + 0.3]])
-    for (const z of [z0 + 0.05, z1 - 0.05]) P.add(T("logs"), box(0.09, top, 0.09, x, top / 2, z));
-  P.add("roof", at(box(x1 - x0 + 0.5, 0.04, z1 - z0 + 0.4, 0, 0, 0), cx, h + 0.22, cz, 0, 0, 0.17));
+  const { x0, x1, z0, z1 } = WOODPILE, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  for (let row = 0; row < 2; row++) for (let layer = 0; layer < 8; layer++) for (let z = z0 + 0.12 + (layer % 2) * 0.07; z < z1 - 0.08; z += 0.15) { for (let k = 0; k < 6; k++) rand(); T(""); }
+  for (let k = 0; k < 10; k++) T("");
   return [solid(cx, cz, (x1 - x0) / 2 + 0.05, (z1 - z0) / 2 + 0.05)];
 }
 
 function buildStump(P, rand) {
-  const { x, z, r, h } = CHOPPING;
-  {
-    const g = new THREE.CylinderGeometry(r, r + 0.03, h, FINE ? 56 : 24, FINE ? 8 : 1, true), q = g.attributes.position; // (never quite round, flaring to where the roots were)
-    for (let i = 0; i < q.count; i++) { const a = Math.atan2(q.getZ(i), q.getX(i)), s = 1 + 0.022 * Math.sin(a * 3 + 1) + 0.014 * Math.sin(a * 5 + 2.2) + 0.008 * Math.sin(a * 11 + q.getY(i) * 5); q.setX(i, q.getX(i) * s); q.setZ(i, q.getZ(i) * s); }
-    g.computeVertexNormals(); P.add(T("bark"), g.translate(x, h / 2, z));
-    const e = sawnEnd(r, 1, 0.614, 56).rotateZ(H), k = e.attributes.position;
-    for (let i = 0; i < k.count; i++) { const a = Math.atan2(k.getZ(i), k.getX(i)), s = 1 + 0.022 * Math.sin(a * 3 + 1) + 0.014 * Math.sin(a * 5 + 2.2) + 0.008 * Math.sin(a * 11 + h * 2.5); if (Math.hypot(k.getX(i), k.getZ(i)) > r / 2) { k.setX(i, k.getX(i) * s); k.setZ(i, k.getZ(i) * s); } }
-    P.add("sawn", e.translate(x, h, z));
-  }
-  // (the axe in it: yard.js)
-  // a few split pieces lying about
-  for (let k = 0; k < 4; k++) {
-    const a = rand() * 6.28, d = r + 0.2 + rand() * 0.35;
-    P.add(T("split"), at(flat(rod(V(-0.17, 0, 0), V(0.17, 0, 0), 0.06, 5)), x + Math.cos(a) * d, 0.05, z + Math.sin(a) * d, rand() * 6.28, rand() * 6));
-  }
+  const { x, z, r } = CHOPPING;
+  T(""); for (let k = 0; k < 4; k++) { for (let i = 0; i < 4; i++) rand(); T(""); }
   return roundSolid(x, z, r + 0.06);
 }
 
@@ -646,17 +561,7 @@ function buildRailway(P) {
   const zc = RAIL.z, { x0, x1 } = CROSSING;
   // a crossbuck on its post on the walker's right as they come to the track
   const bx = x0 - 0.9, bz = zc - 2.2;
-  P.add(T("logs"), box(0.1, 2.9, 0.1, bx, 1.45, bz));
-  // (the two boards one in front of the other, each lettered on the face the
-  // walker sees: RAILROAD rising to the right, CROSSING falling)
-  for (const [word, r, zb] of [["RAILROAD", -0.6, bz - 0.085], ["CROSSING", 0.6, bz - 0.06]]) {
-    P.add("sign", at(box(1.2, 0.22, 0.02, 0, 0, 0), bx, 2.45, zb, 0, 0, r));
-    // (the word on the board behind is parted, clear of the one in front)
-    for (const [t, w, x] of word === "CROSSING" ? [["CROSS", 0.44, -0.38], ["ING", 0.4, 0.4]] : [[word, 1.2, 0]]) P.add("decal", at(sign(w, 0.22, "#89867c", "#0c0c0c", [[t, 0.74]], null).translate(x, 0, 0).rotateY(Math.PI).rotateZ(r), bx, 2.45, zb - 0.014));
-  }
-  for (const [dx, dy] of [[0.035, 0.03], [-0.035, -0.03]]) {
-    P.add("dark", at(cyl(0.012, 0.012, 0.012, 0, 0, 0, 8), bx + dx, 2.45 + dy, bz - 0.1, 0, H)); // its bolts
-  }
+  T(""); // (the sign itself: things.js)
   return [
     runSolid([-60, zc], [x0 - 0.9, zc], 0.9),
     runSolid([x1 + 0.9, zc], [60, zc], 0.9),
@@ -1331,7 +1236,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     ...bigSolids(),
     carSolid(),
     ...porchSolids(),
-    ...buildFence(P, sawnEnd, FINE),
+    ...fenceSolids(),
     ...buildCabin(P),
     ...buildWoodpile(P, rand),
     ...buildStump(P, rand),
@@ -1397,12 +1302,9 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   };
   const meshes = emit(scene, P, joinTones(P, {
     ...tones("logs", 0x5a432f, 0.8, KIND.wood, 0.22),
-    fence: paint(0x6d6257, 0.9, 0, 0, KIND.wood),
     ...tones("bark", 0x3b2f27, 0.92, KIND.wood, 0.25),
     ...tones("split", 0x9a7a55, 0.85, KIND.wood, 0.2),
     ...tones("chink", 0x6f695e, 0.95, KIND.concrete, 0.12),
-    barrel: paint(0x7d4a20, 0.72, 0, 0, KIND.wood),
-    hoop: paint(0x3c3732, 0.5, 0.75, 0.65, KIND.metal),
     ...tones("stone", 0x4b4945, 0.9, KIND.stone, 0.35),
     ...tones("pebble", 0x45413c, 0.85, KIND.stone, 0.45),
     ...tones("wetstone", 0x37322c, 0.55, KIND.stone, 0.12),
@@ -1497,14 +1399,6 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   float dy = (fract((vWp2.y - ${LOG_R.toFixed(3)}) / ${COURSE.toFixed(3)} + (abs(vNw.x) > 0.5 ? 0.5 : 0.0)) - 0.5) * ${COURSE.toFixed(3)} + 0.004 * sin((vWp2.x + vWp2.z) * 7.0) * sin((vWp2.x + vWp2.z) * 2.3);
   if (abs(vNw.y) < 0.5) { diffuseColor.rgb *= mix(0.3, 1.0, smoothstep(-0.002, 0.017, 0.0305 - abs(dy))); fvSn = normalize(fvSn + vec3(0.0, -0.7 * clamp(dy / 0.03, -1.0, 1.0), 0.0)); } }` }); else surface(m, "log", { size: name === "logs" ? 0.62 : 0.5, k: 1, deep: name === "logs" ? 0.012 : 0.006, sl: 1.3, rough: [0.45, 1.05], code: name === "split" ? ENDS : "", key: name === "split" ? "ends" : "" }); }
       else if (/^(bark|twig|logbark)$/.test(name)) surface(m, "bark", name === "logbark" ? { size: 1.1, k: 1, deep: 0.014, sl: 1.3 } : { size: 1.6, axis: 1, deep: 0.02, sl: 1.3 });
-      else if (name === "fence") surface(m, "log", { size: 0.42, k: 1.15, deep: 0.007, sl: 1.7, rough: [0.85, 1.15], key: "fence", code: `
-{ // years of sun: silver on top, brown where it stays damp, green on the shaded side
-  float gl = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), n1 = fv_noise(vWp2.xz * 2.3 + vWp2.y), n2 = fv_noise(vec2(vWp2.x + vWp2.z, vWp2.y) * vec2(9.0, 21.0));
-  diffuseColor.rgb = mix(diffuseColor.rgb, gl * vec3(1.06, 1.02, 0.96), 0.62 + 0.3 * n1);
-  diffuseColor.rgb *= mix(vec3(0.5, 0.46, 0.4), vec3(1.0), smoothstep(0.02, 0.5, vWp2.y + (n1 - 0.5) * 0.3));
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.062, 0.022) * (0.6 + 0.8 * n2), 0.75 * smoothstep(0.52, 0.8, n2 * 0.6 + n1 * 0.45) * smoothstep(0.2, -0.5, vNw.z)); }` });
-      else if (name === "barrel") surface(m, "log", { size: 0.5, k: 1, deep: 0.004, sl: 1.1 });
-      else if (name === "hoop") surface(m, "rust", { size: 0.5, k: 0.8, axis: 0 });
       else if (/^(stone|pebble|wetstone)$/.test(name)) surface(m, "stone", { size: 1.1, k: 1.1, axis: 1, sl: 1.5, deep: name === "stone" ? 0.015 : 0 });
       else if (name === "door" || name === "floor") surface(m, "log", { size: 0.5, axis: 1, sl: 1.1, deep: 0.004 });
       else if (name === "roof") surface(m, "roof", { size: 1.3, k: 1, axis: 2, sl: 1.2, key: "roof", code: `
@@ -1555,17 +1449,6 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     };
     m.customProgramCacheKey = () => "fv-aged-" + name;
   }
-  // the lantern's candle on the barrel it stands on (too small for a lamp of its own)
-  for (const name of ["barrel", "hoop"]) {
-    const m = meshes[name].material, ob = m.onBeforeCompile;
-    m.onBeforeCompile = (sh, r) => {
-      ob(sh, r);
-      sh.uniforms.uWTime = WIND.uWTime;
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uWTime;").replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-{ vec3 to = vec3(${GLOW_AT.toArray().map((v) => v.toFixed(3))}) - vWp2; float d2 = dot(to, to); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.52, 0.2) * 0.02 * max(dot(normalize(vNw), to) / sqrt(d2), 0.0) / (d2 + 0.009) * (0.9 + 0.1 * sin(uWTime * 9.0) * sin(uWTime * 5.3)); }`);
-    };
-    m.customProgramCacheKey = () => "fv-by-candle";
-  }
   // The reflection probe holds the lamps as bright blobs with no place: its
   // light reached everything rough at any distance (the far mountains came
   // up tan). Matt stuff takes only a little of it, the far ridges none.
@@ -1579,7 +1462,8 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   const SEEN = { stone: 34, wetstone: 20, pebble: 17, stalk: 28, yarrow: 24, mullein: 28, rosette: 18, clover: 15, cone: 17, twig: 26, dryleaf: 17, thatch: 20 };
   for (const [n, mesh] of Object.entries(meshes)) { const far = SEEN[n.replace(/\d+$/, "")]; if (far) band(mesh, { far: far * (PHONE ? 1 : 1.5), small: true }); }
   const tracks = buildTracks(scene, CROSSING).catch((e) => console.error("tracks", e));
-  const walls = buildWalls(scene).then((o) => (loose.parts = [o.shutter])).catch((e) => console.error("walls", e));
+  const things = buildThings(scene).catch((e) => console.error("things", e));
+  const walls = buildWalls(scene).then((o) => { loose.parts = [o.shutter]; loose.logs = o.logs; }).catch((e) => console.error("walls", e));
   const roof = buildRoof(scene).catch((e) => console.error("roof", e));
   const fireside = buildFireside(scene).catch((e) => console.error("fireside", e));
   lightYard(scene);
@@ -1589,7 +1473,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     lake,
     // the scanned plants, stumps and stones: fetched once the house is up,
     // so he is not kept waiting for grass
-    more: () => (new URLSearchParams(location.search).has("noscan") ? null : Promise.all([growFlora(scene), placeScans(scene), tracks, walls, roof, fireside, train.ready]).then((r) => (lightYard(scene), r))),
+    more: () => (new URLSearchParams(location.search).has("noscan") ? null : Promise.all([growFlora(scene), placeScans(scene), tracks, walls, roof, things, fireside, train.ready]).then((r) => (lightYard(scene), r))),
     // the fire: flames over the bed, sparks going up on its draught
     fires: [{ x: FIRE_AT.x, y: 0.06, z: FIRE_AT.z, r: 0.3, h: 0.62 }, HEARTH_FIRE],
     embers: [{ at: [FIRE_AT.x, 0.45, FIRE_AT.z], size: [0.18, 0.12, 0.18], count: 26, rise: 1.2, life: 2.2, hot: 1 }, { at: [FIRE_AT.x, 0.3, FIRE_AT.z], size: [0.16, 0.08, 0.16], count: PHONE ? 26 : 60, rise: 2.3, life: 2.6, hot: 1.3, burst: true }],
@@ -1639,6 +1523,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
         if (pop < 1 && time - lastPop > 5) { lastPop = time; if (MOOD.now.rain < 0.2) sound.callAt("logs", [FIRE_AT.x, 0.3, FIRE_AT.z]); }
         if (inside && g > 0.3 && time - lastCreak > 24) { lastCreak = time + 14 * Math.abs(Math.sin(time * 3.7)); sound.callAt("beam", [3.6 * Math.sin(time * 5.1), 2.6, -5.7 + 3 * Math.cos(time * 7.3)]); }
       }
+      if (loose.logs) loose.logs.visible = !(inside && camera.position.z < -2.55) || moon.shadow.needsUpdate; // (from the room none of their faces are seen, but they stand into the windows' linings)
       FLORA?.update(camera, inside);
       TUFTS?.update(camera, inside, FLORA?.each);
       if (shows && !inside && TUFTS) { NIGHT.uDisc.value = 0; shows(camera, NIGHT.uSkyM.value.x + NIGHT.uMoonGain.value); NIGHT.uDisc.value = 1; } // (without the moon's own disc: its light does that)

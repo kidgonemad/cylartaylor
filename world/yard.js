@@ -197,7 +197,7 @@ function fallen(car) {
 }
 
 /** A candle's light on one thing beside it: too small for a lamp of its own. */
-function glow(m, at) {
+export function glow(m, at) {
   const before = m.onBeforeCompile;
   m.onBeforeCompile = (s, r) => {
     before?.(s, r);
@@ -210,29 +210,9 @@ function glow(m, at) {
   m.customProgramCacheKey = () => "fv-glow";
 }
 
-/** A pole fence along the meadow's railway side, open where the path goes through. */
-export function buildFence(P, cap, fine) {
-  const out = [], z = 7.7, cut = fine ? { around: 14, step: 0.09, wild: 1.6 } : { around: 8, step: 0.4, wild: 1.4 };
-  for (const [a, b] of [[-19, -1.1], [2.9, 20]]) {
-    const n = Math.round((b - a) / 2.5), at_ = (i) => [a + ((b - a) * i) / n, z + Math.sin(i * 2.1 + a) * 0.12];
-    for (let i = 0; i <= n; i++) {
-      const [x, zz] = at_(i), top = 1.1 + hash(i + a) * 0.16, X = x + (hash(i) - 0.5) * 0.12, Z = zz + (hash(i + 5) - 0.5) * 0.12, r = 0.062 + 0.018 * hash(i * 7 + a);
-      P.add("fence", timber(V3(x, -0.1, zz), V3(X, top, Z), r, { ...cut, r1: r * 0.92 }));
-      P.add("sawn", cap(r * 0.93, 1, i * 3.3 + a, 16).rotateZ(H).translate(X, top + 0.002, Z));
-      if (i === n) break;
-      const [x2, z2] = at_(i + 1);
-      for (const [k, y] of [0.42, 0.72, 1.0].entries()) {
-        // (one in seven has come down at one end)
-        const d = (hash(i * 3 + k) - 0.5) * 0.12, down = hash(i * 5.7 + k * 1.9 + a) < 0.14 ? 0.3 + 0.08 * k : 0, e = (hash(i * 3 + k + 50) - 0.5) * 0.12 - down, q = 0.034 + 0.018 * hash(i * 11 + k), over = 0.1 + 0.2 * hash(i * 13 + k), flip = hash(i * 17 + k) < 0.5;
-        const p0 = V3(x - over, y + d, zz + 0.09 + 0.02 * k), p1 = V3(x2 + 0.1 + 0.2 * hash(i * 19 + k), y + e, z2 + 0.09 + 0.02 * k);
-        P.add("fence", timber(p0, p1, flip ? q : q * 0.72, { ...cut, r1: flip ? q * 0.72 : q }));
-        for (const [w, s] of [[p0, -1], [p1, 1]]) P.add("sawn", cap((s < 0) === flip ? q : q * 0.72, s, i * 7.1 + k + s, 12).translate(w.x + s * 0.002, w.y, w.z));
-      }
-    }
-    out.push(runSolid([a, z + 0.03], [b, z + 0.03], 0.13));
-  }
-  return out;
-}
+/** The pole fence along the meadow's railway side, open where the path goes
+ *  through (it is built in bake/blend/yard.py): what stops a walker. */
+export const fenceSolids = () => [[-19, -1.1], [2.9, 20]].map(([a, b]) => runSolid([a, 7.73], [b, 7.73], 0.13));
 
 /** The spruces near the walk, grown from the twigs of a real tree (Poly Haven's scanned fir, CC0),
  *  set in whorls as a spruce sets them. Its needled twigs are photographed, laid together

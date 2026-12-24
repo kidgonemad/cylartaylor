@@ -7,11 +7,12 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { FINE, photo, slopes } from "./tex.js";
+import { grained, grains, grainy } from "./grain.js";
 
 const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), files = {};
 /** models/<file>.glb -> { name: { geo, sheet } }, in metres and in the place it was built at. */
-export const built = (file, tag = FINE ? "" : "1") => (files[file] ??= L.loadAsync(new URL(`./models/${file}${tag}.glb`, import.meta.url).href).then(({ scene }) => {
-  const out = {};
+export const built = (file, tag = FINE ? "" : "1") => (files[file] ??= L.loadAsync(new URL(`./models/${file}${tag}.glb`, import.meta.url).href).then(async ({ scene }) => {
+  const out = {}, wait = [];
   scene.updateMatrixWorld(true);
   scene.traverse((o) => {
     if (!o.isMesh) return;
@@ -25,8 +26,9 @@ export const built = (file, tag = FINE ? "" : "1") => (files[file] ??= L.loadAsy
     geo.setAttribute("position", new THREE.BufferAttribute(P, 3)); geo.setAttribute("normal", new THREE.BufferAttribute(Q, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(U, 2)); geo.setIndex(g.index);
     if (g.attributes.color) { const c = g.attributes.color, w = file === "room" ? 4 : 3, q = new Uint8Array(p.count * w); for (let i = 0; i < p.count; i++) for (let j = 0; j < w; j++) q[i * w + j] = Math.min(255, c.getComponent(i, j) * 255 + 0.5); geo.setAttribute("color", new THREE.BufferAttribute(q, w, true)); } // (tones of its own at its corners; the room's shell also how dull)
     let k = o.name || o.parent?.name; while (out[k]) k += "_"; // (a shape with two sheets comes as two)
-    out[k] = { geo, sheet: o.material.name };
+    out[k] = { geo, sheet: o.material.name }; wait.push(grained(geo, o.material.name));
   });
+  await Promise.all(wait);
   return out;
 }));
 
@@ -43,5 +45,5 @@ export async function wear(sheet, { metal = 0, env = 0.03, gain = 1, patch } = {
     s.fragmentShader = s.fragmentShader.replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(roughness * texture2D(map, vMapUv).a, 0.08, 1.0);");
   };
   m.customProgramCacheKey = () => key + "-built";
-  return m;
+  return grains(sheet) ? grainy(m) : m;
 }

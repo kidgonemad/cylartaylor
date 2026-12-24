@@ -241,9 +241,11 @@ def strip(path, r=.035):
     return mp, [S[k] + d * r for k in range(1, len(P) - 1) for d in (-1, -.5, 0, .5, 1)], S
 def bed(mp, us, vs, holes, amp=.007, k=.45, lay=(0, 0), low=0.0):
     """The mortar between them, only where it shows."""
-    U = prep(unary_union([p.buffer(-.012) for p in holes])); V, F, I, T = [], [], {}, []
+    import shapely
+    whole = unary_union(holes); U = prep(unary_union([p.buffer(-.03) for p in holes])); V, F, I, T = [], [], {}, []
+    G2 = shapely.points(*np.meshgrid(us, vs, indexing="ij")); deep = np.where(shapely.contains(whole, G2), shapely.distance(shapely.boundary(whole), G2), 0) # (under a stone it goes down: else its squares lie over the stones' rims)
     def vt(i, j):
-        if (i, j) not in I: I[(i, j)] = len(V); u, v = us[i], vs[j]; V.append(mp(u, v, low + amp * fbm((u, v, 3), .06))); T.append((u + lay[0], v + lay[1]))
+        if (i, j) not in I: I[(i, j)] = len(V); u, v = us[i], vs[j]; V.append(mp(u, v, low + amp * fbm((u, v, 3), .06) - min(.034, (.010 + 1.5 * deep[i, j]) if deep[i, j] > 0 else 0))); T.append((u + lay[0], v + lay[1]))
         return I[(i, j)]
     for i in range(len(us) - 1):
         for j in range(len(vs) - 1):
@@ -591,4 +593,4 @@ if PART == "all":
     L = [(o, "stone"), (t, "firebox"), (K.join("wood", [got["wood"], got["sash"]], 42), "wood"), (got["iron"], "metal-iron"), (got["beam"], "beam")]
     for o, n in L: o.name = o.data.name = n; print(n, K.tris(o), [a.name for a in o.data.color_attributes])
     L = [o for o, _ in L]; K.savetoned("hearth", L, "pack.mjs", 1)
-    print(subprocess.run(["node", f"{HERE}/thin.mjs", f"{OUT}/hearth.glb", f"{K.WORLD}/models/hearth1.glb", json.dumps({"stone": .15, "metal-iron": .45, "wood": .68})], capture_output=True, text=True).stdout)
+    print(subprocess.run(["node", f"{HERE}/thin.mjs", f"{OUT}/hearth.glb", f"{K.WORLD}/models/hearth1.glb", json.dumps({"stone": .30, "metal-iron": .45, "wood": .68})], capture_output=True, text=True).stdout)
