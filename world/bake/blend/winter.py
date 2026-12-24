@@ -130,7 +130,7 @@ def heap(c, r, T, seed, turn=0.0, y0=9.0, rim=.30, bv=ALL, n=None, shape=2.2, li
 
 def drift(path, out, w, H, seed, gaps=(), step=.05, y0=.9, ends=.35, bv=ALL, wall=.0):
     """Snow blown against a foot: highest at the wall, run out over the ground."""
-    path = np.array(path, float); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]; L = d[-1]; n = max(5, int(L / (step * Q)) + 1); S = np.linspace(0, L, n); X = np.stack([np.interp(S, d, path[:, k]) for k in (0, 1)], 1); out = A(*out); out = out / np.linalg.norm(out); qs = [0, .1, .24, .42, .64, .85, 1] if not FINE else [0, .06, .13, .22, .33, .46, .6, .74, .88, 1]; m = len(qs)
+    path = np.array(path, float); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]; L = d[-1]; n = max(5, int(L / (step * Q)) + 1); S = np.linspace(0, L, n); X = np.stack([np.interp(S, d, path[:, k]) for k in (0, 1)], 1); out = A(*out); out = out / np.linalg.norm(out); qs = [0, .07, .16, .28, .42, .58, .74, .88, 1] if not FINE else [0, .06, .13, .22, .33, .46, .6, .74, .88, 1]; m = len(qs)
     big, mid = wave(S, .8, seed), wave(S, .2, seed + 1); W = w * (.6 + .6 * big + .25 * mid); G = np.ones(n)
     for a, b in ((-1, 0), (L, L + 1), *gaps): G = np.minimum(G, np.where(S < (a + b) / 2, 1 - st(a - ends, a, S), st(b, b + ends, S)))
     h = H * (.45 + .75 * big + .3 * mid) * G; W = W * (.35 + .65 * G); P, R, K = np.zeros((n, m, 3)), np.zeros((n, m, 3)), np.zeros((n, m))
@@ -179,7 +179,7 @@ def roofs():
     lip = lambda x, z: up(x, -.013, 1.7, bv=ROOF, miss=2.42) + .012
     for sx, gaps in ((-1, [(.62, .98), (2.05, 2.16)]), (1, [(1.18, 1.75), (2.42, 2.50)])):
         x0, x1 = 1.66, 4.70; p = [(sx * x0, -.150), (sx * x1, -.150)]
-        cap(p, (0, 1), .172, .36, .088, 10 + sx, lip=lip, gaps=gaps, y0=4, bv=ROOF, curl=60, step=.017, no=7 if not FINE else 11, ragged=.8)
+        cap(p, (0, 1), .172, .36, .088, 10 + sx, lip=lip, gaps=gaps, y0=4, bv=ROOF, curl=60, step=.0125, no=7 if not FINE else 11, ragged=.8)
         icicles([(sx * 1.74, -.012), (sx * 4.64, -.012)], lambda x, z: up(x, -.013, 1.7, bv=ROOF), 20 + sx, 66 if not FINE else 84, .27)
     # the porch's gable: down both its edges, over its ridge, and the valleys at its sides
     for sx, gaps in ((-1, [(.75, .98)]), (1, [(1.12, 1.22)])):
@@ -235,7 +235,7 @@ def rails():
             X = np.linspace(1.40, 4.12, 24); Z = []
             for x in X: q = np.linspace(-.64, -.40, 49); h = np.array([down(sx * x, z, y0, bv=ROOF) for z in q]); ok = h > (.80 if k == 0 else .44); Z.append((q[ok].mean(), np.ptp(q[ok]) / 2) if ok.sum() > 2 else (np.nan, np.nan))
             Z = np.array(Z); ok = np.isfinite(Z[:, 0]); H = lambda S, x=X[ok], h=Z[ok, 1]: np.clip(np.interp(S + 1.4, x, h), .02, .06) * 1.12
-            cap(np.stack([sx * X[ok], Z[ok, 0]], 1), (0, 1), H, H, T, 100 + sx + 5 * k, y0=y0, bv=ROOF, bothsides=True, curl=30, droop=.35, gaps=[(.52, .80), (1.9, 1.98)] if sx > 0 else [(1.15, 1.62), (2.3, 2.36)], step=.036, ends=.05)
+            cap(np.stack([sx * X[ok], Z[ok, 0]], 1), (0, 1), H, H, T, 100 + sx + 5 * k, y0=y0, bv=ROOF, bothsides=True, curl=30, droop=.35, gaps=[(.52, .80), (1.9, 1.98)] if sx > 0 else [(1.15, 1.62), (2.3, 2.36)], step=.024, ends=.05)
     # the beam over the way in
     cap([(-1.05, -.52), (1.05, -.52)], (0, 1), .07, .06, .038, 110, y0=2.60, bv=ROOF, bothsides=True, curl=20, gaps=[(.62, .9)], step=.045)
     # the step: its edge towards the yard, and its two ends
@@ -286,7 +286,7 @@ def ground_things():
     # the woodpile's roof: its edges
     W_ = tree("yard things"); cap([(-6.80, -9.85), (-6.80, -5.35)], (-1, 0), .05, .45, .06, 520, y0=2.4, bv=W_, gaps=[(1.2, 1.5), (3.2, 3.3)], step=.05); cap([(-6.72, -5.22), (-5.05, -5.22)], (0, 1), .05, .42, .06, 521, y0=2.4, bv=W_, gaps=[(.7, .85)], step=.045)
 def drifts():
-    drift([(-4.62, -.33), (-1.62, -.33)], (0, 1), .50, .075, 600, gaps=[(1.2, 1.4)]); drift([(1.62, -.33), (4.62, -.33)], (0, 1), .55, .085, 601, gaps=[(1.9, 2.0)])
+    drift([(-4.62, -.33), (-1.62, -.33)], (0, 1), .50, .075, 600, gaps=[(1.2, 1.4)], step=.026); drift([(1.62, -.33), (4.62, -.33)], (0, 1), .55, .085, 601, gaps=[(1.9, 2.0)], step=.026)
     for sx in (-1, 1): drift([(sx * 4.80, -9.7), (sx * 4.80, -.5)], (sx, 0), .60, .16, 602 + sx, step=.09); 
     drift([(-4.7, -9.86), (4.7, -9.86)], (0, -1), .60, .16, 606, step=.12); drift([(-5.18, -5.35), (-5.18, -9.7)], (1, 0), .3, .07, 607, step=.12)
     for x in (-1.25, 1.25): post(x + .02, -.30, 610 + int(x), .20, .05)

@@ -157,6 +157,9 @@ float wmH(vec2 p, float kind, float own) {
     vec3 snow = mix(vec3(0.62, 0.70, 0.80), vec3(0.86, 0.90, 0.95), smoothstep(-0.006, 0.004, h)), pressed = mix(vec3(0.20, 0.23, 0.28), vec3(0.12, 0.105, 0.09), smoothstep(0.45, 0.72, snN(p * 40.0 + vMark.y * 17.0)));
     diffuseColor = vec4(mix(snow, pressed, in_) * shade, max(in_, (1.0 - smoothstep(far * 0.35, far, d)) * 0.8) * mix(0.55, 1.0, vMark.z) * wmLie); roughnessFactor = mix(0.92, 0.7, in_);
   }
+  if (wmK < 3.5) { // only where snow lies to be trodden (the same sum as the ground's in snow.js)
+    vec2 q = vAt.xz + vAt.y * vec2(0.31, 0.17); float n = clamp((snG(q * 0.62 + 3.0).x * 0.42 + snG(q * 2.1 + 9.0).x * 0.27 + snG(q * 7.3).x * 0.2 + 0.055 - 0.5) * 1.75 + 0.5, 0.0, 1.0);
+    diffuseColor.a *= smoothstep(-0.02, 0.10, pow(uSnow.x, 0.62) * 0.94 * 1.14 - mix(0.12, 1.0, n)); }
   if (diffuseColor.a < 0.01) discard;
 #include <lights_physical_fragment>`);
     // (the lit room behind the frost)
