@@ -1,13 +1,14 @@
 // Every song has its own weather. A mood is a handful of numbers; the world
 // glides from one to the next over half a minute or so, and nothing jumps.
-// The song that is on brings its own (record.js), and from there the night goes
-// on by itself: clear, green northern lights, cloud, storm, rain, a little
-// snow, a lot of it, and clear again, each for a minute or so.
+// While a song is on its words lead the weather (words.js). With none, the
+// night goes on by itself: clear, green northern lights, cloud, storm, rain, a
+// little snow, a lot of it, and clear again, each for a minute or so.
 import * as THREE from "three";
 import { WEATHER } from "./config.js";
 import { NIGHT } from "./night.js";
-import { WIND } from "./wind.js";
+import { WIND, blow } from "./wind.js";
 import { setSnow } from "./snow.js";
+import { standing, wordsOf } from "./words.js";
 
 const HOME = {
   wind: 0.6, // how windy the night is (wind.js level)
@@ -49,7 +50,7 @@ const KEYS = Object.keys(HOME), DRY = [WEATHER.wind[0], WEATHER.wind[1]], DIR = 
 const asked = new URLSearchParams(location.search); // (lookdev: ?mood=home, alone, must, blue or knock holds one, ?sky= one of the round above; &flash=1 holds its lightning)
 const held = SHORT[asked.get("mood")] ?? null;
 const heldSky = ROUND.includes(asked.get("sky")) ? asked.get("sky") : null;
-let goal = { ...HOME, ...(heldSky ? SKY[heldSky] : MOODS[held] ?? {}) }, song = null, at = 1, since = 0, run = null, wet = WEATHER.wet;
+let goal = { ...HOME, ...(heldSky ? SKY[heldSky] : MOODS[held] ?? {}) }, song = null, at = 1, since = 0, words = null, line = -1, word = -1, heard = 0, away = false, own = {}, haste = 1, run = null, wet = WEATHER.wet;
 const mid = { ...HOME };
 export const MOOD = { now: { ...HOME }, flash: asked.has("flash") ? Number(asked.get("flash")) : null };
 
@@ -57,16 +58,29 @@ export const MOOD = { now: { ...HOME }, flash: asked.has("flash") ? Number(asked
 export function followSong(title) {
   if (held || heldSky || title === song) return;
   song = title; if (!title) return;
-  at = ROUND.indexOf(BRINGS[title] ?? "aurora"); since = 0; goal = { ...HOME, ...SKY[ROUND[at]], ...(MOODS[title] ?? {}) };
+  words = wordsOf(title); line = word = -1; heard = 0; away = false; haste = 1;
+  at = ROUND.indexOf(words?.sky[0][2] ?? BRINGS[title] ?? "aurora"); since = 0; own = words?.sky[0][3] ?? {}; goal = weather();
+}
+/** The song's words, as he comes to them. clock: { title, time, on }; beat(what, how much): the ones that land on a word. */
+function sing(clock, beat) {
+  if (!words || clock?.title !== song || !clock.on) return false;
+  const t = clock.time, k = standing(words.sky, t), w = standing(words.beat, t), near = t >= heard && t - heard < 1.5; heard = t;
+  if (k !== line || away) {
+    line = k; away = false; since = 0; const c = words.sky[Math.max(k, 0)];
+    at = ROUND.indexOf(c[2]); own = c[3] ?? {}; goal = weather(); haste = Math.min(1, Math.max(0.16, (c[1] - Math.max(c[0], near ? 0 : t)) / 27));
+  }
+  // (not the ones he has skipped over)
+  if (w !== word) { if (near && w > word) beat?.(words.beat[w][1], words.beat[w][2] ?? 1); word = w; }
+  return true;
 }
 /** Where the night is in its round (for checks); to: go there now. */
-export function skyNow(to) { if (ROUND.includes(to)) { at = ROUND.indexOf(to); since = 0; goal = weather(); } return { name: ROUND[at], since, song }; }
-const weather = () => { const m = MOODS[song] ?? {}, own = {}; for (const k of ["sat", "shutter"]) if (k in m) own[k] = m[k]; return { ...HOME, ...SKY[ROUND[at]], ...own }; };
+export function skyNow(to) { if (ROUND.includes(to)) { at = ROUND.indexOf(to); since = 0; own = {}; haste = 1; goal = weather(); } return { name: ROUND[at], since, song, line, word }; }
+const weather = () => { const m = MOODS[song] ?? {}, keeps = {}; for (const k of ["sat", "shutter"]) if (k in m) keeps[k] = m[k]; return { ...HOME, ...SKY[ROUND[at]], ...keeps, ...own }; };
 
 /** Once a frame. fixed: a still or a capture, which takes the weather as it is in the end. */
-export function setMood(t, dt, uniforms, fixed) {
-  const now = MOOD.now;
-  if (!fixed && !held && !heldSky && (since += Math.min(dt, 0.25)) > (STAY[ROUND[at]] ?? STAYS)) { at = (at + 1) % ROUND.length; since = 0; goal = weather(); }
+export function setMood(t, dt, uniforms, fixed, clock = null, beat = null) {
+  const now = MOOD.now, led = !fixed && !held && !heldSky && sing(clock, beat);
+  if (!fixed && !held && !heldSky && !led && (since += Math.min(dt, 0.25)) > (STAY[ROUND[at]] ?? STAYS)) { at = (at + 1) % ROUND.length; since = 0; away = true; own = {}; haste = 1; goal = weather(); }
   for (const k of KEYS) {
     // (it does not rain until the sky has shut)
     let want = goal[k];
@@ -74,13 +88,14 @@ export function setMood(t, dt, uniforms, fixed) {
     if (k === "flash" && want > 0) want = now.over > 0.75 ? want : 0;
     if (k === "snow" && want > 0) want *= Math.max(0, 1 - 5 * now.rain); // (nor both at once)
     if (fixed) { now[k] = mid[k] = goal[k]; continue; }
-    const q = 1 - Math.exp((-dt * 2) / PACE[k]);
+    const q = 1 - Math.exp((-dt * 2) / (PACE[k] * haste));
     mid[k] += (want - mid[k]) * q;
     now[k] += (mid[k] - now[k]) * q;
   }
   run = fixed || run === null ? t * now.run : run + dt * now.run;
+  blow(fixed ? 0 : dt);
   WIND.level = now.wind;
-  WIND.uFire.value = now.fire;
+  WIND.uFire.value = now.fire * (1 + 0.5 * WIND.blaze);
   NIGHT.drift = now.drift; NIGHT.moon = now.moon; NIGHT.run = run; NIGHT.aurora = now.aurora;
   NIGHT.uSkyM.value.set(now.over, Math.min(1, now.drift), run, now.fly);
   NIGHT.uMistM.value.set(now.lake, now.near, now.sheets);

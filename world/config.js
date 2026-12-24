@@ -165,6 +165,7 @@ export const SOUNDSCAPE = {
     { name: "logs", voice: "settle", level: 0.2, dist: [7, 7], cue: true },
     { name: "beam", voice: "creak", level: 0.05, dist: [7, 7], cue: true },
     { name: "shutter", voice: "shutter", level: 0.32, dist: [7, 7], cue: true },
+    { name: "knock", voice: "knock", level: 0.36, dist: [5, 5], cue: true },
     { name: "hiss", voice: "quench", level: 0.2, dist: [7, 7], cue: true },
     { name: "spit", voice: "quench", level: 0.07, dist: [7, 7], cue: true },
   ],

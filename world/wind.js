@@ -23,6 +23,8 @@ export const WIND = {
   uWash: { value: new THREE.Vector4(1e4, 1e4, 0, 0) },
   /** how windy the night is: 0 still, 1 a storm */
   level: 0.6,
+  /** a blow of it, and the fires flaring up, when a word asks for one (words.js): what is asked, and what there is of it now */
+  ask: { gust: 0, blaze: 0 }, gust: 0, blaze: 0,
   /** the campfire's size: 1 as built (moods.js) */
   uFire: { value: 1 },
 };
@@ -34,7 +36,13 @@ export function pressure(t) {
   let p = 0.5;
   for (const [T, a, k] of SINES) p += 0.5 * a * Math.sin((t * 6.28318) / T + k * 1.7);
   const s = Math.min(1, Math.max(0, (p - 0.3) / 0.6));
-  return (0.12 + 0.88 * s * s * (3 - 2 * s)) * WIND.level;
+  return (0.12 + 0.88 * s * s * (3 - 2 * s)) * WIND.level + 0.8 * WIND.gust;
+}
+/** Once a frame: what was asked comes on in a moment and dies away. */
+export function blow(dt) {
+  const a = WIND.ask;
+  WIND.gust += (a.gust - WIND.gust) * (1 - Math.exp(-dt / 0.45)); WIND.blaze += (a.blaze - WIND.blaze) * (1 - Math.exp(-dt / 0.3));
+  a.gust *= Math.exp(-dt / 2.4); a.blaze *= Math.exp(-dt / 3.6);
 }
 
 /** How hard it blows at (x, z): the same sum the shaders do. */
@@ -55,7 +63,7 @@ export function setWind(t) {
   WIND.uWindG.value.z = pressure(t);
   WIND.uWindG.value.w = t * SPEED;
   const g = gustAt(4, 20), s = (((t - POP[1]) % POP[0]) + POP[0]) % POP[0];
-  WIND.uFlare.value = Math.min(1, s * 9) * Math.exp(-s * 1.3);
+  WIND.uFlare.value = Math.max(Math.min(1, s * 9) * Math.exp(-s * 1.3), WIND.blaze);
   WIND.uLean.value.copy(DIR).multiplyScalar(0.4 + 5.5 * g);
   WIND.uBlow.value.set(DIR.x, 0, DIR.y).multiplyScalar(0.7 + 5 * g);
 }
