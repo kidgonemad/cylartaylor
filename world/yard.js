@@ -18,7 +18,6 @@ const hash = (n) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Mat
 /** What stands about outside, photo-scanned (pack.js): [what, size, x, y, z, turn, tip, light: only on a computer]. */
 const YARD = [
   ["car", 1.12, TRUCK.x, 0, TRUCK.z, TRUCK.ry + H],
-  ["rocker", 1.05, -2.35, 0.1, -1.5, 0.35],
   ["lantern", 0.85, 3.95, 0.858, -1.72, 0.9],
   ["crate", 0.95, 2.72, 0.1, -1.9, 0.06], ["can", 1.0, 2.62, 0.432, -1.88, 1.9],
   ["bucket", 0.9, -3.86, 0.1, -1.86, 0.5],
@@ -37,7 +36,7 @@ export const carSolid = () => solidLocal(TRUCK.x, TRUCK.z, TRUCK.ry, -2.5, 2.5, 
 export const porchSolids = () => [...POLES.slice(2, 4).map(([x, z]) => solidLocal(x, z, 0, -0.18, 0.18, -0.18, 0.18)), solidLocal(6.42, -0.62, 0.5, -0.22, 0.22, -0.13, 0.13), solidLocal(5.16, -3.5, 0, -0.16, 0.16, -0.33, 0.33), solidLocal(2.72, -1.9, 0.06, -0.42, 0.42, -0.22, 0.22), solidLocal(-3.86, -1.86, 0, -0.18, 0.18, -0.18, 0.18), solidLocal(-2.35, -1.5, 0.35, -0.36, 0.36, -0.4, 0.4), solidLocal(3.95, -1.72, 0, -0.33, 0.33, -0.33, 0.33)];
 /** Scanned clean and new, but they have stood outside for years: [how grey the
  *  wood has gone, how dark, how much of its finish is worn off]. */
-const OUTDOORS = { rocker: [0.45, 0.6, 0.75], bucket: [0.72, 0.62, 0], crate: [0.6, 0.7, 0], broom: [0.6, 0.75, 0], spade: [0.55, 0.7, 0], lantern: [0.4, 0.78, 0] };
+const OUTDOORS = { bucket: [0.72, 0.62, 0], crate: [0.6, 0.7, 0], broom: [0.6, 0.75, 0], spade: [0.55, 0.7, 0], lantern: [0.4, 0.78, 0] };
 const weathered = ([grey, dark, worn]) => (m) => {
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vOut, vOutN;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvOut = position; vOutN = normalize(mat3(modelMatrix) * normal);");
