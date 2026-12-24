@@ -160,6 +160,13 @@ def lump(c, half, seed, n=5, power=5, rough=.05, q=0, tint=None, ry=0.0, flat=No
             p = np.zeros((n, n, 3)); p[..., ax] = sg; p[..., (ax + 1) % 3] = a; p[..., (ax + 2) % 3] = b; l = (np.abs(p) ** power).sum(-1, keepdims=True) ** (1 / power); d = p / l; nz = sum(np.sin(d @ k + f) / (1 + i * .55) for i, (k, f) in enumerate(zip(K_, ph)))[..., None]; P = d * half * (1 + rough * nz * A(1, .8, 1)); 
             if flat is not None: P[..., 1] = np.minimum(P[..., 1], flat + .004 * nz[..., 0])
             i, j = [(2, 1), (0, 2), (0, 1)][ax]; T = stoneuv(q, .5 + P[..., i] / size, .5 - P[..., j] / size); C = math.cos(ry), math.sin(ry); Q = np.stack([P[..., 0] * C[0] + P[..., 2] * C[1], P[..., 1], -P[..., 0] * C[1] + P[..., 2] * C[0]], -1) + A(*c); grid(STONE, Q, T, np.broadcast_to(tint, Q.shape) * (grade(Q) if grade else 1), A(*c))
+def slab(c, hx, hz, bottom, top, seed, n=26, q=0, tint=None, power=7, rag=.03, grade=None, scale=.68, ry=0.0):
+    """A flat stone as it was split: a ragged outline, its rim broken away in steps, its face not quite even. One skin, so no seam shows."""
+    r = np.random.default_rng(seed); a = np.linspace(0, 2 * math.pi, n, endpoint=False) + r.uniform(-.06, .06, n); k = (np.abs(np.cos(a)) ** power + np.abs(np.sin(a)) ** power) ** (-1 / power); k = k * (1 + rag * smoothnoise(n, seed) * .6) - np.abs(r.normal(0, rag, n)); chip = np.abs(r.normal(0, .012, n)) + .006; O = np.stack([np.cos(a) * k * hx, np.sin(a) * k * hz], 1); H = top - bottom; L, T = [], []
+    tint = tone(.08) if tint is None else tint; nrm = unit(O / A(hx, hz)); uv0 = r.uniform(.42, .58, 2); wave = lambda p: .0035 * np.sin(p[:, 0] * 9 + seed) * np.sin(p[:, 1] * 13 + 1) + .002 * np.sin(p[:, 0] * 31 + p[:, 1] * 17)
+    for f, out, y, down in ((1, -.02, bottom, H + .03), (1, .006, bottom + H * .3, H * .7 + .03), (1, -.002, bottom + H * .62, H * .38 + .03), (1, None, top - .012, .03), (1, -2, top, .012), (.72, 0, top, 0), (.42, 0, top, 0), (.12, 0, top, 0), (0, 0, top, 0)):
+        d = -chip * .45 if out is None else -chip * 1.7 if out == -2 else np.full(n, out) + (r.normal(0, .005, n) if f == 1 else 0); p = O * f + nrm * d[:, None]; e = p + nrm * down; yy = y + (wave(p) if y >= top - .013 else r.normal(0, .004, n)); L.append(np.stack([p[:, 0], yy, p[:, 1]], 1)); T.append(stoneuv(q, uv0[0] + e[:, 0] * scale, uv0[1] + e[:, 1] * scale))
+    P, T = np.array(L), np.array(T); P = np.concatenate([P, P[:, :1]], 1); T = np.concatenate([T, T[:, :1]], 1); C_, S_ = math.cos(ry), math.sin(ry); P = np.stack([c[0] + P[..., 0] * C_ + P[..., 2] * S_, P[..., 1], c[1] - P[..., 0] * S_ + P[..., 2] * C_], -1); mid = A(c[0], (top + bottom) / 2, c[1]); grid(STONE, P, T, np.broadcast_to(tint, P.shape) * (grade(P) if grade else 1), mid)
 def masonry(x0, x1, z0, z1, y0, y1, size, seed, grade, hide=lambda p: False, bulge=.035):
     """Field stones laid round a stack: cells of a loose pattern on its unrolled face, so the corner stones go round the corner."""
     r = np.random.default_rng(seed); W, D, H = x1 - x0, z1 - z0, y1 - y0; per = 2 * (W + D); S, tries = [], 0
@@ -293,7 +300,7 @@ def porch():
     for h in (.6, 1.7): pipe([(-4.46, h, -.50), (-4.46, h + .035, -.50)], .040, IRON, tint=A(1.2, 1.2, 1.2)); pipe([(-4.43, h + .017, -.505), (-4.33, h + .017, -.515)], .007, IRON, sides=5)
     # posts on stones; the middle ones carry the truss
     for i, x in enumerate(posts):
-        mid = abs(x) < 2; r = .108 if mid else .104; log((x, .115, zp), (x + U(-.01, .01), 2.385 if mid else 2.265, zp), r, r * .90, sides=20, step=.10, wob=.010, butt=.42, face=(0, 1), grade=lambda P: 1 - .45 * np.exp(-cl(P[..., 1:2] - .1, 0, 9) / .13) * A(.8, .72, 1)); lump((x, .035, zp), (.215 + U(-.015, .02), .10, .205 + U(-.015, .02)), 70 + i, n=8, power=3.4, rough=.055, q=[0, 2, 0, 1][i], ry=U(-.5, .5), flat=.088, grade=damp)
+        mid = abs(x) < 2; r = .108 if mid else .104; log((x, .115, zp), (x + U(-.01, .01), 2.385 if mid else 2.265, zp), r, r * .90, sides=20, step=.10, wob=.010, butt=.42, face=(0, 1), grade=lambda P: 1 - .45 * np.exp(-cl(P[..., 1:2] - .1, 0, 9) / .13) * A(.8, .72, 1)); slab((x, zp), .215 + U(-.015, .02), .205 + U(-.015, .02), -.08, .125, 70 + i, n=18, q=[0, 2, 0, 1][i], ry=U(-.5, .5), power=3.6, rag=.035, grade=damp)
         for s in (-1, 1): # braces, grown crooked, let into post and plate
             if abs(x + s * .5) < 4.4: log((x + s * .05, 1.74, zp), (x + s * .53, 2.40 if mid and x * s < 0 else 2.31, zp), .056, .050, sides=12, step=.1, bow=(s * .022, -.026, 0), wob=.004, face=(0, 0)); 
             if abs(x + s * .5) < 4.4:
@@ -331,12 +338,12 @@ def porch():
         w = min(U(.132, .156), 4.4 - x); hollow = .004 * math.exp(-((x + w / 2) / .4) ** 4); board(A(x + w / 2, .030 + U(-.002, .0015) - hollow, -2.215), A(0, 0, 1.83 + U(-.012, .008)), A(w - U(.005, .010), 0, 0), A(0, .038, 0), DECK[(i * 7) % 26], tone(.13, 1.0, .05), rows=7, warp=.0028, rag=.006, t=(0, 1), round_=.006, grade=path); x += w; i += 1
     board(A(-4.4, -.045, -.43), A(8.8, 0, 0), A(0, .13, 0), A(0, 0, .05), BOARD[5], A(.62, .6, .55), rows=12); 
     # the flat stone at the door
-    lump((0, -.055, -.055 + .10), (.71, .125, .27), 99, n=15, power=5.5, rough=.018, q=0, tint=A(.95, .95, .93), flat=.103, grade=lambda P: 1 - .4 * np.exp(-cl(P[..., 1:2] - 0, 0, 1) / .02) * A(.8, .7, 1))
+    slab((0, .045), .70, .265, -.16, .047, 99, n=34, q=0, tint=A(.95, .95, .93), grade=lambda P: 1 - .4 * np.exp(-cl(P[..., 1:2], 0, 1) / .02) * A(.8, .7, 1))
 
 def chimney():
     soot = lambda P: 1 - .74 * cl((P[..., 1:2] - 7.25 + .25 * np.sin(P[..., 0:1] * 9 + P[..., 2:3] * 7)) / 1.0, 0, 1) ** 1.5 * A(1, 1.03, 1.06)
     masonry(-.55, .55, -9.25, -8.55, 3.3, 8.40, .235, 5, soot, hide=lambda p: p[1] < main(p[2]) - .22)
-    lump((.02, 8.485, -8.9), (.70, .062, .52), 110, n=12, power=9, rough=.012, q=2, tint=A(.62, .60, .57)); lump((.36, 8.44, -8.62), (.10, .02, .06), 111, n=4, q=3, tint=A(.4, .4, .4)) 
+    slab((-.33, -8.9), .37, .50, 8.415, 8.535, 110, n=22, q=2, tint=A(.62, .60, .57), power=9, rag=.012); slab((.385, -8.895), .345, .505, 8.41, 8.528, 111, n=22, q=2, tint=A(.55, .54, .52), power=9, rag=.012, ry=.012) # (one slab, cracked through)
     lump((0, 8.555, -8.9), (.47, .05, .27), 112, n=9, power=4, rough=.03, q=3, tint=A(.5, .48, .45)) # the mortar the pots stand in
     for x, h, rr in ((-.24, .40, .125), (.245, .33, .118)): # two pots, turned, thumbed, sooted
         prof = [(1.02, 0), (1.0, .06), (.92, .1), (.9, h - .10), (1.0, h - .075), (1.06, h - .05), (1.06, h - .015), (1.0, h), (.86, h), (.82, h - .03), (.8, h - .2)]; a = np.linspace(0, 2 * math.pi, 19); T, P = [], []; l = 0
