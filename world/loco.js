@@ -140,8 +140,9 @@ export async function loco({ lamp } = {}) {
     m.customProgramCacheKey = () => "cab"; trainLight(m);
   };
   const glass = new THREE.MeshStandardMaterial({ color: 0x0c0e10, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false }); glass.envMapIntensity = 0.5;
-  const body = put("loco", await wear("loco", { patch: cab, gain: 0.88 })), eye = new THREE.Vector3(); let is = true;
-  body.onBeforeRender = (r, s, cam) => { // (the lighter shape from where its hinges are less than a dot)
+  const body = put("loco", await wear("loco", { patch: cab, gain: 0.88 })), eye = new THREE.Vector3(); let is = true, snowy = { visible: true };
+  body.onBeforeRender = (r, s, cam) => {
+    snowy.visible = SNOW.uSnow.value.x > 0.004; // (the lighter shape from where its hinges are less than a dot)
     if (cam.isOrthographicCamera) return;
     eye.setFromMatrixPosition(cam.matrixWorld).applyMatrix4(new THREE.Matrix4().copy(body.matrixWorld).invert());
     const by = Math.hypot(Math.max(0, Math.abs(eye.x - 11) - 11.5), eye.z) < (is ? 24 : 23); if (by !== is) body.userData.next = (is = by) ? S.loco.geo : F.loco.geo;
@@ -151,16 +152,16 @@ export async function loco({ lamp } = {}) {
   // (it goes as the snow goes: it sinks into what it lies on)
   snow.onBeforeCompile = (s) => { s.uniforms.uLies = SNOW.uSnow; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform vec4 uLies; varying float vThick; varying vec3 vPk;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvThick = uv.x; vPk = position;\ntransformed -= normal * 0.11 * (1.0 - smoothstep(0.0, 0.42, uLies.x));");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-varying float vThick; varying vec3 vPk;
+varying float vThick; varying vec3 vPk; uniform vec4 uLies;
 float pkH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float pkN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(pkH(i), pkH(i + vec2(1.0, 0.0)), f.x), mix(pkH(i + vec2(0.0, 1.0)), pkH(i + 1.0), f.x), f.y); }`)
       .replace("#include <map_fragment>", `#include <map_fragment>
-  vec2 pq = vPk.zy + vPk.x * vec2(0.6, 0.35); float pn = pkN(pq * 26.0) * 0.5 + pkN(pq * 71.0) * 0.3 + pkN(pq * 190.0) * 0.2, th = vThick - 0.25 + (pn - 0.5) * 0.24;
+  vec2 pq = vPk.zy + vPk.x * vec2(0.6, 0.35); float pn = pkN(pq * 26.0) * 0.5 + pkN(pq * 71.0) * 0.3 + pkN(pq * 190.0) * 0.2, th = vThick - 0.25 - 0.5 * (1.0 - smoothstep(0.0, 0.3, uLies.x)) + (pn - 0.5) * 0.24;
   if (th < 0.0) discard; // (crumbled at its edge)
   diffuseColor.rgb *= mix(vec3(0.42, 0.44, 0.47), vec3(1.0), smoothstep(0.0, 0.09, th)) * (0.72 + 0.5 * pn); // (thin it is grey with what lies under it, and the line's dirt is in it)`)
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n  { vec3 a = dFdx(-vViewPosition), b = dFdy(-vViewPosition), r1 = cross(b, normal), r2 = cross(normal, a); float hh = pn * 0.012, dt = dot(a, r1); normal = normalize(abs(dt) * normal - sign(dt) * (dFdx(hh) * r1 + dFdy(hh) * r2)); }"); };
   snow.customProgramCacheKey = () => "packed"; trainLight(snow);
-  S.packed = P.packed; const packed = put("packed", snow);
+  S.packed = P.packed; const packed = put("packed", snow); snowy = packed;
   return [body, packed, exhaust(), put("glass", glass), put("lamps", lamp ?? new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.86, 0.66) }))];
 }
 
