@@ -1,6 +1,5 @@
 // What burns and what lives round it: the campfire's wood and coals, the
-// smoke off it and out of the chimney, fireflies along the trees, and the
-// moths at the porch bulb. (The flames themselves are lights.js buildFlames,
+// smoke off it and out of the chimney, and fireflies along the trees. (The flames themselves are lights.js buildFlames,
 // the sparks rain.js, their light a lamp.)
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -249,10 +248,10 @@ attribute vec3 aAt; varying vec3 vQ; uniform vec4 uSkyM;
 float h1(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 void main() {
   float id = aAt.x * 3.1 + aAt.z * 7.7, T = 4.5 + 4.0 * h1(id), k = uWTime / T + h1(id + 1.0), f = fract(k), n = floor(k), t = uWTime;
-  float on = smoothstep(0.0, 0.05, f) * (1.0 - smoothstep(0.09, 0.26, f)) * step(fvGust(aAt.xz), 0.42) * step(h1(id + 2.0), uSkyM.w - 0.02);
+  float on = smoothstep(0.0, 0.05, f) * (1.0 - smoothstep(0.12, 0.36, f)) * step(fvGust(aAt.xz), 0.42) * step(h1(id + 2.0), uSkyM.w - 0.02);
   vec3 p = aAt + vec3(sin(t * 0.31 + id) + 0.4 * sin(t * 0.83 + id * 2.0), 0.0, cos(t * 0.27 + id * 1.7) + 0.4 * cos(t * 0.71 + id)) * 0.55;
   p.xz += (vec2(h1(id + n), h1(id + n + 0.5)) - 0.5) * 1.4; p.y += 0.12 * sin(t * 0.9 + id) + 0.5 * f; // (a flash is a hook, down and up)
-  float d = distance(cameraPosition, p), R = 0.26; vec4 c = viewMatrix * vec4(p, 1.0);
+  float d = distance(cameraPosition, p), R = 0.42; vec4 c = viewMatrix * vec4(p, 1.0);
   c.xy += position.xy * R; vQ = vec3(position.xy, on); vQ.z *= smoothstep(1.0, 2.5, d);
   gl_Position = on > 0.0 ? projectionMatrix * c : vec4(2.0, 2.0, 2.0, 1.0); ${VR_VERT_END}
 }`,
@@ -260,8 +259,8 @@ void main() {
 ${VR_FRAG}
 varying vec3 vQ;
 void main() {
-  float r = length(vQ.xy), px = max(fwidth(vQ.x), 1e-4), core = max(0.03, px * 0.75);
-  float l = exp(-r * r / (core * core)) * min(1.0, 0.0022 / (core * core)) * 3.2 + 0.05 * pow(max(1.0 - r, 0.0), 3.0);
+  float r = length(vQ.xy), px = max(fwidth(vQ.x), 1e-4), core = max(0.021, px * 0.8);
+  float l = exp(-r * r / (core * core)) * min(1.0, 0.0012 / (core * core)) * 4.2 + 0.055 * pow(max(1.0 - r, 0.0), 4.0) + 0.16 * exp(-r * r * 90.0);
   gl_FragColor = vec4(vec3(0.72, 1.0, 0.16) * l * vQ.z, 0.0);
   ${VR_ADD}
   #include <colorspace_fragment>
@@ -269,40 +268,6 @@ void main() {
     transparent: true, premultipliedAlpha: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
   });
   const m = add(scene, g, mat, "fireflies", 2);
-  m.frustumCulled = false;
-  return m;
-}
-
-/** Moths round a bulb at (x, y, z): pale flickers that never settle. */
-export function buildMoths({ scene, uniforms, at: [x, y, z], n = 4 }) {
-  const g = new THREE.BufferGeometry(), p = [], id = [];
-  for (let k = 0; k < n; k++) for (const s of [-1, 1]) for (const v of [[0, -0.5], [s, -0.7], [s * 0.8, 0.6], [0, -0.5], [s * 0.8, 0.6], [0, 0.5]]) { p.push(v[0], 0, v[1]); id.push(k); }
-  g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("aId", new THREE.Float32BufferAttribute(id, 1));
-  const mat = new THREE.ShaderMaterial({
-    uniforms: air(uniforms),
-    vertexShader: /* glsl */ `
-${VR_VERT}
-attribute float aId; uniform float uTime; varying float vB; varying vec2 vU;
-void main() {
-  float t = uTime * (1.0 + 0.13 * aId) + aId * 11.0;
-  vec3 o = vec3(sin(t * 3.1) * 0.2 + sin(t * 7.7 + aId) * 0.09, sin(t * 4.3 + aId * 2.0) * 0.13 + sin(t * 9.1) * 0.05, cos(t * 2.7 + aId) * 0.17 + cos(t * 8.3) * 0.08);
-  o += normalize(o + 1e-3) * (0.07 + 0.1 * (0.5 + 0.5 * sin(t * 0.37 + aId * 4.0)));
-  float a = 1.1 * sin(uTime * 71.0 + aId * 2.0) + 0.35, yaw = t * 2.9 + aId; vec3 q = vec3(position.x * cos(a), abs(position.x) * sin(a), position.z) * 0.025;
-  q.xz = mat2(cos(yaw), sin(yaw), -sin(yaw), cos(yaw)) * q.xz;
-  vB = 1.0 / (0.012 + dot(o, o)); vU = position.xz;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(${glv(x, y, z)} + o + q, 1.0); ${VR_VERT_END}
-}`,
-    fragmentShader: /* glsl */ `
-${VR_FRAG}
-varying float vB; varying vec2 vU;
-void main() {
-  gl_FragColor = vec4(vec3(0.95, 0.8, 0.6) * min(vB, 40.0) * 0.34 * (0.6 + 0.4 * step(0.18, abs(fract(abs(vU.x) * 2.3) - 0.5))), 1.0);
-  ${VR_SURFACE}
-  #include <colorspace_fragment>
-}`,
-    side: THREE.DoubleSide, fog: false,
-  });
-  const m = add(scene, g, mat, "moths");
   m.frustumCulled = false;
   return m;
 }

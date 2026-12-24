@@ -422,15 +422,15 @@ vec3 fvRoom(vec3 p, vec3 r, float soft){
   vec3 t = (mix(vec3(-3.98, .06, -9.), vec3(3.98, 4.1, -2.6), step(vec3(0.), r)) - p)/r; float d = max(min(t.x, min(t.y, t.z)), 0.);
   return textureLod(tRoom, p + r*d - ${glv(EYE_AT)}, soft*clamp(.3 + .35*d, .3, 1.)).rgb/uGain; }`;
 const VERT = `${WIND_GLSL}
-uniform vec2 uRec[5];
+uniform vec2 uRec;
 attribute vec3 aCol; attribute vec4 aM; attribute vec2 aUv; attribute vec4 aBake;
 varying vec3 vW, vN, vC; varying vec4 vM; varying vec2 vU; varying vec3 vB; varying float vS;
 void main(){ vS = aBake.w; vec4 w = modelMatrix * vec4(position, 1.0);
   // the curtains stir with the wind through the open door
   if (floor(aM.x + .01) == 6. && position.y > .5) { float g = fvGust(vec2(position.x, -2.)), low = (1. - smoothstep(1., 2.35, position.y)); vec3 k = abs(position.x) > 3.4 ? vec3(-sign(position.x), 0., .25) : vec3(.25, 0., 1.); w.xyz += k*low*(.012 + .13*g)*(.45 + .55*sin(uWTime*1.6 + position.x*2.1 + position.z*3.3 + position.y*1.4))*(position.z > -8. || abs(position.x) > 3.4 ? 1. : .6); }
   vN = normal; vU = aUv;
-  // a record: how far it still has to fall, how far it has turned (deck.js)
-  if (floor(aM.x + .01) == 7.) { vec2 d = uRec[int(aUv.x + .5)]; w.y += d.x; vU.y = d.y; }
+  // the record: how far it has turned (deck.js)
+  if (floor(aM.x + .01) == 7.) { vU = vec2(uRec.x, uRec.y); }
   vW = w.xyz; vC = aCol; vM = aM; vB = vec3(aBake.x*aBake.x, aBake.y*aBake.y, aBake.z)*vec3(1.6,1.6,1.0); gl_Position = projectionMatrix * viewMatrix * w; }`;
 const lampGLSL = [...LAMPS.map((L) => ({ ...L })), { ...(LAMPLIGHT ? FLAME : HEARTH), c: [1, 0.5, 0.18] }];
 const CLOTH = { value: null };
@@ -439,7 +439,7 @@ const YARN = `float fvYarn(int k, vec2 u, vec3 s, vec3 t, float sl, inout vec3 n
   vec2 dx = dFdx(u), dy = dFdy(u), e = textureGrad(tCl, vec3(u, k), dx, dy).ra - .502, l = textureGrad(tCl, vec3(u, 2.), dx, dy).ra / max(textureLod(tCl, vec3(.5, .5, 2.), 12.0).ra, vec2(.02));
   n = normalize(n + 2.*sl*(s*e.x + t*e.y)); return k == 0 ? l.x : l.y; }`;
 const CANDLELIT = `uniform float uOut[4]; const vec3 CN[3] = vec3[3](${CANDLES.map((c) => `vec3(${c.x.toFixed(3)}, ${(c.y + 0.022).toFixed(3)}, ${c.z.toFixed(3)})`)});`;
-const FRAG = `uniform sampler2D tRock, tArt; uniform float uTime, uGain, uSong[5]; uniform bool uMapped;
+const FRAG = `uniform sampler2D tRock, tArt; uniform float uTime, uGain, uSong[2]; uniform bool uMapped;
 ${MIRROR}
 varying vec3 vW, vN, vC; varying vec4 vM; varying vec2 vU; varying vec3 vB; varying float vS;
 ${CANDLELIT}
@@ -458,9 +458,9 @@ void main(){
   if (uMapped) alb = texture2D(tArt, vU).rgb * vC;
   else if (id == 5.0) alb = texture2D(tArt, vU).rgb;
   // a record: its label the song's own cover, cut round, pressed into the vinyl; its grooves and what lies on them (deck.js)
-  vec3 di = vec3(0.); if (id == 7.0) { vec2 d = vW.xz - SPOT; float r = length(d), a = atan(d.y, d.x) - vU.y, px = max(fwidth(d.x), fwidth(d.y)); int k = int(vU.x + .5);
-    if (n.y > .5 && r < .0502) { vec2 q = vec2(cos(a), sin(a))*r/.0502*.47; q = vec2(.5 + q.x, .5 - q.y); alb = textureGrad(tArt, vec2((uSong[k] + .003 + q.x*.994)/5., .004 + q.y*.992), dFdx(d)*vec2(9.4/5., 9.4), dFdy(d)*vec2(9.4/5., 9.4)).rgb*.86; gloss = .32; alb *= 1. - .45*smoothstep(.0012, .0, abs(r - .0166)) - .55*smoothstep(.0484, .0502, r) - .25*smoothstep(.0090, .0036, r); alb = mix(alb, vec3(.2,.18,.15), .10 + .10*step(.985, fract(sin(dot(floor(vec2(cos(a), sin(a))*r*1400.), vec2(12.9898,78.233)))*43758.5453))); }
-    else if (n.y > .5) { di = fvDisc(r, a, uSong[k], px); alb = mix(vec3(.0095,.009,.009)*(1. + .5*di.y*di.x), vec3(.20,.175,.14), di.z*.8 + .012); gloss = mix(.86, .66, di.x)*(1. - .6*di.z); } else alb = vec3(.012); }
+  vec3 di = vec3(0.); if (id == 7.0) { vec2 d = vW.xz - SPOT; float r = length(d), a = atan(d.y, d.x) - vU.y, px = max(fwidth(d.x), fwidth(d.y)), sg = mix(uSong[0], uSong[1], step(.5, vU.x));
+    if (n.y > .5 && r < .0502) { vec2 q = vec2(cos(a), sin(a))*r/.0502*.47; q = vec2(.5 + q.x, .5 - q.y); vec2 gx = dFdx(d)*vec2(9.4/5., 9.4), gy = dFdy(d)*vec2(9.4/5., 9.4), at = vec2((.003 + q.x*.994)/5., .004 + q.y*.992); alb = mix(textureGrad(tArt, at + vec2(uSong[0]/5., 0.), gx, gy).rgb, textureGrad(tArt, at + vec2(uSong[1]/5., 0.), gx, gy).rgb, vU.x)*.86; gloss = .32; alb *= 1. - .45*smoothstep(.0012, .0, abs(r - .0166)) - .55*smoothstep(.0484, .0502, r) - .25*smoothstep(.0090, .0036, r); alb = mix(alb, vec3(.2,.18,.15), .10 + .10*step(.985, fract(sin(dot(floor(vec2(cos(a), sin(a))*r*1400.), vec2(12.9898,78.233)))*43758.5453))); }
+    else if (n.y > .5) { di = fvDisc(r, a, sg, px); alb = mix(vec3(.0095,.009,.009)*(1. + .5*di.y*di.x), vec3(.20,.175,.14), di.z*.8 + .012); gloss = mix(.86, .66, di.x)*(1. - .6*di.z); } else alb = vec3(.012); }
   // the notebook: ruled, a red margin, the left leaf and half the right gone over in pencil
   if (id == 11.0) { float leaf = step(1., vU.x), px = max(fwidth(vU.y)*24., .02); vec2 p = vec2(fract(vU.x), vU.y); float row = floor(p.y*24.), ry = fract(p.y*24.), h = fract(sin(row*31.7 + leaf*9.1)*437.5);
     alb *= mix(vec3(1.), vec3(.55,.66,.8), .75*(1. - smoothstep(.05, .05 + px, abs(ry - .12)))*step(p.y, .9)*min(1., .12/px)); alb *= mix(vec3(1.), vec3(.85,.42,.38), 1. - smoothstep(.004, .004 + fwidth(p.x), abs(p.x - .15)));
@@ -502,7 +502,7 @@ void main(){
     s *= kg*2.0; vec3 e = fvLobe(tStill, vW + r*.6, r) + fvLobe(tFire, vW + r*.6, r)*fl; if (uRoom > .5) e = mix(e, fvRoom(vW, normalize(mix(r, reflect(-v, n0), .6)), 6.4*(1. - gloss)), smoothstep(.12, .35, gloss));
     vec2 a; float w0 = fvOut(vW, r, mix(.35, .03, gloss), a); e = mix(e, fvSkyAt(r), w0); s += min(fr,.6)*e*(id == 7.0 ? 1.1 : 2.0)*air*smoothstep(.0, .35, gloss)*clamp(lum, .6, 1.3); }
   // a record's grooves: they run round and round, so every lamp draws a bright wedge across the disc, broken up by the quieter bands between the songs
-  if (id == 7.0 && n0.y > .9) { vec2 q = vW.xz - SPOT; float rr = length(q); if (rr > .0528 && rr < .1466) { vec3 T = vec3(-q.y, 0., q.x)/rr; float wob = .010*sin(atan(q.y, q.x) - vU.y + uSong[int(vU.x + .5)]*2.1), k = di.x*di.y*(1. - .7*di.z); // (no record lies quite flat: its shine sways as it turns)
+  if (id == 7.0 && n0.y > .9) { vec2 q = vW.xz - SPOT; float rr = length(q); if (rr > .0528 && rr < .1466) { vec3 T = vec3(-q.y, 0., q.x)/rr; float wob = .010*sin(atan(q.y, q.x) - vU.y + mix(uSong[0], uSong[1], step(.5, vU.x))*2.1), k = di.x*di.y*(1. - .7*di.z); // (no record lies quite flat: its shine sways as it turns)
     vec3 g = vec3(0.); for (int i=0;i<${NL};i++){ vec3 d = LP[i] - vW; float l2 = dot(d, d); vec3 h = normalize(d/sqrt(l2) + v); float th = dot(T, h) + wob; g += (i==${NL - 1}?fl:1.0)*LC[i]*(pow(max(1. - th*th, 0.), 420.) + .07*pow(max(1. - th*th, 0.), 60.))*pow(max(h.y, 0.), 1.5)*max(d.y, 0.)/sqrt(l2)/(l2+.3)${LAMPLIGHT ? "*mix(.35, 1., fvSv[i])" : ""}; } s += g*k*.46*air; } }
   // the fire's own shape in whatever is polished, drawn out by the boards
   if (gloss > .15) { vec3 r = reflect(-v, n0); if (r.z < -.02) { float t = (-8.62 - vW.z)/r.z; vec3 h = vW + r*t; float sf = .06 + .3*(1. - gloss)*min(t, 2.5);
@@ -722,7 +722,7 @@ async function probes() {
 /** The record player's five records (deck.js); the player itself stands in models/player.glb. */
 function turntable() {
   gone(3);
-  for (let k = 0; k < 5; k++) put(disc(k), 0x0c0b0b, { ph: PH.disc, gloss: 0.8, jitter: 0, uv: [k, 0, 0, 0] });
+  put(disc(), 0x0c0b0b, { ph: PH.disc, gloss: 0.8, jitter: 0, uv: [0, 0, 0, 0] });
   gone(4 + 2 + 5 + 3); // (the old changer's arm and body)
 }
 /** The kitchen stands in models/kitchen.glb (bake/blend/kitchen.py, indoors.js):

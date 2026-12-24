@@ -68,7 +68,7 @@ ${leaf ? `
     float up = abs(snG.y), top = smoothstep(-0.12, 0.3, snE.y * 1.4 + 0.12);
     float n = snN(snP.xz * 2.3 + snP.y * 1.7) * 0.5 + snN(snP.xz * 11.0 + snP.y * 9.0) * 0.32 + snN(snP.xz * 43.0 + snP.y * 31.0) * 0.18;
     float a = lie * snO * smoothstep(0.12, 0.75, up) * mix(0.35, 1.0, top) * ${field ? "0.74" : "1.0"};
-    float s = smoothstep(-0.1, 0.12, a - mix(0.16, 1.0, clamp((n - 0.5) * 1.7 + 0.5, 0.0, 1.0))) * ${field ? "0.62" : "0.82 * mix(0.42, 1.0, smoothstep(0.55, 1.5, snP.y))"}; // (a broad leaf low down carries flecks of it, not a sheet)
+    float s = smoothstep(-0.1, 0.12, a - mix(0.16, 1.0, clamp((n - 0.5) * 1.7 + 0.5, 0.0, 1.0))) * ${field ? "0.62" : "0.82 * mix(0.42, 1.0, smoothstep(0.55, 1.5, snP.y))"} * (0.30 + 0.70 * smoothstep(0.42, 0.60, n)); // (a broad leaf low down carries flecks of it, not a sheet)
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.66, 0.73, 0.82), s);
     roughnessFactor = mix(roughnessFactor, 0.95, s);
 ` : `

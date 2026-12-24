@@ -1,5 +1,5 @@
-# The record player on the shelf, an automatic of the seventies that changes
-# records by itself, with its amplifier and two loudspeakers. No maker's name.
+# The record player on the shelf, of the seventies: one record flat on its mat,
+# a short spindle, its arm; with its amplifier and two loudspeakers. No maker's name.
 # models/player.glb: one sheet (player); shapes part0..part8 by what moves
 # together (deck.js turns them), and the smoked cover (deck.js draws it).
 # A corner's colour says how much it glows (red) and whether it is bare metal (alpha).
@@ -18,7 +18,7 @@ V3 = Vector
 SX, SZ, PLATE = -3.15, -8.815, 1.007        # the spindle, the mat's top
 PX, PY, PZ = -2.970, 1.037, -8.9033         # the arm's pivot
 REACH, DROP = .2195, .0195                  # the needle: so far out from the pivot, so far under it
-REST_R, LEDGE, THICK = .205, 1.073, .0034   # where it rests (metres from the spindle), what the waiting records lie on, a record
+REST_R, THICK = .205, .0034   # where it rests (metres from the spindle), a record
 TOP = .8778                                 # the shelf
 X0, X1, Z0, Z1 = -3.335, -2.905, -8.985, -8.640; Y0, Y1 = .8895, .9765; DECK = .9790
 DIST = math.hypot(SX - PX, SZ - PZ); to_s = math.atan2(SZ - PZ, SX - PX)
@@ -137,14 +137,14 @@ def tweed(g, c, r, h):
 def smear(g, c, r, h): # (finger marks on what is smooth)
     f = g.math("MULTIPLY", g.ramp(g.noise(.016, 3, seed=9), .5, .66), .16); return c, g.math("ADD", r, f), h
 art = deck_art(); aface, lit = amp_art()
-wood_ = stuff("walnut", "black_walnut_veneer_01", .42, sat=.35, deep=2.7, rough=.40, wear=.6, bare=(.30, .185, .105), dirt=.7, edge=.0016, dust=.4, hook=oiled, relief=.0004)
+wood_ = stuff("walnut", "black_walnut_veneer_01", .42, sat=.30, deep=2.7, rough=.40, wear=.6, bare=(.30, .185, .105), dirt=.7, edge=.0016, dust=.4, hook=oiled, relief=.0004)
 deck_ = stuff("deck", None, rough=.35, wear=.6, bare=(.72, .71, .69), edge=.0012, dirt=.8, dust=.12, hook=drawn(art, (PLX, PLZ, "y"), (PW, PH_), .00010)); face_ = stuff("face", None, rough=.35, wear=.5, bare=(.74, .71, .64), edge=.0012, dirt=.6, hook=drawn(aface, (AX - AW / 2, AY, "z"), (AW, AH), .00008))
 alu_ = stuff("alu", None, rough=.30, rvar=.2, wear=.5, bare=(.74, .73, .71), edge=.0008, dirt=.8, hook=smear); chrome_ = stuff("chrome", None, rough=.20, rvar=.25, wear=.3, bare=(.72, .66, .55), edge=.0008, dirt=.95, hook=smear); rim_ = stuff("rim", None, rough=.30, wear=.4, dirt=.6, bare=(.74, .73, .71), edge=.0008, hook=strobe)
 mat_ = stuff("mat", None, rough=.72, wear=.25, dirt=.4, bare=(.09, .085, .08), edge=.001, dust=.25, hook=ribs); black_ = stuff("black", None, rough=.36, rvar=.2, wear=.45, bare=(.17, .16, .145), edge=.0008, dirt=.5, dust=.35, hook=smear); dark_ = stuff("dark", None, rough=.85, wear=0, dirt=.3, dust=.2); rubber_ = stuff("rubber", None, rough=.8, wear=.4, bare=(.07, .065, .06), dirt=.5, dust=.4)
 cloth_ = stuff("cloth", None, rough=.95, wear=.35, bare=(.36, .30, .22), edge=.003, dirt=.5, dust=.2, hook=tweed); wire_ = stuff("wire", None, rough=.5, wear=.1, dirt=.4, dust=.5); plain_ = stuff("plain", None, rough=.3, wear=.1, dirt=.2)
 metal_ = chrome_; pieces.metal_, pieces.dark_ = chrome_, dark_
 WAL, ALU, CHR, BLK = (.088, .054, .034), (.60, .59, .565), (.60, .585, .555), (.024, .022, .021)
-PART = {k: [] for k in range(9)} # 0 stands, 1 platter, 2 the arm's yoke, 3 the arm, 4 what steadies the waiting records, 5 the cue lever, 6 the arm's lift, 7 and 8 the meters' needles
+PART = {k: [] for k in range(9)} # 0 stands, 1 platter, 2 the arm's yoke, 3 the arm, 4 nothing, 5 the cue lever, 6 the arm's lift, 7 and 8 the meters' needles
 def add(k, o, den=1.0, glow=0.0):
     for q in o if isinstance(o, list) else [o]:
         if q.data.materials[0].name in ("deck", "face", "alu", "rim"): a = np.zeros(len(q.data.polygons), np.int32); q.data.attributes["metal"].data.foreach_get("value", a); q.data.attributes["metal"].data.foreach_set("value", a * 2) # (brushed: half a metal, or the room is too dim to show it)
@@ -186,20 +186,8 @@ def platter():
     add(1, la([(.0215, .9990), (.1455, .9990), (.1462, .9998), (.1462, 1.0058), (.1452, PLATE), (.1430, PLATE), (.0300, PLATE - .0002), (.0285, PLATE - .0012), (.0215, PLATE - .0012)], (SX, 0, SZ), mat_, (.030, .028, .027), 128), 1.1)
     add(1, la([(.0050, .999), (.0050, PLATE - .0008), (.0190, PLATE - .0006), (.0212, PLATE - .0010), (.0216, PLATE - .0018), (.0216, .999)], (SX, 0, SZ), alu_, ALU, 48, metal=1), 1.0)
 
-# ---- the tall spindle with its three fingers; the arm over the waiting records ----
-def spindle():
-    add(0, la([(0, .990), (.0036, .990), (.0036, LEDGE - .0085), (.0040, LEDGE - .0075), (.0040, LEDGE - .0015), (.0034, LEDGE), (.0034, 1.1040), (.0030, 1.1075), (.0018, 1.1098), (0, 1.1105)], (SX, 0, SZ), chrome_, CHR, 18, metal=1), 1.4)
-    for k in range(3): a = k * 2 * PI / 3 + .4; d = V3((math.cos(a), 0, math.sin(a))); add(0, bx(V3((SX, LEDGE - .0030, SZ)) + d * .0045, (.0032, .0052, .0014), alu_, ALU, 1, .0005, (0, -a, 0), metal=1), 1.2)
-OX, OZ = SX - .125, SZ - .118
-def over():
-    add(0, la([(0, DECK), (.0150, DECK), (.0155, DECK + .001), (.0150, DECK + .0035), (.0105, DECK + .0055), (.0095, DECK + .009), (.0088, DECK + .040), (.0092, DECK + .042), (.0092, DECK + .046), (.0062, DECK + .047), (.0058, DECK + .040)], (OX, 0, OZ), alu_, ALU, 28, metal=1), 1.2)
-    y = LEDGE + 4 * THICK; q = y + .0145 # (lies on four waiting records)
-    add(4, la([(0, DECK + .012), (.0050, DECK + .012), (.0050, q + .008), (.0072, q + .009), (.0078, q + .012), (.0066, q + .0165), (.0030, q + .0185), (0, q + .0188)], (OX, 0, OZ), chrome_, CHR, 20, metal=1), 1.2)
-    P = curve([(OX, q, OZ), (OX + .022, q + .001, OZ + .021), (OX + .070, q + .0035, OZ + .066), (SX - .024, q + .0015, SZ - .0225), (SX - .009, q - .0055, SZ - .0085)], 6); V = []; n = 10
-    for i, p in enumerate(P): # (a flat pressed bar, thicker at its root)
-        a, b = P[max(0, i - 1)], P[min(len(P) - 1, i + 1)]; d = (b - a).normalized(); s = d.cross(V3((0, 1, 0))).normalized(); u = s.cross(d); w = .0058 - .0014 * i / len(P); V += [p + s * (w * math.copysign(abs(math.cos(t)) ** .7, math.cos(t))) + u * (.0026 * math.copysign(abs(math.sin(t)) ** .7, math.sin(t))) for t in [2 * PI * j / n + .3 for j in range(n)]]
-    m = len(P); o = K.mesh("bar", V, [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(m - 1) for j in range(n)] + [tuple(range(n)), tuple(range((m - 1) * n, m * n))[::-1]]); K.fix(o); add(4, put(o, black_, BLK, 0), 1.3)
-    add(4, la([(.0048, y + .0001), (.0150, y + .0001), (.0172, y + .0009), (.0176, y + .0030), (.0160, y + .0062), (.0105, y + .0092), (.0062, y + .0102), (.0048, y + .0098), (.0048, y + .0001)], (SX, 0, SZ), black_, BLK, 36), 1.3)
+# ---- the spindle: a short round-headed pin the record lies over ----
+def spindle(): add(0, la([(0, .990), (.0036, .990), (.0036, PLATE + .0080), (.0033, PLATE + .0098), (.0024, PLATE + .0113), (.0012, PLATE + .0120), (0, PLATE + .0122)], (SX, 0, SZ), chrome_, CHR, 24, metal=1), 1.6)
 
 # ---- the arm ----
 def arm():
@@ -316,15 +304,16 @@ def cords():
     # the mains lead: out at the back, over the shelf's left end and down
     rail(0, curve([(-3.24, .905, Z0 + .002), (-3.246, .895, Z0 - .014), (-3.29, y + .003, -9.022), (-3.38, y + .003, -9.030), (-3.50, y + .003, -9.038), (-3.585, y + .0035, -9.040), (-3.602, .84, -9.044), (-3.612, .55, -9.046), (-3.64, .25, -9.044), (-3.66, .075, -9.030)], 6), .0030, wire_, (.032, .024, .019), 8, .5)
 
-plinth(); platter(); spindle(); over(); arm(); controls(); cover(); amp(); speakers(); cords()
+plinth(); platter(); spindle(); arm(); controls(); cover(); amp(); speakers(); cords()
 objs = []
 for k, L in PART.items():
+    if not L: continue
     o = K.join(f"part{k}", L, 38); o.data.name = o.name; o.data.attributes.new("part", "INT", "FACE").data.foreach_set("value", [k] * len(o.data.polygons)); o.data.transform(TURNED); print(o.name, K.tris(o), flush=True); objs.append(o)
 cv = COVER[0]; cv.data.transform(TURNED); cv.name = cv.data.name = "cover"; cm = D.materials.new("cover"); cv.data.materials.clear(); cv.data.materials.append(cm); print("cover", K.tris(cv))
 if SIZE == 0:
-    # (five records and the cover as they will stand, only to look at)
+    # (the record and the cover as they will stand, only to look at)
     disc = K.G("vinyl"); q = disc.n("BsdfPrincipled", {"Base Color": (.012, .012, .012, 1), "Roughness": .25}); disc.n("OutputMaterial", {"Surface": q.outputs[0]})
-    for k in range(5 if os.environ.get("DISCS", "1") == "1" else 1): z = PLATE + (k + .5) * THICK if k < 1 else LEDGE + (k - .5) * THICK; r = K.lathe("d", [(0, -.0016), (.1505, -.0014), (.1508, 0), (.1505, .0014), (0, .0016)], disc.m, 96, "z", (SX, -SZ, z))
+    z = PLATE + .5 * THICK; r = K.lathe("d", [(0, -.0016), (.1505, -.0014), (.1508, 0), (.1505, .0014), (0, .0016)], disc.m, 96, "z", (SX, -SZ, z))
     gl = K.G("smoke"); mix = gl.n("MixShader", {0: .3}); gl.t.links.new(gl.n("BsdfTransparent", {"Color": (.45, .42, .4, 1)}).outputs[0], mix.inputs[1]); gl.t.links.new(gl.n("BsdfGlossy", {"Roughness": .08}).outputs[0], mix.inputs[2]); gl.n("OutputMaterial", {"Surface": mix.outputs[0]}); cv.data.materials.clear(); cv.data.materials.append(gl.m)
     V = [((-2.5, 7.75, 1.5), (-3.08, 8.86, 1.0), 45), ((-2.75, 8.35, 1.25), (-3.03, 8.82, 1.0), 45), ((-3.02, 8.52, 1.075), (-3.01, 8.70, 1.015), 40), ((-3.12, 8.80, 1.17), (-2.955, 8.90, 1.02), 45), ((-2.40, 8.0, .75), (-2.405, 8.8, .57), 50), ((-3.20, 8.45, 1.18), (-3.20, 8.70, .98), 45)]; I = []
     pick = [int(k) for k in os.environ.get("V", "012345")]
@@ -343,7 +332,7 @@ print("texels per metre at 2048, plate-like pieces (den > 1.8):", int(np.median(
 K.sheet(o, "player", SIZE)
 col = me.color_attributes.new("tone", "BYTE_COLOR", "CORNER"); a = np.zeros((len(me.loops), 4), np.float32); a[:, 0] = np.repeat(glow, per); a[:, 3] = np.repeat(np.array((0, .9, .5))[metal], per); a[:, 1] = 1; col.data.foreach_set("color", a.ravel()); me.color_attributes.active_color = col
 out = []
-for k in PART:
+for k in [k for k in PART if PART[k]]:
     q = o.copy(); q.data = me.copy(); C.scene.collection.objects.link(q); q.name = q.data.name = f"part{k}"; b = bmesh.new(); b.from_mesh(q.data); L = b.faces.layers.int["part"]; bmesh.ops.delete(b, geom=[f for f in b.faces if f[L] != k], context="FACES"); b.to_mesh(q.data); b.free(); out.append(q)
 D.objects.remove(o); m = out[0].data.materials[0]; m.use_nodes = True; cm.use_nodes = True
 for q, c in ((m, .2), (cm, .8)):

@@ -162,7 +162,7 @@ def pole(G, a, b, r0, r1, skin, long=True, n=12, step=.13, wild=.10, bow=.012, c
             for at, an, k in K_: q += r * k * math.exp(-((t * L - at) / .055) ** 2) * max(0, math.cos(w_ - an)) ** 4
             if hew: q = min(q, r * hew[1] / max(.05, math.cos(w_ - hew[0]))) if math.cos(w_ - hew[0]) > .3 else q
             p = c + e * q
-            if i in (0, m) and broken[i == m]: p += d * (1 if i else -1) * (broken[i == m] * r * 2.2 * max(-.4, fbm((math.cos(w_) * 2 + s, math.sin(w_) * 2, 3), .6)) )
+            if i in (0, m) and broken[i == m]: p += d * (1 if i else -1) * (broken[i == m] * r * (1.5 * max(-.5, fbm((math.cos(w_) * .8 + s, math.sin(w_) * .8, 3), .6, 2)) + .28 * fbm((math.cos(w_) * 3 + s, math.sin(w_) * 3, 7), .6)) ) # (one slanting break, a little ragged)
             row.append(worn(p) if worn else p)
         rows.append(row)
     T = lambda i, j: tuple(q * (.80 + .20 * math.sin(2 * pi * j / n - pi / 2) ) for q in col) if long else col

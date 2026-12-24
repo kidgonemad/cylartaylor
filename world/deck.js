@@ -9,14 +9,13 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { FINE } from "./tex.js";
 
 const M4 = () => new THREE.Matrix4();
-/** at: the spindle (x, z). plate: the mat's top. thick: from record to record
- *  in a stack. ledge: the spindle's fingers, on which the waiting ones lie.
+/** at: the spindle (x, z). plate: the mat's top. thick: the record.
  *  pivot: where the arm turns; reach, drop: the needle from there, out and
  *  down. first, last: the grooves' radii. */
 export const TURN = {
-  at: [-3.15, -8.815], plate: 1.007, thick: 0.0034, ledge: 1.073, pivot: [-2.97, 1.037, -8.9033], reach: 0.2195, drop: 0.0195, first: 0.1455, last: 0.0625, restR: 0.205, restTip: 1.0205, face: 0.0009,
+  at: [-3.15, -8.815], plate: 1.007, thick: 0.0034, pivot: [-2.97, 1.037, -8.9033], reach: 0.2195, drop: 0.0195, first: 0.1455, last: 0.0625, restR: 0.205, restTip: 1.0205, face: 0.0009,
   cue: [-2.926, 0.9852, -8.822], meters: [[-2.513, 0.5647, -8.701], [-2.429, 0.5647, -8.701]], parts: 9,
-  uMove: { value: Array.from({ length: 9 }, M4) }, uRec: { value: Array.from({ length: 5 }, () => new THREE.Vector2()) }, uSong: { value: [0, 1, 2, 3, 4] },
+  uMove: { value: Array.from({ length: 9 }, M4) }, uRec: { value: new THREE.Vector2() }, uSong: { value: [0, 0] }, // (how far its label has gone from the first of these songs to the second, how far it has turned)
 };
 const [PX, PY, PZ] = TURN.pivot, L = TURN.reach, H = TURN.drop, DX = TURN.at[0] - PX, DZ = TURN.at[1] - PZ, D = Math.hypot(DX, DZ), TO = Math.atan2(DZ, DX);
 /** The arm's tilt that brings the needle to height y. */
@@ -25,25 +24,21 @@ export const tilt = (y) => Math.asin((y - PY) / Math.hypot(L, H)) + Math.atan2(H
 export const armAt = (r, y) => { const a = tilt(y), q = L * Math.cos(a) + H * Math.sin(a); return Math.acos(Math.max(-1, Math.min(1, (D * D + q * q - r * r) / (2 * D * q)))); };
 /** Built with the arm level, this far round. */
 TURN.rest = armAt(TURN.restR, PY - H);
-/** The grooves' height on the uppermost of n records. */
-export const surface = (n) => TURN.plate + (n - 0.5) * TURN.thick + TURN.face;
+/** The grooves' height on the record. */
+export const SURFACE = TURN.plate + TURN.thick / 2 + TURN.face;
 const E = [Math.cos(TO - TURN.rest), Math.sin(TO - TURN.rest)], AXIS = new THREE.Vector3(-E[1], 0, E[0]);
 /** The needle's point as built. */
 export const TIP = new THREE.Vector3(PX + E[0] * L, PY - H, PZ + E[1] * L);
 
 const m = M4(), back = M4(), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
 const about = (out, [x, y, z], ...turns) => { out.makeTranslation(x, y, z); for (const [axis, a] of turns) out.multiply(m.makeRotationAxis(axis, a)); return out.multiply(back.makeTranslation(-x, -y, -z)); };
-/** How high record k then stands over its place on the plate, m of them being down: on the fingers, under and over the others. */
-export const waits = (k, m) => TURN.ledge - TURN.plate - m * TURN.thick;
 /** Everything where it now is. arm: how far round (armAt), tip: the needle's height, spin: how far the platter has turned
- *  (clockwise from above), over: how far the arm over the waiting records stands from where it was built, cue: 0 down, 1 up,
- *  vu: the two meters, in decibels. */
-export function pose({ arm, tip, spin, over, cue, vu }) {
+ *  (clockwise from above), cue: 0 down, 1 up, vu: the two meters, in decibels. */
+export function pose({ arm, tip, spin, cue, vu }) {
   const u = TURN.uMove.value, turn = arm - TURN.rest, a = tilt(tip);
   about(u[1], [TURN.at[0], 0, TURN.at[1]], [Y, -spin]);
   about(u[2], TURN.pivot, [Y, turn]);
   about(u[3], TURN.pivot, [Y, turn], [AXIS, a]);
-  u[4].makeTranslation(0, over, 0);
   about(u[5], TURN.cue, [X, -0.55 * cue]);
   u[6].makeTranslation(0, -0.0016 + (0.0022 + 0.046 * Math.sin(a)) * cue, 0);
   for (const k of [0, 1]) about(u[7 + k], TURN.meters[k], [Z, -swing(vu[k])]);
@@ -63,11 +58,11 @@ export function playerShape(shapes) {
   return { player: { geo: mergeGeometries(parts), sheet: "player" } };
 }
 
-/** One record, lying where it lies when it is the k-th on the plate: a raised label, the grooves a little lower, a bead round the edge, the hole. */
-export function disc(k) {
+/** The record, flat on the mat: a raised label, the grooves a little lower, a bead round the edge, the hole. */
+export function disc() {
   const half = [[0.0036, 0.0011], [0.0039, 0.0015], [0.0162, 0.0016], [0.0166, 0.0013], [0.0171, 0.0016], [0.0503, 0.0015], [0.0528, TURN.face], [0.1462, TURN.face], [0.1482, 0.0014], [0.1500, 0.00135], [0.1507, 0.0007]];
   const pts = [...half.map(([r, y]) => [r, -y]), [0.1509, 0], ...half.slice().reverse(), [0.0036, -0.0011]].map(([r, y]) => new THREE.Vector2(r, y));
-  return new THREE.LatheGeometry(pts, FINE ? 128 : 80).translate(TURN.at[0], TURN.plate + (k + 0.5) * TURN.thick, TURN.at[1]);
+  return new THREE.LatheGeometry(pts, FINE ? 128 : 80).translate(TURN.at[0], TURN.plate + 0.5 * TURN.thick, TURN.at[1]);
 }
 /** What a record looks like: fvDisc (r, how far round on the record itself, which song, a dot's width) -> x: how grooved (0 the smooth rings between songs), y: its loud and quiet turns, z: dust and hairs on it. */
 export const DISC_GLSL = `
@@ -107,5 +102,4 @@ void main(){
 }
 
 // (as it stands before anything has played, and for a still picture)
-TURN.uRec.value.forEach((v, k) => v.set(k ? waits(k, 1) : 0, k * 1.9));
-pose({ arm: TURN.rest, tip: TURN.restTip, spin: 0, over: 0, cue: 0, vu: [-40, -40] });
+pose({ arm: TURN.rest, tip: TURN.restTip, spin: 0, cue: 0, vu: [-40, -40] });

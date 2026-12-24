@@ -31,7 +31,7 @@ import { buildHouse, HOUSE, HEARTH_FIRE, stones } from "./house.js";
 import { carSolid, porchSolids, placeScans, fenceSolids, plantNear, ROAD, LANTERN_FLAME, GLOW_AT, TRUCK } from "./yard.js";
 import { leafy } from "./foliage.js";
 import { WIND, WIND_GLSL, setWind, washAt, swayAt, gustAt, POP } from "./wind.js";
-import { buildEmbers, buildCandles, buildSmoke, buildFireflies, buildMoths } from "./fire.js";
+import { buildEmbers, buildCandles, buildSmoke, buildFireflies } from "./fire.js";
 import { SHORE_Z, SHORE_GLSL, edgeAt, buildLake } from "./lake.js";
 import { YARD, loadYard, lightYard, photographYard } from "./yardlight.js";
 import { buildTufts, CONTACT, CONTACT_GLSL } from "./tufts.js";
@@ -41,7 +41,7 @@ import { hillAt, hillSheet } from "./hill.js";
 import { drawAurora, AURORA } from "./aurora.js";
 import { buildStars } from "./stars.js";
 import { drawClouds } from "./clouds.js";
-import { buildLife } from "./life.js";
+import { buildInsects } from "./insects.js";
 import { NIGHT, MOON_DIR, MIST_GLSL, setNight, buildRange } from "./night.js";
 import { SNOW, setSnowTrain } from "./snow.js";
 import { MOOD } from "./moods.js";
@@ -1218,7 +1218,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   PLACE.surface.textures = { tGd, tGn };
   PLACE.surface.uniforms = CONTACT;
   PLACE.surface.lie = (area) => hillSheet(THREE, area, PHONE ? 2 : 1.2);
-  let gl = null, life = null, day0 = null, hemi = null, spots = null, range = null, shows = null, nextHiss = 0, clock = 0, rode = 0, lastHorn = -1e3, lastPop = -1e3, lastCreak = 0;
+  let gl = null, insects = null, day0 = null, hemi = null, spots = null, range = null, shows = null, nextHiss = 0, clock = 0, rode = 0, lastHorn = -1e3, lastPop = -1e3, lastCreak = 0;
   // the shutter on the left window has lost its catch: a windy night swings it
   // out and knocks it back on the logs
   const loose = { a: 0, w: 0, t: null, last: 0, parts: null };
@@ -1269,13 +1269,12 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     buildSmoke({ scene, uniforms, sources: [[FIRE_AT.x, 0.42, FIRE_AT.z, 0.16, 1.15, 5.2, 0.3, 0.3], [-0.1, 8.85, -8.9, 0.16, 1.7, 7.5, 0.6, 0]] });
     // over the open grass along the trees, never on the path
     const at = [];
-    for (let k = 0; at.length < (PHONE ? 20 : 42) && k < 900; k++) {
+    for (let k = 0; at.length < (PHONE ? 40 : 90) && k < 2600; k++) {
       const h = (n) => { const s = Math.sin((k * 7 + n) * 127.1) * 43758.5453; return s - Math.floor(s); }, x = -17 + 34 * h(1), z = -7 + 29 * h(2);
-      if (Math.abs(x) < 5.4 && z < 0.6 || wornAt(x, z) || Math.hypot(x - FIRE_AT.x, z - FIRE_AT.z) < 3.5 || !PINES.some(([a, b, r]) => Math.hypot(a - x, b - z) < r + 4.5)) continue;
+      if (Math.abs(x) < 5.4 && z < 0.6 || wornAt(x, z) || Math.hypot(x - FIRE_AT.x, z - FIRE_AT.z) < 3.5 || !(z > 19 && z < 23.6 || PINES.some(([a, b, r]) => Math.hypot(a - x, b - z) < r + 4.5))) continue;
       at.push([x, hillAt(x, z) + 0.45 + 0.9 * h(3), z]);
     }
     buildFireflies({ scene, uniforms, at });
-    buildMoths({ scene, uniforms, at: [0, 2.2, -1.9] });
     buildCandles({ scene, uniforms, at: [LANTERN_FLAME], first: 3 });
   }
   if (TREECARDS) {
@@ -1485,7 +1484,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     lake,
     // the scanned plants, stumps and stones: fetched once the house is up,
     // so he is not kept waiting for grass
-    more: () => (new URLSearchParams(location.search).has("noscan") ? null : Promise.all([growFlora(scene), placeScans(scene), tracks, walls, roof, porch, things, fireside, train.ready]).then(async (r) => { if (!DAY) life = await buildLife(scene, { light: PHONE }); lightYard(scene); return r; })),
+    more: () => (new URLSearchParams(location.search).has("noscan") ? null : Promise.all([growFlora(scene), placeScans(scene), tracks, walls, roof, porch, things, fireside, train.ready]).then(async (r) => { if (!DAY) insects = await buildInsects(scene, { light: PHONE }).catch((e) => (console.warn("insects:", e.message), null)); lightYard(scene); return r; })),
     // the fire: flames over the bed, sparks going up on its draught
     fires: [{ x: FIRE_AT.x, y: 0.06, z: FIRE_AT.z, r: 0.3, h: 0.62 }, HEARTH_FIRE],
     embers: [{ at: [FIRE_AT.x, 0.45, FIRE_AT.z], size: [0.18, 0.12, 0.18], count: 26, rise: 1.2, life: 2.2, hot: 1 }, { at: [FIRE_AT.x, 0.3, FIRE_AT.z], size: [0.16, 0.08, 0.16], count: PHONE ? 26 : 60, rise: 2.3, life: 2.6, hot: 1.3, burst: true }],
@@ -1494,7 +1493,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     update({ time, camera, sound, steady }) {
       setWind(time);
       setNight();
-      life?.update(time, { eye: camera.position, sound, still: steady });
+      insects?.update(time, camera.position, NIGHT.uSkyM.value.w);
       // the porch bulb on its cord (its lamp goes with it: lights.js)
       if (meshes.bulb) { const [sx, sz] = swayAt(time); meshes.bulb.position.set(sx * 0.09, 0, sz * 0.09); }
       shutter(time, sound, steady); rocks?.(time, steady);

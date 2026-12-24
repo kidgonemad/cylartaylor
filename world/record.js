@@ -1,15 +1,14 @@
 // His songs, on the record player by the hearth. They start with the first tap
 // or key (a browser allows no sound before one), come from where the player
 // stands, and from outside are heard through the walls. Tapping one of the
-// framed covers plays that song; tapping the player plays the next. Between
-// songs it does what a changer does: the arm lifts and swings out, the next
-// record drops down the spindle onto the last, and the needle comes down at
-// its edge. After the fifth all of them go back up.
+// framed covers plays that song; tapping the player plays the next. One record
+// lies flat on the mat. Between songs the arm lifts and goes back to its rest,
+// the label turns to the next song's, and the needle comes down at its edge.
 import { TOUCH } from "./touch.js";
 import * as THREE from "three";
 import { TRACKS } from "../desk2/tracks.js";
 import { PEAKS } from "./peaks.js";
-import { TURN, armAt, pose, surface, waits as wait } from "./deck.js";
+import { TURN, SURFACE, armAt, pose } from "./deck.js";
 
 const AT = new THREE.Vector3(-3.15, 1.0, -8.815), DOORWAY = new THREE.Vector3(0, 1.3, -2.2);
 /** The player with its cover, for a finger. */
@@ -22,45 +21,31 @@ const FRAMES = [
 
 const RPM = (100 / 3 / 60) * 2 * Math.PI; // 33⅓ turns a minute, in radians a second
 /** The player itself: a list of moves, each some seconds long, one after
- *  another, and a heavy platter. n records lie on it, the rest wait on the
- *  spindle's fingers. clock: milliseconds (bake/arm.cjs runs it by hand). */
+ *  another, and a heavy platter with its one record. clock: milliseconds
+ *  (bake/arm.cjs runs it by hand). */
 export function changer(clock = () => performance.now()) {
-  const ease = (u) => u * u * (3 - 2 * u), mix = (a, b, u) => a + (b - a) * u, UP = 0.011;
-  const rec = TURN.uRec.value, song = TURN.uSong.value, own = [0, 0, 0, 0, 0], vu = [-40, -40];
-  let n = 1, moves = [], t0 = 0, last = null, tip = TURN.restTip, arm = armAt(TURN.restR, tip), cue = 0, over = 0, spin = 0, speed = 0, falling = false, played = false, high = [0, 0, 0, 0, 0];
-  const travel = () => Math.max(surface(n) + UP, TURN.restTip + 0.005);
-  const lie = (m) => { for (let k = 0; k < 5; k++) high[k] = k < m ? 0 : wait(k, m); over = (1 - m) * TURN.thick; };
-  lie(1);
-  const show = () => { for (let k = 0; k < 5; k++) rec[k].set(high[k], rec[k].y); pose({ arm, tip, spin, over, cue, vu }); };
+  const ease = (u) => u * u * (3 - 2 * u), mix = (a, b, u) => a + (b - a) * u, UP = 0.011, FREE = Math.max(SURFACE + UP, TURN.restTip + 0.005);
+  const rec = TURN.uRec.value, song = TURN.uSong.value, vu = [-40, -40], OUT = armAt(TURN.restR, FREE);
+  let moves = [], t0 = 0, last = null, tip = TURN.restTip, arm = armAt(TURN.restR, tip), cue = 0, spin = 0, speed = 0, played = false;
+  const show = () => { rec.y = spin; pose({ arm, tip, spin, cue, vu }); };
   show();
   return {
     get busy() { return moves.length > 0; },
     /** What a check wants to know. */
-    get state() { return { n, arm, tip, cue, over, spin, speed, high, song }; },
+    get state() { return { arm, tip, cue, spin, speed, song, label: rec.x }; },
     /** Put song k on; needle: it touches, done: it is in the groove. */
     change(k, { needle, done } = {}) {
-      moves = []; t0 = clock(); played = false; if (falling) { falling = false; n++; } // (a record on its way down goes all the way)
+      moves = []; t0 = clock(); played = false;
       const add = (s, f, end) => moves.push({ s, f, end });
-      let a0, y0; const lift = () => { a0 = null; add(0.3, (u) => { if (a0 === null) { a0 = tip; y0 = cue; } tip = mix(a0, Math.max(a0, travel()), ease(u)); cue = mix(y0, 1, ease(u)); }); };
-      lift();
-      // (what was caught half way comes to lie first)
-      if (high.some((h, i) => Math.abs(h - (i < n ? 0 : wait(i, n))) > 1e-5)) { let from = null; add(0.25, (u) => { from ??= [...high, over]; for (let i = 0; i < 5; i++) high[i] = mix(from[i], i < n ? 0 : wait(i, n), ease(u)); over = mix(from[5], (1 - n) * TURN.thick, ease(u)); }); }
-      if (song[n - 1] !== k) {
-        const out = armAt(TURN.restR, travel()); let from = null;
-        if (Math.abs(arm - out) > 0.02) add(0.2 + 0.55 * Math.min(1, Math.abs(out - arm) / 0.75), (u) => { from ??= arm; arm = mix(from, armAt(TURN.restR, tip), ease(u)); });
-        const at = n === 5 ? 0 : n;
-        // the last one is down: they all go back up, what steadies them out of their way
-        if (n === 5) { let o = 0; add(0.25, (u) => { if (!u) return; over = mix((1 - 5) * TURN.thick, TURN.thick * 1.6, ease(u)); }, () => { n = 0; o = over; });
-          add(0.95, (u) => { for (let i = 0; i < 5; i++) high[i] = wait(i, 0) * ease(Math.max(0, Math.min(1, u * 1.25 - 0.05 * (4 - i)))); }); add(0.12, (u) => { over = mix(o, TURN.thick, ease(u)); }); }
-        // (each song on one record only: the one that waits next takes its label from whichever has it)
-        const has = song.indexOf(k); if (has >= 0) song[has] = song[at];
-        song[at] = k;
-        // it falls the last bit of a second, on a cushion of air at the end; those above it sink by one
-        add(0.34, (u) => { falling = true; const w = wait(at, at), v = u < 0.55 ? 1 - (u / 0.55) ** 2 * 0.93 : 0.07 * (1 - (u - 0.55) / 0.45) ** 2; high[at] = w * v; const q = ease(Math.min(1, u * 2.2)); for (let i = at + 1; i < 5; i++) high[i] = wait(i, at) - TURN.thick * q; over = (1 - at - q) * TURN.thick; }, () => { falling = false; n = at + 1; lie(n); });
-        add(0.12, () => {});
+      { let a = null, y = 0; add(0.3, (u) => { if (a === null) { a = tip; y = cue; } tip = mix(a, Math.max(a, FREE), ease(u)); cue = mix(y, 1, ease(u)); }); }
+      const now = rec.x > 0.5 ? 1 : 0;
+      if (song[now] !== k) {
+        // the arm goes back over its rest first, then the label is the next song's
+        let from = null; add(0.2 + 0.6 * Math.min(1, Math.abs(OUT - arm) / 0.75), (u) => { from ??= arm; arm = mix(from, armAt(TURN.restR, tip), ease(u)); });
+        let x = null; add(0.7, (u) => { if (x === null) { x = rec.x; if (x > 0.02 && x < 0.98) { rec.x = x = now; } song[1 - now] = k; } rec.x = mix(x, 1 - now, ease(u)); });
       }
-      { let from = null, y = 0; add(0.75, (u) => { if (from === null) { from = arm; y = tip; } tip = mix(y, travel(), ease(Math.min(1, u * 3))); arm = mix(from, armAt(TURN.first, tip), ease(u)); }); }
-      { let y = null; add(0.42, (u) => { y ??= tip; cue = 1 - ease(u); tip = mix(y, surface(n), 1 - (1 - u) ** 2.2); arm = armAt(TURN.first, tip); }, () => { played = true; needle?.(); }); }
+      { let from = null, y = 0; add(0.75, (u) => { if (from === null) { from = arm; y = tip; } tip = mix(y, FREE, ease(Math.min(1, u * 3))); arm = mix(from, armAt(TURN.first, tip), ease(u)); }); }
+      { let y = null; add(0.42, (u) => { y ??= tip; cue = 1 - ease(u); tip = mix(y, SURFACE, 1 - (1 - u) ** 2.2); arm = armAt(TURN.first, tip); }, () => { played = true; needle?.(); }); }
       add(0.35, () => {}, done);
     },
     /** Once a frame; along: how far through the song it is, 0..1; on: the motor runs; level: how loud, for the meters. */
@@ -73,13 +58,8 @@ export function changer(clock = () => performance.now()) {
       }
       // a heavy platter: a second and a half to its speed, longer to stand still
       speed += ((on ? RPM : 0) - speed) * (1 - Math.exp(-dt / (on ? 0.45 : 0.8))); if (!on && speed < 0.012) speed = 0; else if (on && RPM - speed < 0.004) speed = RPM;
-      spin += speed * dt;
-      for (let k = 0; k < 5; k++) { // (a record goes round with what it lies on; one that has just come down slips a moment)
-        const to = k < n && high[k] < 0.0004 ? speed : 0; own[k] += (to - own[k]) * (1 - Math.exp(-dt / 0.09)); if (Math.abs(to - own[k]) < 0.01) own[k] = to;
-        rec[k].y = (rec[k].y + own[k] * dt) % (2 * Math.PI);
-      }
-      spin %= 2 * Math.PI;
-      if (!moves.length && played) { tip = surface(n); arm = armAt(mix(TURN.first, TURN.last, along), tip); }
+      spin = (spin + speed * dt) % (2 * Math.PI);
+      if (!moves.length && played) { tip = SURFACE; arm = armAt(mix(TURN.first, TURN.last, along), tip); }
       for (const k of [0, 1]) { const to = level ? level[k] : -40; vu[k] += (to - vu[k]) * (1 - Math.exp(-dt / (to > vu[k] ? 0.09 : 0.22))); }
       show();
     },
