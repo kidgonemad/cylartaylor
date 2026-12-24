@@ -53,6 +53,8 @@ class Heap:
         a, b = P.shape[:2]; i = np.arange(a * b).reshape(a, b); c = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1); c = c[keep] if keep is not None else c.reshape(-1, 4)
         f = np.concatenate([c[:, [0, 1, 2]], c[:, [0, 2, 3]]]); s.add(P.reshape(-1, 3), R.reshape(-1, 3), np.broadcast_to(K, (a, b)).reshape(-1), f)
     def add(s, P, R, K, F):
+        q = P[F]; w = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); ok = np.isfinite(w).all(1); w = w[ok]; u = w[:, 1].sum() / max(np.abs(w).sum(), 1e-12); m = np.nanmean(P[np.unique(F)], 0); v = np.einsum("ij,ij->i", q[ok][:, 0] - m, np.cross(q[ok][:, 1] - m, q[ok][:, 2] - m)).sum()
+        if (v < 0 if s is ICE or abs(u) <= .02 else u < 0): F = F[:, ::-1] # (outwards, however it was laid)
         used = np.unique(F); m = np.full(len(P), -1); m[used] = np.arange(len(used)); s.P.append(P[used]); s.R.append(R[used]); s.K.append(np.broadcast_to(K, len(P))[used]); s.F.append(m[F] + s.n); s.n += len(used)
     def done(s):
         P, R, K, F = np.concatenate(s.P), np.concatenate(s.R), np.concatenate(s.K), np.concatenate(s.F); ok = np.isfinite(P).all(1) & np.isfinite(R).all(1); F = F[ok[F].all(1)]; q = P[F]; w = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); F = F[np.linalg.norm(w, axis=1) > 1e-9]; i, F = np.unique(F, return_inverse=True); return P[i], R[i], K[i], F.reshape(-1, 3)
@@ -152,6 +154,12 @@ def icicles(path, y, seed, many, long, wo=0.0):
         if k % (5 if FINE else 7) == 2 and l > .05: # and one that drips: the drop waits at the tip
             q = np.linspace(0, 2 * math.pi, 7)[:-1]; e = .0036; c = A(*TIP); V_ = np.r_[[c + A(0, e * 1.5, 0)], [c + A(e * math.cos(a), 0, e * math.sin(a)) for a in q], [c - A(0, e, 0)]]; ICE.add(V_, np.broadcast_to(c, V_.shape), (246 + k // 7 % 10) / 255, np.array([f for i in range(6) for f in ((0, 1 + (i + 1) % 6, 1 + i), (7, 1 + i, 1 + (i + 1) % 6))]))
 
+def shards(): # what has broken off and lies in the snow below
+    g = R_(830)
+    for k in range(16):
+        x, z, w, L = g.choice([-1, 1]) * g.uniform(1.8, 4.5), g.uniform(-.06, .22), g.uniform(0, 6.3), g.uniform(.04, .13); r = .004 + .05 * L; d, o = A(math.cos(w), 0, math.sin(w)), A(-math.sin(w), 0, math.cos(w)); y = down(x, z, .5, bv=GROUND, miss=0) + .042 + r * .5; s = 6 if not FINE else 9; q = np.linspace(0, 2 * math.pi, s + 1); T = A(0, 0, .1, .4, .75, 1); rr = r * A(.01, .92, 1, .82, .55, .3) if k % 3 else r * A(.01, 1, 1, .95, .8, .02)
+        P = np.array([[A(x, y, z) + d * L * t + (o * math.cos(a) + A(0, 1, 0) * math.sin(a)) * v + A(0, .012 * L * math.sin(k + t * 3), 0) for t, v in zip(T, rr)] for a in q]); R = P.copy(); R[..., 1] -= .07; ICE.grid(P[::-1] if np.cross(o, A(0, 1, 0)) @ d < 0 else P, R[::-1] if np.cross(o, A(0, 1, 0)) @ d < 0 else R, .3, None)
+
 # ---- the roofs ---------------------------------------------------------------
 def roofs():
     lip = lambda x, z: up(x, -.013, 1.7, bv=ROOF, miss=2.42) + .012
@@ -163,6 +171,7 @@ def roofs():
     for sx, gaps in ((-1, [(.75, .98)]), (1, [(1.12, 1.22)])):
         cap([(sx * .10, .004), (sx * 1.60, .004)], (0, 1), .052, .20, .055, 30 + sx, gaps=gaps, y0=5, bv=ROOF)
         cap([(sx * 1.585, -.04), (sx * 1.585, -.62)], (sx, 0), .05, .16, .05, 33 + sx, y0=5, bv=ROOF, ends=.05)
+        icicles([(sx * .5, .006), (sx * 1.60, .006)], lambda x, z: up(x, z, 1.7, bv=ROOF), 24 + sx, 9 if not FINE else 12, .10)
         # valley: from where the ridge runs into the slope, down to the lean-to
         q = [(sx * u, None) for u in np.linspace(.10, 1.50, 12)]; pts = []
         for x, _ in q: # the lowest place across it at this x
@@ -214,7 +223,7 @@ def rails():
             Z = np.array(Z); ok = np.isfinite(Z[:, 0]); H = lambda S, x=X[ok], h=Z[ok, 1]: np.clip(np.interp(S + 1.4, x, h), .02, .06) * 1.12
             cap(np.stack([sx * X[ok], Z[ok, 0]], 1), (0, 1), H, H, T, 100 + sx + 5 * k, y0=y0, bv=ROOF, bothsides=True, curl=30, droop=.35, gaps=[(.52, .80), (1.9, 1.98)] if sx > 0 else [(1.15, 1.62), (2.3, 2.36)], step=.036, ends=.05)
     # the beam over the way in
-    cap([(-1.05, -.52), (1.05, -.52)], (0, 1), .07, .06, .038, 110, y0=2.95, bv=ROOF, bothsides=True, curl=20, gaps=[(.62, .9)], step=.045)
+    cap([(-1.05, -.52), (1.05, -.52)], (0, 1), .07, .06, .038, 110, y0=2.60, bv=ROOF, bothsides=True, curl=20, gaps=[(.62, .9)], step=.045)
     # the step: its edge towards the yard, and its two ends
     cap([(-.93, .20), (-.30, .235)], (0, 1), .035, .13, .034, 111, y0=.5, curl=40); cap([(.42, .235), (.96, .20)], (0, 1), .035, .15, .036, 112, y0=.5, curl=40)
 def fence():
@@ -225,9 +234,17 @@ def fence():
 def post(x, z, seed, r=.21, T=.075): # what the wind left round its foot
     g = R_(seed); heap((x + g.uniform(-.04, .04), z + .03 + g.uniform(-.03, .03)), (r * g.uniform(.8, 1.35), r * g.uniform(.75, 1.05)), T * g.uniform(.7, 1.2), seed, turn=g.uniform(-.4, .4), bv=GROUND, y0=.6, shape=1.25, rim=0, n=10 if not FINE else None)
 GROUND = tree(r"^\?$|track bed", (A(-16, -.4, -14), A(16, .35, 25)))
+def bead(C, h, w, seed, gaps=()):
+    """A ridge of snow along a thin edge (its places in space)."""
+    d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))]; T = np.gradient(C, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); side = np.cross(T, A(0, 1, 0)); side /= np.linalg.norm(side, axis=1, keepdims=True); up_ = np.cross(side, T); up_ = up_ * np.sign(up_[:, 1:2]) * .55 + A(0, .45, 0); g = np.minimum(d + .004, d[-1] - d + .004) / .02
+    for a, b in gaps: g = np.minimum(g, np.maximum(a - d, d - b) / .012)
+    g = np.sqrt(np.clip(g, 0, 1)); n = wave(d, .045, seed); hh = h * (.45 + 1.0 * n) * g; ww = w * (.7 + .6 * wave(d, .06, seed + 1)) * g; q = np.linspace(-.8, math.pi + .8, 7 if not FINE else 11); P = C[:, None] + side[:, None] * (np.cos(q)[None, :] * ww[:, None])[..., None] + up_[:, None] * (np.where(np.sin(q) > 0, np.abs(np.sin(q)) ** .8, -np.abs(np.sin(q)) * .45)[None, :] * hh[:, None])[..., None]; SNOW.grid(P, np.repeat(C[:, None], len(q), 1), np.clip(hh / .12, 0, .9)[:, None])
 def sign():
     cb = own(np.concatenate([t[t[..., 1].min(1) > 1.6] for t in parts("crossbuck")]))
-    for a, b, y0 in (((-1.27, 7.86), (-.93, 7.86), 4), ((-.73, 7.86), (-.36, 7.86), 4), ((-1.27, 7.86), (-.99, 7.86), 2.42), ((-.67, 7.86), (-.36, 7.86), 2.42)): cap([a, b], (0, 1), .036, .036, .030, int(300 + a[0] * 10 + y0), y0=y0, bv=cb, bothsides=True, curl=25, droop=.2, ends=.035, step=.02, gaps=[(.20, .235)] if y0 > 3 and a[0] < -1 else [], no=4 if not FINE else 7)
+    for a, b, y0, h, sd in ((-1.315, -.90, 4, .024, 1), (-.78, -.325, 4, .026, 2), (-1.30, -1.11, 2.42, .017, 3), (-.52, -.33, 2.42, .017, 4)): # (the blades are sheets a few millimetres thick, leaning: a ridge along their upper edges)
+        X = np.arange(a, b, .011 * Q); Z = np.arange(7.835, 7.90, .0015); P = []
+        for x in X: v = np.array([down(x, z, y0, bv=cb, miss=-9) for z in Z]); k = v.argmax(); P.append((x, v[k], Z[v > v[k] - .012].mean()))
+        P = np.array(P); ok = P[:, 1] > 1.9; P = P[ok]; P = P[np.abs(P[:, 1] - np.array([np.median(P[max(0, i - 2):i + 3, 1]) for i in range(len(P))])) < .03]; P[1:-1, 2] = (P[:-2, 2] + P[1:-1, 2] + P[2:, 2]) / 3; bead(P, h, h * .62, sd + 300, gaps=[(.16, .185)] if y0 > 3 else [])
     heap((-.855, 7.965), (.075, .075), .055, 310, bv=cb, y0=4); post(-.85, 7.97, 311, .26, .09); post(4.53, 8.52, 312, .22, .08)
     for i, t in enumerate(parts("milepost")):
         if np.ptp(t[..., 1]) > .7: topped(t, .05, 320 + i)
@@ -278,6 +295,65 @@ def twigs():
         p = A(x, 0, z); rod(p, d, L, .0075, b0, True)
         for k in range(2 + i % 2): f = .3 + .22 * k; v = d + o * (1 if k % 2 else -1) * g.uniform(.7, 1.1); rod(p + d * L * f, v / np.linalg.norm(v), L * g.uniform(.25, .42), .0045, g.uniform(-.1, .1), k == 0)
 
+# ---- what is pressed into it, and the frost on the panes ----------------------
+class Marks(Heap):
+    """Flat pieces laid on the ground or a pane; at each corner its place on the mark (uv) and what mark it is (kind / 8, a number of its own, how fresh)."""
+    def __init__(s): super().__init__(); s.U, s.N = [], []
+    def lay(s, P, U, N, kind, own, fresh=1.0):
+        a, b = P.shape[:2]; i = np.arange(a * b).reshape(a, b) + s.n; c = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); s.F.append(np.concatenate([c[:, [0, 1, 2]], c[:, [0, 2, 3]]])); s.n += a * b; s.P.append(P.reshape(-1, 3)); s.U.append(U.reshape(-1, 2)); s.N.append(np.broadcast_to(N, P.shape).reshape(-1, 3)); s.K.append(np.broadcast_to(A(kind / 8, own, fresh, 1), (a * b, 4)))
+MARKS = Marks(); BOOT, HARE, FOX, FROST = 1, 2, 3, 4; SIZE = {BOOT: (.20, .42), HARE: (.24, .62), FOX: (.12, .13)} # (as in winter.js)
+def mark(x, z, way, kind, own, flip=False, fresh=1.0):
+    w, l = SIZE[kind]; d = A(math.sin(way), math.cos(way)); o = A(d[1], -d[0]); na, nb = (3, 5) if kind != FOX else (2, 2); P, U = np.zeros((na, nb, 3)), np.zeros((na, nb, 2))
+    for i, u in enumerate(np.linspace(0, 1, na)):
+        for j, v in enumerate(np.linspace(0, 1, nb)): q = A(x, z) + o * (u - .5) * w + d * (v - .5) * l; P[i, j] = q[0], down(*q, .6, bv=GROUND, miss=0) + .007, q[1]; U[i, j] = (1 - u if flip else u), v
+    e = P[-1, 0] - P[0, 0], P[0, -1] - P[0, 0]; n = np.cross(e[1], e[0]); n /= np.linalg.norm(n); MARKS.lay(P if n[1] > 0 else P[::-1], U if n[1] > 0 else U[::-1], n if n[1] > 0 else -n, kind, own, fresh)
+def trails():
+    path = A((0.0, .55), (.35, 2.6), (.8, 6.1), (1.2, 8.75)); g = R_(800); px = lambda z: np.interp(z, path[:, 1], path[:, 0])
+    # somebody went over to the crossing beside the trodden path, and came back on its other side
+    for side, z, dz, seed in ((-.62, .75, 1, 1), (.70, 8.35, -1, 2)):
+        k = 0
+        while .6 < z < 8.6:
+            off = side * (1 + .28 * math.sin(z * .9 + seed)) * float(st(.2, 1.6, z)) + side * .25; s_ = 1 if k % 2 else -1; way = (0 if dz > 0 else math.pi) + .10 + g.normal(0, .05); mark(px(z) + off + s_ * .095, z, way + s_ * (.13 if dz > 0 else .13), BOOT, g.uniform(), flip=s_ > 0, fresh=g.uniform(.75, 1)); z += dz * g.uniform(.60, .72); k += 1
+    # a hare over the meadow before the house, in bounds; a fox along the fence and on to the shore
+    def run(P, kind, gap, sway):
+        P = np.array(P, float); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; at = lambda s: A(*[np.interp(s, d, P[:, k]) + sway * math.sin(s * (1.1 + k * .4)) for k in (0, 1)]); s, k = .2, 0
+        while s < d[-1] - .3:
+            a, b = at(s), at(s + .15); w = math.atan2(*(b - a)); o = A(math.cos(w), -math.sin(w)) * (.022 * (1 if k % 2 else -1) if kind == FOX else 0); mark(*(a + o), w + g.normal(0, .06), kind, g.uniform(), flip=bool(k % 2), fresh=g.uniform(.7, 1)); s += gap * g.uniform(.85, 1.18); k += 1
+    run([(7.6, 1.6), (5.2, 2.6), (3.4, 3.5), (1.6, 4.1), (-.4, 4.4), (-2.4, 5.6), (-4.6, 5.9), (-6.6, 5.2)], HARE, .95, .16)
+    run([(-6.4, 7.05), (-4.2, 6.9), (-2.4, 6.75), (-1.75, 7.0)], FOX, .33, .05); run([(3.3, 13.0), (2.6, 14.6), (2.5, 16.2), (.2, 18.4), (-.8, 20.6), (-1.0, 22.6)], FOX, .33, .10); run([(2.9, 6.9), (4.6, 6.6), (6.6, 7.0), (8.2, 6.8)], FOX, .33, .06)
+def frost():
+    g = R_(820)
+    for wall, a0, a1, y0, y1, at, sg in (("z", 1.45, 3.35, .8625, 2.2875, -2.346, 1), ("z", -3.35, -1.45, .8625, 2.2875, -2.346, 1), ("z", 1.7, 3.1, 1.1475, 2.2875, -9.254, -1), ("x", -5.2, -3.6, 1.005, 2.145, -4.254, -1), ("x", -4.6, -3.2, 1.29, 2.145, 4.254, 1)): # (the panes as house.js GLASS has them)
+        nu = max(2, round((a1 - a0) / .62)); pw = (a1 - a0) / nu; hz = (y1 - y0) * .66
+        for i in range(nu):
+            for up_ in (0, 1):
+                l = a0 + i * pw + (.071 if i == 0 else .014); r = a0 + (i + 1) * pw - (.071 if i == nu - 1 else .014); b = y0 + (hz + .014 if up_ else .108); t = y1 - .097 if up_ else y0 + hz - .014
+                for cx in (0, 1):
+                    for cy in (0, 1):
+                        w = min((r - l) * .74, g.uniform(.20, .40)) * (1 if cy == 0 else .62); h = min((t - b) * .85, g.uniform(.18, .40) * (.85 if cy == 0 else .5)); u0, u1 = (l, l + w) if cx == 0 else (r, r - w); v0, v1 = (b, b + h) if cy == 0 else (t, t - h); q = [[(u0, v0), (u0, v1)], [(u1, v0), (u1, v1)]]
+                        P = np.array([[(u, v, at) if wall == "z" else (at, v, u) for u, v in c] for c in q], float); U = A(0, 0, 0, 1, 1, 0, 1, 1).reshape(2, 2, 2); n = A(0, 0, sg) if wall == "z" else A(sg, 0, 0)
+                        if np.cross(P[1, 0] - P[0, 0], P[0, 1] - P[0, 0]) @ n < 0: P, U = P[::-1], U[::-1]
+                        MARKS.lay(P, U, n, FROST, g.integers(4) / 4 + .1, (.95 if cy == 0 else .7) * g.uniform(.8, 1))
+def ferns(size=1024):
+    """textures/built/winter-frost: four corners full of frost ferns, each growing out of its lower left."""
+    from PIL import Image, ImageDraw, ImageFilter
+    S = size * 2; h = S // 2; im = np.zeros((S, S), np.float32)
+    for t in range(4):
+        g = R_(840 + t); a = Image.new("F", (h, h), 0); acc = np.zeros((h, h), np.float32)
+        def leaf(d, x, y, w, L, lvl, bend): # a spine, its barbs at sixty degrees, theirs again
+            n = max(3, int(L / (.012 if lvl == 0 else .0065))); step = L / n; tone = (1.0, .72, .5)[lvl]
+            for k in range(n):
+                f = k / n; x1, y1 = x + math.cos(w) * step, y + math.sin(w) * step; d.line([(x * h, (1 - y) * h), (x1 * h, (1 - y1) * h)], fill=tone * (1 - .55 * f), width=max(1, int(((5, 3, 2)[lvl]) * (1 - f)) )); x, y = x1, y1; w += bend * step + g.normal(0, .03)
+                if lvl < 2 and k > 0:
+                    for s in (-1, 1):
+                        if g.uniform() < .93: leaf(d, x, y, w + s * math.radians(58 + g.normal(0, 4)), L * (.34 if lvl == 0 else .26) * (1 - f) ** .8 * math.sin(min(1, f * 5 + .25) * 1.57) * g.uniform(.7, 1.15), lvl + 1, -s * 1.4)
+        for k in range(9):
+            i = Image.new("F", (h, h), 0); d = ImageDraw.Draw(i); q = g.uniform(0, 1) ** .8; edge = g.uniform() < .5; x, y = (q * .7, 0) if edge else (0, q * .7); w = g.uniform(.45, 1.35) if edge else g.uniform(.2, 1.1); leaf(d, x, y, w, g.uniform(.30, .62) * (1.1 - q * .7), 0, g.uniform(-1.6, 1.6)); acc = np.maximum(acc, np.asarray(i)) 
+        yy, xx = np.mgrid[0:h, 0:h] / h; yy = 1 - yy; r = np.hypot(xx, yy); film = np.exp(-np.minimum(xx, yy) * 16) * (1 - st(.45, .95, r)) + .55 * (1 - st(.05, .42, r)); gr = noise(np.stack([xx * 0 + t, yy, xx], -1), .012, 9) * .5 + noise(np.stack([xx * 0 + t, yy, xx], -1), .05, 8) * .5
+        out = np.maximum(acc * (.55 + .5 * gr), film * (.25 + .75 * gr)) * (1 - st(.78, .98, np.maximum(xx, yy))); im[(t // 2) * h:(t // 2 + 1) * h, (t % 2) * h:(t % 2 + 1) * h] = out
+    f = f"{OUT}/winter-frost.png"; Image.fromarray((np.clip(im, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(.6)).resize((size, size), Image.LANCZOS).convert("RGB").save(f)
+    B = os.environ.get("NODE_DIR", "/tmp/blend-node") + "/node_modules/basisu/bin/linux/x64/basisu"; os.chmod(B, 0o755); o = f"{WORLD}/textures/built/winter-frost.ktx2"; print(subprocess.run([B, "-ktx2", "-mipmap", "-linear", "-comp_level", "2", "-q", "150", "-output_file", o, "-file", f], capture_output=True, text=True).returncode, os.path.getsize(o) >> 10, "KB frost")
+
 # ---- the file ----------------------------------------------------------------
 REACH = .40 # (how far a corner may lie from its root, kept in a byte a side)
 def write(tag, objs):
@@ -292,10 +368,15 @@ def write(tag, objs):
         N = N[same]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12); D = R - P; far = np.abs(D).max()
         c = np.concatenate([np.clip(D / (2 * REACH) + .5, 0, 1), np.clip(np.where(K >= .96, K, np.minimum(K, .9)), 0, 1)[:, None]], 1)
         a = dict(POSITION=put(P.astype("<f4"), 5126, "VEC3", 34962, mm=True), NORMAL=put(N.astype("<f4"), 5126, "VEC3", 34962), COLOR_0=put((c * 255 + .5).astype("u1"), 5121, "VEC4", 34962, True)); meshes.append(dict(name=name, primitives=[dict(attributes=a, indices=put(F.ravel().astype("<u4"), 5125, "SCALAR", 34963))])); nodes.append(dict(mesh=len(meshes) - 1, name=name)); print(tag or "full", name, len(F), "triangles", len(P), "points, farthest root", round(far, 3))
+    if MARKS.n: # flat ones: their place on the mark as uv, and no way back
+        P, N, U, K, F = (np.concatenate(v) for v in (MARKS.P, MARKS.N, MARKS.U, MARKS.K, MARKS.F))
+        a = dict(POSITION=put(P.astype("<f4"), 5126, "VEC3", 34962, mm=True), NORMAL=put(N.astype("<f4"), 5126, "VEC3", 34962), TEXCOORD_0=put(U.astype("<f4"), 5126, "VEC2", 34962), COLOR_0=put((K * 255 + .5).astype("u1"), 5121, "VEC4", 34962, True)); meshes.append(dict(name="marks", primitives=[dict(attributes=a, indices=put(F.ravel().astype("<u4"), 5125, "SCALAR", 34963))])); nodes.append(dict(mesh=len(meshes) - 1, name="marks")); print("marks", len(F), "triangles")
     j = json.dumps(dict(asset=dict(version="2.0"), scene=0, scenes=[dict(nodes=list(range(len(nodes))))], nodes=nodes, meshes=meshes, accessors=acc, bufferViews=views, buffers=[dict(byteLength=off)])).encode(); j += b" " * (-len(j) % 4); b = b"".join(bins); f = f"{OUT}/winter{tag}-raw.glb"
     open(f, "wb").write(struct.pack("<4sII", b"glTF", 2, 28 + len(j) + len(b)) + struct.pack("<I4s", len(j), b"JSON") + j + struct.pack("<I4s", len(b), b"BIN\0") + b)
     r = subprocess.run(["node", f"{HERE}/pack.mjs", f, f"{OUT}/winter{tag}-", "1"], capture_output=True, text=True); print(r.stdout, r.stderr[-600:]); os.replace(f"{OUT}/winter{tag}-.glb", f"{WORLD}/models/winter{tag}.glb")
 
 if __name__ == "__main__":
     for f in (roofs, rails, fence, sign, ground_things, drifts, twigs): a = SNOW.n; f(); print(f.__name__, SNOW.n - a, "points")
+    shards(); trails(); frost()
+    if FINE: ferns()
     write("" if FINE else "1", {"snow": SNOW, "ice": ICE})

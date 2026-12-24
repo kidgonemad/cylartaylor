@@ -2,11 +2,12 @@
 // drifts at their feet and the ice under the gutters (bake/blend/winter.py),
 // over what snow.js colours. Every corner knows the way back to what it lies
 // on, and goes it as the snow melts: nothing is left hanging. One draw for
-// the snow, one for the ice; nothing is loaded but the shapes.
+// the snow, one for the ice, one for what is flat: the trails pressed into the
+// snow and the frost ferns on the panes (textures/built/winter-frost, drawn there too).
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { FINE } from "./tex.js";
+import { FINE, photo } from "./tex.js";
 import { DAY } from "./config.js";
 import { MOON_DIR } from "./night.js";
 import { SNOW, SNOW_GLSL } from "./snow.js";
@@ -111,18 +112,73 @@ function icy() {
   return m;
 }
 
+// What is pressed into the snow, worked out where it is looked at: a boot's sole
+// with its cleats, a hare's four feet, a fox's pad; how deep each place of it
+// is gives its slope, its shade and how far it shifts as one walks by. And
+// the ferns of ice that grow from the corners of the panes.
+function marked(tex) {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.DoubleSide });
+  m.name = "winter marks"; m.envMapIntensity = 0.02;
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, uniforms, { tFrost: { value: tex } });
+    s.vertexShader = swap(swap(s.vertexShader, "#include <common>", "#include <common>\nattribute vec4 aRoot; varying vec4 vMark; varying vec3 vAt; varying vec2 vOn;"), "#include <begin_vertex>", "#include <begin_vertex>\n  vMark = aRoot; vAt = position; vOn = uv;");
+    let f = swap(s.fragmentShader, "#include <common>", `#include <common>\nvarying vec4 vMark; varying vec3 vAt; varying vec2 vOn; uniform sampler2D tFrost;\n${SNOW_GLSL}
+float wmE(vec2 p, vec2 c, vec2 r) { vec2 q = (p - c) / r; return (length(q) - 1.0) * min(r.x, r.y); }
+// how far from its edge (inside less than nothing), and how high it lies there
+float wmD(vec2 p, float kind) {
+  if (kind < 1.5) { p.x -= 0.012 * smoothstep(-0.05, 0.12, p.y) - 0.004; float d = min(wmE(p, vec2(0.0, 0.060), vec2(0.051, 0.088)), wmE(p, vec2(0.0, -0.098), vec2(0.038, 0.050))); return min(d, max(abs(p.x) - 0.030, abs(p.y + 0.03) - 0.05)); }
+  if (kind < 2.5) return min(min(wmE(p, vec2(0.052, 0.17), vec2(0.021, 0.056)), wmE(p, vec2(-0.050, 0.155), vec2(0.021, 0.056))), min(wmE(p, vec2(0.012, -0.10), vec2(0.018, 0.028)), wmE(p, vec2(-0.012, -0.215), vec2(0.018, 0.028))));
+  return wmE(p, vec2(0.0), vec2(0.024, 0.031));
+}
+float wmH(vec2 p, float kind, float own) {
+  vec2 w = p * 90.0 + own * 37.0; float d = wmD(p, kind) + (snN(w) - 0.5) * 0.010 + (snN(w * 3.1) - 0.5) * 0.004, deep = kind < 1.5 ? 0.036 : kind < 2.5 ? 0.028 : 0.017;
+  float h = -deep * (1.0 - smoothstep(-0.011, 0.003, d));
+  if (kind < 1.5) { float lug = smoothstep(-0.25, 0.25, sin(p.y * 230.0 + abs(p.x) * 70.0)) * smoothstep(0.003, 0.007, abs(p.x)); h += 0.0065 * lug * smoothstep(-0.006, -0.014, d) * (0.6 + 0.6 * snN(w * 0.5)); }
+  else if (kind > 2.5) h -= 0.005 * (1.0 - smoothstep(-0.002, 0.003, min(wmE(p, vec2(0.0, -0.011), vec2(0.012, 0.010)), min(wmE(vec2(abs(p.x), p.y), vec2(0.007, 0.018), vec2(0.0055, 0.007)), wmE(vec2(abs(p.x), p.y), vec2(0.016, 0.006), vec2(0.005, 0.007))))));
+  // what was pressed out stands round it, in crumbs
+  h += deep * 0.42 * exp(-(d - 0.010) * (d - 0.010) / 0.00016) * (0.25 + 1.1 * snN(w * 0.8)); return h + 0.0016 * snN(w * 5.0);
+}`);
+    f = swap(f, "#include <lights_physical_fragment>", `
+  float wmK = floor(vMark.x * 8.0 + 0.5), wmLie = smoothstep(0.03, 0.4, uSnow.x), wmGlow = 0.0; if (wmLie <= 0.0) discard;
+  if (wmK > 3.5) {
+    vec2 cell = vec2(floor(mod(vMark.y * 4.0, 2.0)), floor(vMark.y * 2.0)); float a = texture2D(tFrost, (cell + clamp(vec2(vOn.x, 1.0 - vOn.y), 0.004, 0.996)) * 0.5).r;
+    a = smoothstep(0.10 + 0.5 * (1.0 - wmLie), 0.62 + 0.4 * (1.0 - wmLie), a); diffuseColor = vec4(vec3(0.80, 0.87, 0.94), min(0.86, a * 0.92) * vMark.z * wmLie); wmGlow = a; roughnessFactor = 0.55;
+  } else {
+    vec2 size = wmK < 1.5 ? vec2(0.20, 0.42) : wmK < 2.5 ? vec2(0.24, 0.62) : vec2(0.12, 0.13), p = (vOn - 0.5) * size;
+    // the ways of the mark on the ground, from the picture's own slopes
+    vec3 X = dFdx(-vViewPosition), Y = dFdy(-vViewPosition), N = normalize(nonPerturbedNormal); vec2 px = dFdx(p), py = dFdy(p); float det = px.x * py.y - px.y * py.x; det = abs(det) < 1e-12 ? 1e-12 : det;
+    vec3 U = normalize((X * py.y - Y * px.y) / det), V = normalize((Y * px.x - X * py.x) / det), E = normalize(vViewPosition); vec2 lean = vec2(dot(E, U), dot(E, V)) / max(dot(E, N), 0.25);
+    p += lean * wmH(p, wmK, vMark.y) * 0.8;
+    float h = wmH(p, wmK, vMark.y), e = max(0.0014, length(px) * 0.7), d = wmD(p, wmK) + (snN(p * 60.0 + vMark.y * 91.0) - 0.5) * 0.022;
+    vec2 g = vec2(wmH(p + vec2(e, 0.0), wmK, vMark.y) - h, wmH(p + vec2(0.0, e), wmK, vMark.y) - h) / e;
+    normal = normalize(N - U * g.x - V * g.y);
+    vec3 L = (viewMatrix * vec4(${MOON}, 0.0)).xyz; vec2 to = vec2(dot(L, U), dot(L, V)); float shade = 1.0 - 0.75 * smoothstep(0.002, 0.012, max(wmH(p + to * 0.028, wmK, vMark.y) - 0.028 * dot(L, N), wmH(p + to * 0.055, wmK, vMark.y) - 0.055 * dot(L, N)) - h);
+    float in_ = 1.0 - smoothstep(-0.012, 0.002, d), far = wmK < 1.5 ? 0.044 : wmK < 2.5 ? 0.030 : 0.026;
+    vec3 snow = mix(vec3(0.60, 0.68, 0.78), vec3(0.84, 0.88, 0.93), smoothstep(-0.004, 0.010, h)), pressed = mix(vec3(0.20, 0.23, 0.28), vec3(0.12, 0.105, 0.09), smoothstep(0.45, 0.72, snN(p * 40.0 + vMark.y * 17.0)));
+    diffuseColor = vec4(mix(snow, pressed, in_) * shade, max(in_, (1.0 - smoothstep(far * 0.35, far, d)) * 0.92) * mix(0.55, 1.0, vMark.z) * wmLie); roughnessFactor = mix(0.92, 0.7, in_);
+  }
+  if (diffuseColor.a < 0.01) discard;
+#include <lights_physical_fragment>`);
+    // (the lit room behind the frost)
+    f = swap(f, "#include <lights_fragment_end>", "#include <lights_fragment_end>\n  if (wmGlow > 0.0) totalEmissiveRadiance += vec3(1.0, 0.66, 0.36) * (0.05 + 0.12 * wmGlow) * 0.7;");
+    s.fragmentShader = f;
+  };
+  m.customProgramCacheKey = () => "winter-marks";
+  return m;
+}
+
 /** Lay it over the place. Resolves to what is called each frame. */
 export async function buildWinter(scene) {
   if (DAY) return () => {};
-  const { scene: file } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL(`./models/winter${FINE ? "" : "1"}.glb`, import.meta.url).href), out = [];
+  const [{ scene: file }, tex] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL(`./models/winter${FINE ? "" : "1"}.glb`, import.meta.url).href), photo("built/winter-frost")]), out = [];
   file.updateMatrixWorld(true);
-  const mats = { snow: snowy, ice: icy };
+  const mats = { snow: snowy, ice: icy, marks: () => marked(tex) };
   file.traverse((o) => {
     if (!o.isMesh) return;
     // (packed as whole numbers with a scale on the node: plain metres again)
     const q = o.geometry, g = new THREE.BufferGeometry(), n = q.attributes.position.count, v = new THREE.Vector3(), N = new THREE.Matrix3().getNormalMatrix(o.matrixWorld), P = new Float32Array(n * 3), Q = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { v.fromBufferAttribute(q.attributes.position, i).applyMatrix4(o.matrixWorld).toArray(P, i * 3); v.fromBufferAttribute(q.attributes.normal, i).applyMatrix3(N).normalize().toArray(Q, i * 3); }
-    g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setAttribute("normal", new THREE.BufferAttribute(Q, 3)); g.setAttribute("aRoot", q.attributes.color); g.setIndex(q.index); out.push([o.name || o.parent.name, g]);
+    g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setAttribute("normal", new THREE.BufferAttribute(Q, 3)); g.setAttribute("aRoot", q.attributes.color); if (q.attributes.uv) { const U = new Float32Array(n * 2); for (let i = 0; i < n; i++) { U[i * 2] = q.attributes.uv.getX(i); U[i * 2 + 1] = q.attributes.uv.getY(i); } g.setAttribute("uv", new THREE.BufferAttribute(U, 2)); } g.setIndex(q.index); out.push([o.name || o.parent.name, g]);
   });
   const parts = out.map(([name, g]) => {
     const o = new THREE.Mesh(g, mats[name]()); o.name = "winter " + name; o.receiveShadow = true; o.castShadow = false; o.matrixAutoUpdate = false; o.userData.passable = true; scene.add(o); return o;
