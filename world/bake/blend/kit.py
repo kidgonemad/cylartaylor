@@ -6,7 +6,8 @@
 #   @gltf-transform/extensions @gltf-transform/functions meshoptimizer basisu@1.16.3
 #   K.start(); o = K.box(...); K.sheet(o, "car", 4096); K.pack("car"); K.save("car", [o])
 # Blender: x along, y back, z up. The page: x along, y up, z = -y (glTF turns it).
-import bpy, bmesh, os, json, math, subprocess, sys, urllib.request
+import sys; sys.dont_write_bytecode = True
+import bpy, bmesh, os, json, math, subprocess, urllib.request
 import numpy as np
 from mathutils import Vector, Matrix
 HERE = os.path.dirname(os.path.abspath(__file__)); WORLD = os.path.join(HERE, "../..")
@@ -189,7 +190,7 @@ def save(file, objs, phone=.45):
     for o in objs: o.select_set(True)
     f = f"{OUT}/{file}.glb"; bpy.ops.export_scene.gltf(filepath=f, export_format="GLB", use_selection=True, export_apply=True, export_yup=True, export_tangents=False, export_materials="EXPORT", export_image_format="NONE")
     print(file, sum(tris(o) for o in objs), "triangles", subprocess.run(["node", f"{HERE}/pack.mjs", f, f"{WORLD}/models/{file}", str(phone)], capture_output=True, text=True))
-def look(path, eye, at, lens=50, size=(900, 600), sun=(-.35, -.5, .8), samples=32):
+def look(path, eye, at, lens=50, size=(720, 480), sun=(-.35, -.5, .8), samples=6):
     """A quick picture in plain light, to judge the shape before it goes in."""
     s = C.scene; cam = D.objects.new("cam", D.cameras.new("cam")); cam.data.lens = lens; cam.location = eye; cam.rotation_euler = (Vector(at) - Vector(eye)).to_track_quat("-Z", "Y").to_euler(); s.collection.objects.link(cam); s.camera = cam
     l = D.objects.new("sun", D.lights.new("sun", "SUN")); l.data.energy = 3; l.data.angle = .05; l.rotation_euler = Vector(sun).to_track_quat("Z", "Y").to_euler(); s.collection.objects.link(l)
