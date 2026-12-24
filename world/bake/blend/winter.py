@@ -165,7 +165,7 @@ def roofs():
     lip = lambda x, z: up(x, -.013, 1.7, bv=ROOF, miss=2.42) + .012
     for sx, gaps in ((-1, [(.62, .98), (2.05, 2.16)]), (1, [(1.18, 1.75), (2.42, 2.50)])):
         x0, x1 = 1.66, 4.70; p = [(sx * x0, -.150), (sx * x1, -.150)]
-        cap(p, (0, 1), .172, .36, .088, 10 + sx, lip=lip, gaps=gaps, y0=4, bv=ROOF, curl=60)
+        cap(p, (0, 1), .172, .36, .088, 10 + sx, lip=lip, gaps=gaps, y0=4, bv=ROOF, curl=60, step=.017, no=7 if not FINE else 11, ragged=.8)
         icicles([(sx * 1.74, -.012), (sx * 4.64, -.012)], lambda x, z: up(x, -.013, 1.7, bv=ROOF), 20 + sx, 66 if not FINE else 84, .27)
     # the porch's gable: down both its edges, over its ridge, and the valleys at its sides
     for sx, gaps in ((-1, [(.75, .98)]), (1, [(1.12, 1.22)])):
@@ -225,7 +225,7 @@ def rails():
     # the beam over the way in
     cap([(-1.05, -.52), (1.05, -.52)], (0, 1), .07, .06, .038, 110, y0=2.60, bv=ROOF, bothsides=True, curl=20, gaps=[(.62, .9)], step=.045)
     # the step: its edge towards the yard, and its two ends
-    cap([(-.93, .20), (-.30, .235)], (0, 1), .035, .13, .034, 111, y0=.5, curl=40); cap([(.42, .235), (.96, .20)], (0, 1), .035, .15, .036, 112, y0=.5, curl=40)
+    cap([(-.635, .245), (-.16, .262)], (0, 1), .03, .11, .030, 111, y0=.5, curl=40, step=.022, ends=.05); cap([(.30, .268), (.625, .245)], (0, 1), .03, .12, .032, 112, y0=.5, curl=40, step=.022, ends=.05); cap([(-.645, -.16), (-.645, .235)], (-1, 0), .03, .07, .028, 113, y0=.5, curl=40, step=.022, ends=.05)
 def fence():
     for i, t in enumerate(parts("crossing fence")):
         V = t.reshape(-1, 3); lo, hi = V.min(0), V.max(0); d = hi - lo; x = (lo[0] + hi[0]) / 2; near = abs(x) < 7
@@ -310,9 +310,9 @@ def mark(x, z, way, kind, own, flip=False, fresh=1.0):
 def trails():
     path = A((0.0, .55), (.35, 2.6), (.8, 6.1), (1.2, 8.75)); g = R_(800); px = lambda z: np.interp(z, path[:, 1], path[:, 0])
     # somebody went over to the crossing beside the trodden path, and came back on its other side
-    for side, z, dz, seed in ((-.62, .75, 1, 1), (.70, 8.35, -1, 2)):
+    for side, z, dz, seed in ((-.62, .75, 1, 1), (.70, 7.9, -1, 2)):
         k = 0
-        while .6 < z < 8.6:
+        while .6 < z < 8.0:
             off = side * (1 + .28 * math.sin(z * .9 + seed)) * float(st(.2, 1.6, z)) + side * .25; s_ = 1 if k % 2 else -1; way = (0 if dz > 0 else math.pi) + .10 + g.normal(0, .05); mark(px(z) + off + s_ * .095, z, way + s_ * (.13 if dz > 0 else .13), BOOT, g.uniform(), flip=s_ > 0, fresh=g.uniform(.75, 1)); z += dz * g.uniform(.60, .72); k += 1
     # a hare over the meadow before the house, in bounds; a fox along the fence and on to the shore
     def run(P, kind, gap, sway):
@@ -330,7 +330,7 @@ def frost():
                 l = a0 + i * pw + (.071 if i == 0 else .014); r = a0 + (i + 1) * pw - (.071 if i == nu - 1 else .014); b = y0 + (hz + .014 if up_ else .108); t = y1 - .097 if up_ else y0 + hz - .014
                 for cx in (0, 1):
                     for cy in (0, 1):
-                        w = min((r - l) * .74, g.uniform(.20, .40)) * (1 if cy == 0 else .62); h = min((t - b) * .85, g.uniform(.18, .40) * (.85 if cy == 0 else .5)); u0, u1 = (l, l + w) if cx == 0 else (r, r - w); v0, v1 = (b, b + h) if cy == 0 else (t, t - h); q = [[(u0, v0), (u0, v1)], [(u1, v0), (u1, v1)]]
+                        w = min((r - l) * .92, g.uniform(.34, .56)) * (1 if cy == 0 else .62); h = min((t - b) * .92, g.uniform(.34, .60) * (.85 if cy == 0 else .5)); u0, u1 = (l, l + w) if cx == 0 else (r, r - w); v0, v1 = (b, b + h) if cy == 0 else (t, t - h); q = [[(u0, v0), (u0, v1)], [(u1, v0), (u1, v1)]]
                         P = np.array([[(u, v, at) if wall == "z" else (at, v, u) for u, v in c] for c in q], float); U = A(0, 0, 0, 1, 1, 0, 1, 1).reshape(2, 2, 2); n = A(0, 0, sg) if wall == "z" else A(sg, 0, 0)
                         if np.cross(P[1, 0] - P[0, 0], P[0, 1] - P[0, 0]) @ n < 0: P, U = P[::-1], U[::-1]
                         MARKS.lay(P, U, n, FROST, g.integers(4) / 4 + .1, (.95 if cy == 0 else .7) * g.uniform(.8, 1))
@@ -343,14 +343,15 @@ def ferns(size=1024):
         def leaf(d, x, y, w, L, lvl, bend): # a spine, its barbs at sixty degrees, theirs again
             n = max(3, int(L / (.012 if lvl == 0 else .0065))); step = L / n; tone = (1.0, .72, .5)[lvl]
             for k in range(n):
-                f = k / n; x1, y1 = x + math.cos(w) * step, y + math.sin(w) * step; d.line([(x * h, (1 - y) * h), (x1 * h, (1 - y1) * h)], fill=tone * (1 - .55 * f), width=max(1, int(((5, 3, 2)[lvl]) * (1 - f)) )); x, y = x1, y1; w += bend * step + g.normal(0, .03)
+                f = k / n; x1, y1 = x + math.cos(w) * step, y + math.sin(w) * step; d.line([(x * h, (1 - y) * h), (x1 * h, (1 - y1) * h)], fill=tone * (1 - .55 * f), width=max(1, round(((7, 4, 2)[lvl]) * (1 - .8 * f)) )); x, y = x1, y1; w += bend * step + g.normal(0, .03)
                 if lvl < 2 and k > 0:
                     for s in (-1, 1):
                         if g.uniform() < .93: leaf(d, x, y, w + s * math.radians(58 + g.normal(0, 4)), L * (.34 if lvl == 0 else .26) * (1 - f) ** .8 * math.sin(min(1, f * 5 + .25) * 1.57) * g.uniform(.7, 1.15), lvl + 1, -s * 1.4)
-        for k in range(9):
-            i = Image.new("F", (h, h), 0); d = ImageDraw.Draw(i); q = g.uniform(0, 1) ** .8; edge = g.uniform() < .5; x, y = (q * .7, 0) if edge else (0, q * .7); w = g.uniform(.45, 1.35) if edge else g.uniform(.2, 1.1); leaf(d, x, y, w, g.uniform(.30, .62) * (1.1 - q * .7), 0, g.uniform(-1.6, 1.6)); acc = np.maximum(acc, np.asarray(i)) 
-        yy, xx = np.mgrid[0:h, 0:h] / h; yy = 1 - yy; r = np.hypot(xx, yy); film = np.exp(-np.minimum(xx, yy) * 16) * (1 - st(.45, .95, r)) + .55 * (1 - st(.05, .42, r)); gr = noise(np.stack([xx * 0 + t, yy, xx], -1), .012, 9) * .5 + noise(np.stack([xx * 0 + t, yy, xx], -1), .05, 8) * .5
-        out = np.maximum(acc * (.55 + .5 * gr), film * (.25 + .75 * gr)) * (1 - st(.78, .98, np.maximum(xx, yy))); im[(t // 2) * h:(t // 2 + 1) * h, (t % 2) * h:(t % 2 + 1) * h] = out
+        for k in range(24): # thickest and longest out of the corner, bending as they grow
+            i = Image.new("F", (h, h), 0); d = ImageDraw.Draw(i); q = g.uniform(0, 1) ** 1.5 * .74; edge = k % 2; x, y = (q, 0) if edge else (0, q); fan = g.uniform(.25, 1.15); w = fan + (.35 if edge else -.35) * min(1, q * 3); leaf(d, x, y, w, g.uniform(.22, .80) * (1.05 - q) * (1.15 if k < 5 else .8), 0, g.uniform(-2.4, 2.4)); acc = np.maximum(acc, np.asarray(i) * g.uniform(.65, 1.05))
+        soft = np.asarray(Image.fromarray((np.clip(acc, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(9)), np.float32) / 255; acc = np.maximum(acc, np.minimum(1, soft * 1.25) * .62)
+        yy, xx = np.mgrid[0:h, 0:h] / h; yy = 1 - yy; r = np.hypot(xx, yy); film = np.exp(-np.minimum(xx, yy) * 16) * (1 - st(.45, .95, r)) + .55 * (1 - st(.05, .42, r)); gr = sum(noise(np.stack([xx * 0 + t, yy + xx * .31, xx - yy * .27], -1), z, 9) * w_ for z, w_ in ((.004, .3), (.013, .35), (.06, .35)))
+        out = np.maximum(acc * (.55 + .5 * gr), film * (.10 + .62 * gr)) * (1 - st(.78, .98, np.maximum(xx, yy))); im[(t // 2) * h:(t // 2 + 1) * h, (t % 2) * h:(t % 2 + 1) * h] = out
     f = f"{OUT}/winter-frost.png"; Image.fromarray((np.clip(im, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(.6)).resize((size, size), Image.LANCZOS).convert("RGB").save(f)
     B = os.environ.get("NODE_DIR", "/tmp/blend-node") + "/node_modules/basisu/bin/linux/x64/basisu"; os.chmod(B, 0o755); o = f"{WORLD}/textures/built/winter-frost.ktx2"; print(subprocess.run([B, "-ktx2", "-mipmap", "-linear", "-comp_level", "2", "-q", "150", "-output_file", o, "-file", f], capture_output=True, text=True).returncode, os.path.getsize(o) >> 10, "KB frost")
 

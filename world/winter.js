@@ -35,7 +35,7 @@ function snowy() {
     s.vertexShader = swap(swap(s.vertexShader, "#include <common>", "#include <common>\n" + GROW), "#include <begin_vertex>", `#include <begin_vertex>
   ${root} vGrow = wnGrow(position + wnR); vThick = aRoot.w; vAt = position; transformed += wnR * (1.0 - vGrow);`);
     let f = swap(s.fragmentShader, "#include <common>", `#include <common>\nvarying float vThick, vGrow; varying vec3 vAt;\n${SNOW_GLSL}
-float wn3(vec3 p) { return snN(p.xz + p.y * vec2(0.71, -0.53)) * 0.6 + snN(p.xy * vec2(1.0, 1.3) + p.z * 0.6) * 0.4; }`);
+float wn3(vec3 p) { float i = floor(p.y), f = fract(p.y); return mix(snN(p.xz + i * 37.17), snN(p.xz + (i + 1.0) * 37.17), f * f * (3.0 - 2.0 * f)); }`);
     f = swap(f, "#include <lights_physical_fragment>", `
   if (vGrow < 0.02) discard;
   float wnD = length(vViewPosition), wnClose = 1.0 - smoothstep(1.2, 5.5, wnD);
@@ -131,18 +131,18 @@ float wmD(vec2 p, float kind) {
   return wmE(p, vec2(0.0), vec2(0.024, 0.031));
 }
 float wmH(vec2 p, float kind, float own) {
-  vec2 w = p * 90.0 + own * 37.0; float d = wmD(p, kind) + (snN(w) - 0.5) * 0.010 + (snN(w * 3.1) - 0.5) * 0.004, deep = kind < 1.5 ? 0.036 : kind < 2.5 ? 0.028 : 0.017;
+  vec2 w = p * 90.0 + own * 37.0; float d = wmD(p, kind) + (snN(w * 0.6) - 0.5) * 0.010 + (snN(w * 2.1) - 0.5) * 0.0024, deep = kind < 1.5 ? 0.036 : kind < 2.5 ? 0.028 : 0.017;
   float h = -deep * (1.0 - smoothstep(-0.011, 0.003, d));
   if (kind < 1.5) { float lug = smoothstep(-0.25, 0.25, sin(p.y * 230.0 + abs(p.x) * 70.0)) * smoothstep(0.003, 0.007, abs(p.x)); h += 0.0065 * lug * smoothstep(-0.006, -0.014, d) * (0.6 + 0.6 * snN(w * 0.5)); }
   else if (kind > 2.5) h -= 0.005 * (1.0 - smoothstep(-0.002, 0.003, min(wmE(p, vec2(0.0, -0.011), vec2(0.012, 0.010)), min(wmE(vec2(abs(p.x), p.y), vec2(0.007, 0.018), vec2(0.0055, 0.007)), wmE(vec2(abs(p.x), p.y), vec2(0.016, 0.006), vec2(0.005, 0.007))))));
   // what was pressed out stands round it, in crumbs
-  h += deep * 0.42 * exp(-(d - 0.010) * (d - 0.010) / 0.00016) * (0.25 + 1.1 * snN(w * 0.8)); return h + 0.0016 * snN(w * 5.0);
+  h += deep * 0.26 * exp(-(d - 0.011) * (d - 0.011) / 0.00018) * (0.3 + 0.9 * snN(w * 0.4)); return h + 0.0005 * snN(w * 3.0);
 }`);
     f = swap(f, "#include <lights_physical_fragment>", `
   float wmK = floor(vMark.x * 8.0 + 0.5), wmLie = smoothstep(0.03, 0.4, uSnow.x), wmGlow = 0.0; if (wmLie <= 0.0) discard;
   if (wmK > 3.5) {
     vec2 cell = vec2(floor(mod(vMark.y * 4.0, 2.0)), floor(vMark.y * 2.0)); float a = texture2D(tFrost, (cell + clamp(vec2(vOn.x, 1.0 - vOn.y), 0.004, 0.996)) * 0.5).r;
-    a = smoothstep(0.10 + 0.5 * (1.0 - wmLie), 0.62 + 0.4 * (1.0 - wmLie), a); diffuseColor = vec4(vec3(0.80, 0.87, 0.94), min(0.86, a * 0.92) * vMark.z * wmLie); wmGlow = a; roughnessFactor = 0.55;
+    a = smoothstep(0.07 + 0.5 * (1.0 - wmLie), 0.55 + 0.4 * (1.0 - wmLie), a); diffuseColor = vec4(vec3(0.80, 0.87, 0.94), min(0.86, a * 0.92) * vMark.z * wmLie); wmGlow = a; roughnessFactor = 0.55;
   } else {
     vec2 size = wmK < 1.5 ? vec2(0.20, 0.42) : wmK < 2.5 ? vec2(0.24, 0.62) : vec2(0.12, 0.13), p = (vOn - 0.5) * size;
     // the ways of the mark on the ground, from the picture's own slopes
@@ -154,8 +154,8 @@ float wmH(vec2 p, float kind, float own) {
     normal = normalize(N - U * g.x - V * g.y);
     vec3 L = (viewMatrix * vec4(${MOON}, 0.0)).xyz; vec2 to = vec2(dot(L, U), dot(L, V)); float shade = 1.0 - 0.75 * smoothstep(0.002, 0.012, max(wmH(p + to * 0.028, wmK, vMark.y) - 0.028 * dot(L, N), wmH(p + to * 0.055, wmK, vMark.y) - 0.055 * dot(L, N)) - h);
     float in_ = 1.0 - smoothstep(-0.012, 0.002, d), far = wmK < 1.5 ? 0.044 : wmK < 2.5 ? 0.030 : 0.026;
-    vec3 snow = mix(vec3(0.60, 0.68, 0.78), vec3(0.84, 0.88, 0.93), smoothstep(-0.004, 0.010, h)), pressed = mix(vec3(0.20, 0.23, 0.28), vec3(0.12, 0.105, 0.09), smoothstep(0.45, 0.72, snN(p * 40.0 + vMark.y * 17.0)));
-    diffuseColor = vec4(mix(snow, pressed, in_) * shade, max(in_, (1.0 - smoothstep(far * 0.35, far, d)) * 0.92) * mix(0.55, 1.0, vMark.z) * wmLie); roughnessFactor = mix(0.92, 0.7, in_);
+    vec3 snow = mix(vec3(0.62, 0.70, 0.80), vec3(0.86, 0.90, 0.95), smoothstep(-0.006, 0.004, h)), pressed = mix(vec3(0.20, 0.23, 0.28), vec3(0.12, 0.105, 0.09), smoothstep(0.45, 0.72, snN(p * 40.0 + vMark.y * 17.0)));
+    diffuseColor = vec4(mix(snow, pressed, in_) * shade, max(in_, (1.0 - smoothstep(far * 0.35, far, d)) * 0.8) * mix(0.55, 1.0, vMark.z) * wmLie); roughnessFactor = mix(0.92, 0.7, in_);
   }
   if (diffuseColor.a < 0.01) discard;
 #include <lights_physical_fragment>`);
