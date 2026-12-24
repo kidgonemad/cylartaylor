@@ -51,13 +51,13 @@ export const CLOUD_GLSL = `{
     { vec3 x = max(md - uMoonR * 0.55, 0.0) * 62.0 / vec3(1.24, 1.03, 0.86), y = x - 5.2, z = x - 8.6;
       col += (exp(-x * x * 0.21) * 0.10 + exp(-y * y * 0.8) * 0.013 + exp(-z * z * 0.7) * 0.004) * vec3(1.0, 0.93, 0.84) * uClo.y * min(1.0, 0.10 + 1.1 * vl + 2.2 * thin) * (1.0 - 0.7 * uSkyM.x); }
     // the clouds: silver from the moon, a little from the sky and the northern lights
-    vec3 lit = mix(vec3(0.62, 0.76, 1.06), vec3(0.96, 0.97, 1.0), exp(-md * 3.2)) * uClo.y * (0.2 * cl.r / (1.0 + 0.5 * cl.r)) + (vec3(0.0046, 0.0066, 0.0112) * (0.35 + 0.65 * uClo.y) + uCloTint * 0.012) * cl.g;
+    vec3 lit = mix(vec3(0.62, 0.76, 1.06), vec3(0.96, 0.97, 1.0), exp(-md * 3.2)) * uClo.y * (0.2 * cl.r / (1.0 + 0.5 * cl.r)) + (vec3(0.0046, 0.0066, 0.0112) * (0.35 + 0.65 * uClo.y) + vec3(0.0026, 0.0024, 0.0016) * uSkyM.x + uCloTint * 0.012) * cl.g;
     // (and the lit air before them, the farther the more)
-    lit += vec3(0.0022, 0.0040, 0.0088) * (0.3 + 0.7 * uClo.y) * (1.0 - cl.a) * (1.0 - exp(-cl.b / (1.02 - cl.a) / 22.0));
+    lit += mix(vec3(0.0022, 0.0040, 0.0088) * (0.3 + 0.7 * uClo.y), vec3(0.0036, 0.0043, 0.0056), uSkyM.x) * (1.0 - cl.a) * (1.0 - exp(-cl.b / (1.02 - cl.a) / 22.0));
     if (uFlash > 0.002) {
       // lightning, from inside them: bright round the strike, a breath of it all over
       float f = max(dot(d, normalize(uFlashDir)), 0.0), f2 = f * f, f8 = f2 * f2; f8 *= f8;
-      lit += vec3(0.66, 0.76, 1.0) * uFlash * (0.42 * f8 * f2 + 0.10 * f8 + 0.014) * (1.0 - cl.a) * (0.12 + 2.6 * cl.g * cl.g);
+      lit += vec3(0.66, 0.76, 1.0) * uFlash * (0.30 * f8 * f2 + 0.07 * f8 + 0.012) * (1.0 - cl.a) * (0.12 + 1.7 * cl.g * cl.g);
     }
     col = col * cl.a + lit;
       if (uFlash > 0.03 && uBolt > 0.5 && d.y > 0.0) {
