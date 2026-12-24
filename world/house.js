@@ -144,13 +144,9 @@ function shell() {
       const g = new THREE.BoxGeometry(x1 - x0 - 0.5, 0.02, len / 24 - 0.006, 36, 1, 1).rotateX(s * pitch).translate(0, y, z);
       put(g, BOARD, { ph: PH.boards, axis: 0, gloss: 0.08, jitter: 0.16 });
     }
-    for (let x = x0 + 0.6; x < x1 - 0.3; x += 0.95) put(rodI(V(x, h - 0.2, cz), V(x, h - 0.2 - run * tan, cz + s * run), 0.06, 8), DARKW, { ph: PH.wood, axis: 2 });
+    for (let x = x0 + 0.6; x < x1 - 0.3; x += 0.95) R(), R(); // (rafters, ridge and trusses: bake/blend/hearth.py; the draws stay)
   }
-  put(rodI(V(x0 + 0.3, h - 0.28, cz), V(x1 - 0.3, h - 0.28, cz), 0.14, 12), 0x6b4426, { ph: PH.wood });
-  for (const x of [-2.2, 2.2]) {
-    put(rodI(V(x, eave + 0.05, z0 + 0.3), V(x, eave + 0.05, z1 - 0.3), 0.13, 12), 0x7a5030, { ph: PH.wood, axis: 2 });
-    put(rodI(V(x, eave, cz), V(x, h - 0.3, cz), 0.09, 10), 0x7a5030, { ph: PH.wood, axis: 1 });
-  }
+  for (let k = 0; k < 5; k++) R(), R();
 }
 
 /** Frames, sills, bars and curtains round one opening; the glass is separate. */

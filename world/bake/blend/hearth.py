@@ -105,14 +105,14 @@ def soot(g, c, r, k=1.0):
     x, y, z = [g.n("SeparateXYZ", {0: g.pos}).outputs[i] for i in range(3)]; ax = g.math("ABSOLUTE", x); up = g.math("SUBTRACT", z, 1.1)
     dx = g.math("MAXIMUM", g.math("SUBTRACT", ax, g.math("SUBTRACT", .5, g.math("MULTIPLY", up, .35))), 0.0); dz = g.math("MULTIPLY", g.math("MAXIMUM", up, 0.0), .62)
     d = g.math("ADD", g.math("SQRT", g.math("ADD", g.math("MULTIPLY", dx, dx), g.math("MULTIPLY", dz, dz))), g.math("MULTIPLY", g.math("SUBTRACT", g.noise(.22, 6, (1, 1, .55), seed=4), .5), .34))
-    f = g.math("MULTIPLY", g.ramp(d, .40, .02), g.ramp(z, .34, .85)); inn = g.ramp(y, 8.58, 8.66); inn = g.math("MULTIPLY", inn, g.math("MULTIPLY", g.ramp(ax, .6, .56), g.ramp(z, 1.3, 1.2)))
+    f = g.math("MULTIPLY", g.ramp(d, .52, .04), g.ramp(z, .34, .85)); inn = g.ramp(y, 8.58, 8.66); inn = g.math("MULTIPLY", inn, g.math("MULTIPLY", g.ramp(ax, .6, .56), g.ramp(z, 1.3, 1.2)))
     clean = g.math("MULTIPLY", g.ramp(g.math("ADD", g.math("ADD", ax, g.math("ABSOLUTE", g.math("SUBTRACT", z, .55))), g.math("MULTIPLY", g.noise(.16, seed=8), .3)), .42, .16), .42) # (burnt clean again where it is hottest)
-    f = g.math("MAXIMUM", g.math("MULTIPLY", f, .82), g.math("MULTIPLY", inn, g.math("SUBTRACT", .9, clean))); f = g.math("MULTIPLY", f, k)
-    return g.mix(f, c, (.021, .0175, .015, 1)), g.math("ADD", r, g.math("MULTIPLY", f, .1), clamp=True)
+    f = g.math("MAXIMUM", g.math("MULTIPLY", f, .82), g.math("MULTIPLY", inn, g.math("SUBTRACT", .95, g.math("MULTIPLY", clean, .6)))); f = g.math("MULTIPLY", f, k)
+    return g.mix(f, c, (.016, .0125, .010, 1)), g.math("ADD", r, g.math("MULTIPLY", f, .1), clamp=True)
 def ash(g, c):
     x, y, z = [g.n("SeparateXYZ", {0: g.pos}).outputs[i] for i in range(3)]; nz = g.n("SeparateXYZ", {0: g.nrm}).outputs[2]
     f = g.math("MULTIPLY", g.ramp(g.math("ADD", g.math("ADD", g.math("MULTIPLY", g.math("ABSOLUTE", x), .55), g.math("SUBTRACT", 8.62, y)), g.math("MULTIPLY", g.math("SUBTRACT", g.noise(.13, 7, seed=6), .5), .9)), .42, .02), g.math("MULTIPLY", g.ramp(nz, .7, .95), g.ramp(z, .36, .33)))
-    return g.mix(g.math("MULTIPLY", f, .5), c, (.22, .20, .175, 1))
+    return g.mix(g.math("MULTIPLY", f, .6), c, (.075, .068, .06, 1))
 def rock():
     g = head("rock"); edges(g, .012); S = [K.scan(n) for n in ("rock_face_03", "rock_3", "rock_boulder_dry", "rock_2", "rock_surface")]
     c = h = None; a, b_ = dice(g, 1), dice(g, 2)
@@ -121,7 +121,7 @@ def rock():
         if c is None: c, h = sc, sh
         else: f = g.math("GREATER_THAN", a, (0, .30, .52, .68, .84)[i]); c = g.mix(f, c, sc); h = g.mix(f, h, sh)
     c = g.mix(.42, c, g.mix(b_, (.21, .175, .14, 1), (.25, .235, .215, 1))); c = g.mix(1.0, c, grey(g, g.math("ADD", .62, g.math("MULTIPLY", dice(g, 3), .75))), "MULTIPLY")
-    m = g.noise(.09, 7, seed=2); c = g.mix(1.0, c, grey(g, g.math("ADD", .62, g.math("MULTIPLY", m, .76))), "MULTIPLY"); c = g.mix(g.math("MULTIPLY", g.near, .3), c, (.42, .38, .33, 1))
+    m = g.noise(.09, 7, seed=2); c = g.mix(1.0, c, grey(g, g.math("ADD", .62, g.math("MULTIPLY", m, .76))), "MULTIPLY"); c = g.mix(g.math("MULTIPLY", g.near, .12), c, (.36, .32, .27, 1))
     d = g.math("MULTIPLY", g.ramp(g.math("ADD", g.shut, g.math("MULTIPLY", m, .4)), .4, .95), .6); c = g.mix(d, c, (.075, .058, .042, 1)); c = ash(g, c); r = g.math("ADD", .62, g.math("MULTIPLY", m, .4), clamp=True); c = g.mix(1.0, c, (1.22, 1.06, .88, 1), "MULTIPLY"); c, r = soot(g, c, r)
     return end(g, c, r, g.math("ADD", g.math("MULTIPLY", h, .011), g.math("MULTIPLY", m, .005)), .8, .45)
 def mortar():
@@ -130,7 +130,7 @@ def mortar():
     c = ash(g, c); c, r = soot(g, c, .93); return end(g, c, r, g.math("ADD", g.math("MULTIPLY", m, .008), g.math("MULTIPLY", g.noise(.007, 3), .0022)), .9, .7)
 def firebrick():
     g = head("brick"); edges(g, .004); s = K.scan("rock_surface"); m = g.noise(.03, 7, seed=5)
-    c = g.mix(dice(g, 1), (.25, .125, .07, 1), (.31, .20, .125, 1)); c = g.mix(.35, c, g.tri(s["c"], .5)); c = g.mix(1.0, c, grey(g, g.math("ADD", .55, g.math("MULTIPLY", m, .9))), "MULTIPLY"); c, r = soot(g, c, .88)
+    c = g.mix(dice(g, 1), (.25, .125, .07, 1), (.31, .20, .125, 1)); c = g.mix(.35, c, g.tri(s["c"], .5)); c = g.mix(1.0, c, grey(g, g.math("ADD", .55, g.math("MULTIPLY", m, .9))), "MULTIPLY"); c = g.mix(1.0, c, (.42, .40, .40, 1), "MULTIPLY"); c, r = soot(g, c, .88)
     return end(g, c, r, g.math("ADD", g.math("MULTIPLY", m, .003), g.math("MULTIPLY", g.noise(.006, 3), .0012)), .8, .5)
 def wmap(g, img, sx, sy, off=0.0):
     p = g.n("Mapping", {"Vector": g.n("UVMap", uv_map="w").outputs[0], "Scale": (1 / sx, 1 / sy, 1), "Location": (off, off * 1.7, 0)}); q = g.n("TexImage", {"Vector": p}); q.image = img; return q.outputs[0]
@@ -251,7 +251,7 @@ if PART == "stone":
         a, b = [2 * q / n - 1 for q in (i, i + 1)]; t = 1.345 + .05 * (1 - abs(i - 3) / 3) + rr(-.008, .008); arch.append(Polygon([(c + a * W0, 1.124), (c + b * W0, 1.124), (c + b * W1, t), (c + a * W1, t)]))
     body = rect(0, .04, S[-1], 1.985).difference(unary_union([hole, *arch, rect(c - 1.12, 0, c + 1.12, .27)]))
     cells = rubble(body, [(.165, 260), (.125, 500), (.088, 900), (.058, 1500), (.036, 1500)])
-    for p in cells: d = p.distance(hole) < .03; stone(p, rr(.022, .052) * (.7 + .5 * min(1, p.area / .04)), mp, cuts, deep=-.12 if d else -.022, fine=1 if S[1] - .06 < p.centroid.x < S[2] + .06 else .6)
+    for p in cells: d = p.distance(hole) < .03; stone(p, rr(.022, .052) * (.7 + .5 * min(1, p.area / .04)), mp, cuts, deep=-.12 if d else -.022, fine=1 if S[1] - .06 < p.centroid.x < S[2] + .06 else .8)
     A = [soften(p, .014, .12) for p in arch]
     for p in A: stone(p, rr(.042, .056), mp, cuts, rough=.7, tilt=.04, deep=-.13)
     beds.append(bed(mp, steps(0, S[-1], .022, [c - .55, c + .55, *cuts]), steps(.04, 1.99, .022, [1.122, .27]), cells + A + [hole.buffer(.013, join_style=2)]))
@@ -499,8 +499,25 @@ if PART == "beam":
     for i in range(9): k = (i + 1) % 3; again(1 + k, Matrix.Translation((X[i] + X[k], 0, 0)) @ turn)
     q = K.join("beam", L, 45); q.name = q.data.name = "beam"; q.data.attributes.remove(q.data.attributes["part"]); keep([q])
 
+def deepen():
+    """The flame stands a hand from them: firebox and slabs darker in the finished sheet (from stone-raw.png, the sheet as baked)."""
+    from PIL import Image, ImageDraw, ImageFilter
+    import shutil
+    raw, f = f"{OUT}/stone-raw.png", f"{OUT}/stone.png"; b = f"{OUT}/hearth-stone.blend"
+    if not os.path.exists(raw) or os.path.getmtime(raw) < os.path.getmtime(b) - 60: shutil.copy2(f, raw)
+    im = Image.open(raw); n = im.width; k = Image.new("L", (n, n), 255); d = ImageDraw.Draw(k)
+    with D.libraries.load(b) as (x, y): y.objects = list(x.objects)
+    m = y.objects[0].data; U = m.uv_layers["uv"].data
+    for p in m.polygons:
+        c = p.center; v = 120 if abs(c.x) < .60 and 8.596 < c.y < 9.06 and .29 < c.z < 1.19 else 185 if c.z > .2 and c.z < .31 and c.y < 8.66 and p.normal.z > .5 else 0
+        if v: d.polygon([(U[i].uv.x * n, (1 - U[i].uv.y) * n) for i in p.loop_indices], fill=v, outline=v)
+    for w in list(m.materials): D.materials.remove(w)
+    D.objects.remove(y.objects[0]); D.meshes.remove(m) # (or the next one read in gets another name)
+    k = k.filter(ImageFilter.MinFilter(5)); a = np.asarray(im).copy(); q = np.asarray(k)[..., None].astype(np.uint16) * np.ones(3, np.uint16); q[q[..., 0] == 120] = (158, 112, 86); # (brick stays warm: dark grey comes out green once pressed)
+    a[..., :3] = (a[..., :3] * q // 255).astype(np.uint8); Image.fromarray(a).save(f, compress_level=1)
+
 if PART == "all":
-    if SIZE != 1: K.packs({"stone": (4096, 1536), "timber": (4096, 1024), "sash": (4096, 1024), "metal-iron": (2048, 1024), "beam": (2048, 1024)})
+    if SIZE != 1: deepen(); K.packs({"stone": (4096, 1408), "timber": (4096, 1280), "sash": (4096, 1024), "metal-iron": (2048, 768), "beam": (2048, 512)})
     L = []
     for p in ("stone", "wood", "sash", "iron", "beam"):
         f = f"{OUT}/hearth-{p}.blend"
@@ -511,5 +528,11 @@ if PART == "all":
             if p == "sash" or p == "iron": # the second front window, the first one's mirror image
                 bm = bmesh.new(); bm.from_mesh(o.data); q = [f_ for f_ in bm.faces if 1.0 < f_.calc_center_median().x < 3.85 and 2.1 < f_.calc_center_median().y < 2.85 and not (p == "iron" and f_.calc_center_median().x < 1.32 and f_.calc_center_median().z < 1.9) and not (p == "sash" and f_.calc_center_median().x < 1.2)]
                 bmesh.ops.delete(bm, geom=list(set(bm.faces) - set(q)), context="FACES"); me = D.meshes.new("two"); bm.to_mesh(me); bm.free(); me.materials.append(o.data.materials[0]); me.transform(Matrix.Scale(-1, 4, (1, 0, 0))); me.flip_normals(); t = D.objects.new("two", me); C.scene.collection.objects.link(t); n = o.name; o = K.join(n, [o, t], 45); o.name = o.data.name = n
+            if p == "stone": # the bricks apart: thinned with the stones they lose their faces
+                t = K.copy(o); t.data = o.data.copy(); t.name = t.data.name = "firebox"
+                for q, want in ((o, False), (t, True)):
+                    b = bmesh.new(); b.from_mesh(q.data); seen = lambda f: (lambda c: abs(c.x) < .60 and 8.596 < c.y < 9.06 and .29 < c.z < 1.19)(f.calc_center_median()); bmesh.ops.delete(b, geom=[f for f in b.faces if seen(f) != want], context="FACES"); b.to_mesh(q.data); b.free()
+                L.append(t); print(t.name, K.tris(t))
             L.append(o); print(o.name, K.tris(o))
-    K.save("hearth", L, float(sys.argv[3]) if len(sys.argv) > 3 else .42)
+    K.save("hearth", L, 1) # (thinned as one the windows opened at their joints: the phone's by its shapes)
+    print(subprocess.run(["node", f"{HERE}/thin.mjs", f"{OUT}/hearth.glb", f"{K.WORLD}/models/hearth1.glb", json.dumps({"stone": .24, "metal-iron": .6})], capture_output=True, text=True))
