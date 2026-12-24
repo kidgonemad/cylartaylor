@@ -19,7 +19,7 @@ export const NIGHT = {
   uMistM: { value: new THREE.Vector3(1, 0, 1) },
   uSat: { value: 1 },
   uBolt: { value: 0 },
-  drift: 1, moon: 1, run: 0,
+  drift: 1, moon: 1, run: 0, aurora: 1, // (aurora: the weather's share of the northern lights)
 };
 const M = new THREE.Vector3(...MOON_DIR).normalize(), glv = (v) => `vec3(${[v.x, v.y, v.z].map((c) => c.toFixed(5)).join(", ")})`;
 const fold = new URLSearchParams(location.search).get("cover"); // (lookdev: ?cover=0..1 holds the cloud)

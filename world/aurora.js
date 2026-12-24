@@ -70,8 +70,8 @@ let kit = null, last = -1;
 export function drawAurora(renderer, time, still) {
   const over = NIGHT.uSkyM.value.x, t = time;
   // (it comes up and dies down over some minutes, and never quite goes)
-  const wave = held !== null ? Number(held) : Math.min(1, Math.max(0, 0.8 + 0.18 * Math.sin(t * 0.021 + 0.9) + 0.13 * Math.sin(t * 0.0537 + 2.0)));
-  AURORA.level = wave * Math.max(0, 1 - over * 1.6); AURORA.uAur.value = 0.095 * (0.25 + 1.1 * wave * wave) * Math.max(0, 1 - over * 1.6);
+  const wave = held !== null ? Number(held) : Math.min(1.15, Math.max(0, (0.8 + 0.18 * Math.sin(t * 0.021 + 0.9) + 0.13 * Math.sin(t * 0.0537 + 2.0)) * NIGHT.aurora));
+  AURORA.level = wave * Math.max(0, 1 - over * 1.6); AURORA.uAur.value = 0.095 * (0.25 * Math.min(1, wave * 5) + 1.1 * wave * wave) * Math.max(0, 1 - over * 1.6);
   AURORA.uGreen.value = AURORA.level * 0.55;
   if (AURORA.level <= 0 || (!still && Math.abs(time - last) < (FINE ? 0.02 : 0.045))) return;
   last = time;

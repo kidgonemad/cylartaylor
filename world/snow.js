@@ -21,6 +21,7 @@ export const SNOW = {
 const asked = new URLSearchParams(location.search).get("snow"); // (lookdev: ?snow=0..1 holds it)
 const held = asked === null ? null : Math.min(1, Math.max(0, Number(asked) || 0));
 
+let begun = false; // (the first look finds it lying)
 /** Once a frame, by the weather (moods.js). now: how much falls; goal: how much is to lie in the end. */
 export function setSnow(now, goal, dt, moon, fire, fixed) {
   const u = SNOW.uSnow.value;
@@ -28,8 +29,8 @@ export function setSnow(now, goal, dt, moon, fire, fixed) {
   SNOW.fall = held ?? (now < 0.004 ? 0 : now);
   // (it settles while it falls, and melts away in half a minute when it has stopped)
   const want = held ?? goal;
-  u.x = fixed || held !== null ? want : u.x + (want - u.x) * (1 - Math.exp(-dt / (want > u.x ? 13 : 9)));
-  if (u.x < 0.003 && want === 0) u.x = 0;
+  u.x = fixed || held !== null || !begun ? want : u.x + (want - u.x) * (1 - Math.exp(-dt / (want > u.x ? 13 : 9)));
+  begun = true; if (u.x < 0.003 && want === 0) u.x = 0;
   u.y = fire; u.w = moon;
 }
 export const setSnowTrain = (nose) => { SNOW.uSnow.value.z = nose; };
@@ -63,7 +64,7 @@ if (uSnow.x > 0.002) {
   float snD = length(snE); snE /= snD;
   float snO = ${leaf ? "vSnO" : "snOpen(snP, fvSky_(snP, snF))"} * snWarm(snP);
   ${moves ? "snP.x -= uSnow.z; snO *= smoothstep(1.5, 1.9, snP.y);" : ""} // (under a car in motion nothing settles)
-  float lie = pow(uSnow.x, 0.62);
+  float lie = pow(uSnow.x, 0.62) + 0.42 * smoothstep(0.62, 1.0, uSnow.x), lots = smoothstep(0.6, 0.95, uSnow.x);
   if (snO > 0.01) {
 ${leaf ? `
     // needles, leaves and blades: it sits on their upper side, in clots along a bough
@@ -83,7 +84,7 @@ ${leaf ? `
     vec3 n1 = snG(q * 0.62 + 3.0), n2 = snG(q * 2.1 + 9.0), n3 = snG(q * 7.3), n4 = snG(q * 27.0); float n5 = snN(q * 118.0);
     float n = n1.x * ${field ? "0.42" : "0.22"} + n2.x * ${field ? "0.27" : "0.33"} + n3.x * ${field ? "0.2" : "0.28"} + n4.x * ${field ? "0.11" : "0.17"};
     n = clamp((n - 0.5) * 1.75 + 0.5, 0.0, 1.0);
-    float a = lie * snO * smoothstep(0.28, 0.8, up) * (1.0 - 0.92 * trod), h = a * 1.14 - mix(0.12, 1.0, n);
+    float a = lie * snO * smoothstep(0.28, 0.8, up) * (1.0 - 0.92 * trod * (1.0 - 0.55 * lots)), h = a * 1.14 - mix(0.12, 1.0, n);
     // towards its edge it thins out into grains, and some lie beyond it
     float thin = 1.0 - smoothstep(0.02, 0.2, h), grain = ((n5 - 0.5) * 0.17 * close + (n4.x - 0.5) * 0.07) * thin;
     float s = smoothstep(-0.02, 0.055, h + grain), deep = smoothstep(0.0, 0.32, h);
@@ -133,7 +134,7 @@ function layer({ scene, uniforms, lightU, seed, count, box, near, far, size, lam
   geo.index = base.index; geo.setAttribute("position", base.getAttribute("position")); geo.setAttribute("aRnd", new THREE.InstancedBufferAttribute(rnd, 4)); geo.instanceCount = count;
   const u = uniforms, mat = new THREE.ShaderMaterial({
     uniforms: {
-      ...lightU, uTime: u.uTime, uCam: { value: new THREE.Vector3() }, uBox: { value: box }, uGone: { value: new THREE.Vector4() }, uFall: { value: 0 }, uMoonS: { value: new THREE.Vector3() }, uHot: u.uHot ?? { value: new THREE.Vector3(0, -99, 0) },
+      ...lightU, uTime: u.uTime, uCam: { value: new THREE.Vector3() }, uBox: { value: box }, uGone: { value: new THREE.Vector4() }, uFall: { value: 0 }, uThick: { value: 0 }, uMoonS: { value: new THREE.Vector3() }, uHot: u.uHot ?? { value: new THREE.Vector3(0, -99, 0) },
       uLensK: u.uLensK, uLensA: u.uLensA, uOut: u.uOut, uJit: u.uJit, uFogJit: u.uFogJit, tSceneDepth: u.tSceneDepth, tFog: u.tFog, uFvEye: u.uFvEye, uFvNear: u.uFvNear,
       ...(lamps ? { tCeil0: u.tCeil0, tCeil1: u.tCeil1, tCeil2: u.tCeil2 } : {}), tHM: u.tHM,
     },
@@ -145,7 +146,7 @@ ${HM_GLSL}
 ${LENS_GLSL}
 ${DROPS_VERT}
 attribute vec4 aRnd;
-uniform float uTime, uFall, uFvNear; uniform vec3 uCam, uBox, uMoonS, uHot; uniform vec4 uGone; uniform vec2 uOut;
+uniform float uTime, uFall, uThick, uFvNear; uniform vec3 uCam, uBox, uMoonS, uHot; uniform vec4 uGone; uniform vec2 uOut;
 varying vec3 vC; varying vec2 vQ; varying float vZ, vSoft, vTurn;
 void main() {
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vC = vec3(0.0); vQ = position.xy * 2.0; vZ = vSoft = vTurn = 0.0;
@@ -159,7 +160,7 @@ void main() {
   if (d < ${near.toFixed(2)} || d > ${far.toFixed(1)} || p.y < 0.0 || p.y < fv_hmH(p.xz)) return;
   // none in the house, nor under its roofs
   if (abs(p.x) < 5.02 && p.z < 0.05 && p.z > -9.95 && p.y < (p.z > -2.3 ? 2.5 - 0.42 * p.z : 3.4 + 2.95 * (1.0 - abs(p.z + 5.8) / 4.2))) return;
-  vec4 c = viewMatrix * vec4(p, 1.0); if (c.z > -0.05) return; c = projectionMatrix * c;
+  vec4 c = viewMatrix * vec4(p, 1.0); if (c.z > -0.05) return; c = projectionMatrix * c; if (abs(c.x) > c.w * 1.25 || abs(c.y) > c.w * 1.25) return; // (out of the picture: nothing to work out)
   vec3 at = fv_undistort(c.xy / c.w * 0.5 + 0.5);
   float edge = smoothstep(${near.toFixed(2)}, ${(near * 1.6).toFixed(2)}, d) * (1.0 - smoothstep(${(far * 0.72).toFixed(1)}, ${far.toFixed(1)}, d));
   // over the fire it is gone before it lands
@@ -173,11 +174,11 @@ ${lamps ? `  vec4 cA, cB, cC; fv_ceilings(p.xz, cA, cB, cC);
   for (int i = 0; i < FV_MAXL; i++) { if (i >= uLCount) break; vec3 toL, e = fv_lightAt(i, p, toL); e *= fv_lit(i, cA, cB, cC, p.y, 0.4); lit += min(e * (0.075 + 0.5 * fv_hg(dot(view, toL), 0.6)), vec3(2.2)); }` : ""}
   // it turns as it sinks: broad, then nearly on its edge, and a glint between
   float tr = uTime * (0.8 + 2.2 * fract(ph * 5.3)) + ph, face = 0.55 + 0.45 * abs(cos(tr)), glint = pow(max(sin(tr * 1.7), 0.0), 24.0);
-  float px = ${size.toFixed(4)} * big / max(c.w, 0.1) * uOut.y * projectionMatrix[1][1] * 0.5 * at.z;
+  float px = ${size.toFixed(4)} * (1.0 + 0.5 * uThick) * big / max(c.w, 0.1) * uOut.y * projectionMatrix[1][1] * 0.5 * at.z;
   // (a lens set for the middle distance: what is within an arm's length spreads)
   float blur = max(0.0, 1.0 / max(d, 0.2) - 0.45) * 0.0105 * uOut.y * uFvNear, w1 = max(px + blur, ${lamps ? "1.7" : "1.45"} * uOut.y / 1080.0);
   float cover = clamp(px * px / (w1 * w1), 0.0, 1.0);
-  vC = lit * edge * (0.8 + 1.6 * glint) * mix(cover, sqrt(cover), 0.35) * smoothstep(0.0, 0.12, uFall - aRnd.w * 0.97 + 0.02);
+  vC = lit * edge * (0.8 + 1.6 * glint) * (1.0 + (${lamps ? "2.4" : "3.6"} - 2.0 * (1.0 - smoothstep(0.5, 1.5, d))) * uThick) * mix(cover, sqrt(cover), 0.35) * smoothstep(0.0, 0.12, uFall - aRnd.w * 0.97 + 0.02);
   vSoft = clamp(blur / max(px, 0.5), 0.0, 1.0); vSoft = max(vSoft, 1.0 - smoothstep(2.0, 7.0, w1)); vTurn = ph;
   float ca = cos(tr * 0.6), sa = sin(tr * 0.6); vec2 k = position.xy * vec2(mix(face, 1.0, vSoft), 1.0); k = vec2(ca * k.x - sa * k.y, sa * k.x + ca * k.y);
   vZ = c.z / c.w;
@@ -203,11 +204,12 @@ void main() {
 export function buildSnowfall({ scene, uniforms, lightU, quality }) {
   const low = quality === "low", V = (x, y, z) => new THREE.Vector3(x, y, z), o = { scene, uniforms, lightU };
   const meshes = [
-    layer({ ...o, seed: 4711, count: low ? 1500 : 3200, box: V(8, 6, 8), near: 0.35, far: 4, size: 0.0085, lamps: true }),
-    layer({ ...o, seed: 9127, count: low ? 4200 : 12000, box: V(30, 17, 30), near: 2.6, far: 15, size: 0.0105, lamps: true }),
-    layer({ ...o, seed: 3301, count: low ? 4500 : 14000, box: V(96, 30, 96), near: 11, far: 48, size: 0.017, lamps: false }),
+    layer({ ...o, seed: 4711, count: low ? 8000 : 14000, box: V(8, 6, 8), near: 0.35, far: 4, size: 0.0085, lamps: true }),
+    layer({ ...o, seed: 9127, count: low ? 22000 : 48000, box: V(20, 12, 20), near: 2.6, far: 10, size: 0.0105, lamps: true }),
+    layer({ ...o, seed: 3301, count: low ? 20000 : 44000, box: V(70, 24, 70), near: 7.5, far: 35, size: 0.017, lamps: false }),
   ];
   // (drawn, with nothing falling, for its first frames: so its programs are built behind the loading card)
+  const MANY = new Map(meshes.map((m) => [m, m.geometry.instanceCount]));
   let warm = 4, last = null; const gone = new THREE.Vector4(), way = WIND.uWindG.value;
   return {
     meshes,
@@ -216,9 +218,11 @@ export function buildSnowfall({ scene, uniforms, lightU, quality }) {
       const g = 0.16 + 1.5 * pressure(t);
       if (fixed) gone.set(way.x * t * 0.6, t * 0.85, way.y * t * 0.6, 0);
       else { gone.x += way.x * g * dt; gone.z += way.y * g * dt; gone.y += (0.85 - 0.12 * SNOW.fall) * dt; }
+      // (a light fall is a sixth of a heavy one)
+      const share = (few) => SNOW.fall * (SNOW.fall < 0.5 ? few : few + (1 - few) * ((SNOW.fall - 0.5) / 0.5) ** 1.4), thick = Math.min(1, SNOW.fall * 3) * Math.min(1, 0.4 + Math.max(0, SNOW.fall - 0.42));
       for (const m of meshes) {
         m.visible = on || warm > 0; if (!m.visible) continue;
-        const u = m.material.uniforms; u.uCam.value.copy(camPos); u.uGone.value.copy(gone); u.uFall.value = SNOW.fall;
+        const u = m.material.uniforms; u.uCam.value.copy(camPos); u.uGone.value.copy(gone); u.uFall.value = share([0.6, 0.42, 0.5][meshes.indexOf(m)]); u.uThick.value = thick; m.geometry.instanceCount = on ? MANY.get(m) : 1;
         u.uMoonS.value.set(0.62, 0.76, 1).multiplyScalar(0.11 * NIGHT.uDirect.value + 0.028 * NIGHT.uMoonGain.value);
       }
       if (warm > 0) warm--;

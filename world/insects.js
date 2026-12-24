@@ -149,9 +149,9 @@ void main() { float a = h(aId + 0.3), b = h(aId + 7.7), c = h(aId + 3.1), t = uT
   return {
     seats, posts,
     /** Once a frame. fly: the mood's share of them (moods.js). */
-    update(t, eye, fly = 1) {
+    update(t, eye, fly = 1, bulb = 1) {
       silk.forEach((s, i) => { const b = s(t, eye), beat = b.fly * (0.35 + 1.0 * Math.sin(t * 34 + i)), rest = (1 - b.fly) * (0.05 + 0.03 * Math.sin(t * 0.7 + i) + 0.12 * Math.max(0, Math.sin(t * 0.17 + i * 2) - 0.86) * Math.sin(t * 40)); big.put(i, stand(b.p, b.n, b.f), beat + rest, -0.10 * (1 - b.fly) + 0.1 * b.fly, 0.05 * b.fly); });
-      for (let i = 0; i < GREY; i++) { round_(i, t, p); round_(i, t + 0.03, q); f.copy(q).sub(p).normalize(); nn.set(-f.z * 0.5 * (i % 2 ? -1 : 1), 1, f.x * 0.5 * (i % 2 ? -1 : 1)); grey.put(i, stand(p, nn, f, fly > 0.02 || i < 3 ? 0.85 + 0.4 * h1(i + 0.5) : 0), 0.25 + 1.05 * Math.sin(t * 47 + i * 1.9), 0.1, 0.05); }
+      for (let i = 0; i < GREY; i++) { round_(i, t, p); round_(i, t + 0.03, q); f.copy(q).sub(p).normalize(); nn.set(-f.z * 0.5 * (i % 2 ? -1 : 1), 1, f.x * 0.5 * (i % 2 ? -1 : 1)); grey.put(i, stand(p, nn, f, (fly > 0.02 || i < 3) && (i % 3 === 2 || bulb > 0.2) ? 0.85 + 0.4 * h1(i + 0.5) : 0), 0.25 + 1.05 * Math.sin(t * 47 + i * 1.9), 0.1, 0.05); }
       SLEEP.forEach((s, i) => grey.put(GREY + i, stand(s.p, s.n, s.f, 1.1), 0.14 + 0.3 * Math.max(0, Math.sin(t * 0.21 + i * 2.6) - 0.93) * Math.sin(t * 52), 0.62, 0.75));
       flies.forEach((s, i) => { const b = s(t, eye), a = b.fly * 0.55 * Math.sin(t * 61 + i) + (1 - b.fly) * (-0.10 + 0.05 * soft(Math.sin(t * 0.5 + i) * 4)); stand(b.p, b.n, b.f, 1.15); body.put(i, M, a, 0, 0); glass.put(i, M, a, 0, 0); });
       jump.forEach((s, i) => { const b = s(t, eye); chirp.put(i, stand(b.p, b.n, b.f, 1.2), 0, 0, 0); });

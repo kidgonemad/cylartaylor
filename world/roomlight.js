@@ -40,7 +40,7 @@ vec2 fvDirect(vec3 p, vec3 n0, vec3 n){ vec2 e = vec2(0.);
   for (int i = 0; i < ${N}; i++) { fvSv[i] = 0.; vec3 lean = i == ${N - 1} ? vec3(.05*sin(uTime*5.1) + .03*sin(uTime*11.3), .04*sin(uTime*8.7), .03*sin(uTime*6.3)) : vec3(0.);
     vec3 d = LP[i] + lean - p; float l2 = dot(d, d), l = sqrt(l2), g = dot(n0, d)/l; if (g <= 0.) continue;
     float y = d.y/l, shade = mix(LK[i].z, 1., min(1., smoothstep(LT[i].x - .07, LT[i].x + .07, y) + smoothstep(LT[i].y - .07, LT[i].y + .07, -y)));
-    float w = LK[i].x*shade*min(max(dot(n, d)/l, 0.), g*2.2 + .1)/(l2 + .08); if (w < ${FINE ? ".0015" : ".006"}) { fvSv[i] = shade; continue; }
+    float w = uLamp[i]*LK[i].x*shade*min(max(dot(n, d)/l, 0.), g*2.2 + .1)/(l2 + .08); if (w < ${FINE ? ".0015" : ".006"}) { fvSv[i] = shade; continue; }
     float s = fvSeen(i, p + n0*(.003 + ${FINE ? ".004" : ".007"}*l*sqrt(1. - g*g)), n0, lean)*smoothstep(0., .06, g); fvSv[i] = s*shade; w = min(w*s, 3.5);
     if (i == ${N - 1}) e.y += w; else e.x += w; }
   return e; }`;

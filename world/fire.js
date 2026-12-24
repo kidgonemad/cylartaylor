@@ -98,7 +98,7 @@ void main() {
 /** The wood and the bed: burnt logs leaned together, checked into scales and
  *  lit in the cracks (modelled and baked: bake/blend/fireside.py char, whose
  *  fourth channel is how deep in a crack), over coals that breathe with the wind. */
-export function buildEmbers({ scene, uniforms, at: { x, y = 0, z }, k: S = 1, gain = 1 }) {
+export function buildEmbers({ scene, uniforms, at: { x, y = 0, z }, k: S = 1, gain = 1, fire = { value: 1 }, coals = { value: 1 } }) {
   const parts = [];
   const put = (g, id, kind) => {
     const n = g.attributes.position.count, a = new Float32Array(n * 4), uv = g.attributes.uv;
@@ -119,7 +119,7 @@ export function buildEmbers({ scene, uniforms, at: { x, y = 0, z }, k: S = 1, ga
   const char = { tChar: { value: null }, tCharN: { value: null } };
   const make = (wood) => new THREE.ShaderMaterial({
     defines: wood ? { WOOD: 1 } : {},
-    uniforms: { ...air(uniforms), ...char, uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, uFlare: WIND.uFlare, uMoonGain: NIGHT.uMoonGain },
+    uniforms: { ...air(uniforms), ...char, uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, uFlare: WIND.uFlare, uMoonGain: NIGHT.uMoonGain, uFireK: fire, uCoalK: coals },
     vertexShader: /* glsl */ `
 ${VR_VERT}
 #ifndef WOOD
@@ -137,7 +137,7 @@ void main() {
 ${NOISE}
 ${VR_FRAG}
 ${WIND_GLSL}
-uniform sampler2D tChar, tCharN; uniform float uTime, uFlare, uMoonGain; varying vec4 vL; varying vec3 vP, vN;
+uniform sampler2D tChar, tCharN; uniform float uTime, uFlare, uMoonGain, uFireK, uCoalK; varying vec4 vL; varying vec3 vP, vN;
 void main() {
   vec3 q = (vP - ${glv(x, y, z)}) / ${num(S)}, n = normalize(vN); float d = length(q - vec3(0.0, 0.1, 0.0)), heat = 1.0 - smoothstep(0.1, 0.46, d);
   float draught = 0.75 + 0.9 * fvGust(vP.xz) + 0.5 * uFlare, beat = fv_noise(vec2(uTime * 0.55, vL.z * 3.7)) * draught;
@@ -167,7 +167,7 @@ void main() {
     float g = warm * (crack * 1.25 + (0.30 + 0.35 * a2) * (1.0 - 0.9 * ash) * (1.0 - 0.45 * n.y)); // (down in the cracks and underneath, where its ash has not covered it)
     em = mix(vec3(0.75, 0.035, 0.002), vec3(1.0, 0.30, 0.045), smoothstep(0.15, 0.85, g)) * (9.0 * g * g + 1.6 * g) + vec3(0.8, 0.05, 0.004) * 0.10 * heat * heat;
   }
-  vec3 col = alb * (vec3(1.0, 0.45, 0.14) * (vL.w < 0.5 ? 26.0 : 12.0) * lit * (0.8 + 0.5 * uFlare) + vec3(0.62, 0.74, 1.0) * 0.12 * uMoonGain * max(n.y, 0.1)) + em;
+  vec3 col = alb * (vec3(1.0, 0.45, 0.14) * (vL.w < 0.5 ? 26.0 : 12.0) * lit * (0.8 + 0.5 * uFlare) * uFireK + vec3(0.62, 0.74, 1.0) * 0.12 * uMoonGain * max(n.y, 0.1)) + em * uCoalK * (0.55 + 0.45 * uCoalK);
   gl_FragColor = vec4(col * ${num(gain)}, 1.0);
   ${VR_SURFACE}
   #include <colorspace_fragment>
@@ -194,7 +194,7 @@ export function buildSmoke({ scene, uniforms, sources }) {
     return g;
   });
   const mat = new THREE.ShaderMaterial({
-    uniforms: { ...air(uniforms), uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, uFlare: WIND.uFlare, uMoonGain: NIGHT.uMoonGain },
+    uniforms: { ...air(uniforms), uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, uFlare: WIND.uFlare, uMoonGain: NIGHT.uMoonGain, uCoalK: TOUCH.uCoals },
     vertexShader: /* glsl */ `
 ${VR_VERT}
 ${WIND_GLSL}
@@ -209,7 +209,7 @@ void main() {
     fragmentShader: /* glsl */ `
 ${NOISE}
 ${VR_FRAG}
-uniform float uTime, uFlare, uMoonGain; varying vec3 vS, vP; varying vec4 vI;
+uniform float uTime, uFlare, uMoonGain, uCoalK; varying vec3 vS, vP; varying vec4 vI;
 void main() {
   float t = vS.y, s = t * vI.y, rise = uTime * 0.85;
   // it rolls as it goes up, coarser the further it has come
@@ -218,7 +218,7 @@ void main() {
   float n = fv_fbm(q * 2.1 + k * 1.5);
   float body = 1.0 - smoothstep(0.0, 1.0, abs(vS.x + k.x * 0.7) + (0.48 - n) * 0.8); body *= body;
   float a = vI.x * body * (0.35 + 0.9 * smoothstep(0.25, 0.75, n)) * smoothstep(0.0, 0.07, t) * (1.0 - smoothstep(0.45, 1.0, t)) * (1.0 + 0.6 * uFlare * vI.z);
-  a *= smoothstep(0.5, 2.0, distance(cameraPosition, vP));
+  a *= smoothstep(0.5, 2.0, distance(cameraPosition, vP)); if (vI.w > 3.0) a *= uCoalK; // (the chimney's, with the fire under it)
   vec3 v = normalize(vP - cameraPosition); float c = dot(v, ${glv(M.x, M.y, M.z)});
   vec3 col = vec3(0.62, 0.74, 1.0) * uMoonGain * (0.026 + 0.075 * pow(0.5 + 0.5 * c, 5.0)) * (0.65 + 0.8 * n);
   col += vec3(1.0, 0.4, 0.12) * vI.z * exp(-s / 0.75) * (1.0 + uFlare);
