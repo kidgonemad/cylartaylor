@@ -27,7 +27,7 @@ import { buildPorch } from "./porch.js";
 import { buildFireside } from "./fireside.js";
 import { buildTrain, headlightLamp, noseAt, trainLength, TRAIN } from "./train.js";
 import { DAY } from "./config.js";
-import { buildHouse, HOUSE, HEARTH_FIRE, stones } from "./house.js";
+import { buildHouse, HOUSE, HEARTH_FIRES, stones } from "./house.js";
 import { carSolid, porchSolids, placeScans, fenceSolids, plantNear, ROAD, LANTERN_FLAME, GLOW_AT, TRUCK } from "./yard.js";
 import { leafy } from "./foliage.js";
 import { WIND, WIND_GLSL, setWind, washAt, swayAt, gustAt, POP } from "./wind.js";
@@ -1486,7 +1486,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     // so he is not kept waiting for grass
     more: () => (new URLSearchParams(location.search).has("noscan") ? null : Promise.all([growFlora(scene), placeScans(scene), tracks, walls, roof, porch, things, fireside, Promise.all([walls, roof, tracks]).then(train.bring)]).then(async (r) => { if (!DAY) insects = await buildInsects(scene, { light: PHONE }).catch((e) => (console.warn("insects:", e.message), null)); lightYard(scene); return r; })),
     // the fire: flames over the bed, sparks going up on its draught
-    fires: [{ x: FIRE_AT.x, y: 0.06, z: FIRE_AT.z, r: 0.3, h: 0.62 }, HEARTH_FIRE],
+    fires: [{ x: FIRE_AT.x, y: 0.06, z: FIRE_AT.z, r: 0.3, h: 0.62 }, ...HEARTH_FIRES],
     embers: [{ at: [FIRE_AT.x, 0.45, FIRE_AT.z], size: [0.18, 0.12, 0.18], count: 26, rise: 1.2, life: 2.2, hot: 1 }, { at: [FIRE_AT.x, 0.3, FIRE_AT.z], size: [0.16, 0.08, 0.16], count: PHONE ? 26 : 60, rise: 2.3, life: 2.6, hot: 1.3, burst: true }],
     // the boot's ground: boards in the house and on the porch, ballast, shingle, earth, litter
     groundAt: ({ x, z }) => (z < -0.4 && z > -9.4 && Math.abs(x) < 4.4 ? "boards" : Math.abs(z - RAIL.z) < 1.6 && !(x > CROSSING.x0 && x < CROSSING.x1) ? "stones" : z > SHORE_Z - 2 ? "stones" : uniforms.uWet.value > 0.35 && (wornAt(x, z) || z < 0.6) ? "mud" : wornAt(x, z) ? "earth" : z > 0.2 && z < SHORE_Z - 2 && Math.abs(x) < 13 ? "grass" : "litter"),

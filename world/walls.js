@@ -12,6 +12,8 @@ export async function buildWalls(scene) {
   for (const [name, { geo, sheet }] of Object.entries(f)) {
     const u = geo.attributes.uv;
     for (let i = 0; i < u.count; i++) u.setX(i, u.getX(i) * 4);
+    // (the side windows' lining stops where the room's own begins: a hair apart, one showed through the other)
+    if (name === "bits") { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); if (Math.abs(x) < 4.2 && Math.abs(x) > 4 && y > 0.8 && y < 2.3 && z < -2.7 && z > -9) p.setX(i, Math.sign(x) * 4.215); } }
     const o = out[name] = new THREE.Mesh(geo, await (own[sheet] ??= wear(sheet, { gain: 1.6, patch })));
     o.name = "walls " + name; o.castShadow = o.receiveShadow = true;
     scene.add(o);

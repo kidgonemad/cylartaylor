@@ -48,7 +48,8 @@ const LAMPS = [
 ];
 const HEARTH = { p: [0, 0.72, -8.35], k: 0.85, r: 0.2 }; // (before the opening, for light laid on at the corners: it goes round nothing)
 const FLAME = { p: [0, 0.66, -8.72], k: 3.2, r: 0.2, clear: 0.22 }; // (where it burns: the opening cuts its light out on the rug)
-export const HEARTH_FIRE = { x: 0, y: 0.35, z: -8.84, r: 0.26, h: 0.56, gain: DAY ? 1 : 6.0 };
+/** The fire in the hearth: one flame in the middle of the logs and a lower one at either end. */
+export const HEARTH_FIRES = [[0, 0.35, -8.84, 0.24, 0.52], [-0.19, 0.34, -8.8, 0.17, 0.34], [0.18, 0.34, -8.86, 0.18, 0.4]].map(([x, y, z, r, h]) => ({ x, y, z, r, h, gain: DAY ? 1 : 6.0 }));
 
 /** The candles on the mantel: where each stands and how tall. */
 const CANDLES = [[-0.75, 0.2], [-0.62, 0.13], [0.66, 0.17]].map(([x, h]) => ({ x, z: -8.43, h, y: 1.565 + h }));
