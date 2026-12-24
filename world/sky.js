@@ -429,11 +429,19 @@ export function createLightning({ rand, every, duration }) {
     t += every * (0.7 + rand() * 0.8);
   }
   const calm = new THREE.Vector3(0, 0.5, -1).normalize();
+  let last = -99;
   // the strikes come round again after the last: a visit can outlast them
   const span = duration + 60;
   return {
     strikes,
     span,
+    /** One now, over the lake, near: a word has asked for it (words.js). */
+    strike(time) {
+      const k = strikes.findIndex((s) => s.asked); if (k >= 0) strikes.splice(k, 1);
+      strikes.push({ t: time % span, dir: new THREE.Vector3((Math.random() - 0.5) * 0.7, 0.34, 1).normalize(), pattern: [{ at: 0, power: 1.15 }, { at: 0.38, power: 0.6 }, { at: 0.8, power: 0.85 }], dist: 1.4, bolt: 1 + Math.floor(Math.random() * 40), asked: true }); last = time;
+    },
+    /** whether one that was asked for is still in the air */
+    asked: (time) => time >= last && time - last < 1.4,
     /** The flash at `time`: { v, dir }, written into `out` when given (a
      *  headset's frame makes nothing). */
     at(time, out = {}) {

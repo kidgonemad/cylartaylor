@@ -1031,7 +1031,7 @@ function render(t, dt, draws) {
     renderer.shadowMap.needsUpdate = true;
   }
   // the weather the song has brought (moods.js), before anything reads it
-  setMood(T, dt, uniforms, fixedSize);
+  sungAt = T; setMood(T, dt, uniforms, fixedSize, record?.clock() ?? null, landed);
   // the place's own moving parts (steady: a capture or a lookdev frame,
   // where nothing may depend on the frames before)
   // (headlamp: the walker's lights, for animals that see them; sound: to
@@ -1043,7 +1043,7 @@ function render(t, dt, draws) {
   const fl = world.lightning.at(T);
   if (reducedMotion && !captureMode) fl.v = 0;
   if (MOOD.flash !== null) { fl.v = MOOD.flash; fl.dir = FLASH_AT; fl.bolt = 2; } // (lookdev: ?flash=)
-  else fl.v *= Math.max(MOOD.now.flash, WEATHER.lightning > 0 ? 1 : 0);
+  else if (!world.lightning.asked(T)) fl.v *= Math.max(MOOD.now.flash, WEATHER.lightning > 0 ? 1 : 0);
   NIGHT.uBolt.value = fl.bolt ?? 0;
   NIGHT.uBeam.value = NIGHT.uDirect.value + fl.v * 15;
   uniforms.uFlash.value = fl.v;
@@ -1075,7 +1075,7 @@ function render(t, dt, draws) {
     u.uHeatD.value = a.z * 0.5 + 0.5;
   }
   record?.update(dt, camera);
-  laptop?.update(dt); touch?.update(dt, { rain: MOOD.now.rain, snow: world.snowfall ? MOOD.now.snow : 0, wind: MOOD.now.wind, gust: gustAt(0, -9) });
+  laptop?.update(dt); touch?.update(dt, { rain: MOOD.now.rain, snow: world.snowfall ? MOOD.now.snow : 0, wind: MOOD.now.wind, gust: gustAt(0, -9), blaze: WIND.blaze });
   hint(dt);
   if (world.sound.started) {
     // how much of the wind reaches the visitor here (1: open ground)
@@ -1084,7 +1084,7 @@ function render(t, dt, draws) {
       gust: Math.max(world.player.gust, WIND.uWindG.value.z), // (the same gust that bends the trees: wind.js)
       speed: world.player.speed,
       stepPhase: world.player.stepPhase,
-      strikes: MOOD.now.flash > 0.3 || WEATHER.lightning > 0 ? world.lightning.strikes : NONE,
+      strikes: MOOD.now.flash > 0.3 || world.lightning.asked(T) || WEATHER.lightning > 0 ? world.lightning.strikes : NONE,
       strikeTime: T % world.lightning.span,
       rain: uniforms.uRain.value,
       storm: Math.max(0, WIND.level - 0.6) / 0.4,
@@ -1366,6 +1366,13 @@ function padEngaged() {
 }
 
 let record = null; // his songs (record.js)
+/** A word he sings has landed (words.js): what the place does at it. */
+let sungAt = 0;
+function landed(what, much) {
+  if (what === "strike") world.lightning.strike(sungAt);
+  else if (what === "knock") world.sound?.callAt("knock", [0, 1.3, -2.2]);
+  else WIND.ask[what] = Math.max(WIND.ask[what], much);
+}
 let laptop = null; // what can be used on his desk (laptop.js)
 // near something that answers to a tap, a word about it
 const TAPS = [[[-3.76, 0.92, -4.35], 2.4, "his laptop"], [[-3.15, 1.0, -8.86], 2.2, "the record player"]];
