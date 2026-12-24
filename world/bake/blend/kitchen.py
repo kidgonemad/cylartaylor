@@ -26,6 +26,9 @@ def grain(o, axis=0, size=None):
 def loc(o):
     m = o.data; t = m.attributes.get("loc") or m.attributes.new("loc", "FLOAT_VECTOR", "POINT"); a = np.empty(len(m.vertices) * 3, np.float32); m.vertices.foreach_get("co", a); t.data.foreach_set("vector", a); return o
 def at(o, M): o.data.transform(M); return o
+def plate(*a):
+    """kit's, its turn and place gone into its points, so that at() can move it."""
+    o = K.plate(*a); o.data.transform(o.matrix_world); o.matrix_world = Matrix(); return o
 def add(sheet, *L):
     for o in L: BIN[sheet].append(o)
     return L[0]
@@ -115,11 +118,11 @@ def marks():
         a, b = P(x, y); s = r * k; g0 = q.uniform(0, 360); d[2].arc((a - s, b - s, a + s, b + s), g0, g0 + q.uniform(230, 350), fill=f, width=4)
     im[1] = im[1].filter(ImageFilter.GaussianBlur(26)); im[2] = im[2].filter(ImageFilter.GaussianBlur(1.6)); im[0] = im[0].filter(ImageFilter.GaussianBlur(.5)); f = K.OUT + "/kitchen-marks.png"; Image.merge("RGB", im).transpose(Image.FLIP_TOP_BOTTOM).save(f); i = D.images.load(f); i.colorspace_settings.name = "Non-Color"; return i
 def worktop():
-    g = start("worktop", .005, .09); c, h, r = timber(g, (.50, .285, .125), .42, 1.0, .62)
+    g = start("worktop", .005, .09); c, h, r = timber(g, (.54, .285, .11), .42, 1.0, .62)
     uv = g.n("CombineXYZ", {0: g.math("DIVIDE", g.math("SUBTRACT", g.x, TOPX[0]), TOPX[1] - TOPX[0]), 1: g.math("DIVIDE", g.math("SUBTRACT", g.y, TOPY[0]), TOPY[1] - TOPY[0])}); t = g.n("TexImage", {"Vector": uv}); t.image = marks(); m = g.n("SeparateColor", {0: t.outputs[0]}).outputs
     up = g.ramp(g.n("SeparateXYZ", {0: g.n("NewGeometry").outputs["Normal"]}).outputs[2], .4, .9); cut, wet, cup = g.math("MULTIPLY", m[0], up), g.math("MULTIPLY", m[1], g.math("ADD", .3, g.math("MULTIPLY", up, .7))), g.math("MULTIPLY", m[2], up)
     # scrubbed pale where he works, dark with oil and water elsewhere
-    c = g.mix(g.math("MULTIPLY", g.math("MULTIPLY", g.ramp(g.big, .38, .62), up), .5), c, (.60, .40, .215, 1)); c = mul(g, c, g.math("ADD", .72, g.math("MULTIPLY", g.mid, .55)))
+    c = g.mix(g.math("MULTIPLY", g.math("MULTIPLY", g.ramp(g.big, .38, .62), up), .5), c, (.60, .365, .165, 1)); c = mul(g, c, g.math("ADD", .72, g.math("MULTIPLY", g.mid, .55)))
     c = g.mix(g.math("MULTIPLY", g.ramp(g.math("MULTIPLY", wet, g.math("ADD", .45, g.mid)), .25, .95), .8), c, (.085, .05, .028, 1)); c = g.mix(g.math("MULTIPLY", g.ramp(g.math("MULTIPLY", cup, g.math("ADD", .5, g.mid)), .2, .8), .6), c, (.09, .042, .018, 1)); c = g.mix(g.math("MULTIPLY", cut, .55), c, (.12, .065, .03, 1))
     c = g.mix(g.math("MULTIPLY", g.near, .4), c, (.52, .33, .17, 1)); h = g.math("SUBTRACT", h, g.math("MULTIPLY", cut, .0007)); r = g.math("ADD", g.math("ADD", r, g.math("MULTIPLY", wet, .12)), g.math("MULTIPLY", g.math("SUBTRACT", g.mid, .5), .35), clamp=True); return done(g, c, r, h, .75, .45)
 HANDS = []
@@ -134,7 +137,7 @@ def paint(name, coat, under=(.30, .185, .095), wear=.5, seed=0.0):
     c = g.mix(g.math("MULTIPLY", hand, g.math("MULTIPLY", g.math("SUBTRACT", 1.0, b), .5)), c, (.055, .045, .03, 1)); run = g.noise(.045, 4, (1, 1, .09), seed=seed + 9); c = g.mix(g.math("MULTIPLY", g.ramp(run, .6, .78), .4), c, (.09, .07, .04, 1)); c = g.mix(g.math("MULTIPLY", low, .4), c, (.09, .07, .048, 1))
     hh = g.math("ADD", g.math("MULTIPLY", h, .35), g.math("ADD", g.math("MULTIPLY", st, .00022), g.math("MULTIPLY", g.math("SUBTRACT", 2.0, g.math("ADD", a, b)), .00028)))
     return done(g, c, g.math("ADD", g.math("ADD", .42, g.math("MULTIPLY", b, .3)), g.math("SUBTRACT", g.math("MULTIPLY", g.mid, .22), g.math("MULTIPLY", hand, .1)), clamp=True), hh, .9, .8)
-def glaze(name, col, rough=.16, speck=0.0, dip=None, bands=(), rim=None, chip=0.0, stain=0.0, iron=(.035, .03, .032), pool=.35, crack=0.0, extra=None):
+def glaze(name, col, rough=.16, speck=0.0, dip=None, bands=(), rim=None, chip=0.0, stain=0.0, iron=(.035, .03, .032), pool=.35, crack=0.0, extra=None, knocks=()):
     """Fired glass on clay or iron. By the piece's own height: dip (z, colour of the bare foot), bands [(z0, z1, colour)], rim (z, colour); chip: gone at the edges down to iron ringed with rust."""
     g = start(name, .003, .05); c = g.mix(g.ramp(g.mid, .3, .75), (*col, 1), tuple(q * (1 - pool) for q in col) + (1,)); r = g.math("ADD", rough, g.math("MULTIPLY", g.mid, .1)); wav = g.math("ADD", g.lz, g.math("MULTIPLY", g.math("SUBTRACT", g.mid, .5), .009)); h = g.math("MULTIPLY", g.mid, .0007)
     if rough > .3: h = g.math("ADD", h, g.math("MULTIPLY", g.fine, .00012))
@@ -145,6 +148,9 @@ def glaze(name, col, rough=.16, speck=0.0, dip=None, bands=(), rim=None, chip=0.
     if stain: c = g.mix(g.math("MULTIPLY", g.ramp(g.math("ADD", g.shut, g.math("MULTIPLY", g.mid, .4)), .45, 1.0), stain), c, (.23, .125, .05, 1))
     if crack: v = g.n("TexVoronoi", {"Vector": g.n("Mapping", {"Vector": g.pos, "Scale": (70, 70, 70)}), "Scale": 1.0}, feature="DISTANCE_TO_EDGE"); c = g.mix(g.math("MULTIPLY", g.ramp(v.outputs[0], .035, .0), g.math("MULTIPLY", crack, g.ramp(g.big, .4, .65))), c, (.25, .19, .12, 1))
     if extra: c, r = extra(g, c, r)
+    for (px, py, pz), size in knocks: # (where something hard hit it: iron, a ring of rust, the enamel's broken lip)
+        d = g.math("ADD", g.n("VectorMath", {0: g.pos, 1: (px, py, pz)}, operation="DISTANCE").outputs["Value"], g.math("ADD", g.math("MULTIPLY", g.math("SUBTRACT", g.noise(.007, 3, seed=9), .5), size * 1.5), g.math("MULTIPLY", g.math("SUBTRACT", g.noise(.03, 2, seed=4), .5), size)))
+        q = g.ramp(d, size, size * .9); c = g.mix(g.math("MULTIPLY", g.ramp(d, size * 1.7, size), .6), c, (.33, .14, .05, 1)); c = g.mix(q, c, (*iron, 1)); r = g.math("ADD", r, g.math("MULTIPLY", q, .5)); h = g.math("SUBTRACT", h, g.math("MULTIPLY", q, .0009))
     if chip:
         v = g.math("ADD", g.math("MULTIPLY", g.near, .42), g.math("ADD", g.math("MULTIPLY", g.noise(.03, 3, seed=8), .85), g.math("MULTIPLY", g.fine, .12))); lim = 1.02 - .22 * chip; a, b = g.ramp(v, lim - .035, lim), g.ramp(v, lim + .002, lim + .012)
         c = g.mix(g.math("MULTIPLY", a, .75), c, (.30, .12, .04, 1)); c = g.mix(b, c, (*iron, 1)); r = g.math("ADD", r, g.math("MULTIPLY", b, .45)); h = g.math("SUBTRACT", h, g.math("MULTIPLY", b, .0007))
@@ -281,8 +287,8 @@ def sink():
         # where the tap has dripped for years; hard water where it stands
         wob = g.math("MULTIPLY", g.math("SUBTRACT", g.mid, .5), .02); y = g.math("ABSOLUTE", g.math("ADD", g.math("SUBTRACT", g.y, 3.9), wob)); a = g.math("MULTIPLY", g.ramp(y, .011, .001), g.math("MULTIPLY", g.ramp(g.x, 3.67, 3.72), g.math("MULTIPLY", g.ramp(g.x, 3.80, 3.77), g.ramp(g.z, .80, .75))))
         d = g.n("VectorMath", {0: g.pos, 1: (3.66, 3.9, .73)}, operation="DISTANCE").outputs["Value"]; b = g.math("MULTIPLY", g.ramp(g.math("ADD", d, g.math("MULTIPLY", wob, 2.0)), .075, .042), g.ramp(g.z, .76, .74)); c = g.mix(g.math("MULTIPLY", g.math("MAXIMUM", a, g.math("MULTIPLY", b, .8)), .62), c, (.36, .15, .04, 1))
-        sc = g.math("MULTIPLY", g.ramp(g.z, .80, .735), g.math("MULTIPLY", g.ramp(g.x, 3.41, 3.425), g.ramp(g.noise(.004, 2, (1, .15, 1), seed=6), .5, .75))); return g.mix(g.math("MULTIPLY", sc, .32), c, (.33, .27, .2, 1)), g.math("ADD", r, g.math("MULTIPLY", sc, .25))
-    m = glaze("enamel", (.74, .675, .555), .14, chip=.75, crack=.12, pool=.08, extra=rust); N = 12 # points to a corner
+        sc = g.math("MULTIPLY", g.ramp(g.z, .80, .735), g.math("MULTIPLY", g.ramp(g.x, 3.41, 3.425), g.ramp(g.noise(.004, 2, (1, .15, 1), seed=6), .5, .75))); return g.mix(g.math("MULTIPLY", sc, .1), c, (.33, .27, .2, 1)), g.math("ADD", r, g.math("MULTIPLY", sc, .25))
+    m = glaze("enamel", (.74, .675, .555), .14, crack=.12, pool=.08, extra=rust, knocks=(((3.389, 4.105, .921), .0075), ((3.398, 4.118, .930), .004), ((3.394, 3.632, .918), .006), ((3.40, 4.188, .86), .005), ((3.389, 3.97, .716), .008), ((3.872, 3.70, .931), .005))); N = 12 # points to a corner
     def ring(x0, x1, y0, y1, r, z):
         out = []
         for cx, cy, a in ((x1 - r, y1 - r, 0), (x0 + r, y1 - r, 1), (x0 + r, y0 + r, 2), (x1 - r, y0 + r, 3)):
@@ -344,7 +350,7 @@ def crockery():
     return P
 add("ware", *crockery())
 def kettle():
-    m = glaze("kettle", (.022, .062, .072), .14, chip=.95, speck=.0, pool=.3, rim=None); lt = glaze("kettlerim", (.03, .03, .034), .25, chip=.4); P = []; KM = T(3.70, 4.655, .9258)
+    m = glaze("kettle", (.012, .036, .044), .14, knocks=(((3.605, 4.622, .948), .0055), ((3.612, 4.60, .935), .004), ((3.632, 4.61, 1.045), .003)), chip=.95, speck=.0, pool=.3, rim=None); lt = glaze("kettlerim", (.03, .03, .034), .25, chip=.4); P = []; KM = T(3.70, 4.655, .9258)
     P.append(loc(turned([(0, .002), (.080, .002), (.084, 0, .001), (.092, .003, .004), (.1015, .02, .014), (.1015, .05, .02), (.090, .098, .035), (.066, .124, .012), (.056, .128), (.0545, .131, .001), (.050, .131)], m, 56))); P.append(loc(turned([(.0615, .1255), (.0622, .1275, .001), (.0615, .1295, .001), (.0575, .1295)], lt, 48)))
     P.append(loc(turned([(.0585, .1285), (.0595, .1305, .001), (.0575, .134, .003), (.034, .146, .014), (.010, .1495), (0, .15)], m, 48))); P.append(loc(turned([(0, .148), (.006, .149), (.0052, .154, .002), (.0125, .160, .004), (.0125, .167, .004), (.006, .1705, .002), (0, .171)], lt, 24)))
     a = 2.18; ca, sa = math.cos(a), math.sin(a); q = lambda r, z: (r * ca, r * sa, z)
@@ -366,23 +372,23 @@ def about():
     br = plain("bracket", (.27, .14, .062), .55, .8, .45)
     for y in (4.90, 5.48):
         out = [(3.835, SH - .0005), (3.835, SH - .024)] + [(3.985 - .135 * (1 - k / 9), SH - .024 - .125 * (k / 9) ** 2.2 - .003 * math.sin(k * .7)) for k in range(1, 10)] + [(3.985, SH - .175), (4.012, SH - .175), (4.012, SH - .0005)]
-        o = K.plate("bracket", [rounded(out, .006, 2)], .011, -y, br, .002); o.data.transform(Matrix.Scale(1, 4)); at(o, T(0, 2 * y, 0)); P.append(grain(o, 0))
+        o = plate("bracket", [rounded(out, .006, 2)], .011, -y, br, .002); at(o, T(0, 2 * y, 0)); P.append(grain(o, 0))
     # a bread board leaning at the logs, a hole in its handle; its face dished and cut
     bd = plain("lean", (.44, .25, .115), .5, .9, .42); w, h = .112, .30; L = rounded([(-w, 0, .02), (w, 0, .02), (w, h - .075, .035), (.030, h - .045, .03), (.026, h + .035, .024), (-.026, h + .035, .024), (-.030, h - .045, .03), (-w, h - .075, .035)], .02, 6)
-    o = K.plate("board", [L, [(.011 * math.cos(t), h + .008 + .011 * math.sin(t)) for t in [k * PI / 8 for k in range(16)]]], .0105, 0, bd, .003); grain(o, 2); P.append(at(o, T(3.935, 4.435, .9262) @ R3(0, .165, 0) @ R3(0, 0, PI / 2) @ R3(.0, .0, 0)))
+    o = plate("board", [L, [(.011 * math.cos(t), h + .008 + .011 * math.sin(t)) for t in [k * PI / 8 for k in range(16)]]], .0105, 0, bd, .003); grain(o, 2); P.append(at(o, T(3.935, 4.435, .9262) @ R3(0, .165, 0) @ R3(0, 0, PI / 2) @ R3(.0, .0, 0)))
     ck = plain("cork", (.40, .25, .135), .75, .35, .2)
     for y, z, r in ((5.42, .1185, .0325), (5.225, .1345, .0275)): P.append(at(grain(turned([(0, -.008), (r - .003, -.008), (r - .001, .001), (r + .002, .002, .001), (r + .0025, .013, .003), (0, .0145)], ck, 28), 0), T(3.905, y, SH + .0262 + z)))
     # spoons and a spatula
     sp = plain("spoon", (.46, .29, .15), .6, .5, .25); bx, by, bz = 3.93, 3.315, .942
     for k, (a, tilt, l, kind) in enumerate(((.4, .20, .265, 0), (2.3, .24, .28, 1), (3.9, .17, .25, 0), (5.2, .26, .24, 2))):
         s = [horn("stem", [(0, 0, 0), (0, 0, l * .5), (0, 0, l * .8), (0, 0, l * .86)], [.0052, .0046, .0055, .0075], sp, 10, 4, .8)]
-        if kind == 2: b = K.plate("blade", [rounded([(-.009, l * .8), (.009, l * .8), (.023, l * .93), (.022, l * 1.12), (-.024, l * 1.15), (-.023, l * .93)], .01, 4)], .0028, 0, sp, .0016)
+        if kind == 2: b = plate("blade", [rounded([(-.009, l * .8), (.009, l * .8), (.023, l * .93), (.022, l * 1.12), (-.024, l * 1.15), (-.023, l * .93)], .01, 4)], .0028, 0, sp, .0016)
         else:
             b = lathe("bowl", rounded_line([(0, -.004), (.010, -.0035), (.0185, .0005, .004), (.0215, .005, .001), (.0200, .0056, .001), (.0165, .0025, .005), (0, -.0005)], 4), sp, 28, "z"); at(b, T(0, 0, l * .82 + .028) @ R3(PI / 2 + .12, 0, 0) @ Matrix.Diagonal((1.0, 1.4, 1.25, 1)))
         s.append(b); M = T(bx - .026 * math.cos(a), by - .026 * math.sin(a), bz) @ R3(0, 0, a) @ R3(0, tilt, 0) @ R3(0, 0, k * 1.7); P += [at(grain(q, 2), M) for q in s]
     # knife's handle, two scales; the brush's block
-    hd = plain("scales", (.12, .06, .03), .42, .3, .3); o = K.plate("scale", [rounded([(-.012, .0115), (-.012, -.010), (-.05, -.0125), (-.095, -.0105), (-.116, -.015), (-.119, .004), (-.105, .0105), (-.06, .009)], .006, 4)], .0074, 0, hd, .003, "z"); P.append(at(grain(o, 0), KNIFE))
-    bk = plain("brush", (.42, .25, .12), .6, .5, .3); o = K.plate("block", [rounded([(-.024, -.066), (.024, -.066), (.027, 0), (.022, .066), (-.022, .066), (-.027, 0)], .02, 5)], .0085, 0, bk, .004, "z"); P.append(at(grain(o, 1), BRUSH @ T(0, 0, .0285)))
+    hd = plain("scales", (.12, .06, .03), .42, .3, .3); o = plate("scale", [rounded([(-.012, .0115), (-.012, -.010), (-.05, -.0125), (-.095, -.0105), (-.116, -.015), (-.119, .004), (-.105, .0105), (-.06, .009)], .006, 4)], .0074, 0, hd, .003, "z"); P.append(at(grain(o, 0), KNIFE))
+    bk = plain("brush", (.42, .25, .12), .6, .5, .3); o = plate("block", [rounded([(-.024, -.066), (.024, -.066), (.027, 0), (.022, .066), (-.022, .066), (-.027, 0)], .02, 5)], .0085, 0, bk, .004, "z"); P.append(at(grain(o, 1), BRUSH @ T(0, 0, .0285)))
     return P
 BRUSH = T(3.968, 4.12, .9258) @ R3(0, 0, .12)
 add("wood", *about())
@@ -394,7 +400,7 @@ def soft():
     g = start("crust", .006, .05); f = g.noise(.012, 4, seed=21); top = g.ramp(g.lz, .01, .07); c = g.mix(g.ramp(g.math("ADD", g.math("MULTIPLY", g.mid, .6), g.math("MULTIPLY", top, .5)), .3, .85), (.52, .27, .095, 1), (.24, .092, .03, 1)); att = g.n("Attribute", attribute_name="slash").outputs["Fac"]
     c = g.mix(g.math("MULTIPLY", att, .85), c, (.62, .39, .17, 1)); fl = g.math("MULTIPLY", g.ramp(g.math("ADD", f, g.math("MULTIPLY", g.mid, .4)), .62, .82), g.math("MULTIPLY", top, g.math("SUBTRACT", 1.0, att))); c = g.mix(g.math("MULTIPLY", fl, .75), c, (.74, .64, .5, 1)); crust = done(g, c, g.math("ADD", .55, g.math("MULTIPLY", fl, .35)), g.math("ADD", g.math("MULTIPLY", f, .0022), g.math("MULTIPLY", g.fine, .0007)), .9, .3)
     g = start("crumb", .002, .03); v = g.n("TexVoronoi", {"Vector": g.n("Mapping", {"Vector": g.n("VectorMath", {0: g.pos, 1: g.n("VectorMath", {0: g.n("TexNoise", {"Vector": g.pos, "Scale": 90.0}).outputs[1], "Scale": .012}, operation="SCALE")}, operation="ADD"), "Scale": (125, 125, 170)}), "Scale": 1.0}).outputs[0]; big = g.n("TexVoronoi", {"Vector": g.n("Mapping", {"Vector": g.pos, "Scale": (52, 52, 78)}), "Scale": 1.0}).outputs[0]
-    hole = g.math("MAXIMUM", g.ramp(v, .40, .22), g.ramp(big, .24, .15)); c = g.mix(g.math("MULTIPLY", hole, .6), (.70, .55, .32, 1), (.42, .265, .12, 1)); c = mul(g, c, g.math("ADD", .8, g.math("MULTIPLY", g.mid, .4))); crumb = done(g, c, .88, g.math("SUBTRACT", g.math("MULTIPLY", g.fine, .0004), g.math("MULTIPLY", hole, .0016)), .9, .2)
+    hole = g.math("MAXIMUM", g.ramp(v, .40, .22), g.ramp(big, .24, .15)); c = g.mix(g.math("MULTIPLY", hole, .85), (.70, .53, .29, 1), (.36, .205, .08, 1)); c = mul(g, c, g.math("ADD", .8, g.math("MULTIPLY", g.mid, .4))); crumb = done(g, c, .88, g.math("SUBTRACT", g.math("MULTIPLY", g.fine, .0004), g.math("MULTIPLY", hole, .0016)), .9, .2)
     LX, LY, LZ = .115, .064, .083
     def body(u, w): # u along, w round
         s = math.sin(u) ** .72; x = -math.cos(u) * LX; y = math.cos(w) * LY * s; z = math.sin(w); z = (LZ * z * s if z > 0 else z * .02 * s); q = Vector((x, y, z)); q += noise.noise_vector(q * 22 + Vector((5, 0, 0))) * .0045 * s + noise.noise_vector(q * 70) * .0012 * s
@@ -540,5 +546,5 @@ if __name__ == "__main__":
         for a in ("loc", "slash"):
             if o.data.attributes.get(a): o.data.attributes.remove(o.data.attributes[a])
     for k in OBJ:
-        if WHICH is None or k in WHICH: K.pack(NAME[k], (SIZE, 512 if k == "brass" else 1024), (200, 170))
-    K.save("kitchen", list(OBJ.values()), .6)
+        if WHICH is None or k in WHICH: K.pack(NAME[k], (SIZE, 512 if k == "brass" else 1024), (170, 120))
+    K.save("kitchen", list(OBJ.values()), .45)
