@@ -53,7 +53,7 @@ export const HEARTH_FIRE = { x: 0, y: 0.35, z: -8.84, r: 0.26, h: 0.56, gain: DA
 const CANDLES = [[-0.75, 0.2], [-0.62, 0.13], [0.66, 0.17]].map(([x, h]) => ({ x, z: -8.43, h, y: 1.565 + h }));
 
 /** The monitors on the desk: the middle of each one's ring, and which way it looks. */
-const EMBLEM = [[[-3.79584, 0.99817, -3.98626], [0.94677, 0.06976, -0.31426]], [[-3.80073, 0.99817, -4.71108], [0.94787, 0.06976, 0.31093]]];
+const EMBLEM = [[[-3.75411, 0.99817, -3.99006], [0.94404, 0.06976, -0.32236]], [[-3.76105, 0.99817, -4.71011], [0.94464, 0.06976, 0.32061]]];
 
 const parts = [], boxes = [], solids = [];
 /** One piece: its shape, colour, photograph, how glossy, how much it glows. */
@@ -235,7 +235,7 @@ function furnish(art) {
   block(-4.04, -3.36, 0.72, 0.79, dz - 0.85, dz + 0.85);
   // the lit rings of his two monitors (bake/blend/monitors.py, whose "emblem" lines are these), and the record shelf with the turntable
   gone(9);
-  put(mergeGeometries(EMBLEM.flatMap(([at, n]) => { const m = new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...n)), new THREE.Vector3(1, 1, 1)); return [new THREE.RingGeometry(0.0034, 0.0052, 40, 1), new THREE.CircleGeometry(0.0011, 16)].map((q) => q.translate(0, 0, 0.0004).applyMatrix4(m)); })), 0xe9eeff, { emit: 1.6, gloss: 0.6 });
+  put(mergeGeometries(EMBLEM.flatMap(([at, n]) => { const m = new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...n)), new THREE.Vector3(1, 1, 1)); return [new THREE.RingGeometry(0.0036, 0.005, 40, 1), new THREE.CircleGeometry(0.001, 16)].map((q) => q.translate(0, 0, 0.0004).applyMatrix4(m)); })), 0xe9eeff, { emit: 0.9, gloss: 0.6 });
   const sx0 = -3.55, sx1 = -1.75, sz = -8.86;
   gone(7);
   for (const y of [0.1, 0.49]) for (let x = sx0 + 0.03; x < sx1 - 0.04; ) { const w = 0.008 + R() * 0.014; R(); if (Math.abs(x - (sx0 + sx1) / 2) > 0.035 && R() > 0.04) { R(); gone(1); } x += w; }

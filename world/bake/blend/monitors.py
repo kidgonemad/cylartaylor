@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from pieces import *
 SIZE = int(sys.argv[1]) if len(sys.argv) > 1 else 0; K.start(int(sys.argv[2]) if len(sys.argv) > 2 else 4)
 W, H, DEEP = .170, .285, .222; WOOF, TWEET, MARK = .0905, .2315, .1765; DESK = .7868
-TILT = math.radians(4); SEAT = (-2.7, -4.35); AT = [(-3.890, -3.955), (-3.895, -4.742)]
+TILT = math.radians(4); SEAT = (-2.7, -4.35); AT = [(-3.848, -3.958), (-3.855, -4.742)]
 def stand(i):
     x, z = AT[i]; return T((x, DESK + .0275, z)) @ Matrix.Rotation(-math.atan2(SEAT[1] - z, SEAT[0] - x), 4, "Y") @ Matrix.Rotation(TILT, 4, "Z") @ T((DEEP / 2, 0, 0))
 M = [stand(0), stand(1)]
@@ -86,9 +86,9 @@ def skin(g, c, r, h):
     """Black vinyl with a leather's grain over thick board: a grey bloom, dust with fingers drawn through it, a corner knocked down to the board."""
     x, y, z, i = own(g); far = g.n("VectorMath", {0: g.pos, 1: g.n("VectorMath", {0: g.n("TexNoise", {"Vector": g.pos, "Scale": 420.0, "Detail": 2.0}).outputs["Color"], 1: (.0011,) * 3}, operation="MULTIPLY").outputs[0]}, operation="ADD").outputs[0]
     v = g.n("TexVoronoi", {"Vector": far, "Scale": 640.0}, feature="DISTANCE_TO_EDGE").outputs[0]; seam = g.ramp(v, .16, .0); c = mix(g, g.math("MULTIPLY", seam, .45), c, (.008, .008, .008)); h = g.math("SUBTRACT", h, g.math("MULTIPLY", seam, .00016)); r = g.math("ADD", r, g.math("MULTIPLY", seam, .12))
-    bloom = g.math("MULTIPLY", g.ramp(g.math("ADD", g.math("MULTIPLY", g.big, .5), g.math("MULTIPLY", g.mid, .55)), .46, .68), .40); c = mix(g, bloom, c, (.092, .088, .084)); r = g.math("ADD", r, g.math("MULTIPLY", bloom, .3))
+    bloom = g.math("MULTIPLY", g.ramp(g.math("ADD", g.math("MULTIPLY", g.big, .5), g.math("MULTIPLY", g.mid, .55)), .48, .72), .30); c = mix(g, bloom, c, (.080, .077, .073)); r = g.math("ADD", r, g.math("MULTIPLY", bloom, .3))
     s = g.noise(.006, 2, (.12, 1, .22), seed=7); s = g.math("MULTIPLY", g.ramp(s, .70, .735), g.ramp(g.big, .42, .6)); c = mix(g, g.math("MULTIPLY", s, .4), c, (.17, .165, .155)) # (rubbed in passing)
-    f = g.ramp(x, -.0045, -.0015); d, m, o = two(g, FRONTS, i, g.math("DIVIDE", g.math("SUBTRACT", W / 2, z), W), g.math("DIVIDE", y, H)); c = mix(g, g.math("MULTIPLY", g.math("MULTIPLY", d, f), .42), c, (.13, .12, .11)); c = mix(g, g.math("MULTIPLY", g.math("MULTIPLY", m, f), .7), c, (.24, .225, .20)); r = g.math("SUBTRACT", g.math("ADD", r, g.math("MULTIPLY", g.math("MULTIPLY", d, f), .15)), g.math("MULTIPLY", g.math("MULTIPLY", o, f), .24))
+    f = g.ramp(x, -.0045, -.0015); d, m, o = two(g, FRONTS, i, g.math("DIVIDE", g.math("SUBTRACT", W / 2, z), W), g.math("DIVIDE", y, H)); c = mix(g, g.math("MULTIPLY", g.math("MULTIPLY", d, f), .30), c, (.11, .102, .094)); c = mix(g, g.math("MULTIPLY", g.math("MULTIPLY", m, f), .7), c, (.24, .225, .20)); r = g.math("SUBTRACT", g.math("ADD", r, g.math("MULTIPLY", g.math("MULTIPLY", d, f), .15)), g.math("MULTIPLY", g.math("MULTIPLY", o, f), .24))
     def knock(p, k, big): # (a corner that met a door frame)
         d = g.n("VectorMath", {0: g.st, 1: p}, operation="DISTANCE").outputs["Value"]; d = g.math("ADD", d, g.math("ADD", g.math("MULTIPLY", g.math("SUBTRACT", g.mid, .5), .030), g.math("MULTIPLY", g.math("SUBTRACT", g.fine, .5), .010))); return g.math("MULTIPLY", g.ramp(d, big, big * .86), k), g.math("MULTIPLY", g.ramp(d, big * 1.35, big), k)
     for p, k, big in (((0, H, W / 2), 1, .0215), ((0, 0, 10 - W / 2), 1, .017), ((0, H, 10 - W / 2), .9, .0095), ((0, 0, -W / 2), .9, .010), ((-DEEP, H, -W / 2), 1, .012)):
@@ -133,9 +133,9 @@ def mon(i):
     ln([(.0608, -.004), (.0608, .0022), (.0614, .0034), (.0628, .0040), (.0690, .0040), (.0703, .0034), (.0708, .0020), (.0708, -.0004)], w0, black_, BLK, 72)
     ln([(.0612, .0012), (.0600, .0014)] + [(.0555 + .0044 * math.cos(a), .0010 + .0050 * math.sin(a)) for a in [PI * k / 8 for k in range(9)]] + [(.0500, .0006), (.0496, -.0008)], w0, rubber_, (.020, .0195, .019), 72)
     ln([(.0512, .0002), (.0506, .0006), (.0497, .0002)] + [(.0497 - .0335 * t, .0002 - .0215 * t ** .82) for t in [k / 8 for k in range(1, 9)]] + [(.0150, -.0225)], w0, cone_, (.64, .63, .60), 72)
-    o = turn([(.0190, -.0205), (.0186, -.0196)] + [(.0182 * math.cos(a), -.0192 + .0088 * math.sin(a)) for a in [PI / 2 * k / 11 for k in range(1, 11)]] + [(0, -.0104)])
+    o = turn([(.0190, -.0205), (.0186, -.0196)] + [(.0182 * math.cos(a), -.0192 + .0088 * math.sin(a)) for a in [PI / 2 * k / 16 for k in range(1, 16)]] + [(0, -.0104)])
     if i: # (somebody's thumb: it was drawn out again, nearly)
-        for v in o.data.vertices: d = math.hypot((v.co.y - .0038) * 1.1, (v.co.z - .0042) * .85); v.co.x -= .0040 * max(0, 1 - (d / .0092) ** 2) ** .8 * (1 + .25 * math.sin(math.atan2(v.co.z - .0042, v.co.y - .0038) * 5))
+        for v in o.data.vertices: d = math.hypot((v.co.y - .0038) * 1.1, (v.co.z - .0042) * .85); q = max(0, 1 - (d / .0105) ** 2); v.co.x -= .0036 * q * q * (3 - 2 * q) - .0005 * math.exp(-((d - .0098) / .0016) ** 2)
     o.data.transform(T(w0)); add(o, cone_, (.66, .65, .62), 0)
     for k in range(6):
         a = PI / 6 + k * PI / 3; p = (.0038, WOOF + .0665 * math.sin(a), .0665 * math.cos(a)); ln([(.0011, .0016), (.0011, .0004), (.0009, .0002)], p, hole_, INKY, 6); ln([(.0025, 0), (.0025, .0012), (.0021, .0017), (.0012, .0017), (.0011, .0008), (0, .0008)], p, steel_, (.05, .05, .05), 14)
@@ -172,21 +172,21 @@ def mon(i):
 ends = [mon(0), mon(1)]
 def lead(P, r=.0029, n=5, m=None, tint=(.020, .0198, .0195)): things.append(tu(curve(P, n), r, m or cable_, tint, 8))
 # ---- the leads: over the desk's back edge and down; the mains to a strip on the floor, the sound to one plug at the laptop ----
-E = -4.0475; yb = .0755; S = (-3.985, -4.36) # (just behind the desk; the strip's middle)
+E = -4.0465; yb = .0765; S = (-3.965, -4.36) # (just behind the desk, a finger wide before the logs; the strip's middle)
 def leads():
     for i, (p, q) in enumerate(ends):
         d = 1 if i == 0 else -1; z = p.z - d * .012
-        lead([p, (p.x - .004, p.y - .012, p.z), (E + .003, DESK + .008, (p.z + z) / 2), (E, DESK - .022, z), (E - .001, .60, z - d * .02), (E + .002, .36, z - d * .05), (E + .008, .13, z - d * .08), (E + .020, .0635, z - d * .115), (E + .050, .0635, (z - d * .13) * .6 + S[1] * .4), (S[0] + .052, .066, S[1] + d * .075), (S[0] + .034, .100, S[1] + d * .052), (S[0] + .004, .118, S[1] + d * .050), (S[0], .107, S[1] + d * .050)], .0034)
-        things.append(la([(0, 0), (.0135, 0), (.0145, .0015), (.0145, .017), (.0115, .024), (.0050, .028), (0, .028)], (S[0], .0915, S[1] + d * .050), cable_, (.021, .021, .021), 20))
-        z = q.z - d * .004; lead([q, (q.x - .004, q.y - .022, q.z), (E + .003, (q.y + DESK) / 2 - .01, (q.z + z) / 2), (E + .001, DESK + .002, z), (E, DESK - .03, z), (E + .002, .56, z - d * .05), (E + .001, .40, z - d * .11), (E + .003, .30, z - d * .17), (E + .002, .262, -4.215 + d * .004)], .0026)
-    z = -4.215; things.append(la([(0, 0), (.0040, .001), (.0050, .006), (.0050, .024), (.0036, .031), (0, .032)], (E + .002, .258, z), cable_, (.018, .018, .018), 12, None))
-    lead([(E + .002, .288, z), (E, .42, z + .004), (E - .001, .62, z + .012), (E, DESK - .02, z + .022), (E + .004, DESK + .0028, z + .025), (-4.00, DESK + .0022, z + .030), (-3.92, DESK + .0022, z + .052), (-3.80, DESK + .0022, z + .066), (-3.705, DESK + .0022, z + .083), (-3.668, DESK + .0040, z + .073), (-3.664, .7945, z + .055)], .0019)
+        lead([p, (p.x - .003, p.y - .012, p.z), ((p.x + E) / 2 - .004, DESK + .012, (p.z + z) / 2), (E + .009, DESK + .0042, z), (E, DESK - .012, z), (E - .001, .60, z - d * .02), (E + .002, .36, z - d * .05), (E + .010, .20, z - d * .08), (E + .032, .085, z - d * .10), (E + .045, .0650, z - d * .125), (E + .060, .0648, (z - d * .13) * .6 + S[1] * .4), (S[0] + .056, .066, S[1] + d * .078), (S[0] + .046, .098, S[1] + d * .052), (S[0] + .026, .122, S[1] + d * .050), (S[0], .1215, S[1] + d * .050), (S[0], .110, S[1] + d * .050)], .0034)
+        things.append(la([(0, 0), (.0135, 0), (.0145, .0015), (.0145, .017), (.0115, .024), (.0050, .028), (0, .028)], (S[0], .0925, S[1] + d * .050), cable_, (.021, .021, .021), 20))
+        z = q.z - d * .004; lead([q, (q.x - .003, q.y - .012, q.z), ((q.x * 2 + E) / 3, DESK + .020, (q.z * 2 + z) / 3), (E + .010, DESK + .0036, z), (E, DESK - .010, z), (E, .70, z - d * .01), (E + .002, .56, z - d * .05), (E + .001, .40, z - d * .11), (E + .004, .31, z - d * .17), (E + .004, .272, -4.215 + d * .035), (E + .003, .262, -4.215 + d * .004)], .0026)
+    z = -4.215; things.append(la([(0, 0), (.0040, .001), (.0050, .006), (.0050, .024), (.0036, .031), (0, .032)], (E + .003, .258, z), cable_, (.018, .018, .018), 12, None))
+    lead([(E + .003, .288, z), (E, .42, z + .004), (E - .001, .62, z + .012), (E, DESK - .02, z + .022), (E + .001, DESK - .004, z + .023), (E + .012, DESK + .0028, z + .025), (-4.00, DESK + .0022, z + .030), (-3.92, DESK + .0022, z + .052), (-3.80, DESK + .0022, z + .066), (-3.705, DESK + .0022, z + .083), (-3.672, DESK + .0040, z + .076), (-3.664, .7945, z + .057), (-3.664, .7945, z + .054)], .0019)
     things.append(la([(0, .021), (.0020, .021), (.0034, .018), (.0038, .004), (.0036, .001), (.0019, .0006), (.0017, .0002), (0, 0)], (-3.664, .7945, -4.1795), cable_, (.020, .020, .020), 16, Matrix.Rotation(PI / 2, 4, "X")))
-    # the strip: five holes, a lit switch would be too much; its own lead into the wall's foot
+    # the strip: five holes, and its own lead along the wall and into the foot of the logs
     things.append(bx((S[0], yb, S[1]), (.052, .031, .262), black_, (.23, .215, .18), 2, .005, seg=3))
     for k in range(5):
         c = (S[0], yb + .0156, S[1] - .100 + k * .050); things.append(la([(.0200, 0), (.0200, .0012), (.0188, .0014), (.0184, .0002), (0, .0002)], c, black_, (.17, .16, .13), 24)); [things.append(la([(.0024, 0), (0, .0001)], (c[0], c[1] + .0003, c[2] + s * .0095), hole_, INKY, 8)) for s in (-1, 1)]
-    lead([(S[0], yb, S[1] - .130), (S[0] - .004, yb - .006, S[1] - .160), (S[0] - .014, .0640, S[1] - .22), (E + .01, .0640, S[1] - .36), (E - .004, .0640, S[1] - .55), (E - .008, .066, S[1] - .80), (E - .03, .070, S[1] - .96), (E - .09, .072, S[1] - 1.0)], .0036)
+    lead([(S[0], yb, S[1] - .128), (S[0], yb - .002, S[1] - .145), (S[0] - .004, .0660, S[1] - .175), (S[0] - .014, .0648, S[1] - .22), (-3.997, .0648, S[1] - .36), (-4.004, .0648, S[1] - .55), (-4.006, .0650, S[1] - .80), (-4.018, .072, S[1] - .94), (-4.06, .078, S[1] - .985)], .0036)
 leads()
 o = K.join("monitors", things, 40); o.data.transform(TURNED); o.name = o.data.name = "monitors"; print("monitors", K.tris(o), "triangles", flush=True)
 for i in (0, 1): print("emblem", i, [round(k, 5) for k in (M[i] @ Vector((.0008, MARK, 0)))], [round(k, 5) for k in M[i].to_3x3() @ Vector((1, 0, 0))])
@@ -202,4 +202,4 @@ def seen(p, n):
     return 1.0
 K.layout(o, seen, at=SIZE); K.sheet(o, "monitors", SIZE)
 for a in ("g", "st", "t", "metal"): o.data.attributes.remove(o.data.attributes[a])
-K.save("monitors", [o], float(os.environ.get("PHONE", ".6"))); K.packs({"monitors": (SIZE, min(SIZE, 2048), min(SIZE, 2048) // 2)}, (170, 170), (110, 120))
+K.save("monitors", [o], float(os.environ.get("PHONE", ".6"))); K.packs({"monitors": (SIZE, min(SIZE, 1536), 768)}, (170, 170), (110, 120))

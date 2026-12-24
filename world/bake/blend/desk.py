@@ -234,7 +234,7 @@ def notebook():
 # ---- the headphones, laid down on their backs, their coiled lead run to the laptop ----
 def phones():
     global things
-    hx, hz, y = -3.64, -4.76, .7855; BLK = (.022, .021, .020)
+    hx, hz, y = -3.595, -4.76, .7855; BLK = (.022, .021, .020)
     for s in (-1, 1):
         c = (hx + s * .080, y, hz + .004); E = Matrix.Rotation(s * .10, 4, "Z")
         things.append(la([(0, 0), (.024, 0), (.0265, .0012), (.028, .0035), (.0345, .0045), (.0405, .0085), (.0425, .0130), (.0425, .0185), (.0405, .0210), (0, .0210)], c, plastic_, BLK, 44)); things.append(la([(.0425, .0132), (.0433, .0138), (.0433, .0158), (.0425, .0164)], c, metal_, STEEL, 44, metal=1))
@@ -319,4 +319,4 @@ for i, o in enumerate(out): # (each sheet its own colour: pack.mjs takes materia
     k.inputs["Base Color"].default_value = (.2 + .2 * sorted(objs).index(m.name[5:]), .5, .5, 1)
     for a in ("g", "st", "t", "metal"): o.data.attributes.remove(o.data.attributes[a])
 K.save("desk", out, float(os.environ.get("PHONE", "1")))
-for k in objs.keys() & set(WHICH): K.pack("desk-" + k, (SIZE, min(SIZE, 2048)))
+K.packs({"desk-" + k: (SIZE, min(SIZE, 2048), min(SIZE, 2048) // 2) for k in objs.keys() & set(WHICH)}, (210, 235), (200, 220))
