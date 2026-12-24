@@ -499,8 +499,25 @@ if PART == "beam":
     for i in range(9): k = (i + 1) % 3; again(1 + k, Matrix.Translation((X[i] + X[k], 0, 0)) @ turn)
     q = K.join("beam", L, 45); q.name = q.data.name = "beam"; q.data.attributes.remove(q.data.attributes["part"]); keep([q])
 
+def deepen():
+    """The flame stands a hand from them: firebox and slabs darker in the finished sheet (from stone-raw.png, the sheet as baked)."""
+    from PIL import Image, ImageDraw, ImageFilter
+    import shutil
+    raw, f = f"{OUT}/stone-raw.png", f"{OUT}/stone.png"; b = f"{OUT}/hearth-stone.blend"
+    if not os.path.exists(raw) or os.path.getmtime(raw) < os.path.getmtime(b) - 60: shutil.copy2(f, raw)
+    im = Image.open(raw); n = im.width; k = Image.new("L", (n, n), 255); d = ImageDraw.Draw(k)
+    with D.libraries.load(b) as (x, y): y.objects = list(x.objects)
+    m = y.objects[0].data; U = m.uv_layers["uv"].data
+    for p in m.polygons:
+        c = p.center; v = 120 if abs(c.x) < .60 and 8.596 < c.y < 9.06 and .29 < c.z < 1.19 else 185 if c.z > .2 and c.z < .31 and c.y < 8.66 and p.normal.z > .5 else 0
+        if v: d.polygon([(U[i].uv.x * n, (1 - U[i].uv.y) * n) for i in p.loop_indices], fill=v, outline=v)
+    for w in list(m.materials): D.materials.remove(w)
+    D.objects.remove(y.objects[0]); D.meshes.remove(m) # (or the next one read in gets another name)
+    k = k.filter(ImageFilter.MinFilter(5)); a = np.asarray(im).copy(); q = np.asarray(k)[..., None].astype(np.uint16) * np.ones(3, np.uint16); q[q[..., 0] == 120] = (158, 112, 86); # (brick stays warm: dark grey comes out green once pressed)
+    a[..., :3] = (a[..., :3] * q // 255).astype(np.uint8); Image.fromarray(a).save(f, compress_level=1)
+
 if PART == "all":
-    if SIZE != 1: K.packs({"stone": (4096, 1408), "timber": (4096, 1280), "sash": (4096, 1024), "metal-iron": (2048, 768), "beam": (2048, 512)})
+    if SIZE != 1: deepen(); K.packs({"stone": (4096, 1408), "timber": (4096, 1280), "sash": (4096, 1024), "metal-iron": (2048, 768), "beam": (2048, 512)})
     L = []
     for p in ("stone", "wood", "sash", "iron", "beam"):
         f = f"{OUT}/hearth-{p}.blend"
@@ -511,6 +528,11 @@ if PART == "all":
             if p == "sash" or p == "iron": # the second front window, the first one's mirror image
                 bm = bmesh.new(); bm.from_mesh(o.data); q = [f_ for f_ in bm.faces if 1.0 < f_.calc_center_median().x < 3.85 and 2.1 < f_.calc_center_median().y < 2.85 and not (p == "iron" and f_.calc_center_median().x < 1.32 and f_.calc_center_median().z < 1.9) and not (p == "sash" and f_.calc_center_median().x < 1.2)]
                 bmesh.ops.delete(bm, geom=list(set(bm.faces) - set(q)), context="FACES"); me = D.meshes.new("two"); bm.to_mesh(me); bm.free(); me.materials.append(o.data.materials[0]); me.transform(Matrix.Scale(-1, 4, (1, 0, 0))); me.flip_normals(); t = D.objects.new("two", me); C.scene.collection.objects.link(t); n = o.name; o = K.join(n, [o, t], 45); o.name = o.data.name = n
+            if p == "stone": # the bricks apart: thinned with the stones they lose their faces
+                t = K.copy(o); t.data = o.data.copy(); t.name = t.data.name = "firebox"
+                for q, want in ((o, False), (t, True)):
+                    b = bmesh.new(); b.from_mesh(q.data); seen = lambda f: (lambda c: abs(c.x) < .60 and 8.596 < c.y < 9.06 and .29 < c.z < 1.19)(f.calc_center_median()); bmesh.ops.delete(b, geom=[f for f in b.faces if seen(f) != want], context="FACES"); b.to_mesh(q.data); b.free()
+                L.append(t); print(t.name, K.tris(t))
             L.append(o); print(o.name, K.tris(o))
     K.save("hearth", L, 1) # (thinned as one the windows opened at their joints: the phone's by its shapes)
-    print(subprocess.run(["node", f"{HERE}/thin.mjs", f"{OUT}/hearth.glb", f"{K.WORLD}/models/hearth1.glb", json.dumps({"stone": .25, "metal-iron": .6})], capture_output=True, text=True))
+    print(subprocess.run(["node", f"{HERE}/thin.mjs", f"{OUT}/hearth.glb", f"{K.WORLD}/models/hearth1.glb", json.dumps({"stone": .24, "metal-iron": .6})], capture_output=True, text=True))
