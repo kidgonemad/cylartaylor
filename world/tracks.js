@@ -124,7 +124,7 @@ export async function buildTracks(scene, { x0, x1 }) {
       // two at the rail, cornerwise, and one or none out on the plate; here and there one has worked up
       const c = rnd(i + 0.7) < 0.5 ? 1 : -1;
       for (const e of [-1, 1]) if (rnd(i + e * 0.37) > 0.06) spike(i + e * 0.21, x + c * e * 0.05, FOOT + 0.0085 + 0.016 * rnd(i + e * 0.13) ** 5, z + e * 0.0785, e > 0 ? Math.PI : 0);
-      if (rnd(i + 0.9) < 0.6) { const e = rnd(i + 0.3) < 0.5 ? 1 : -1; spike(i + 0.77, x - c * e * 0.05, 0.158 + 0.02 * rnd(i + 0.11) ** 3, z + e * 0.134, e > 0 ? Math.PI : 0); }
+      if (rnd(i + 0.9) < 0.85) { const e = rnd(i + 0.3) < 0.5 ? 1 : -1; spike(i + 0.77, x - c * e * 0.05, 0.158 + 0.02 * rnd(i + 0.11) ** 3, z + e * 0.134, e > 0 ? Math.PI : 0); }
       if ((k + (s > 0 ? 1 : 0)) % 3 === 0) for (const e of [-1, 1]) metal.push([T.anchor.geo, pose(x + e * (0.134 + 0.01 * rnd(i + e)), FOOT, z, rnd(i + e * 0.4) < 0.5 ? Math.PI : 0), 0.8 + 0.5 * rnd(i + 0.6)]);
     }
   }
