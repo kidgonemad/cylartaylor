@@ -130,23 +130,23 @@ export function createTouch({ at = FLAMES, shot = () => {}, moved = () => {}, pe
     get lit() { return on.slice(); },
     /** All of them at once, as they end up (for pictures): a row of true and false. */
     hold(list) { list.forEach((v, i) => { on[i] = !!v; level[i] = v ? 1 : 0; }); T.uCoals.value = list[HEARTH] ? 1 : 0.1; T.stale = true; },
-    /** What is under a tap at (x, y), -1..1 across the picture. True: something answered. */
+    /** What is under a tap at (x, y), -1..1 across the picture. The name of what answered, or nothing. */
     tap(camera, x, y, before = Infinity) {
       camera.getWorldPosition(o); d.set(x, y, 0.5).unproject(camera).sub(o).normalize(); ray.set(o, d);
-      let best = before, hit = null;
-      at.forEach(([a, b, c], i) => { q.set(a, b, c); const far = q.distanceTo(o); if (far > 3.6 || (i < 3) !== (o.z < -2.3)) return; const t = q.sub(o).dot(d); if (t < 0 || t > best) return; if (ray.distanceToPoint(q.set(a, b - 0.02, c)) < 0.05 + 0.022 * far) { best = t; hit = () => this.candle(i); } });
+      let best = before, hit = null, name = "";
+      at.forEach(([a, b, c], i) => { q.set(a, b, c); const far = q.distanceTo(o); if (far > 3.6 || (i < 3) !== (o.z < -2.3)) return; const t = q.sub(o).dot(d); if (t < 0 || t > best) return; if (ray.distanceToPoint(q.set(a, b - 0.02, c)) < 0.05 + 0.022 * far) { best = t; hit = () => this.candle(i); name = "the candle"; } });
       // (the bulb outside is not reached through the wall)
       const inside = o.z < -2.3, through = Math.abs(o.x) < 0.9 && T.uShut.value < 0.5;
       LIGHTS.forEach((l, i) => {
         if (i === ATTIC ? inside : (i !== PORCH) !== inside && !(through && Math.abs(o.z + 2.3) < 2.2)) return;
         q.set(...l.at); const far = q.distanceTo(o); if (far > (i === ATTIC ? 16 : 6.5)) return; const t = q.sub(o).dot(d); if (t < 0 || t > best) return;
-        if (ray.distanceToPoint(q.set(...l.at)) < l.r + 0.012 * far) { best = t; hit = () => this.lamp(i); }
+        if (ray.distanceToPoint(q.set(...l.at)) < l.r + 0.012 * far) { best = t; hit = () => this.lamp(i); name = l.name; }
       });
       inv.copy(hinge.makeTranslation(PIN[0], 0, PIN[1]).multiply(m1.makeRotationY(angle))).invert();
       ray.applyMatrix4(inv); const on = ray.intersectBox(LEAFBOX, q);
-      if (on) { const t = q.distanceTo(ray.origin); if (t < best && t < 3.4 && !(o.z > -2.3 && Math.abs(o.x) > 2.2)) hit = () => this.door(); }
+      if (on) { const t = q.distanceTo(ray.origin); if (t < best && t < 3.4 && !(o.z > -2.3 && Math.abs(o.x) > 2.2)) { hit = () => this.door(); name = "the door"; } }
       // (the open doorway itself, from outside, near by: a finger for a leaf that stands out of sight behind the wall)
-      hit?.(); return !!hit;
+      hit?.(); return name;
     },
     /** sky: { rain, snow, gust, wind } as it is now, over the chimney. */
     update(dt, sky = null) {

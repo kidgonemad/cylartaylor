@@ -5,6 +5,7 @@
 // them on the host site's shared stage clock. A new scene should not need to
 // change this file; what it does need is listed in references/kit.md.
 import { createTouch } from "./touch.js";
+import { createGuide } from "./guide.js";
 import { scansReady } from "./surface.js";
 import * as THREE from "three";
 import { WIND, gustAt } from "./wind.js";
@@ -1076,7 +1077,7 @@ function render(t, dt, draws) {
   }
   record?.update(dt, camera);
   laptop?.update(dt); touch?.update(dt, { rain: MOOD.now.rain, snow: world.snowfall ? MOOD.now.snow : 0, wind: MOOD.now.wind, gust: gustAt(0, -9), blaze: WIND.blaze });
-  hint(dt);
+  hint(dt); guide?.update(dt, T, !!laptop?.busy);
   if (world.sound.started) {
     // how much of the wind reaches the visitor here (1: open ground)
     const openness = world.place.openness?.(camera.position) ?? 1;
@@ -1376,20 +1377,20 @@ function landed(what, much) {
 let laptop = null; // what can be used on his desk (laptop.js)
 // near something that answers to a tap, a word about it
 const TAPS = [[[-3.76, 0.92, -4.35], 2.4, "his laptop"], [[-3.15, 1.0, -8.86], 2.2, "the record player"]];
-let hinted = 0, hintEl = null, touch = null; // (touch: the door and the candles, touch.js)
+let hinted = 0, hintEl = null, guide = null, touch = null; // (touch: the door and the candles, touch.js)
 function hint(dt) {
   if (!hintEl || (hinted += dt) < 0.2) return;
   hinted = 0;
   const p = camera.position, e = camera.matrixWorld.elements;
-  let say = "", best = 0.93;
+  let say = "", best = 0.93, what = null;
   if (world.player.engaged && !laptop?.busy)
-    for (const [at, r, name] of [...(p.z < -2.2 ? TAPS : []), ...(touch?.near ?? [])]) {
+    for (const [at, r, name] of [...(p.z < -2.2 ? TAPS : []), ...(touch?.near ?? []), ...(guide?.near ?? [])]) {
       const [x, y, z] = typeof at === "function" ? at() : at; if ((z < -8.3) !== (p.z < -2.2) && Math.abs(z - p.z) > 3) continue;
       const dx = x - p.x, dy = y - p.y, dz = z - p.z, d = Math.hypot(dx, dy, dz);
-      const on = -(dx * e[8] + dy * e[9] + dz * e[10]) / d; if (d < r && on > best && ((best = on), true)) say = `${matchMedia("(pointer: coarse)").matches ? "tap" : "click"} ${name}`;
+      const on = -(dx * e[8] + dy * e[9] + dz * e[10]) / d; if (d < r && on > best && ((best = on), (what = [at, name]), true)) say = `${matchMedia("(pointer: coarse)").matches ? "tap" : "click"} ${name}`;
     }
   if (say) hintEl.textContent = say;
-  hintEl.classList.toggle("on", !!say);
+  hintEl.classList.toggle("on", !!say); guide?.point(what?.[0], what?.[1]);
 }
 const computer = (o) => createLaptop({ scene, renderer, canvas, camera, player: world.player, record: () => record, fine: quality !== "low" && !PHONES, calm: reducedMotion && !captureMode, post: world.post, picture: () => size, ...o });
 function setupUI() {
@@ -1428,6 +1429,7 @@ function setupUI() {
   const song = document.getElementById("song");
   record = SILENT ? null : createRecord({ onChange: (s) => { followSong(s.wanted ? s.title : null); song.textContent = s.title; song.hidden = !s.wanted; song.setAttribute("aria-label", `Playing ${s.title}. Next song`); } });
   song.addEventListener("click", () => record.next());
+  guide = createGuide({ camera, player: world.player, lit: () => touch.lit[5], play() { if (world.sound.muted) { world.sound.setMuted(false); record?.setMuted(false); } record?.next(); } });
   // the first tap or key anywhere starts the sound; later ones may land on a cover
   const wake = (e) => {
     if (e.target?.closest?.("#sound, #pause, a")) return;
@@ -1459,7 +1461,8 @@ function setupUI() {
     const locked = document.pointerLockElement === canvas, b = canvas.getBoundingClientRect();
     const x = locked ? 0 : ((e.clientX - b.left) / b.width) * 2 - 1, y = locked ? 0 : 1 - ((e.clientY - b.top) / b.height) * 2;
     if (laptop.tap(x, y)) return;
-    if (touch?.tap(camera, x, y)) return;
+    const hit = touch?.tap(camera, x, y); if (hit) return guide.done(hit);
+    if (guide.tap(x, y)) return syncSound();
     if (record.tap(camera, x, y) && world.sound.muted) { world.sound.setMuted(false); record.setMuted(false); }
     syncSound();
   });
