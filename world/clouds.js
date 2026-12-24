@@ -62,10 +62,12 @@ float cover(vec2 p, vec2 q) {
   float r = length(p) + 0.1; c -= 0.13 * smoothstep(0.35, 0.95, dot(p / r, vec2(0.766, 0.643))) * smoothstep(1.5, 4.0, r) + 0.07 * exp(-r * r / 5.0);
   return mix(c, 1.15 + 0.3 * (m - 0.5), shut);
 }
+// how far down a shut sky hangs: in rolls, and torn rags under them
+float hang(vec2 q) { q = vec2(dot(q, WD) * 1.7, dot(q, vec2(-WD.y, WD.x))); vec4 a = textureLod(tT, vec3(q / 9.0, 0.4), 0.0), b = textureLod(tT, vec3(q.yx / 3.7 + a.xy * 0.2, 0.7), 0.0); return 0.05 + 0.5 * smoothstep(0.3, 0.7, a.a) + 0.38 * smoothstep(0.25, 0.75, b.r) + 0.12 * b.b; }
 float body(vec3 p, bool all, float blur) {
   vec2 q = p.xz - WD * (${f5(SPEED)} * uRun); float alt = p.y + dot(p.xz, p.xz) / 12742.0;
   float c = cover(p.xz, q); if (c <= 0.0) return 0.0;
-  float under = ${f5(BASE)} - shut * (0.25 + 0.7 * textureLod(tT, vec3(q / 7.0, 0.4), 0.0).a), h = (alt - under) / (0.35 + ${f5(TOP - BASE - 0.35)} * clamp(c * 1.25, 0.0, 1.0)); if (h <= 0.0 || h >= 1.0) return 0.0;
+  float under = ${f5(BASE)} - shut * hang(q), h = (alt - under) / (0.35 + ${f5(TOP - BASE - 0.35)} * clamp(c * 1.25, 0.0, 1.0)); if (h <= 0.0 || h >= 1.0) return 0.0;
   // (the wind is stronger higher up: they lean)
   vec3 g = vec3(q - WD * (alt - ${f5(BASE)}) * 0.55, alt * 1.15 - uRun * 0.0016).xzy; vec4 t = textureLod(tT, g / 6.1, 0.0), v = textureLod(tT, g.yzx / 2.17 + 0.3, 0.0);
   float form = lift(t.r * 0.62 + v.r * 0.38, 0.62 * (1.0 - t.g * 0.45 - v.g * 0.55) - 0.05, 0.86) * smoothstep(0.0, 0.08, h) * (1.0 - smoothstep(0.3, 1.0, h));
@@ -87,17 +89,23 @@ float bank(vec3 p, bool all) {
   vec4 e = textureLod(tT, g / 2.7, 0.0), i = textureLod(tT, g.zxy / 1.1, 0.0); return min(1.0, lift(d, (1.0 - e.g * 0.5 - e.b * 0.3 - i.g * 0.2) * 0.75, 1.0) * 2.6);
 }
 void walk(vec3 d, float t0, float t1, int n, bool away, float jit, vec3 ph, inout vec4 sum) {
-  float dt = (t1 - t0) / float(n), t = t0 + dt * jit;
-  for (int i = 0; i < n; i++, t += dt) {
-    vec3 p = d * t; float blur = smoothstep(0.15, 0.7, dt) * 0.6, a = away ? bank(p, true) : body(p, true, blur); if (a <= 0.004) continue;
+  // (long steps through clear air; where one meets a cloud it goes back and on in short ones, so its skin is found where it is)
+  float big = (t1 - t0) / float(n), small = big * 0.28, dt = big, t = t0 + big * jit * 0.28, blur = smoothstep(0.06, 0.3, small) * 0.6; int clear = 0;
+  for (int i = 0; i < n * 5 / 2; i++, t += dt) {
+    if (t > t1) return;
+    vec3 p = d * t;
+    if (dt == big) { if ((away ? bank(p, false) : body(p, false, 0.0)) > 0.0) { t = max(t - big, t0 - small) ; dt = small; clear = 0; } continue; }
+    float a = away ? bank(p, true) : body(p, true, blur); if (a <= 0.004) { if (++clear > 6) dt = big; continue; } clear = 0;
     float s = a * (away ? 7.0 : 11.0), way = 0.0, st = 0.07;
     // towards the moon, in longer and longer steps
     float deep = 0.0; for (int j = 0; j < ${lights}; j++) { vec3 q = p + L * (way + st * 0.5); deep += (away ? bank(q, j < 2) * 7.0 : body(q, j < 2, 0.0) * 11.0) * st; way += st; st *= 1.75; }
     // (light that has been turned aside once, twice and more often goes deeper and wider)
-    float moon = ph.x * exp(-deep) + ph.y * exp(-deep * 0.34) + ph.z * exp(-deep * 0.1); moon *= 1.0 - 0.6 * exp(-s * 0.35);
+    float moon = ph.x * exp(-deep) + ph.y * exp(-deep * 0.34) + ph.z * exp(-deep * 0.1); moon *= (1.0 - 0.6 * exp(-s * 0.35)) * (1.0 - 0.97 * shut);
     // the sky's light from above, as far as what stands over it lets it down, and a breath of it from below
     vec3 y1 = vec3(0.0, 0.13, 0.0), y2 = vec3(0.0, 0.42, 0.0); float o1 = away ? bank(p + y1 * 2.0, false) : body(p + y1, false, 0.0), o2 = away ? bank(p + y2 * 2.0, false) : body(p + y2, false, 0.0), o3 = away ? 1.0 : body(p - y1, false, 0.0);
     float sky = 0.80 * exp(-1.1 * o1 - 1.9 * o2) + 0.30 * exp(-2.2 * o3) + 0.08; sky *= mix(1.0, 0.6, a);
+    // (under a shut sky: what hangs low is dark, and the light stands in the hollows)
+    if (shut > 0.0 && !away) { float y = clamp((p.y + dot(p.xz, p.xz) / 12742.0 - 0.45) / 1.05, 0.0, 1.0); sky = mix(sky, 0.07 + 1.15 * y * y * (0.55 + 0.45 * exp(-1.5 * o3)), shut); }
     float k = 1.0 - exp(-s * dt), haze = exp(-t / 55.0); 
     sum.rgb += sum.a * k * vec3(moon * haze, sky * haze, t); sum.a *= 1.0 - k; if (sum.a < 0.006) { sum.a = 0.0; return; }
   }
@@ -114,7 +122,7 @@ void main() {
   walk(d, t0, t1, int(mix(${near}.0, ${near * 2}.0, exp(-up * 6.0))), false, jit, ph, sum);
   if (d.z > -0.4 && d.y < 0.45 && shut < 0.99 && sum.a > 0.01) { vec4 w = sum; float h = length(d.xz); walk(d, 10.5 / h, min(19.5, 6.4 / d.y * h) / h, ${far}, true, jit, ph, w); sum = mix(w, sum, shut); }
   // the last of them, along the skyline, are lost in the air
-  float s = smoothstep(0.01, 0.075, d.y); o = vec4(sum.rgb * s, mix(1.0, sum.a, s));
+  float s = max(shut, smoothstep(0.01, 0.075, d.y)); o = vec4(sum.rgb * s, mix(1.0, sum.a, s));
 }`;
 
 let kit = null, at = null, was = "";
