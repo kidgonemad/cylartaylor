@@ -504,56 +504,49 @@ ${NOISE}
 ${VR_FRAG}
 uniform float uTime; uniform vec2 uWind; uniform float uRad, uFlare, uFire; varying float vG;
 varying vec3 vWp; varying vec4 vF; varying vec4 vF2;
-float fl_n(vec3 p) { return fv_noise3(p) * 0.65 + fv_noise3(p * 2.1 + 7.3) * 0.35; }
+// how high the flames stand over a spot of the bed: tongues that wander,
+// split, run together and die, each patch of them on its own beat
+float fl_top(vec2 q, float t, float seed) {
+  float a = fv_noise3(vec3(q * 2.3 + seed, t * 1.25)), b = fv_noise3(vec3(q * 5.1 - seed, t * 2.1));
+  float e = length(q); return max(0.0, 2.35 * a * a * (0.55 + 0.9 * b) - 0.13 + 0.12 * b) * (1.0 - smoothstep(0.3, 1.0, e)) * 1.36;
+}
 void main() {
   vec3 base = vF.xyz; float r = vF.w, h = vF2.x, seed = vF2.y, hw = vF2.z, hh = vF2.w;
   vec3 ro = cameraPosition, rd = normalize(vWp - cameraPosition);
-  // where the sight line runs through this fire's box
+  // where the sight line runs through this fire's box, and through the round of its bed
   vec3 bmin = base + vec3(-hw, -0.02, -hw), bmax = base + vec3(hw, hh - 0.02, hw);
   vec3 inv = 1.0 / rd, ta = (bmin - ro) * inv, tb = (bmax - ro) * inv;
   vec3 t0v = min(ta, tb), t1v = max(ta, tb);
   float t0 = max(max(max(t0v.x, t0v.y), t0v.z), 0.0), t1 = min(min(t1v.x, t1v.y), t1v.z);
+  { vec2 o = ro.xz - base.xz; float a = dot(rd.xz, rd.xz), b = dot(o, rd.xz), R = r * 1.28, c = dot(o, o) - R * R, d = b * b - a * c; if (a > 1e-4) { if (d <= 0.0) discard; d = sqrt(d); t0 = max(t0, (-b - d) / a); t1 = min(t1, (-b + d) / a); } }
   if (t1 <= t0) discard;
-  const int N = 16;
+  const int N = 20;
   float dt = (t1 - t0) / float(N);
   float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uTime * 7.31);
-  float sway = seed < 3.0 ? (1.0 + 0.45 * uFlare) * uFire : 1.0; if (seed < 3.0) r *= 0.55 + 0.45 * min(uFire, 1.1);
-  // tongues, each off its own coal: it stretches, tears and dies on its own beat
-  vec4 tg[7]; vec3 bend[7];
-  for (int i = 0; i < 7; i++) {
-    float f = float(i), beat = fv_noise(vec2(uTime * (1.3 + 0.21 * f) + seed, f * 5.3)), a = f * 2.39996 + seed;
-    float hi = h * (i == 0 ? 1.15 : 0.55 + 0.6 * fract(f * 0.371 + 0.2)) * (0.35 + 1.05 * beat) * sway, off = i == 0 ? 0.08 : 0.5 + 0.42 * fract(f * 0.618);
-    tg[i] = vec4(vec2(cos(a), sin(a)) * off * r, hi, r * (i == 0 ? 0.5 : 0.36) * (0.7 + 0.45 * beat));
-    bend[i] = vec3(uTime * 4.9 + f * 2.1, uTime * 4.1 + f * 1.3, 0.6 + 0.5 * fract(f * 0.77));
-  }
+  float sway = seed < 3.0 ? (1.0 + 0.45 * uFlare) * uFire : 1.0; if (seed < 3.0) r *= 0.6 + 0.4 * min(uFire, 1.1);
   vec3 sum = vec3(0.0);
   for (int k = 0; k < N; k++) {
     vec3 p = ro + rd * (t0 + (float(k) + j) * dt) - base;
-    float y = p.y / h;
-    if (y < -0.02 || y > 1.75) continue;
-    // the fire's own draught: slow folds low down, thin fast shreds at the tips
-    float n = fl_n(vec3(p.x / r * 1.35, y * 2.1 - uTime * 2.7, p.z / r * 1.35) + seed), m = fv_noise3(vec3(p.x / r * 4.4, y * 3.6 - uTime * 4.8, p.z / r * 4.4) + seed * 1.7);
-    float body = -1.0, up = 1.0;
-    vec2 lean = uWind * 0.12 * y * y * h;
-    for (int i = 0; i < 7; i++) {
-      float v = p.y / tg[i].z;
-      if (v > 1.3) continue;
-      vec2 c = tg[i].xy * (1.0 - 0.6 * smoothstep(0.0, 1.1, v)) + lean + r * 0.34 * bend[i].z * v * vec2(sin(y * 5.2 - bend[i].x), cos(y * 4.4 - bend[i].y));
-      // a narrow foot, a belly a quarter of the way up, a long thin tip
-      float w = tg[i].w * (0.5 + 2.1 * v) * pow(max(1.0 - v / 1.3, 0.0), 1.55) + 0.004;
-      float q = 1.0 - length(p.xz - c) / w + (n - 0.5) * (0.5 + 1.7 * v) + (m - 0.5) * (0.2 + 1.3 * v);
-      if (q > body) { body = q; up = v; }
-    }
-    if (body <= 0.0) continue;
-    // hot where the gas is thick and low, cooling to a red edge and a red tip
-    float thick = smoothstep(0.0, 0.75, body), T = clamp(thick * (1.15 - 0.75 * up) * (0.72 + 0.56 * m), 0.0, 1.0);
-    vec3 c = mix(vec3(0.7, 0.05, 0.003), vec3(1.0, 0.22, 0.016), smoothstep(0.05, 0.4, T));
-    c = mix(c, vec3(1.0, 0.43, 0.065), smoothstep(0.4, 0.9, T));
-    float glow = 0.05 + 0.5 * smoothstep(0.08, 0.5, T) + 1.5 * smoothstep(0.5, 1.0, T);
-    sum += c * glow * smoothstep(0.0, 0.16, body) * smoothstep(-0.02, 0.07, y) * (1.0 - smoothstep(1.0, 1.3, up)) * smoothstep(hh - 0.03, hh * 0.78, p.y) * dt / r;
-    // the blue at its foot, where it burns clean
-    sum += vec3(0.02, 0.05, 0.2) * smoothstep(0.13, 0.02, y) * thick * 0.35 * dt / r;
+    float y = p.y / h; if (y < -0.02 || y > 1.7) continue;
+    vec2 q = p.xz / r;
+    // the draught draws them together as they climb, and rolls them: slow
+    // folds low down, quicker and wider ones the higher they get
+    float up = max(y, 0.0); q *= 1.0 + 0.85 * up * up; q -= uWind * 0.12 * up * up * h / r;
+    vec3 a = vec3(q * 1.15, y * 1.9 - uTime * 1.9) + seed, b = vec3(q * 2.9, y * 4.3 - uTime * 3.7) - seed;
+    vec2 roll = vec2(fv_noise3(a), fv_noise3(a.yxz + 17.3)) - 0.5, lick = vec2(fv_noise3(b), fv_noise3(b.yxz + 9.1)) - 0.5;
+    q += (roll * 1.15 + lick * 0.42) * smoothstep(0.0, 0.9, up) * (0.55 + 0.6 * up);
+    float top = fl_top(q, uTime, seed) * sway; if (top < 0.03) continue;
+    float v = up / top, in_ = 1.0 - v; if (in_ <= 0.0) continue;
+    // burning gas is a skin round gas not yet lit: bright where the skin is
+    // seen edge on, thinner inside and low down; threads of it run upward
+    float skin = smoothstep(0.0, 0.10, in_) * (1.0 - 0.86 * smoothstep(0.14, 0.7, in_)), thread = fv_noise3(vec3(q * 7.5, y * 1.5 - uTime * 2.6) + seed);
+    float e = skin * (0.25 + 1.7 * thread * thread) * smoothstep(0.0, 0.34, y + 0.02 + 0.12 * lick.x) * smoothstep(hh - 0.03, hh * 0.72, p.y);
+    float T = clamp(1.12 - 0.62 * y - 0.5 * v * v + 0.5 * (thread - 0.5), 0.0, 1.0);
+    vec3 c = mix(vec3(0.85, 0.09, 0.004), vec3(1.0, 0.235, 0.017), smoothstep(0.05, 0.45, T)); c = mix(c, vec3(1.0, 0.41, 0.062), smoothstep(0.5, 1.0, T));
+    sum += c * e * (0.35 + 1.9 * T * T) * dt / r;
+    sum += vec3(0.004, 0.009, 0.034) * smoothstep(0.2, 0.05, y) * smoothstep(-0.02, 0.05, y) * skin * 0.35 * dt / r; // (blue at its foot, where it burns clean)
   }
+  sum *= 1.9;
   gl_FragColor = vec4(sum * 0.4 * uRad * vG, 0.0);
   ${VR_LIGHT}
   ${VR_ADD}

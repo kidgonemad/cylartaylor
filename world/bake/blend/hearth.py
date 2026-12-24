@@ -215,8 +215,10 @@ def stone(poly, H, mp, cuts=(), rough=1.0, tilt=.1, deep=-.035, fine=1.0, sides=
         else: z = h
         return (x, y, z)
     R_ = [[b.verts.new(at(t, h, i)) for i in range(n)] for t, h in prof]; top = b.verts.new(at(0, 1, 0)); D_ = [0.0] * n; UV = {top: (0, 0)}; prev = [top] * n
+    N2 = [] # (seen from above as it lies; its sides folded out flat, each away from its own edge)
+    for i in range(n): dx, dy = B[(i + 1) % n][0] - B[i - 1][0], B[(i + 1) % n][1] - B[i - 1][1]; l = math.hypot(dx, dy) or 1; k = 1 if (B[i][0] - cx) * dy - (B[i][1] - cy) * dx > 0 else -1; N2.append((k * dy / l, -k * dx / l))
     for L in reversed(R_):
-        for i, v in enumerate(L): D_[i] += (v.co - prev[i].co).length; a = math.atan2(B[i][1] - cy, B[i][0] - cx); UV[v] = (D_[i] * math.cos(a) * fine, D_[i] * math.sin(a) * fine)
+        for i, v in enumerate(L): D_[i] += abs(v.co.z - prev[i].co.z) if prev[0] is not top else 0; UV[v] = ((v.co.x - cx + N2[i][0] * D_[i]) * fine, (v.co.y - cy + N2[i][1] * D_[i]) * fine)
         prev = L
     F = [b.faces.new((A[i], A[(i + 1) % n], B_[(i + 1) % n], B_[i])) for A, B_ in zip(R_, R_[1:]) for i in range(n)] + [b.faces.new((R_[-1][i], R_[-1][(i + 1) % n], top)) for i in range(n)]
     rk = R.choice((0, 0, 1, 1, 2)); th = rr(0, 2 * pi); X0, Y0, W0_, _, S_ = CELL[f"rock{rk}"]; rad2 = max(math.hypot(*q) for q in UV.values()); ks = min(1.0, .515 / rad2); g_ = .52 - rad2 * ks; ox, oy = X0 + .525 + rr(-g_, g_), Y0 + .525 + rr(-g_, g_); ct, st_ = math.cos(th) * ks, math.sin(th) * ks

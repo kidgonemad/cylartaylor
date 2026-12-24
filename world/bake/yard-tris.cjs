@@ -14,6 +14,8 @@ const { chromium, devices } = require("playwright"), fs = require("fs"), q = pro
     const { scene } = window.__fv, V = scene.position.constructor, M4 = scene.matrix.constructor; scene.updateMatrixWorld(true);
     const KIND = [["logs", 1], ["chink", 2], ["roof", 3], ["trim", 1], ["shutter", 3], ["shutterhung", 3], ["planks", 1], ["fence", 4], ["sawn", 4], ["barrel", 1], ["split", 4], ["bark", 1], ["sleeper", 1], ["dark", 3], ["pot", 3],
       ["stone", 5], ["ringstone", 5], ["ballast", 6], ["logbark", 1], ["fir wood", 7], ["poles", 1], ["farTrees", 7], ["backTrees", 7], ["binding", 1], ["wetstone", 5]];
+    // (what was built in Blender: bake/blend)
+    const BUILT = [["walls logs", 1], ["walls bits", 2], ["walls shutter", 3], ["roof steel", 4], ["roof stone", 5], ["roof timber", 1], ["yard ", 1], ["fireside logs", 1], ["fireside stones", 5], ["fireside guitar", 1]];
     const kind = (o) => {
       const n = o.name || "";
       if (n.startsWith("near firs")) return 20;
@@ -24,6 +26,7 @@ const { chromium, devices } = require("playwright"), fs = require("fs"), q = pro
       if (/^flora (trunk|stump|rootball)/.test(n)) return 7;
       if (n.startsWith("flora")) return 0;
       const k = KIND.find((e) => e[0] === n); if (k) return k[1];
+      const b = BUILT.find((e) => n.startsWith(e[0])); if (b) return b[1];
       // (the scans that stand about, the car the biggest: they have no name)
       return !n && o.material?.isMeshStandardMaterial && o.material.map && o.castShadow && o.geometry.index && !o.isInstancedMesh ? 8 : 0;
     };

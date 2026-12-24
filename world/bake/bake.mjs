@@ -1,6 +1,6 @@
 // Bounced light for the log house, worked out beforehand.
 //   node bake.mjs room.bin out-folder            (needs three, three-mesh-bvh)
-// Paths are traced from probes 30 cm apart through the room's own geometry;
+// Paths are traced from probes 20 cm apart through the room's own geometry;
 // each probe keeps six cosine lobes, laid side by side in one volume, for
 // three lights: the lamps, the fire, and the last sun with its sky.
 // Adapted from tokyo-platform's scripts/bake.ts (MIT, LICENSE beside this
@@ -11,7 +11,7 @@ import { gzipSync } from "node:zlib";
 import * as THREE from "three";
 import { MeshBVH } from "three-mesh-bvh";
 
-const RAYS = Number(process.env.RAYS) || 256, BOUNCES = 4;
+const RAYS = Number(process.env.RAYS) || 1024, BOUNCES = 6;
 if (isMainThread) {
   const [, , room, out] = process.argv, buf = readFileSync(room), n = buf.readUInt32LE(0), meta = JSON.parse(buf.subarray(4, 4 + n).toString().trim());
   const data = new SharedArrayBuffer(buf.length - 4 - n); new Uint8Array(data).set(buf.subarray(4 + n));

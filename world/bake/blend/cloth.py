@@ -369,6 +369,24 @@ def woven(u, v, w, h, g, tone, kind):
     if kind == "herring": s, hh = shade("poly_wool_herringbone", u, v, .34); zig = .5 + .5 * np.sin((v + np.abs(np.mod(u, .028) - .014)) * TAU / .0074); s = s * .5 + .15 + .72 * zig; hh = hh * .5 + 1.5 * zig
     else: s, hh = shade("ribbed_corduroy", v, u, .40) if kind == "cord" else shade("rough_linen", u, v, .5)
     e = np.minimum(np.minimum(u, w - u), np.minimum(v, h - v)); c = np.float32(tone) * ((.40 + .60 * s) * (.62 + .45 * nz(u, v, .2, 33) + .35 * nz(u, v, .025, 35)))[..., None]; mid = np.exp(-(((u / w - .5) / .26) ** 2 + ((v / h - .5) / .26) ** 2)); c = mix(c, c * 1.35 + .02, mid * .35 * nz(u, v, .05, 34)); d = np.exp(-(e / .006) ** 2); return c * (1 - .35 * d)[..., None], np.full_like(u, .92), .00035 * hh - .0009 * d + .0007 * d * np.sin(np.where(np.minimum(u, w - u) < np.minimum(v, h - v), v, u) * TAU / .021)
+def kilim(u, v, w, h, g):
+    """A flat-woven cushion: bands and a field of stepped diamonds, each a run of weft of its own dye."""
+    q = .0062; a, b = np.abs(np.floor((u - w / 2) / q) + .5), np.abs(np.floor((v - h / 2) / q) + .5); H = h / 2 / q; dy = np.float32([[.215, .050, .022], [.52, .42, .27], [.030, .038, .062], [.30, .155, .040], [.060, .030, .018]]); k = np.zeros(u.shape, int)
+    step = lambda x, y, r, s=2: np.floor(x / s) + np.floor(y / s) < r / s # (its edge goes up in stairs, as a slit weave must)
+    for r, c in ((30, 4), (28, 1), (23, 0), (19, 2), (13, 1), (9, 3), (4, 4)): k = np.where(step(a, b, r), c, k)
+    m = np.mod(np.floor((u - w / 2) / q) + 7, 14) - 6.5; n = b - (H - 11.5); band = np.abs(n) < 6.5; k = np.where(band, 2, k)
+    for r, c in ((6.5, 1), (4.5, 0), (2.5, 3)): k = np.where(band & (np.abs(m) + np.abs(n) < r), c, k)
+    for z, c in ((7.0, 1), (8.2, 4), (-7.0, 1), (-8.2, 4)): k = np.where(np.abs(n - z) < .7, c, k)
+    for cx in (1, -1): k = np.where(step(np.abs(a - 30), np.abs(b - 13), 7, 1) & ~band, 1, k); k = np.where(step(np.abs(a - 30), np.abs(b - 13), 4, 1) & ~band, 2, k)
+    s, hh = shade("rough_linen", u, v, .34); lot = nz(u * .12, v, .010, 61, 2); rib = .5 + .5 * np.sin(v * TAU / .0044) # (every bobbin took the dye a little differently)
+    c = dy[k] * ((.50 + .50 * s) * (.58 + .62 * lot) * (.80 + .20 * rib) * (.80 + .4 * nz(u, v, .16, 62)))[..., None]; worn = np.exp(-(((u / w - .5) / .30) ** 2 + ((v / h - .5) / .30) ** 2)) * st(.45, .75, nz(u, v, .03, 63)); c = mix(c, c * .8 + np.float32([.10, .075, .05]), .45 * worn)
+    e = np.minimum(np.minimum(u, w - u), np.minimum(v, h - v)); d = np.exp(-(e / .006) ** 2); return c * (1 - .4 * d)[..., None], np.full_like(u, .93), .0003 * hh + .00035 * rib - .0009 * d
+def camp(u, v, w, h, g):
+    """Made from the end of an old camp blanket: thick twill, felted, three stripes woven in at either side."""
+    s, hh = shade("poly_wool_herringbone", u, v, .30); tw = .5 + .5 * np.sin((u + v) * TAU / .0052); c = np.float32([.070, .078, .046]) * np.ones(u.shape + (1,), np.float32); x = np.abs(v - h / 2) + .0010 * (nz(u, v, .012, 71) - .5)
+    for z, t, k in ((.092, .011, (.50, .40, .24)), (.122, .017, (.20, .035, .018)), (.152, .011, (.50, .40, .24))): c = mix(c, k, st(t / 2 + .0006, t / 2 - .0006, np.abs(x - z)))
+    pill = st(.70, .82, nz(u, v, .0075, 72, 2)) * st(.4, .7, nz(u, v, .08, 73)); c = c * ((.45 + .55 * s) * (.74 + .30 * tw) * (.62 + .72 * nz(u, v, .11, 74)))[..., None]; c = mix(c, c * 1.5 + .02, .5 * pill); fade = st(.35, .8, nz(u, v, .22, 75)); c = mix(c, c * 1.18 + np.float32([.018, .015, .008]), .6 * fade)
+    e = np.minimum(np.minimum(u, w - u), np.minimum(v, h - v)); d = np.exp(-(e / .006) ** 2); return c * (1 - .4 * d)[..., None], np.full_like(u, .95), .0004 * hh + .0003 * tw + .0008 * pill - .0009 * d
 def canvas(u, v, w, h, g, cuff=False):
     s, hh = shade("denim_fabric", u, v, .30); z = g["pos"][..., 2]; low = nz(u, v, .16, 40); c = np.float32([.275, .165, .075]) * ((.25 + .75 * s) * (.60 + .72 * low))[..., None]; crease = nz(u, v * 1.6, .022, 41); c = mix(c, np.float32([.42, .30, .17]) * (.5 + .5 * s)[..., None], .20 * st(.5, .8, crease)) # (the wax gone along the folds)
     th, dr = np.zeros_like(u), np.zeros_like(u)
@@ -424,14 +442,15 @@ def paint(S, o, size):
 if __name__ == "__main__":
     S = solid(sofa()); curtains(); rug(); blanket(S)
     Rz = lambda a, x: Matrix.Rotation(a, 4, x)
-    c1 = cushion((2.95, 7.22, .82), Rz(.16, "Z") @ Rz(math.radians(-68), "Y") @ Rz(.10, "Z"), .47, woven, S, 1, tone=(.235, .118, .032), kind="cord")
-    c2 = cushion((2.95, 6.66, .80), Rz(-.16, "Z") @ Rz(math.radians(-60), "Y") @ Rz(.07, "Z"), .42, woven, S, 4, tone=(.056, .062, .042), kind="herring"); piping(c1, SOFT, (.20, .10, .03)); piping(c2, SOFT, (.30, .24, .15)); said("cushions")
+    c1 = cushion((2.95, 7.22, .82), Rz(.16, "Z") @ Rz(math.radians(-68), "Y") @ Rz(.10, "Z"), .47, kilim, S, 1)
+    c2 = cushion((2.95, 6.66, .80), Rz(-.16, "Z") @ Rz(math.radians(-60), "Y") @ Rz(.07, "Z"), .42, camp, S, 4); piping(c1, SOFT, (.060, .030, .018)); piping(c2, SOFT, (.30, .24, .15)); said("cushions")
     coat(); felt_hat(); knit_cap(); boots()
     ob = {}
     for s in (CUR, RUG, SOFT, SMALL): ob[s.name] = K.join(s.name.replace("cloth-", "") if s is not CUR else "curtain", s.L, 180 if s is not SMALL else 50); print(s.name, K.tris(ob[s.name]), "triangles; full to", round(float(s.top.max()), 2), "of", s.m, flush=True)
     for a, b, c in (((-9, 9), (0, 12), .0605),): f = K.mesh("floor", [(a[0], b[0], c), (a[1], b[0], c), (a[1], b[1], c), (a[0], b[1], c)], [(0, 1, 2, 3)])
     wall = K.mesh("wall", [(.66, 2.575, 0), (1.45, 2.575, 0), (1.45, 2.575, 3), (.66, 2.575, 3)], [(3, 2, 1, 0)])
-    for s in (CUR, RUG, SOFT, SMALL): paint(s, ob[s.name], SIZE if s is not SMALL else min(SIZE, 2048))
+    for s in (CUR, RUG, SOFT, SMALL):
+        if os.environ.get("ONLY", s.name) == s.name: paint(s, ob[s.name], SIZE if s is not SMALL else min(SIZE, 2048))
     for s in (CUR, RUG, SOFT, SMALL): # from here on it wears its sheet
         o = ob[s.name]; m = D.materials.new(s.name); m.use_nodes = True; b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"); b.inputs["Base Color"].default_value = (.1 * len(s.name) / 2, .5, .5, 1); o.data.materials.clear(); o.data.materials.append(m)
         for p in o.data.polygons: p.material_index = 0

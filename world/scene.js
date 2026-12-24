@@ -876,8 +876,8 @@ function buildCover(P) {
   };
   // a fallen one: folded along its rib, dried into a twist, its edge let go in
   // places, on a thread of a stalk; smooth, for these are seen from a foot away
-  const fallen = (name, x, z, y0, len, wid, a, lift, cup) => {
-    const ca = Math.cos(a), sa = Math.sin(a), N = FINE ? 9 : 4, M = FINE ? 3 : 1, G = [], s = x * 91.7 + z * 57.3, wob = (k) => Math.sin(s * k + k * k);
+  const fallen = (name, x, z, y0, len, wid, a, lift, cup, near) => {
+    const ca = Math.cos(a), sa = Math.sin(a), N = FINE || near ? 9 : 6, M = FINE || near ? 3 : 2, G = [], s = x * 91.7 + z * 57.3, wob = (k) => Math.sin(s * k + k * k);
     for (let i = 0; i <= N; i++) for (let j = -M; j <= M; j++) {
       const u = i / N, v = j / M, half = wid * 0.62 * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.62)), 0.75) * (1 - 0.35 * u) * (1 + (Math.abs(v) > 0.9 ? 0.05 * Math.sin(u * 31 + s + j) + 0.05 * Math.sin(u * 13 + s * 2) : 0));
       const curl = lift * Math.sin(u * 2.4) * len * (1 - u * 0.5) + (cup * v * v + 0.16 * Math.abs(v) + 0.2 * wob(3) * v * u * u + 0.07 * Math.sin(u * 9 + v * 4 + s)) * wid, w = v * half;
@@ -892,7 +892,7 @@ function buildCover(P) {
       for (const k of t) for (let c = 0; c < 3; c++) nr[k][c] += n[c];
     }
     for (const t of T3) for (const k of t) { const [p, q, r] = nr[k], l = Math.hypot(p, q, r) || 1; b.p.push(...G[k]); b.n.push(p / l, q / l, r / l); }
-    if (FINE) { const l = len * 0.5, e = 0.0011, tx = x - ca * l, tz = z - sa * l; put(name, [x - sa * e, G[M][1], z + ca * e, x + sa * e, G[M][1], z - ca * e, tx, y0 + 0.002 + 0.01 * Math.abs(wob(5)), tz]); }
+    { const l = len * 0.5, e = 0.0011, tx = x - ca * l, tz = z - sa * l; put(name, [x - sa * e, G[M][1], z + ca * e, x + sa * e, G[M][1], z - ca * e, tx, y0 + 0.002 + 0.01 * Math.abs(wob(5)), tz]); }
   };
   const nearWalk = () => {
     const i = Math.floor(R() * (TRAIL.length - 1)), f = R();
@@ -944,7 +944,7 @@ function buildCover(P) {
   if (!DAY) for (let k = 0; k < 150; k++) {
     const c = k % 3, sx = R() < 0.5 ? -1 : 1, x = c ? sx * (4.3 - R() * R() * 2.6) : -4.3 + R() * 8.6, z = c === 2 ? -2.12 + R() * 1.6 * R() : -2.12 + R() * R() * 0.5, len = 0.035 + R() * 0.045;
     if (Math.abs(x) < 0.85) continue;
-    fallen("dryleaf" + pick(4), x, z, 0.055 + R() * 0.018, len, len * (0.6 + R() * 0.3), R() * 6.28, (R() - 0.3) * 0.8, (R() - 0.3) * 0.9);
+    fallen("dryleaf" + pick(4), x, z, 0.055 + R() * 0.018, len, len * (0.6 + R() * 0.3), R() * 6.28, (R() - 0.3) * 0.8, (R() - 0.3) * 0.9, true);
   }
   for (const [name, b] of Object.entries(B)) {
     const g = new THREE.BufferGeometry();
@@ -952,6 +952,24 @@ function buildCover(P) {
     g.setAttribute("normal", new THREE.Float32BufferAttribute(b.n, 3));
     P.add(name, g);
   }
+}
+
+/** Shadow edges without grain. Three looks five times round each point, turned
+ *  by a noise that shows as a weave on whatever is lit; instead a tent over
+ *  5 x 5 (computer 7 x 7) points of the map, put together from 9 (16) looks
+ *  between them, their weights worked out (after I. Castaño's for The Witness). */
+function smoothShadows() {
+  const C = THREE.ShaderChunk, c = C.shadowmap_pars_fragment, from = c.indexOf("vec2 texelSize"), to = c.indexOf("* 0.2;", from);
+  if (from < 0 || to < 0 || c.indexOf("sampler2DShadow shadowMap", from) > 0 && c.indexOf("sampler2DShadow shadowMap", from) < to) return console.warn("scene.js: three's shadow filter has changed");
+  const n = FINE ? 4 : 3, sum = [];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) sum.push(`wx.${"xyzw"[i]} * wy.${"xyzw"[j]} * texture( shadowMap, vec3( at + vec2( ox.${"xyzw"[i]}, oy.${"xyzw"[j]} ) * texel, shadowCoord.z ) )`);
+  const tent = FINE
+    ? (w, o, t) => `vec4 ${w} = vec4( 6.0 - 5.0 * ${t}, 28.0 - 11.0 * ${t}, 17.0 + 11.0 * ${t}, 1.0 + 5.0 * ${t} ), ${o} = vec4( ( 5.0 - 4.0 * ${t} ) / ${w}.x - 3.0, ( 16.0 - 4.0 * ${t} ) / ${w}.y - 1.0, ( 5.0 + 7.0 * ${t} ) / ${w}.z + 1.0, ${t} / ${w}.w + 3.0 );`
+    : (w, o, t) => `vec3 ${w} = vec3( 4.0 - 3.0 * ${t}, 7.0, 1.0 + 3.0 * ${t} ), ${o} = vec3( ( 3.0 - 2.0 * ${t} ) / ${w}.x - 2.0, ( 3.0 + ${t} ) / ${w}.y, ${t} / ${w}.z + 2.0 );`;
+  C.shadowmap_pars_fragment = c.slice(0, from) + `vec2 texel = 1.0 / shadowMapSize, q = shadowCoord.xy * shadowMapSize, at = floor( q + 0.5 ), st = q + 0.5 - at; at = ( at - 0.5 ) * texel;
+				${tent("wx", "ox", "st.x")}
+				${tent("wy", "oy", "st.y")}
+				shadow = ( ${sum.join(" + ")} ) / ${FINE ? "2704.0" : "144.0"};` + c.slice(to + 6);
 }
 
 /** Where the woods stand. The nearest of them are whole trees (yard.js), those
@@ -1199,8 +1217,9 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   // (its shadows give way at the edge of what they were drawn for, not in one straight line across the track)
   { const C = THREE.ShaderChunk, k = "return mix( 1.0, shadow, shadowIntensity );"; if (!C.shadowmap_pars_fragment.includes(k)) console.warn("scene.js: three's shadow chunk has changed");
     C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace(k, "vec2 fvEdge = min( shadowCoord.xy, 1.0 - shadowCoord.xy ); return mix( 1.0, shadow, shadowIntensity * smoothstep( 0.0, 0.09, min( fvEdge.x, fvEdge.y ) ) );"); }
+  smoothShadows();
   moon.castShadow = true; moon.shadow.autoUpdate = false; moon.shadow.needsUpdate = true;
-  moon.shadow.mapSize.setScalar(FINE ? 4096 : 2048); moon.shadow.bias = FINE ? -0.0002 : -0.0006; moon.shadow.normalBias = FINE ? 0.02 : 0.04; moon.shadow.radius = FINE ? 2.5 : 1.5; // (the moon is half a degree wide, and the air is not clear)
+  moon.shadow.mapSize.setScalar(FINE ? 4096 : 3072); moon.shadow.bias = FINE ? -0.0002 : -0.0006; moon.shadow.normalBias = FINE ? 0.02 : 0.04; moon.shadow.radius = FINE ? 2.5 : 1.5; // (the moon is half a degree wide, and the air is not clear)
   Object.assign(moon.shadow.camera, { left: -20, right: 20, top: 22, bottom: -14, near: 10, far: 130 }); moon.shadow.camera.updateProjectionMatrix();
   // a dry, clear night: no damp air round the lamps (lookdev.md, the soft glow)
   if (!new URLSearchParams(location.search).has("glow")) uniforms.uGlow.value.x = 0;

@@ -56,10 +56,10 @@ class G(K.G):
         nn = s.n("Bevel", {"Radius": bev}, samples=6).outputs[0] if bev else s.nrm
         if h is not None: nn = s.n("Bump", {"Strength": 1.0, "Distance": dist, "Height": h, "Normal": nn}).outputs[0]
         b = s.n("BsdfPrincipled", {"Base Color": c, "Roughness": r, "Metallic": 0.0, "Normal": nn}); s.n("OutputMaterial", {"Surface": b}); return s.m
-def bark(name, scan, deep=.02, grey=.35, moss=.5, seatat=None):
+def bark(name, scan, deep=.02, grey=.35, moss=.5, seatat=None, val=1.35):
     g = G(name); u = K.scan(scan, "4k"); m = g.n("Attribute", attribute_name="m").outputs["Vector"]; q = g.sep(m); at = g.n("CombineXYZ", {0: g.math("ADD", q[0], g.math("MULTIPLY", q[2], .37)), 1: g.math("MULTIPLY", g.math("ADD", q[1], q[2]), 1.12)})
     big, mid, fine = g.noise(.5), g.noise(.07, seed=3), g.noise(.006, 3, seed=5); up = g.sep(g.nrm)[2]; z = g.sep(g.pos)[2]
-    c = g.img(u["c"], at); H = g.img(u["h"], at); hs = g.n("HueSaturation", {"Saturation": .8, "Value": 1.35, "Color": c}).outputs[0]
+    c = g.img(u["c"], at); H = g.img(u["h"], at); hs = g.n("HueSaturation", {"Saturation": .8 if val > 1 else 1.0, "Value": val, "Color": c}).outputs[0]
     c = g.mix(g.math("MULTIPLY", g.ramp(big, .4, .7), grey), hs, g.mix(1.0, g.grey(g.math("ADD", .25, g.math("MULTIPLY", H, .9))), (.42, .41, .385, 1), "MULTIPLY"))
     h = g.math("MULTIPLY", H, deep)
     # bark gone in patches: pale silvered wood with grain along the log, beetle galleries gone grey
@@ -75,21 +75,18 @@ def bark(name, scan, deep=.02, grey=.35, moss=.5, seatat=None):
     li = g.math("MULTIPLY", g.ramp(g.noise(.035, 4, seed=21), .64, .67), g.ramp(big, .45, .6)); li = g.math("MULTIPLY", li, g.math("SUBTRACT", 1.0, s)); c = g.mix(g.math("MULTIPLY", li, .75), c, (.36, .39, .33, 1))
     e = g.ramp(g.math("ADD", z, g.math("MULTIPLY", mid, .06)), .13, .03); c = g.mix(g.math("MULTIPLY", e, .75), c, (.075, .058, .042, 1)); c = g.mix(1.0, c, g.grey(g.math("SUBTRACT", 1.0, g.math("MULTIPLY", g.shut(.1), .55))), "MULTIPLY")
     r = g.math("SUBTRACT", .92, g.math("MULTIPLY", s, .4)); return g.done(c, r, h)
+ENDS = os.environ.get("ENDS", "/tmp/ends") # (four sawn ends, ../ends.py: end0.png to end3.png)
 def sawn(name="sawn"):
-    g = G(name); q = g.sep(g.n("Attribute", attribute_name="m").outputs["Vector"]); w = g.math("MULTIPLY", q[2], 5.3); at = g.n("CombineXYZ", {0: q[0], 1: q[1], 2: w}).outputs[0]
-    def no(k, d=4, st=(1, 1, 1)): return g.n("TexNoise", {"Vector": g.n("Mapping", {"Vector": at, "Scale": st}), "Scale": k, "Detail": d}).outputs[0]
-    ox = g.math("ADD", q[0], g.math("MULTIPLY", g.math("SINE", w), .13)); oy = g.math("ADD", q[1], g.math("MULTIPLY", g.math("COSINE", w), .1)); r = g.math("SQRT", g.math("ADD", g.math("MULTIPLY", ox, ox), g.math("MULTIPLY", oy, oy))); an = g.math("ARCTAN2", oy, ox)
-    rr = g.math("ADD", r, g.math("MULTIPLY", g.math("SUBTRACT", no(1.8), .5), .16)); t = g.math("ADD", g.math("MULTIPLY", rr, 34.0), g.math("ADD", g.math("MULTIPLY", no(5.0), 1.1), g.math("MULTIPLY", g.math("SINE", g.math("ADD", g.math("MULTIPLY", rr, 17.0), w)), 1.1))); f = g.math("FRACT", t); late = g.math("MULTIPLY", g.ramp(f, .35, .92), g.ramp(f, 1.0, .95))
-    fib = no(70.0, 2); saw = g.n("TexNoise", {"Vector": g.n("Mapping", {"Vector": at, "Scale": (3, 90, 1), "Rotation": (0, 0, .5)}), "Scale": 1.0, "Detail": 3}).outputs[0]
-    c = g.mix(late, (.43, .335, .225, 1), (.245, .15, .08, 1)); c = g.mix(g.ramp(r, .62, .35), c, g.mix(1.0, c, (.82, .66, .5, 1), "MULTIPLY")); c = g.mix(g.math("MULTIPLY", g.ramp(no(2.4), .38, .62), .62), c, (.30, .285, .265, 1)); c = g.mix(1.0, c, g.grey(g.math("ADD", .72, g.math("MULTIPLY", fib, .5))), "MULTIPLY")
-    # checks: opened from the heart outward along the rays, a few wide, many fine
-    k = 0.0
-    for n, wide, reach in ((2.0, .02, .95), (5.0, .010, .8), (13.0, .006, .6)):
-        a = g.math("ADD", g.math("MULTIPLY", an, n / (2 * PI)), g.math("ADD", g.math("MULTIPLY", w, .7), g.math("MULTIPLY", no(3.0), .09))); d = g.math("MULTIPLY", g.math("ABSOLUTE", g.math("SUBTRACT", g.math("FRACT", a), .5)), g.math("MULTIPLY", r, 2 * PI / n)); cell = g.n("TexWhiteNoise", {"W": g.math("ADD", g.math("FLOOR", a), g.math("MULTIPLY", w, 3.1))}, noise_dimensions="1D").outputs[0]
-        end = g.math("MULTIPLY", cell, reach); wd = g.math("MULTIPLY", wide, g.ramp(r, end, g.math("MULTIPLY", end, .3))); k = g.math("MAXIMUM", k, g.ramp(d, g.math("ADD", wd, .004), g.math("MULTIPLY", wd, .6)) if False else g.math("MULTIPLY", g.math("LESS_THAN", d, wd), g.math("GREATER_THAN", r, .03)))
-    c = g.mix(k, c, (.035, .024, .017, 1)); rim = g.ramp(g.math("SQRT", g.math("ADD", g.math("MULTIPLY", q[0], q[0]), g.math("MULTIPLY", q[1], q[1]))), .915, .95); c = g.mix(rim, c, g.mix(fib, (.07, .045, .03, 1), (.19, .125, .08, 1))) # the bark's ring
-    c = g.mix(g.math("MULTIPLY", g.ramp(g.sep(g.pos)[2], .1, .02), .7), c, (.075, .058, .042, 1)); c = g.mix(1.0, c, g.grey(g.math("SUBTRACT", 1.0, g.math("MULTIPLY", g.shut(.1), .5))), "MULTIPLY")
-    h = g.math("ADD", g.math("MULTIPLY", late, .0007), g.math("ADD", g.math("MULTIPLY", saw, .0012), g.math("MULTIPLY", k, -.012))); return g.done(c, .9, h)
+    g = G(name); q = g.sep(g.n("Attribute", attribute_name="m").outputs["Vector"]); w = g.math("MULTIPLY", q[2], 5.3); which = g.math("FLOOR", g.math("MULTIPLY", g.math("FRACT", g.math("MULTIPLY", q[2], .7317)), 4.0)); ca, sa = g.math("COSINE", w), g.math("SINE", w)
+    # each end turned its own way, one of four
+    at = g.n("CombineXYZ", {0: g.math("ADD", .5, g.math("MULTIPLY", .497, g.math("SUBTRACT", g.math("MULTIPLY", q[0], ca), g.math("MULTIPLY", q[1], sa)))), 1: g.math("ADD", .5, g.math("MULTIPLY", .497, g.math("ADD", g.math("MULTIPLY", q[0], sa), g.math("MULTIPLY", q[1], ca))))}).outputs[0]
+    c = None
+    for i in range(4): im = D.images.load(f"{ENDS}/end{i}.png", check_existing=True); im.alpha_mode = "CHANNEL_PACKED"; k = g.img(im, at, extension="EXTEND"); c = k if c is None else g.mix(g.math("GREATER_THAN", which, i - .5), c, k)
+    lum = g.n("RGBToBW", {0: c}).outputs[0]; mid, fine = g.noise(.05, 5, seed=3), g.noise(.004, 3, seed=6); rad = g.math("SQRT", g.math("ADD", g.math("MULTIPLY", q[0], q[0]), g.math("MULTIPLY", q[1], q[1])))
+    c = g.n("HueSaturation", {"Color": c, "Saturation": 1.1, "Value": .66}).outputs[0]; c = g.mix(1.0, c, (.80, .72, .60, 1), "MULTIPLY"); c = g.mix(g.math("MULTIPLY", g.ramp(mid, .42, .68), .55), c, g.mix(1.0, c, (.42, .43, .42, 1), "MULTIPLY")) # (gone grey in patches with the weather)
+    rim = g.ramp(g.math("ADD", rad, g.math("MULTIPLY", g.math("SUBTRACT", mid, .5), .05)), .92, .945); c = g.mix(rim, c, g.mix(fine, (.06, .04, .028, 1), (.17, .115, .075, 1))) # the bark's ring
+    c = g.mix(g.math("MULTIPLY", g.ramp(g.math("ADD", g.sep(g.pos)[2], g.math("MULTIPLY", mid, .05)), .14, .03), .75), c, (.075, .058, .042, 1)); c = g.mix(1.0, c, g.grey(g.math("SUBTRACT", 1.0, g.math("MULTIPLY", g.shut(.1), .5))), "MULTIPLY")
+    h = g.math("ADD", g.math("MULTIPLY", g.ramp(lum, .02, .22), .006), g.math("MULTIPLY", lum, .0035)); return g.done(c, .9, h)
 SEAT = (-.05, .75, .092) # (hewn on the front one of the upper two, and less on the other)
 def pile(mats):
     out = []
@@ -159,7 +156,7 @@ def plain(name, col, rough, vary=.3, size=.01, dirt=.8, stretch=(1, 1, 1), bump=
 def guitar():
     NB = 128; O = outline(NB); fit = lambda z: .0 # O: the box seen from the front
     top = lacquer("top", "ash_veneer", .125, (.95, .86, .66), kind="top", img=burst(O), val=1.25, sat=.8); back = lacquer("back", "black_walnut_veneer_02", .16, (.43, .24, .15), kind="back", val=1.2, grain=.0002); sides = lacquer("sides", "black_walnut_veneer_02", .16, (.40, .22, .14), kind="side", val=1.2, grain=.0002)
-    neckm = lacquer("neck", "okoume_veneer", .2, (.50, .27, .16), rough=.3, wear=.8); face = lacquer("headface", "black_walnut_veneer_02", .1, (.20, .12, .085), rough=.2); ebony = lacquer("ebony", "black_walnut_veneer_02", .07, (.115, .08, .062), rough=.42, wear=.0, grain=.0002)
+    neckm = lacquer("neck", "black_walnut_veneer_02", .13, (.40, .235, .15), rough=.3, wear=.8, val=1.1, grain=.0002); face = lacquer("headface", "black_walnut_veneer_02", .1, (.20, .12, .085), rough=.2); ebony = lacquer("ebony", "black_walnut_veneer_02", .07, (.115, .08, .062), rough=.42, wear=.0, grain=.0002)
     cream = plain("cream", (.62, .52, .36), .3, .12, .02); bone = plain("bone", (.66, .60, .47), .35, .08, .01); dark = plain("dark", (.012, .009, .008), .9); pearl = plain("pearl", (.62, .64, .60), .18, .25, .004); nickel = plain("nickel", (.46, .44, .40), .25, .15, .01); fretm = plain("fret", (.50, .47, .41), .27, .15, .006, 1.0); bronze = plain("bronze", (.46, .27, .12), .33, .2, .0012, .3, (1, 1, 12), .00012); steel = plain("steel", (.48, .47, .45), .25, .12, .01, .2); shell = plain("shell", (.10, .035, .012), .16, .4, .008, .6, second=(.33, .13, .03))
     L = []; add = lambda o: (L.append(o), o)[1]; y0 = FACE; bk = lambda x, z: .050 - .012 * max(0, (z - .1) / .4); dome = lambda k: (lambda x, z: bk(x, z) + .013 * k) # the back leans in to the neck, and is arched
     add(plate("top", [inset(O, .0022), [(RH * math.cos(2 * PI * i / 48), HOLE + RH * math.sin(2 * PI * i / 48)) for i in range(48)]], .0014, y0 + .0014, top, .0002))
@@ -277,6 +274,7 @@ CHAR = [((-.42, .05, .13), (.09, .40, -.05), .058), ((.36, .05, .25), (-.07, .43
 def looks(views, tag):
     from PIL import Image
     I = []
+    if os.environ.get("ONLY"): views = [views[int(k)] for k in os.environ["ONLY"]]
     for i, (e, a, l) in enumerate(views): f = f"{K.OUT}/fl-{WHAT}{i}.png"; K.look(f, e, a, l, (640, 640), sun=(-.4, -.55, .75), samples=10); I.append(Image.open(f).convert("RGB"))
     w = Image.new("RGB", (640 * len(I), 640)); [w.paste(q, (i * 640, 0)) for i, q in enumerate(I)]; w.save(f"{K.OUT}/{tag}.jpg", quality=88); sys.exit()
 def finish(o, name, sizes, mats_angle=50, margin=.0008, share=1.0, q=None):
@@ -288,7 +286,7 @@ def finish(o, name, sizes, mats_angle=50, margin=.0008, share=1.0, q=None):
     else: shutil.copy(f"{K.WORLD}/models/fire-{name}.glb", f"{K.WORLD}/models/fire-{name}1.glb")
     K.packs({"fire-" + name: sizes}, *(q or ((190, 220), (150, 190))))
 if WHAT in ("logs", "guitar"):
-    if WHAT == "logs": sw = sawn(); A = bark("bark", "bark_brown_02", .022, seatat=(SEAT[0], SEAT[1], .355 + SEAT[2] - .004)); B = bark("bark2", "bark_brown_02", .022, moss=.95); E_ = bark("bark3", "pine_bark", .016, grey=.55, moss=.35); mats = [(B, sw), (E_, sw), (A, sw), (A, sw), (A, sw)]
+    if WHAT == "logs": sw = sawn(); A = bark("bark", "bark_brown_02", .022, seatat=(SEAT[0], SEAT[1], .355 + SEAT[2] - .004)); B = bark("bark2", "bark_brown_02", .022, moss=.95); E_ = bark("bark3", "pine_bark", .022, grey=.3, moss=.45, val=.62); mats = [(B, sw), (E_, sw), (A, sw), (A, sw), (A, sw)]
     else: mats = [()] * 5
     logs, pm = pile(mats)
 if WHAT == "logs":

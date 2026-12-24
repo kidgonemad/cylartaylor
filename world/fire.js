@@ -125,10 +125,13 @@ void main() {
   } else {
     // coals: black where they are cold, a skin of ash on their backs, red under
     // it; what lies between them is ash, darker toward the edge, lit from below
-    float bed = step(1.5, vL.w), own = mix(hashOf(vL.z), 0.55 * smoothstep(0.45, 0.7, fv_noise(vP.xz * 34.0 / ${num(S)} + uTime * 0.02)), bed);
-    float rim = smoothstep(0.2, 0.46, length(q.xz)), ash = smoothstep(0.5, 0.85, fv_noise(vP.xz * 70.0 + vL.z * 3.1) * 0.75 + 0.45 * n.y - 0.35 * own);
-    alb = mix(vec3(0.02, 0.0175, 0.0165), vec3(0.12, 0.112, 0.105), ash * mix(0.75, 0.5, bed)) * (1.0 - 0.65 * rim);
-    em = mix(vec3(0.85, 0.06, 0.005), vec3(1.0, 0.27, 0.036), beat * own) * (7.5 * smoothstep(0.2, 0.95, own) * (0.3 + beat) * heat * (1.0 - 0.8 * ash) + 0.3 * heat * heat);
+    float bed = step(1.5, vL.w), own = mix(hashOf(vL.z), 0.55 * smoothstep(0.45, 0.7, fv_noise(vP.xz * 34.0 / ${num(S)} + uTime * 0.02)), bed), rim = smoothstep(0.2, 0.46, length(q.xz));
+    vec3 c3 = q * mix(62.0, 40.0, bed) + vL.z * 3.1; float a1 = fv_noise3(c3), a2 = fv_noise3(c3 * 2.6 + 3.0), a3 = fv_noise3(c3 * 6.1);
+    n = normalize(n + 1.1 * (vec3(a1, fv_noise3(c3.yzx + 7.0), fv_noise3(c3.zxy + 11.0)) - 0.5) + 0.5 * (vec3(a3, a2, fv_noise3(c3.zxy * 5.0)) - 0.5));
+    float crack = 1.0 - smoothstep(0.015, 0.12, abs(a1 - 0.5) + 0.35 * abs(a2 - 0.5)), ash = smoothstep(0.42, 0.72, 0.6 * a2 + 0.25 * a3 + 0.34 * n.y + 0.22 * rim - 0.3 * own * heat), warm = heat * smoothstep(0.1, 0.8, own) * (0.45 + 0.9 * beat);
+    alb = mix(vec3(0.017, 0.015, 0.0145), vec3(0.17, 0.158, 0.148) * (0.6 + 0.8 * a3), ash * mix(0.8, 0.6, bed)) * (1.0 - 0.55 * rim);
+    float g = warm * (crack * 1.25 + (0.30 + 0.35 * a2) * (1.0 - 0.9 * ash) * (1.0 - 0.45 * n.y)); // (down in the cracks and underneath, where its ash has not covered it)
+    em = mix(vec3(0.75, 0.035, 0.002), vec3(1.0, 0.30, 0.045), smoothstep(0.15, 0.85, g)) * (9.0 * g * g + 1.6 * g) + vec3(0.8, 0.05, 0.004) * 0.10 * heat * heat;
   }
   vec3 col = alb * (vec3(1.0, 0.45, 0.14) * (vL.w < 0.5 ? 26.0 : 12.0) * lit * (0.8 + 0.5 * uFlare) + vec3(0.62, 0.74, 1.0) * 0.12 * uMoonGain * max(n.y, 0.1)) + em;
   gl_FragColor = vec4(col * ${num(gain)}, 1.0);

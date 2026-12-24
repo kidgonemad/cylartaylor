@@ -199,7 +199,7 @@ def cord(G, x, z0, z1, y0, y1, W=.135):
             if len(poly) < 3: break
         poly = [p for k, p in enumerate(poly) if math.dist(p, poly[(k + 1) % len(poly)]) > .016] if len(poly) > 2 else []
         if len(poly) < 3: continue
-        n = len(poly); far = [math.dist(p, (cz, cy)) for p in poly]; bark = (R.randrange(n), R.choice((1, 2))) if R.random() < .45 else None; v = own; warm = rr(-.02, .06)
+        n = len(poly); far = [math.dist(p, (cz, cy)) for p in poly]; bark = (R.randrange(n), R.choice((2, 2, 3, 4))) if R.random() < .78 else None; v = own; warm = rr(-.02, .06)
         split(G, x, cz, cy, poly, .26 + .05 * R.random(), x + rr(-.5, .5) * .08, rr(-.5, .5) * .05, bark, up, (v * (1 + warm), v, v * (1 - warm)))
 def pile(G):
     x0, x1, z0, z1, h = -6.6, -5.2, -9.6, -5.6, 1.3
@@ -208,11 +208,11 @@ def pile(G):
         pole(G, P(x, .12, z0 - .05), P(x, .12, z1 + .05), .055, .05, n=9, step=.3, col=tone(.6))
         for z in (z0 + .3, (z0 + z1) / 2, z1 - .3): slab(G, P(x, .045, z), ((1, 0, 0), (0, 1, 0), (0, 0, 1)), .62, .12, .10, col=tone(.5), n=2)
     for x, top in ((x0 + .05, h + .08), (x1 - .05, h + .32)):
-        for z in (z0 + .03, z1 - .03): pole(G, P(x, -.05, z), P(x + rr(-.02, .02), top, z + rr(-.02, .02)), .058, .05, n=10, step=.2, col=tone(.9), wild=.12)
-        pole(G, P(x, top + .03, z0 - .22), P(x, top + .03, z1 + .22), .042, .036, n=9, step=.3, col=tone(.85), bow=.004)
+        for z in (z0 - .10, z1 + .10): pole(G, P(x, -.42, z), P(x + rr(-.02, .02), top, z + rr(-.02, .02)), .058, .05, n=10, step=.2, col=tone(.9), wild=.12)
+        pole(G, P(x, top + .03, z0 - .26), P(x, top + .03, z1 + .26), .042, .036, n=9, step=.3, col=tone(.85), bow=.004)
     # its roof: slab boards run down the slope, a second lot over the joints, a few held by stones long gone
-    ang = .17; A = Vector((math.cos(ang), 0, math.sin(ang))); O = Vector((-math.sin(ang), 0, math.cos(ang))); B = Vector((0, 1, 0)); cx = (x0 + x1) / 2; z = z0 - .28; i = 0
-    while z < z1 + .26:
+    ang = .17; A = Vector((math.cos(ang), 0, math.sin(ang))); O = Vector((-math.sin(ang), 0, math.cos(ang))); B = Vector((0, 1, 0)); cx = (x0 + x1) / 2; z = z0 - .34; i = 0
+    while z < z1 + .32:
         w = rr(.15, .23); lay = .012 if i % 2 else .038; c = P(cx + rr(-.03, .03), h + .275 + lay, z + w / 2); slab(G, c, (A, B, O), 1.86 + rr(-.08, .08), w + (.05 if not i % 2 else .0), .021, col=tone(1.0, .01, .24), n=5, cup=rr(.0, .05), bev=.003)
         for e in (-.62, .62): bead(G, c + A * e + O * .0115 + B * rr(-.05, .05), .006, O, tone(.7), 6)
         z += w - .004; i += 1

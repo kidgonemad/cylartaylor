@@ -35,13 +35,35 @@ export const LANTERN_FLAME = [3.945, 1.034, -1.724, 0.042, 9]; // (fire.js build
 export const GLOW_AT = V3(LANTERN_FLAME[0], LANTERN_FLAME[1] + 0.03, LANTERN_FLAME[2]);
 export const carSolid = () => solidLocal(TRUCK.x, TRUCK.z, TRUCK.ry, -2.5, 2.5, -1.02, 1.02);
 export const porchSolids = () => [...POLES.slice(2, 4).map(([x, z]) => solidLocal(x, z, 0, -0.18, 0.18, -0.18, 0.18)), solidLocal(6.42, -0.62, 0.5, -0.22, 0.22, -0.13, 0.13), solidLocal(5.16, -3.5, 0, -0.16, 0.16, -0.33, 0.33), solidLocal(2.72, -1.9, 0.06, -0.42, 0.42, -0.22, 0.22), solidLocal(-3.86, -1.86, 0, -0.18, 0.18, -0.18, 0.18), solidLocal(-2.35, -1.5, 0.35, -0.36, 0.36, -0.4, 0.4), solidLocal(3.95, -1.72, 0, -0.33, 0.33, -0.33, 0.33)];
+/** Scanned clean and new, but they have stood outside for years: [how grey the
+ *  wood has gone, how dark, how much of its finish is worn off]. */
+const OUTDOORS = { rocker: [0.62, 0.6, 0.55], bucket: [0.72, 0.62, 0], crate: [0.6, 0.7, 0], broom: [0.6, 0.75, 0], spade: [0.55, 0.7, 0] };
+const weathered = ([grey, dark, worn]) => (m) => {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vOut, vOutN;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvOut = position; vOutN = normalize(mat3(modelMatrix) * normal);");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
+varying vec3 vOut, vOutN;
+float wtH(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float wtN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec2 e = vec2(0.0, 1.0); return mix(mix(mix(wtH(i), wtH(i + e.yxx), f.x), mix(wtH(i + e.xyx), wtH(i + e.yyx), f.x), f.y), mix(mix(wtH(i + e.xxy), wtH(i + e.yxy), f.x), mix(wtH(i + e.xyy), wtH(i + e.yyy), f.x), f.y), f.z); }
+float wtDull = 0.0;`)
+      .replace("#include <map_fragment>", `#include <map_fragment>
+{ vec3 c = diffuseColor.rgb, p = vOut; float l = dot(c, vec3(0.3, 0.5, 0.2)), up = smoothstep(0.1, 0.8, vOutN.y), a = wtN(p * 9.0) * 0.6 + wtN(p * 27.0) * 0.4, b = wtN(p * vec3(170.0, 24.0, 170.0)), foot = 1.0 - smoothstep(0.0, 0.16, p.y + 0.10 * (a - 0.5));
+  float g = clamp(${grey.toFixed(2)} * (0.62 + 0.75 * a) + 0.28 * up, 0.0, 1.0);
+  c = mix(c * vec3(0.92, 0.94, 0.9), vec3(1.02, 0.97, 0.88) * (l * 0.95 + 0.012), g) * ${dark.toFixed(2)};
+  float bare = ${worn.toFixed(2)} * smoothstep(0.50, 0.72, a * 0.75 + 0.35 * b + 0.12 * up); c = mix(c, vec3(0.21, 0.18, 0.14) * (0.45 + 0.8 * b), bare);
+  c *= (0.74 + 0.42 * b) * (1.0 - 0.55 * foot); c = mix(c, c * vec3(0.8, 0.95, 0.7), 0.6 * foot);
+  wtDull = clamp(0.45 + 0.5 * g + bare, 0.0, 1.0); diffuseColor.rgb = c; }`)
+      .replace("#include <lights_physical_fragment>", "roughnessFactor = mix(roughnessFactor, max(roughnessFactor, 0.86), wtDull * (1.0 - 0.8 * metalnessFactor));\n#include <lights_physical_fragment>");
+  };
+  m.customProgramCacheKey = () => "fv-outdoors" + [grey, dark, worn].join();
+};
 export async function placeScans(scene) {
   const { head, shape } = await pack();
   await Promise.all(YARD.map(async ([f, s, x, y, z, ry, tip = 0]) => {
     const h = head[f], hold = new THREE.Group();
     // (its panes were scanned black; the candle's light falls on the lantern itself, on its frame and the wood round it)
     await Promise.all(h.parts.filter((q) => !/glass/.test(q.m)).map(async (q) => {
-      const m = new THREE.Mesh(shape(h, q), await coat(q.m, f === "car" ? canvas : f === "lantern" ? (m) => glow(m, GLOW_AT) : null));
+      const m = new THREE.Mesh(shape(h, q), await coat(q.m, f === "car" ? canvas : f === "lantern" ? (m) => glow(m, GLOW_AT) : OUTDOORS[f] ? weathered(OUTDOORS[f]) : null));
       m.castShadow = m.receiveShadow = m.userData.passable = true; hold.add(m);
     }));
     hold.position.set(x, y, z); hold.rotation.set(tip, ry, 0, "YXZ"); hold.scale.setScalar(s);
