@@ -113,7 +113,7 @@ def blanket(x0, wide, y0, y1, layers=4, th=.0115):
         o = K.mesh("blanket", V, F, wl); a = o.data.attributes.new("m", "FLOAT_VECTOR", "CORNER"); a.data.foreach_set("vector", np.array([M[l.vertex_index] for l in o.data.loops], np.float32).ravel()); K.fix(o); o.data.shade_smooth(); L.append(o)
 blanket(-.70, .44, .536, 1.035)
 # ---- the hatchet, bitten into the front log near its right end ----
-steel = iron("axesteel", (.075, .072, .068), .30, .38, .0003); hk = handle(); at = T(.955, .70, .475, -2.0) @ Matrix.Rotation(math.radians(-38), 4, "Y") # (its own frame: the edge down at the origin, the handle along +x)
+steel = iron("axesteel", (.075, .072, .068), .30, .38, .0003); hk = handle(); at = T(.955, .70, .462, -2.0) @ Matrix.Rotation(math.radians(-38), 4, "Y") # (its own frame: the edge down at the origin, the handle along +x)
 V, F = [], []; prof = [(.000, .0004, .043), (.012, .0035, .041), (.040, .0075, .032), (.066, .0105, .0275), (.078, .0150, .027), (.100, .0155, .0265), (.114, .0125, .0245), (.1175, .0110, .0232)]; n = 16 # (up from the edge: half thick, half tall)
 for h, t, w in prof:
     for k in range(n): a = 2 * PI * k / n; c, s = math.cos(a), math.sin(a); V.append((math.copysign(abs(c) ** .45, c) * w + .006 * (h / .1), math.copysign(abs(s) ** .45, s) * t, h - .014 + .004 * abs(c) ** 4 * (h < .02)))
@@ -155,6 +155,6 @@ if SIZE == 0:
     S = [((.95, -.9, .75), (.42, -.2, .1), 60), ((.85, .30, .80), (.61, .67, .47), 60), ((-.45, .02, .75), (-.68, .68, .42), 50), ((-.6, -1.6, .75), (-1.3, -.6, .08), 45), ((1.35, .0, .85), (.95, .72, .52), 65), ((.5, -.9, .28), (.42, -.2, .1), 60)]; only = os.environ.get("ONLY"); S = [S[int(k)] for k in only] if only else S; I = []
     for i, (e, a, l) in enumerate(S): f = f"{K.OUT}/ft{i}.png"; K.look(f, e, a, l, (560, 560), sun=(-.4, -.55, .75), samples=6); I.append(Image.open(f).convert("RGB"))
     w = Image.new("RGB", (560 * min(3, len(I)), 560 * ((len(I) + 2) // 3))); [w.paste(q, (i % 3 * 560, i // 3 * 560)) for i, q in enumerate(I)]; w.save(K.OUT + "/things.jpg", quality=88); sys.exit()
-o = K.join("things", L, 42); K.layout(o, lambda c, n: 1.8 if (Vector(c) - Vector((.62, .67, .48))).length < .13 else .35 if n[2] < -.5 or c[2] < .008 else 1.35 if c[0] > .2 and c[1] < .1 else 1, .0010, 66, 2048); K.sheet(o, "fire-things", SIZE)
+o = K.join("things", L, 42); o.name = o.data.name = "things"; K.layout(o, lambda c, n: 1.8 if (Vector(c) - Vector((.62, .67, .48))).length < .13 else .35 if n[2] < -.5 or c[2] < .008 else 1.35 if c[0] > .2 and c[1] < .1 else 1, .0010, 66, 2048); K.sheet(o, "fire-things", SIZE)
 for k in ("m", "f"): o.data.attributes.remove(o.data.attributes[k])
 K.save("fire-things", [o], .42); K.packs({"fire-things": (SIZE, 2048, 1024)}, (185, 200), (120, 115))

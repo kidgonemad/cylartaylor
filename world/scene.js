@@ -779,7 +779,7 @@ function buildLitter(P) {
     }
     else P.add(T("bark"), box(w * 1.4, 0.012, w * 0.6, x, 0.008, z, R() * 6.28, 0, (R() - 0.5) * 0.4));
   }
-  // round the ring: charcoal, a half-burnt end, and the coffee pot on a stone
+  // round the ring: charcoal, broken off what burned
   for (let k = 0; k < 120; k++) {
     const a = R() * 6.28, d = FIRE_AT.r + 0.05 + Math.pow(R(), 2) * 1.3, x = FIRE_AT.x + Math.cos(a) * d, z = FIRE_AT.z + Math.sin(a) * d;
     if (Math.hypot(x - LOG.x, (z - LOG.z) * 2) < 1.2 || Math.hypot(x - LOG2.x, z - LOG2.z) < 1.0) continue;
@@ -790,22 +790,7 @@ function buildLitter(P) {
     g.computeVertexNormals(); g.scale(1 + R() * 0.8, 0.5 + R() * 0.3, 0.7 + R() * 0.4);
     P.add(T("charcoal"), at(g, x, w * 0.15, z, R() * 6.28, R(), R()));
   }
-  {
-    // a blackened enamel coffee pot on the ring's stone nearest the logs
-    const a = Math.atan2(LOG.z - FIRE_AT.z, LOG.x - FIRE_AT.x) + 0.55, x = FIRE_AT.x + Math.cos(a) * (FIRE_AT.r + 0.12), z = FIRE_AT.z + Math.sin(a) * (FIRE_AT.r + 0.12), y = 0.0; // on the ground by the ring
-    const n = FINE ? 40 : 16, tube = (pts, r, k = 1) => { // (r: the pipe's, and k times that at its far end)
-      const c = new THREE.CatmullRomCurve3(pts.map(([p, q]) => V(p, q, 0))), g = new THREE.TubeGeometry(c, FINE ? 20 : 8, r, FINE ? 12 : 6), at_ = g.attributes.position, o = V();
-      for (let i = 0; i < at_.count; i++) { const u = g.attributes.uv.getX(i), m = c.getPointAt(u); o.fromBufferAttribute(at_, i).sub(m).multiplyScalar(1 + (k - 1) * u).add(m); at_.setXYZ(i, o.x, o.y, o.z); }
-      return g;
-    };
-    // the body with its rolled foot and rim, the lid with its bead and knob, a gooseneck spout and a bowed handle
-    P.add("pot", ...[
-      lathe([[0, 0.004], [0.07, 0.004], [0.078, 0], [0.083, 0.004], [0.084, 0.011], [0.0835, 0.03], [0.08, 0.075], [0.073, 0.12], [0.063, 0.158], [0.055, 0.176], [0.054, 0.186], [0.058, 0.19], [0.059, 0.194], [0.056, 0.197]], n),
-      lathe([[0.057, 0.196], [0.058, 0.2], [0.053, 0.205], [0.04, 0.214], [0.02, 0.221], [0.009, 0.223], [0.007, 0.229], [0.012, 0.236], [0.0125, 0.243], [0.007, 0.249], [0, 0.25]], n),
-      tube([[0.07, 0.07], [0.1, 0.085], [0.118, 0.125], [0.132, 0.165], [0.15, 0.18]], 0.0155, 0.5),
-      tube([[-0.052, 0.18], [-0.092, 0.184], [-0.122, 0.155], [-0.122, 0.105], [-0.1, 0.066], [-0.079, 0.06]], 0.0062),
-    ].map((g) => at(g, x, y, z, 0, -a - 1.1)));
-  }
+  // (the coffee pot and the rest: fireside.js)
   // the water's edge: wet pebbles in a band along the shore
   for (let k = 0; k < 900; k++) {
     const x = -18 + R() * 36, e = DAY ? SHORE_Z : edgeAt(x) - 0.1, z = e - 1.3 + Math.pow(R(), 0.6) * (DAY ? 1.32 : 1.75);
