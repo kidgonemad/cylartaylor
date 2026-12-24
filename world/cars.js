@@ -1,5 +1,5 @@
 // The freight's cars (built and worn in bake/blend/cars.py): one shape for
-// the hoppers, one for the box cars, each drawn once for all of its kind.
+// the hoppers, one for the box cars, one for the tanks, each drawn once for all of its kind.
 // What a car keeps to itself (its coat, how far that has gone, its rust, its
 // dirt, its number) comes with the instance and is worked out here in the
 // car's own metres, over what the bake says of each spot: how open it lies,
@@ -236,7 +236,7 @@ void fvCar(inout vec3 col) {
   // black grease and oil at the gates' racks and where the cylinder and the journals weep
   float oil = isIron * (1.0 - step(0.75, y)) * smoothstep(0.35, 0.6, big + 0.3 * tight) + isUnder * smoothstep(0.62, 0.75, run) * 0.6; col = mix(col, vec3(0.016, 0.014, 0.012), clamp(oil, 0.0, 1.0) * 0.7);
   fvCave = mix(0.42, 1.0, smoothstep(0.05, 0.85, open)) * (1.0 - 0.4 * smoothstep(0.35, 0.9, tight)); col *= mix(1.0, fvCave, 0.75) * (1.0 - 0.35 * (ring - rivet));
-  fvAged = mix(mix(0.40 + 0.24 * mid + 0.24 * chalk + 0.12 * grain, 0.92, dirt), 0.86, bare * isBody); if (isBody < 0.5) fvAged = mix(isZinc > 0.5 ? 0.60 : 0.74, 0.92, dirt); fvAged = mix(fvAged, 0.30, clamp(oil, 0.0, 1.0) * 0.8);
+  fvAged = mix(mix(0.50 + 0.22 * mid + 0.22 * chalk + 0.12 * grain, 0.92, dirt), 0.86, bare * isBody); if (isBody < 0.5) fvAged = mix(isZinc > 0.5 ? 0.60 : 0.74, 0.92, dirt); fvAged = mix(fvAged, 0.30, clamp(oil, 0.0, 1.0) * 0.8);
   // relief: the film's edge and its blisters, and what the scan says of bare iron
   float h = 0.0014 * (1.0 - bare) + 0.0009 * (1.0 - older) + 0.0022 * mid * by_;
   vec3 scan = normalize(fvSn) - n0, G = (dFdx(h) * r1 + dFdy(h) * r2) * sign(det) / max(abs(det), 1e-9);
@@ -256,12 +256,12 @@ vec3 cnFill(vec3 p, vec3 n, vec3 eye, vec3 alb) {
   vec3 seen = 0.6 * mix(moonlit * 0.055 * snow + sky * 0.08, mix(sky * 0.05, sky * 0.55 + moonlit * 0.03, smoothstep(0.16 - soft * 0.4, 0.34 + soft * 0.4, r.y)), smoothstep(-soft * 0.4, soft * 0.4, r.y));
   if (r.z < -0.04) {
     float t = (p.z + 2.08) / -r.z, w = t * soft * 0.42; vec2 at = p.xy + r.xy * t; vec3 warm = uCHouse;
-    if (t > 0.0) { for (int i = 0; i < 2; i++) { vec2 q = abs(at - vec2(i == 0 ? -2.4 : 2.4, 1.55)); vec2 c = smoothstep(vec2(0.62, 0.58) + w, vec2(0.62, 0.58) - w, q) * min(vec2(1.0), vec2(0.62, 0.58) / w * 0.8); seen += warm * 3.2 * c.x * c.y; }
-      vec2 q = at - vec2(0.0, 2.2); seen += warm * 0.9 * exp(-dot(q, q) / (w * w * 0.5 + 0.02)) / (w * w + 0.05); }
+    if (t > 0.0) { for (int i = 0; i < 2; i++) { vec2 q = abs(at - vec2(i == 0 ? -2.4 : 2.4, 1.55)); vec2 c = smoothstep(vec2(0.62, 0.58) + w, vec2(0.62, 0.58) - w, q) * min(vec2(1.0), vec2(0.62, 0.58) / w * 0.8); seen += warm * 8.0 * c.x * c.y; }
+      vec2 q = at - vec2(0.0, 2.2); seen += warm * 3.0 * exp(-dot(q, q) / (w * w * 0.5 + 0.02)) / (w * w + 0.05); }
   }
   out_ += seen * F * fvCave;
   // the two signals down the line, red on whatever stands beside them
-  for (int i = 0; i < 2; i++) { vec3 L = (i == 0 ? vec3(40.4, 4.73, 7.85) : vec3(-35.4, 4.73, 12.55)) - p; float d2 = dot(L, L); out_ += (alb * 0.318 + 0.02) * vec3(1.0, 0.03, 0.015) * 9.0 * max(dot(n, L) / sqrt(d2) + 0.15, 0.0) / (d2 + 1.0); }
+  for (int i = 0; i < 2; i++) { vec3 L = (i == 0 ? vec3(40.4, 4.73, 7.85) : vec3(-35.4, 4.73, 12.55)) - p; float d2 = dot(L, L); out_ += (alb * 0.318 + 0.02) * vec3(1.0, 0.03, 0.015) * 1.3 * max(dot(n, L) / sqrt(d2) + 0.15, 0.0) / (d2 + 1.0); }
   return out_;
 }`;
 
@@ -292,9 +292,9 @@ export async function cars({ env, uniforms, first, step, top }) {
     surface(m, "rust", { size: 0.9, k: 0, axis: 0, sl: 1.2, code: "fvCar(diffuseColor.rgb);", key: "cars" });
     const o2 = m.onBeforeCompile;
     m.onBeforeCompile = (s, r) => { o2(s, r); s.fragmentShader = s.fragmentShader.replace("fv_r = fvSr;", "fv_r = fvAged;").replace("void main() {", `${WORN}\nvoid main() {`)
-        .replace(HOOK, `${HOOK}\ndirectLight.color *= fvMoonly;`)
+        .replace(HOOK, `${HOOK}\ndirectLight.color *= fvMoonly * 0.62;`)
         .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\ntotalEmissiveRadiance += cnFill((-vViewPosition - viewMatrix[3].xyz) * mat3(viewMatrix), normalize(normal * mat3(viewMatrix)), normalize(vViewPosition) * mat3(viewMatrix), diffuseColor.rgb);");
-      if (!s.fragmentShader.includes("*= fvMoonly;")) console.warn("cars.js: the light loop has changed"); };
+      if (!s.fragmentShader.includes("*= fvMoonly")) console.warn("cars.js: the light loop has changed"); };
     m.envMapIntensity = 0.03;
     // whole where one stands by it, a lighter shape from NEAR metres on
     const [near, away] = [shapes, light].map((from) => { const o = new THREE.InstancedMesh(own(from[kind].geo), m, N); o.name = kind; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.userData.moves = true; out.push(o); return o; });
