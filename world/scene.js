@@ -21,11 +21,11 @@ import { buildSignals, lightSignals } from "./signal.js";
 import { buildTracks } from "./tracks.js";
 import { buildWalls } from "./walls.js";
 import { buildRoof } from "./roof.js";
+import { buildFireside } from "./fireside.js";
 import { buildTrain, headlightLamp, noseAt, trainLength, TRAIN } from "./train.js";
 import { DAY } from "./config.js";
 import { buildHouse, HOUSE, HEARTH_FIRE, stones } from "./house.js";
 import { carSolid, porchSolids, placeScans, buildFence, plantNear, ROAD, LANTERN_FLAME, GLOW_AT, TRUCK } from "./yard.js";
-import { guitarParts } from "./guitar.js";
 import { leafy } from "./foliage.js";
 import { WIND, WIND_GLSL, setWind, washAt, swayAt, gustAt, POP } from "./wind.js";
 import { buildEmbers, buildCandles, buildSmoke, buildFireflies, buildMoths } from "./fire.js";
@@ -673,22 +673,12 @@ function buildFire(P, rand) {
     rand(), rand(), rand(), rand();
   }
   // (the wood and the coals: fire.js)
-  // (the ring itself is a scan: yard.js)
-  P.add("ringstone", at(boulder(0.24, 0.17, 0.2, 77, 7), x - 0.95, 0.04, z - 0.35, 0.8)); // one that was left over
+  // (the ring itself, and the one stone left over: fireside.js)
   return roundSolid(x, z, r + 0.04);
 }
 
-function buildLog(P, L) {
-  const rr = L.h / 2;
-  P.group(L.x, L.z, L.ry, (p) => {
-    p.add("logbark", at(barkLog(L.w, rr, L.x * 7.1), 0, rr, 0));
-    for (const s of [-1, 1]) {
-      // the sawn ends: pale wood in rings, a dark rim of bark
-      // (an old seat log: its ends weathered grey, checked in radial cracks)
-      p.add("sawn", at(sawnEnd(rr * 0.97, s, L.x + s * 3.3, 40), (s * L.w) / 2 + s * 0.004, rr, 0));
-    }
-    p.add(T("bark"), rod(V(0.4, rr + 0.12, 0.05), V(0.5, rr + 0.3, 0.12), 0.03, 6)); // a sawn-off branch
-  });
+// (the logs themselves: fireside.js)
+function buildLog(L) {
   return [solidLocal(L.x, L.z, L.ry, -L.w / 2 - 0.03, L.w / 2 + 0.03, -L.d / 2 - 0.03, L.d / 2 + 0.03)];
 }
 
@@ -1059,31 +1049,6 @@ function buildCover(P) {
   }
 }
 
-const GUITAR_IN = new THREE.Matrix4(); // from the place to the guitar's own measures (guitar.js)
-/** The pile of logs he sits on, stacked three and two, and the guitar
- *  leaning on it, its face to the walker. */
-function buildSeat(P) {
-  const pile = []; // (the logs as they are cut, for what leans on them)
-  P.group(LOG.x, LOG.z, LOG.ry, (p) => {
-    [[-0.27, 0.13, 0.14], [0.005, 0.13, 0.135], [0.28, 0.13, 0.14], [-0.135, 0.355, 0.132], [0.14, 0.355, 0.128]].forEach(([z, y, r], i) => {
-      const len = LOG.w - 0.08 - ((i * 0.37) % 1) * 0.16, dx = (((i * 0.61) % 1) - 0.5) * 0.1;
-      const g = at(barkLog(len, r, i * 5.3 + 2, 40, 16), dx, y, z); pile.push(...g.attributes.position.array); p.add("logbark", g);
-      for (const s of [-1, 1]) {
-        p.add("sawn", at(sawnEnd(r * 1.02, s, i * 5.3 + s, 32), dx + (s * len) / 2 + s * 0.006, y, z));
-      }
-    });
-  });
-  const names = { top: "gtop", back: "gback", binding: "binding", dark: "char", board: "gboard", neck: "gneck", fret: "fret", string: "string" };
-  // (its back against the pile: tipped until it lies on the lowest log and the
-  // one over it both, and moved up until the bark touches it. All in the pile's
-  // own measures, whatever the cut of the logs)
-  const gx = -0.42, half = 0.05, low = (tip) => { const c = Math.cos(tip), s = Math.sin(tip); let d = [9, 9]; for (let i = 0; i < pile.length; i += 3) if (Math.abs(pile[i] - gx) < 0.19) { const k = pile[i + 1] > 0.262 ? 1 : 0; d[k] = Math.min(d[k], pile[i + 2] * c - pile[i + 1] * s); } return d; };
-  let tip = 0.2; while (tip < 0.7 && low(tip)[1] > low(tip)[0]) tip += 0.005;
-  const gy = half * Math.sin(tip) - 0.004, gz = (Math.min(...low(tip)) - 0.0015 - half + gy * Math.sin(tip)) / Math.cos(tip);
-  const m = new THREE.Matrix4().makeRotationY(LOG.ry).setPosition(LOG.x, 0, LOG.z).multiply(new THREE.Matrix4().makeTranslation(gx, gy, gz)).multiply(new THREE.Matrix4().makeRotationX(tip)).multiply(new THREE.Matrix4().makeRotationY(Math.PI));
-  GUITAR_IN.copy(m).invert();
-  for (const [n, g] of guitarParts(FINE)) P.add(names[n], g.applyMatrix4(m));
-}
 /** Where the woods stand. The nearest of them are whole trees (yard.js), those
  *  behind them pictures of the same trees. */
 function woods() {
@@ -1373,7 +1338,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     ...buildRailway(P),
     ...buildFire(P, rand),
     solidLocal(LOG.x, LOG.z, LOG.ry, -LOG.w / 2 - 0.03, LOG.w / 2 + 0.03, -LOG.d / 2 - 0.03, LOG.d / 2 + 0.03),
-    ...buildLog(P, LOG2),
+    ...buildLog(LOG2),
     solid(GUITAR.x, GUITAR.z, 0.22, 0.15),
     // (the cards' trunks stop a walker, not the old skirts of boughs; the
     //  draws stay as they were, cards or not)
@@ -1383,7 +1348,6 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   buildFar(P, rand);
   if (!DAY) await Promise.all([buildRange(scene), buildStars(scene, uniforms, PLACE.sky.moon.r)]);
   const lake = DAY ? null : buildLake({ scene, uniforms, light: PHONE });
-  buildSeat(P);
   if (!DAY) {
     buildEmbers({ scene, uniforms, at: FIRE_AT });
     buildSmoke({ scene, uniforms, sources: [[FIRE_AT.x, 0.42, FIRE_AT.z, 0.16, 1.15, 5.2, 0.3, 0.3], [-0.1, 8.85, -8.9, 0.16, 1.7, 7.5, 0.6, 0]] });
@@ -1439,7 +1403,6 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     ...tones("chink", 0x6f695e, 0.95, KIND.concrete, 0.12),
     barrel: paint(0x7d4a20, 0.72, 0, 0, KIND.wood),
     hoop: paint(0x3c3732, 0.5, 0.75, 0.65, KIND.metal),
-    ringstone: paint(0x6e6860, 0.92, 0, 0, KIND.stone),
     ...tones("stone", 0x4b4945, 0.9, KIND.stone, 0.35),
     ...tones("pebble", 0x45413c, 0.85, KIND.stone, 0.45),
     ...tones("wetstone", 0x37322c, 0.55, KIND.stone, 0.12),
@@ -1498,9 +1461,6 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
       m.vertexColors = true;
       return m;
     })(),
-    gtop: paint(0xffffff, 0.34, 0, 0, KIND.plastic), // the spruce top, amber under lacquer
-    gback: paint(0xffffff, 0.3, 0, 0, KIND.plastic),
-    binding: paint(0x9a8560, 0.6, 0, 0, KIND.plastic),
     truck: paint(0x54180c, 0.42, 0.15, 0.55, KIND.paint), // barn red, gone chalky
     truckband: paint(0xb8a784, 0.45, 0.1, 0.5, KIND.paint),
     truckglass: paint(0x0a0d10, 0.06, 0, 0, KIND.glass),
@@ -1508,11 +1468,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     trucktail: paint(0x5a0d08, 0.25, 0, 0, KIND.plastic),
     chrome: paint(0x9a9a98, 0.28, 0.85, 0.35, KIND.metal),
     tyre: paint(0x121212, 0.92, 0, 0, KIND.rubber),
-    gboard: paint(0xffffff, 0.4, 0, 0, KIND.plastic),
-    fret: paint(0xb8b0a0, 0.3, 0.9, 0, KIND.metal),
-    string: paint(0xb59a5e, 0.3, 0.9, 0.2, KIND.metal),
     tuner: paint(0xc9c6c0, 0.25, 0.9, 0, KIND.metal),
-    gneck: paint(0xffffff, 0.3, 0, 0, KIND.plastic),
     water: paint(0x0a1216, 0.08, 0, 0, KIND.glass),
     far: paint(DAY ? 0xc0a0a0 : 0x0d0f13, 1.0),
     backTrees: paint(0x05070a, 1.0, 0, 0, KIND.cloth),
@@ -1549,7 +1505,6 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.062, 0.022) * (0.6 + 0.8 * n2), 0.75 * smoothstep(0.52, 0.8, n2 * 0.6 + n1 * 0.45) * smoothstep(0.2, -0.5, vNw.z)); }` });
       else if (name === "barrel") surface(m, "log", { size: 0.5, k: 1, deep: 0.004, sl: 1.1 });
       else if (name === "hoop") surface(m, "rust", { size: 0.5, k: 0.8, axis: 0 });
-      else if (name === "ringstone") surface(m, "stone", { size: 0.7, k: 1.1, axis: 1, sl: 1.5, deep: 0.01 });
       else if (/^(stone|pebble|wetstone)$/.test(name)) surface(m, "stone", { size: 1.1, k: 1.1, axis: 1, sl: 1.5, deep: name === "stone" ? 0.015 : 0 });
       else if (name === "door" || name === "floor") surface(m, "log", { size: 0.5, axis: 1, sl: 1.1, deep: 0.004 });
       else if (name === "roof") surface(m, "roof", { size: 1.3, k: 1, axis: 2, sl: 1.2, key: "roof", code: `
@@ -1591,15 +1546,6 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     float n1 = fv_noise(vWp2.xz * vec2(1.7, 2.6)), n2 = fv_noise(vWp2.xz * vec2(46.0, 5.0));
     float walk = (1.0 - smoothstep(0.3, 1.05, abs(vWp2.x) + (n1 - 0.5) * 0.5)), along = (1.0 - smoothstep(0.12, 0.5, abs(vWp2.z + 1.05) + (n1 - 0.5) * 0.3)) * (1.0 - smoothstep(1.2, 3.9, abs(vWp2.x))) * 0.7;
     diffuseColor.rgb *= mix(1.0, 1.42, max(walk, along) * (0.65 + 0.5 * n2)) * mix(0.42, 1.0, smoothstep(0.0, 0.42, vWp2.z + 2.2 + (n1 - 0.5) * 0.25)) * mix(0.6, 1.0, smoothstep(0.0, 0.5, 4.4 - abs(vWp2.x)));
-  }`], ["ringstone", `
-  { // black with soot where they face the fire, licked by it over the top; ash in the hollows
-    vec2 q = vWp2.xz - vec2(${FIRE_AT.x.toFixed(2)}, ${FIRE_AT.z.toFixed(2)}); float d = length(q), n1 = fv_noise(vWp2.xz * 9.0 + vWp2.y * 7.0), n2 = fv_noise(vec2(atan(q.y, q.x) * 14.0, vWp2.y * 5.0));
-    float face = dot(normalize(vNw), vec3(-q.x, 0.25, -q.y) / max(d, 0.1)), soot = smoothstep(-0.35, 0.55, face + (n1 - 0.5) * 0.9) * (1.0 - smoothstep(0.58, 0.9, d + (n2 - 0.5) * 0.2));
-    diffuseColor.rgb *= mix(vec3(1.0), vec3(0.2, 0.17, 0.145), soot * 0.92);
-    // (the fire's lamp is a point a hand away and would burn them white: a
-    // flame is as wide as they are far from it, and what reaches them is held to that)
-    fvHold = mix(1.0, 0.05 + 0.1 * smoothstep(0.02, 0.22, vWp2.y), smoothstep(-0.25, 0.35, face) * (1.0 - smoothstep(0.62, 0.95, d)));
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.15, 0.14), 0.35 * soot * smoothstep(0.6, 0.75, fv_noise(vWp2.xz * 21.0)));
   }`]]) {
     const m = meshes[name]?.material, ob = m?.onBeforeCompile;
     if (!m) continue;
@@ -1608,10 +1554,6 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
       sh.fragmentShader = sh.fragmentShader.replace("fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));", `fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));${code}`);
     };
     m.customProgramCacheKey = () => "fv-aged-" + name;
-  }
-  {
-    const m = meshes.ringstone.material, ob = m.onBeforeCompile;
-    m.onBeforeCompile = (sh, r) => { ob(sh, r); sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nfloat fvHold = 1.0;").replace("#include <opaque_fragment>", "outgoingLight *= fvHold;\n#include <opaque_fragment>"); };
   }
   // the lantern's candle on the barrel it stands on (too small for a lamp of its own)
   for (const name of ["barrel", "hoop"]) {
@@ -1623,30 +1565,6 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
 { vec3 to = vec3(${GLOW_AT.toArray().map((v) => v.toFixed(3))}) - vWp2; float d2 = dot(to, to); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.52, 0.2) * 0.02 * max(dot(normalize(vNw), to) / sqrt(d2), 0.0) / (d2 + 0.009) * (0.9 + 0.1 * sin(uWTime * 9.0) * sin(uWTime * 5.3)); }`);
     };
     m.customProgramCacheKey = () => "fv-by-candle";
-  }
-  // The guitar's finish: one sheet, laid on in the guitar's own measures
-  // (guitar.js, bake/guitar.py); its fourth channel is how rough the lacquer is
-  {
-    const sheet = scan("guitar", "c");
-    const AT = {
-      gtop: "u = vec2(g.x / 0.8 + 0.25, (0.51 - g.y) / 0.51 * 0.6377);",
-      gback: "u = abs(n.z) > 0.6 ? vec2(0.75 - g.x / 0.8, (0.51 - g.y) / 0.51 * 0.6377) : vec2(abs(n.x) > 0.6 ? g.y / 0.8 : 0.7 + g.x / 0.8, 0.862 + (g.z / 0.1 + 0.5) * 0.13);",
-      gboard: "u = vec2((g.y - 0.1) / 0.92, 0.644 + clamp(g.x / 0.085 + 0.5, 0.0, 1.0) * 0.09);",
-      gneck: "u = vec2((g.y - 0.4) / 0.64, 0.742 + clamp((g.x * 0.5 + g.z) / 0.14 + 0.5, 0.0, 1.0) * 0.108);",
-    };
-    for (const [name, at_] of Object.entries(AT)) {
-      const m = meshes[name]?.material, ob = m?.onBeforeCompile;
-      if (!m) continue;
-      m.onBeforeCompile = (sh, r) => {
-        ob(sh, r);
-        Object.assign(sh.uniforms, { uGuitar: { value: GUITAR_IN }, tGuitar: sheet });
-        sh.fragmentShader = sh.fragmentShader.replace("uniform float uWet;", "uniform mat4 uGuitar; uniform sampler2D tGuitar; float fvGr;\nuniform float uWet;").replace("fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));", `fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));
-{ vec3 g = (uGuitar * vec4(vWp2, 1.0)).xyz, n = normalize(mat3(uGuitar) * vNw); vec2 u; ${at_}
-  float px = fv_fp * ${name === "gboard" ? "1.09" : "1.25"}; vec4 c = textureGrad(tGuitar, u, vec2(px, 0.0), vec2(0.0, px)); diffuseColor.rgb = c.rgb * ${name === "gtop" ? "0.4" : name === "gboard" ? "0.24" : "0.36"}; fvGr = c.a${name === "gboard" ? " * 1.3" : ""};${name === "gback" ? " if (g.z > -0.045 && length(g.xy - vec2(0.0, 0.335)) < 0.058) diffuseColor.rgb *= 0.1 + 1.6 * max(0.0, g.z);" : ""} }`)
-          .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.directSpecular /= 1.0 + 2.5 * max(reflectedLight.directSpecular.r, reflectedLight.directSpecular.b); // (a lamp in the hand, a yard from the lacquer)").replace(FINISH, "fv_r = mix(fvGr, fvGr * 0.6, uWet);");
-      };
-      m.customProgramCacheKey = () => "fv-guitar-" + name;
-    }
   }
   // The reflection probe holds the lamps as bright blobs with no place: its
   // light reached everything rough at any distance (the far mountains came
@@ -1663,6 +1581,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   const tracks = buildTracks(scene, CROSSING).catch((e) => console.error("tracks", e));
   const walls = buildWalls(scene).then((o) => (loose.parts = [o.shutter])).catch((e) => console.error("walls", e));
   const roof = buildRoof(scene).catch((e) => console.error("roof", e));
+  const fireside = buildFireside(scene).catch((e) => console.error("fireside", e));
   lightYard(scene);
   return {
     solids,
@@ -1670,7 +1589,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     lake,
     // the scanned plants, stumps and stones: fetched once the house is up,
     // so he is not kept waiting for grass
-    more: () => (new URLSearchParams(location.search).has("noscan") ? null : Promise.all([growFlora(scene), placeScans(scene), tracks, walls, roof, train.ready]).then((r) => (lightYard(scene), r))),
+    more: () => (new URLSearchParams(location.search).has("noscan") ? null : Promise.all([growFlora(scene), placeScans(scene), tracks, walls, roof, fireside, train.ready]).then((r) => (lightYard(scene), r))),
     // the fire: flames over the bed, sparks going up on its draught
     fires: [{ x: FIRE_AT.x, y: 0.06, z: FIRE_AT.z, r: 0.3, h: 0.62 }, HEARTH_FIRE],
     embers: [{ at: [FIRE_AT.x, 0.45, FIRE_AT.z], size: [0.18, 0.12, 0.18], count: 26, rise: 1.2, life: 2.2, hot: 1 }, { at: [FIRE_AT.x, 0.3, FIRE_AT.z], size: [0.16, 0.08, 0.16], count: PHONE ? 26 : 60, rise: 2.3, life: 2.6, hot: 1.3, burst: true }],
