@@ -383,7 +383,7 @@ def about():
     sh = plain("shelf", (.34, .185, .085), .5, 1.0, .5); P = []; ya, yb = 4.84, 5.54; s = stick(.195, yb - ya, .0265, 1, sh, .003, 16, .0008); P.append(at(s, T(3.9, 5.19, SH + .0128)))
     P.append(at(stick(.012, yb - ya - .02, .012, 1, sh, .003, 10, .0005), T(3.824, 5.19, SH + .031))) # a bead, so nothing walks off
     br = plain("bracket", (.27, .14, .062), .55, .8, .45)
-    for y in (4.90, 5.48):
+    for y in (4.93, 5.35):
         out = [(3.835, SH - .0005), (3.835, SH - .024)] + [(3.985 - .135 * (1 - k / 9), SH - .024 - .125 * (k / 9) ** 2.2 - .003 * math.sin(k * .7)) for k in range(1, 10)] + [(3.985, SH - .175), (4.012, SH - .175), (4.012, SH - .0005)]
         o = plate("bracket", [rounded(out, .006, 2)], .011, -y, br, .002); at(o, T(0, 2 * y, 0)); P.append(grain(o, 0))
     # a bread board leaning at the logs, a hole in its handle; its face dished and cut
@@ -413,7 +413,7 @@ def soft():
     g = start("crust", .006, .05); f = g.noise(.012, 4, seed=21); top = g.ramp(g.lz, .01, .07); c = g.mix(g.ramp(g.math("ADD", g.math("MULTIPLY", g.mid, .6), g.math("MULTIPLY", top, .5)), .3, .85), (.52, .27, .095, 1), (.24, .092, .03, 1)); att = g.n("Attribute", attribute_name="slash").outputs["Fac"]
     c = g.mix(g.math("MULTIPLY", att, .85), c, (.62, .39, .17, 1)); fl = g.math("MULTIPLY", g.ramp(g.math("ADD", f, g.math("MULTIPLY", g.mid, .4)), .62, .82), g.math("MULTIPLY", top, g.math("SUBTRACT", 1.0, att))); c = g.mix(g.math("MULTIPLY", fl, .75), c, (.74, .64, .5, 1)); crust = done(g, c, g.math("ADD", .55, g.math("MULTIPLY", fl, .35)), g.math("ADD", g.math("MULTIPLY", f, .0022), g.math("MULTIPLY", g.fine, .0007)), .9, .3)
     g = start("crumb", .002, .03); v = g.n("TexVoronoi", {"Vector": g.n("Mapping", {"Vector": g.n("VectorMath", {0: g.pos, 1: g.n("VectorMath", {0: g.n("TexNoise", {"Vector": g.pos, "Scale": 90.0}).outputs[1], "Scale": .012}, operation="SCALE")}, operation="ADD"), "Scale": (125, 125, 170)}), "Scale": 1.0}).outputs[0]; big = g.n("TexVoronoi", {"Vector": g.n("Mapping", {"Vector": g.pos, "Scale": (52, 52, 78)}), "Scale": 1.0}).outputs[0]
-    hole = g.math("MAXIMUM", g.ramp(v, .40, .22), g.ramp(big, .24, .15)); c = g.mix(g.math("MULTIPLY", hole, .85), (.70, .53, .29, 1), (.36, .205, .08, 1)); c = mul(g, c, g.math("ADD", .8, g.math("MULTIPLY", g.mid, .4))); crumb = done(g, c, .88, g.math("SUBTRACT", g.math("MULTIPLY", g.fine, .0004), g.math("MULTIPLY", hole, .0016)), .9, .2)
+    hole = g.math("MAXIMUM", g.ramp(v, .40, .22), g.ramp(big, .24, .15)); c = g.mix(g.math("MULTIPLY", hole, .65), (.70, .53, .29, 1), (.36, .205, .08, 1)); c = mul(g, c, g.math("ADD", .8, g.math("MULTIPLY", g.mid, .4))); crumb = done(g, c, .88, g.math("SUBTRACT", g.math("MULTIPLY", g.fine, .0004), g.math("MULTIPLY", hole, .0016)), .9, .2)
     LX, LY, LZ = .115, .064, .083
     def body(u, w): # u along, w round
         s = math.sin(u) ** .72; x = -math.cos(u) * LX; y = math.cos(w) * LY * s; z = math.sin(w); z = (LZ * z * s if z > 0 else z * .02 * s); q = Vector((x, y, z)); q += noise.noise_vector(q * 22 + Vector((5, 0, 0))) * .0045 * s + noise.noise_vector(q * 70) * .0012 * s
@@ -505,6 +505,9 @@ def towel():
     print("towel", [tuple(round(f(v.co[i] for v in o.data.vertices), 3) for f in (min, max)) for i in range(3)], flush=True)
     A = np.empty(3 * len(o.data.vertices), np.float32); o.data.vertices.foreach_get("co", A); A = A.reshape(NU + 1, n, 3); e = NU - 20; d = (A[e] - A[e - 12]) / 12; d[:, 2] = -L / NU * .985
     for i in range(e, NU + 1): A[i] = A[e] + d * (i - e) # (the hem's weight pulls its end straight)
+    for i in range(NU + 1): # (over the rim and a hand below it the cloth lies smooth; its folds begin under that)
+        w = 1 - min(1, max(0, (abs(L * i / NU - up) - .035) / .10)); w = w * w * (3 - 2 * w)
+        if w: t = np.linspace(-1, 1, n); A[i][:, [0, 2]] += w * (np.stack([np.polyval(np.polyfit(t, A[i][:, c], 2), t) for c in (0, 2)], 1) - A[i][:, [0, 2]])
     o.data.vertices.foreach_set("co", A.ravel()); o.data.update(); vg = o.vertex_groups.new(name="hem")
     for i in range(NU + 1):
         for j in range(n): e = min(L * i / NU, L - L * i / NU); vg.add([i * n + j], 1.0 if e < .016 or j < 2 or j > n - 3 else .5, "REPLACE")
