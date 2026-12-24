@@ -138,3 +138,21 @@ def sawn(name="sawn", val=.7, soil=.10, green=.45):
 def shelf(name="shelf", warm=(.30, .19, .10)):
     g = G(name); f = g.attr("f"); fine, mid = g.noise(.002, 3, seed=2), g.noise(.02, 4, seed=4); k = g.add(f[0], g.mul(g.math("SUBTRACT", mid, .5), .12)); band = g.math("FRACT", g.mul(k, 5.5)); c = g.mix(g.ramp(band, .1, .75), (.10, .065, .045, 1), (*warm, 1)); c = g.mix(g.ramp(band, .72, .95), c, (.36, .33, .28, 1)); c = g.mix(g.ramp(k, .86, .97), c, (.58, .52, .41, 1)); c = g.mix(f[2], (.50, .44, .33, 1), c)
     c = g.mix(1.0, c, g.grey(g.add(.72, g.mul(fine, .55))), "MULTIPLY"); c = g.mix(1.0, c, g.grey(g.inv(g.mul(g.shut(.03), .6))), "MULTIPLY"); return g.done(c, .8, g.add(g.mul(band, .0009), g.mul(fine, .0004)))
+def splitwood(l, r, a0, wide, seed, mats, at=Matrix(), nx=26):
+    """A quarter of a round: bark outside, two faces torn along the grain, its ends sawn."""
+    V, A, F, M, U = [], [], [], [], []; nb, ns = 8, 7; sec = []
+    for k in range(nb + 1): t = k / nb; a = a0 + wide * t; sec.append((a, 1.0, 0))
+    for f in (1, 0):
+        for k in range(1, ns if f else ns): t = k / ns; a = a0 + wide * f; q = (1 - t) if f else t; sec.append((a, max(q, .03), 1))
+    sec.insert(nb + ns, (a0 + wide / 2, .02, 1)) ; m = len(sec); per = []
+    for i in range(nx + 1):
+        x = (i / nx - .5) * l
+        for k, (a, q, f) in enumerate(sec):
+            bend = .010 * math.sin(x * 7 + seed); w = N3.fractal(Vector((x * 3, q * 6 + a, seed)), 1.0, 2.0, 4) * .010 + N3.noise(Vector((x * 1.4, q * 90 + a * 20, seed))) * .004 if f else N3.fractal(Vector((x * 8, a * 5, seed)), 1.0, 2.0, 4) * .006; y, z = math.cos(a) * r * q, math.sin(a) * r * q; nr = Vector((math.cos(a), math.sin(a))) if not f else Vector((-math.sin(a), math.cos(a))) * (1 if a > a0 + wide / 2 else -1); V.append((x + (.003 * N3.noise(Vector((y * 40, z * 40, seed))) if i in (0, nx) else 0), y + nr.x * w + bend, z + nr.y * w)); A.append((1 if f else -.2 + N3.noise(Vector((x * 5, a * 3, seed))) * .9, -1, 0))
+    for i in range(nx):
+        for k in range(m): k2 = (k + 1) % m; F.append((i * m + k, i * m + k2, (i + 1) * m + k2, (i + 1) * m + k)); f = sec[k][2] or sec[k2][2]; M.append(1 if f else 0); u = lambda q: (sec[q][0] / 6.283 if not f else (k + (q != k)) * .021 + seed, 0); U.append([(u(k)[0], V[0][0] + i / nx * l, seed), (u(k2)[0], V[0][0] + i / nx * l, seed), (u(k2)[0], V[0][0] + (i + 1) / nx * l, seed), (u(k)[0], V[0][0] + (i + 1) / nx * l, seed)])
+    for i, s in ((0, -1), (nx, 1)): f = [i * m + k for k in range(m)]; f = f[::-1] if s < 0 else f; F.append(tuple(f)); M.append(2); U.append([(V[q][1] / r * .92, V[q][2] / r * .92, 10 + seed * 1.7 + s * .31) for q in f])
+    o = K.mesh("split", V, F); [o.data.materials.append(q) for q in mats]; o.data.polygons.foreach_set("material_index", M); a = o.data.attributes.new("m", "FLOAT_VECTOR", "CORNER"); a.data.foreach_set("vector", np.array([e for u in U for e in u], np.float32).ravel()); a = o.data.attributes.new("f", "FLOAT_VECTOR", "POINT"); a.data.foreach_set("vector", np.array(A, np.float32).ravel()); o.data.shade_smooth(); o.data.transform(at); return o
+def riven():
+    """Wood torn along its grain, a year old: pale, a little grey, the heart redder."""
+    g = G("riven"); m = g.attr("m"); w = K.scan("ash_veneer"); r = K.scan("rough_wood"); P = g.n("CombineXYZ", {0: g.mul(m[1], 1.6), 1: g.mul(m[0], 4.0)}).outputs[0]; P2 = g.n("CombineXYZ", {0: g.mul(m[0], 2.4), 1: g.mul(m[1], 1.6)}).outputs[0]; mid = g.noise(.05, 5, seed=3); fine = g.noise(.0025, 3, seed=6); c = g.mix(1.0, g.img(w["c"], P), (1.0, .76, .50, 1), "MULTIPLY"); H = g.img(r["h"], P2); c = g.mix(1.0, c, g.grey(g.add(.45, g.mul(H, .8))), "MULTIPLY"); c = g.mix(g.mul(g.ramp(mid, .45, .7), .5), c, g.mix(1.0, c, (.55, .53, .50, 1), "MULTIPLY")); c = g.mix(1.0, c, g.grey(g.inv(g.mul(g.shut(.06), .7))), "MULTIPLY"); return g.done(c, .88, g.add(g.mul(H, .006), g.mul(fine, .0005)))
