@@ -1,4 +1,5 @@
-The light baker (bake.mjs) and its lookup in ../house.js are adapted from
+The light baker (bake.mjs) and its lookup in ../house.js, the ageing of paint in
+../train.js and the signals in ../signal.js are adapted from
 https://github.com/norio/tokyo-platform
 
 MIT License

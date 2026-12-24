@@ -17,6 +17,7 @@ import { paintMaterial, lampMaterial, decalMaterial, sign, emit, KIND, FINISH } 
 import { surface, scan } from "./surface.js";
 import { photo, slopes, FINE } from "./tex.js";
 import { band } from "./bands.js";
+import { buildSignals, lightSignals } from "./signal.js";
 import { buildTrain, headlightLamp, noseAt, trainLength, TRAIN } from "./train.js";
 import { DAY } from "./config.js";
 import { buildHouse, HOUSE, DOOR, WINDOWS, HEARTH_FIRE, courses, gable, stones } from "./house.js";
@@ -282,7 +283,7 @@ vec4 fv_base(vec2 p, float grain, float fine) {
  ${DAY ? `  shingle *= 1.0 - smoothstep(edge - 0.6, edge, p.y) * 0.5;
   float water = smoothstep(edge - 0.02, edge + 0.08, p.y);` : `  // this country's stones, brick red and sage and slate blue, which show
   // their colours only where they are wet
-  float water = 0.0; vec3 wash = fvWash(p.x, uTime); float deep = p.y - edge, soak = smoothstep(-0.62 - 0.3 * (n2 - 0.5), -0.3, deep), film = soak * mix(wash.y, 1.0, step(0.0, deep)) * step(edge - wash.z, p.y);
+  float water = 0.0; vec3 wash = fvWash(p.x, uTime); float deep = p.y - edge, soak = smoothstep(-0.62 - 0.3 * (n2 - 0.5), -0.3, deep), film = soak * mix(wash.y, 1.0, step(0.0, deep)) * smoothstep(edge - wash.z - 0.07, edge - wash.z + 0.05, p.y + 0.06 * (n2 - 0.5));
   if (shore > 0.0) {
     vec3 hue = mix(mix(vec3(1.35, 0.78, 0.68), vec3(0.8, 1.08, 0.86), smoothstep(0.42, 0.5, FV_N(p * 8.0).g)), mix(vec3(0.74, 0.92, 1.25), vec3(1.2, 1.02, 0.72), smoothstep(0.5, 0.56, FV_N(p * 8.0 + 31.0).b)), smoothstep(0.47, 0.54, FV_N(p * 6.3 + 9.0).g));
     shingle *= mix(vec3(1.0), hue, 0.25 + 0.6 * soak) * mix(1.0, 0.5, soak);
@@ -319,8 +320,8 @@ vec4 fv_base(vec2 p, float grain, float fine) {
     + fv_tn(6.0, p, 1.5) * shore * 1.1) * (1.0 - water);
   float r = mix(0.97, 0.92, wear); r = mix(r, 0.42, fv_wetr); r = mix(r, 0.045, fv_pool);
 ${DAY ? `  r = mix(r, 0.55, smoothstep(edge - 0.5, edge, p.y));
-  col = mix(col, vec3(0.004, 0.005, 0.006), water);` : `  r = mix(r, mix(0.5, 0.2, film), soak); if (deep > 0.0) r = 0.9;
-  fv_bgloss = 0.35 * film * step(deep, 0.0);`}
+  col = mix(col, vec3(0.004, 0.005, 0.006), water);` : `  r = mix(r, mix(0.6, 0.3, film), soak); if (deep > 0.0) r = 0.9;
+  fv_film = film * step(deep, 0.0); fv_bgloss = 0.2 * fv_film;`}
   // a gust roughs the lake in patches that run over it, and goes on
   float paw = water > 0.0 ? smoothstep(0.25, 0.75, fvGust(p) * (0.7 + 0.6 * n2)) : 0.0;
   ${DAY ? "r = mix(r, 0.04 + 0.09 * paw, water); fv_bgloss = water * (0.92 - 0.3 * paw);" : ""}
@@ -449,13 +450,13 @@ function barkLog(len, r, seed, around = 56, along = 30) {
     q.setXYZ(i, x * k, y, z * k);
     // fissure dark, plate lighter, a few tones in big patches
     const crack = Math.min(1, fis * 2.2), patch = vnoise(a * 2 + seed, y * 2.5, seed + 9);
-    let c = [0.05, 0.036, 0.026].map((v) => v * (0.25 + 0.75 * crack) * (0.75 + 0.6 * patch + 0.25 * vnoise(a * 20, y * 40, seed + 4)));
+    let c = [0.05, 0.039, 0.029].map((v) => v * (0.25 + 0.75 * crack) * (0.75 + 0.6 * patch + 0.25 * vnoise(a * 20, y * 40, seed + 4)));
     // lichen, grey green, on the top where rain sits
     const lichen = Math.max(0, vnoise(a * 6 + seed, y * 7, seed + 11) - 0.62) * 3 * Math.max(0, Math.sin(a + H));
-    c = c.map((v, j) => v + ([0.085, 0.09, 0.065][j] - v) * Math.min(0.8, lichen) * crack);
+    c = c.map((v, j) => v + ([0.13, 0.14, 0.105][j] - v) * Math.min(0.8, lichen) * crack);
     // the top worn smooth and pale where he sits
     const seat = Math.max(0, Math.sin(a + H) - 0.8) * 5 * Math.max(0, 1 - Math.abs(y) / (len * 0.35));
-    c = c.map((v, j) => v + ([0.11, 0.08, 0.055][j] - v) * Math.min(0.85, seat));
+    c = c.map((v, j) => v + ([0.09, 0.068, 0.049][j] - v) * Math.min(0.85, seat));
     col.set(c, i * 3);
   }
   g.setAttribute("color", new THREE.BufferAttribute(col, 3));
@@ -1452,7 +1453,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   { const C = THREE.ShaderChunk, k = "return mix( 1.0, shadow, shadowIntensity );"; if (!C.shadowmap_pars_fragment.includes(k)) console.warn("scene.js: three's shadow chunk has changed");
     C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace(k, "vec2 fvEdge = min( shadowCoord.xy, 1.0 - shadowCoord.xy ); return mix( 1.0, shadow, shadowIntensity * smoothstep( 0.0, 0.09, min( fvEdge.x, fvEdge.y ) ) );"); }
   moon.castShadow = true; moon.shadow.autoUpdate = false; moon.shadow.needsUpdate = true;
-  moon.shadow.mapSize.setScalar(FINE ? 4096 : 2048); moon.shadow.bias = FINE ? -0.0002 : -0.0006; moon.shadow.normalBias = FINE ? 0.02 : 0.04;
+  moon.shadow.mapSize.setScalar(FINE ? 4096 : 2048); moon.shadow.bias = FINE ? -0.0002 : -0.0006; moon.shadow.normalBias = FINE ? 0.02 : 0.04; moon.shadow.radius = FINE ? 2.5 : 1.5; // (the moon is half a degree wide, and the air is not clear)
   Object.assign(moon.shadow.camera, { left: -20, right: 20, top: 22, bottom: -14, near: 10, far: 130 }); moon.shadow.camera.updateProjectionMatrix();
   // a dry, clear night: no damp air round the lamps (lookdev.md, the soft glow)
   if (!new URLSearchParams(location.search).has("glow")) uniforms.uGlow.value.x = 0;
@@ -1481,6 +1482,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   };
   const P = new Parts({ pieces: /^(logs|fence|split|chink|trim|planks|handle|stone|ringstone|barrel|sleeper)$/ });
   const train = buildTrain({ scene, env, uniforms });
+  buildSignals(P); const signals = lightSignals({ scene, uniforms });
   const house = await buildHouse({ scene, uniforms });
   const solids = [
     ...house.solids,
@@ -1601,7 +1603,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     shutteriron: paint(0x1c1a18, 0.6, 0.4, 0.5, KIND.metal),
     ...tones("sleeper", 0x4a4036, 0.92, KIND.wood, 0.3),
     ...tones("crush", 0x5c5851, 0.92, KIND.stone, 0.4),
-    roof: paint(0x393e3b, 0.45, 0.4, 0.4, KIND.metal),
+    roof: paint(0x454b47, 0.45, 0.4, 0.4, KIND.metal),
     rail: paint(0x3a2a20, 0.82, 0.25, 0.35, KIND.metal),
     dark: paint(0x1c1a18, 0.6, 0.4, 0.5, KIND.metal),
     sign: paint(0x89867c, 0.75, 0, 0.5),
@@ -1620,7 +1622,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
       return m;
     })(),
     logbark: (() => {
-      const m = paint(0xb48f6c, 0.95, 0, 0, KIND.wood);
+      const m = paint(0xffffff, 0.95, 0, 0, KIND.wood); // (its colour is on its corners)
       m.vertexColors = true;
       return m;
     })(),
@@ -1663,7 +1665,10 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     for (const [name, mesh] of Object.entries(meshes)) {
       const m = mesh.material;
       if (!m || Array.isArray(m)) continue;
-      if (/^(logs|split|chink)$/.test(name) || /^(trim|planks|handle)$/.test(name)) { if (name === "chink") surface(m, "stone", { size: 0.6, k: 0.35, axis: 0, sl: 0.6 }); else surface(m, "log", { size: name === "logs" ? 0.62 : 0.5, k: 1, deep: name === "logs" ? 0.012 : 0.006, sl: 1.3, rough: [0.45, 1.05], code: name === "split" ? ENDS : "", key: name === "split" ? "ends" : "" }); }
+      if (/^(logs|split|chink)$/.test(name) || /^(trim|planks|handle)$/.test(name)) { if (name === "chink") surface(m, "stone", { size: 0.6, k: 0.6, axis: 0, sl: 0.9, key: "chink", code: `
+{ // pressed in hollow between two logs: it faces down at its top, up at its foot, and is dark where the logs close on it (house.js, the same inside)
+  float dy = (fract((vWp2.y - ${LOG_R.toFixed(3)}) / ${COURSE.toFixed(3)} + (abs(vNw.x) > 0.5 ? 0.5 : 0.0)) - 0.5) * ${COURSE.toFixed(3)} + 0.004 * sin((vWp2.x + vWp2.z) * 7.0) * sin((vWp2.x + vWp2.z) * 2.3);
+  if (abs(vNw.y) < 0.5) { diffuseColor.rgb *= mix(0.3, 1.0, smoothstep(-0.002, 0.017, 0.0305 - abs(dy))); fvSn = normalize(fvSn + vec3(0.0, -0.7 * clamp(dy / 0.03, -1.0, 1.0), 0.0)); } }` }); else surface(m, "log", { size: name === "logs" ? 0.62 : 0.5, k: 1, deep: name === "logs" ? 0.012 : 0.006, sl: 1.3, rough: [0.45, 1.05], code: name === "split" ? ENDS : "", key: name === "split" ? "ends" : "" }); }
       else if (/^(bark|twig|logbark)$/.test(name)) surface(m, "bark", name === "logbark" ? { size: 1.1, k: 1, deep: 0.014, sl: 1.3 } : { size: 1.6, axis: 1, deep: 0.02, sl: 1.3 });
       else if (name === "fence") surface(m, "log", { size: 0.42, k: 1.15, deep: 0.007, sl: 1.7, rough: [0.85, 1.15], key: "fence", code: `
 { // years of sun: silver on top, brown where it stays damp, green on the shaded side
@@ -1887,7 +1892,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
       if (shows && !inside && TUFTS) { NIGHT.uDisc.value = 0; shows(camera, NIGHT.uSkyM.value.x + NIGHT.uMoonGain.value); NIGHT.uDisc.value = 1; } // (without the moon's own disc: its light does that)
       meadow?.update(time, camera, inside);
       prints(time, camera);
-      train.update(time);
+      train.update(time); signals(time);
       clock = time;
       { const nose = noseAt(time); WIND.uWash.value.set(nose, nose + trainLength(), RAIL.z, nose < 90 && nose > -270 ? 0.95 : 0); }
     },

@@ -286,7 +286,7 @@ ${NOISE}
 ${RIPPLES}
 ${LINE}
 ${look.markings}
-float fv_bgloss = 0.0, fv_pool = 0.0; // (fv_pool: standing water of the scene's own, level and still)
+float fv_bgloss = 0.0, fv_pool = 0.0, fv_film = 0.0; // (fv_pool: standing water of the scene's own, level and still)
 ${Object.entries(look.textures ?? {}).map(([k, t]) => `uniform ${t.isDataArrayTexture || t.isCompressedArrayTexture ? "sampler2DArray" : "sampler2D"} ${k};`).join("\n")}
 ${look.base ?? ""}
 float fv_rough; vec3 fv_nofs; float fv_puddle; vec2 fv_hit;`,
@@ -414,12 +414,12 @@ float fv_rough; vec3 fv_nofs; float fv_puddle; vec2 fv_hit;`,
         "#include <lights_fragment_maps>",
         `#include <lights_fragment_maps>
 // (dry earth gives back no shine: under a lamp far off and low it went white as snow)
-reflectedLight.directSpecular *= mix(1.0, 0.3, smoothstep(0.6, 0.88, fv_rough));
+reflectedLight.directSpecular *= mix(1.0, 0.3, smoothstep(0.6, 0.88, fv_rough)) * (1.0 - 0.82 * fv_film); // (fv_film: stones a wave has just left, which hold their water in beads, not as one glaze)
 ${look.base
     // (a scene's own ground shows the place as photographed all round, by
     // yardlight.js: no flat mirror of it, for a picture less. What is only damp
     // keeps its shine in its pores, or it looked frosted round every pool)
-    ? "reflectedLight.indirectSpecular *= mix(0.4, 1.0, max(max(fv_pool, fv_puddle), 0.8 * uWet));"
+    ? "reflectedLight.indirectSpecular *= mix(0.4, 1.0, max(max(fv_pool, fv_puddle), 0.8 * uWet)) * (1.0 - 0.88 * fv_film);"
     : `{
   // the mirror: offset by the surface normal, blurred and stretched
   // vertically as roughness rises, like lights on wet tarmac

@@ -83,26 +83,27 @@ const SCAN_FINISH = /* glsl */ `
  *  GLSL on diffuseColor once the scan is on it. */
 export function surface(m, set, { size = 1, k = 1, axis = -1, deep = 0, sl = 1, rough = null, code = "", key = "" } = {}) {
   const u = { tSc: scan(set, "c"), tSn: scan(set, "n"), uSc: { value: new THREE.Vector4(1 / size, k, axis, deep / size) }, uSr: { value: new THREE.Vector3(sl, ...(rough ?? [0, 1])) } };
-  if (FINE) u.tSh = scan(set, "h");
+  const deeply = FINE && deep > 0; // (a flat one keeps no picture of its depth: a surface may hold sixteen at most)
+  if (deeply) u.tSh = scan(set, "h");
   const ob = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     ob(sh, r);
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aPiece; varying vec4 vPiece;").replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvPiece = aPiece;");
     sh.fragmentShader = sh.fragmentShader
-      .replace("uniform float uWet;", `uniform sampler2D tSc, tSn${FINE ? ", tSh" : ""}; uniform vec4 uSc; uniform vec3 uSr; varying vec4 vPiece; vec3 fvSn; float fvSr;\n${SCAN_GLSL}\nuniform float uWet;`)
+      .replace("uniform float uWet;", `uniform sampler2D tSc, tSn${deeply ? ", tSh" : ""}; uniform vec4 uSc; uniform vec3 uSr; varying vec4 vPiece; vec3 fvSn, fvSc = vec3(1.0); float fvSr;\n${SCAN_GLSL}\nuniform float uWet;`)
       .replace(FINISH, SCAN_FINISH)
       .replace(
         "fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));",
         `{ vec3 n = normalize(vNw), eye = cameraPosition - vWp2; float far = length(eye); eye /= far; int g = int(uSc.z); if (g < 0) g = int(vPiece.x * 255.0 + 0.5);
-  FvScan s = fvScan(tSc, tSn, ${FINE ? "tSh" : "tSn"}, vWp2 * uSc.x + vPiece.yzw * 5.0, n, g, eye, uSc.w * (1.0 - smoothstep(2.2, 4.5, far)), uSr.x);
+  FvScan s = fvScan(tSc, tSn, ${deeply ? "tSh" : "tSn"}, vWp2 * uSc.x + vPiece.yzw * 5.0, n, g, eye, uSc.w * (1.0 - smoothstep(2.2, 4.5, far)), uSr.x);
   vec3 mean = max(textureLod(tSc, vec2(0.5), 12.0).rgb, vec3(0.02));
-  diffuseColor.rgb *= mix(vec3(1.0), s.col / mean, uSc.y) * (1.0 - 0.45 * s.deep); fvSn = s.n; fvSr = mix(uSr.y, uSr.z, s.rough); }
+  diffuseColor.rgb *= mix(vec3(1.0), s.col / mean, uSc.y) * (1.0 - 0.45 * s.deep); fvSc = s.col / mean; fvSn = s.n; fvSr = mix(uSr.y, uSr.z, s.rough); }
 ${code}
 fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));`,
       )
       .replace("#include <lights_physical_fragment>", "normal = normalize((viewMatrix * vec4(fvSn, 0.0)).xyz);\n#include <lights_physical_fragment>");
   };
-  m.customProgramCacheKey = () => "fv-scan-" + key;
+  m.customProgramCacheKey = () => "fv-scan-" + (deeply ? "deep-" : "") + key;
   m.needsUpdate = true;
 }
