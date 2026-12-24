@@ -4,6 +4,7 @@
 // baked shadows and air, the weather, the camera body, the walker) and runs
 // them on the host site's shared stage clock. A new scene should not need to
 // change this file; what it does need is listed in references/kit.md.
+import { createTouch } from "./touch.js";
 import { scansReady } from "./surface.js";
 import * as THREE from "three";
 import { WIND } from "./wind.js";
@@ -1074,7 +1075,7 @@ function render(t, dt, draws) {
     u.uHeatD.value = a.z * 0.5 + 0.5;
   }
   record?.update(dt, camera);
-  laptop?.update(dt);
+  laptop?.update(dt); touch?.update(dt);
   hint(dt);
   if (world.sound.started) {
     // how much of the wind reaches the visitor here (1: open ground)
@@ -1367,14 +1368,15 @@ let laptop = null; // what can be used on his desk (laptop.js); not opened to vi
 const DESK = new URLSearchParams(location.search).has("laptop");
 // near something that answers to a tap, a word about it
 const TAPS = [...(DESK ? [[[-3.7, 0.9, -4.35], 2.4, "his laptop"]] : []), [[-3.15, 1.0, -8.86], 2.2, "the record player"]];
-let hinted = 0, hintEl = null;
+let hinted = 0, hintEl = null, touch = null; // (touch: the door and the candles, touch.js)
 function hint(dt) {
   if (!hintEl || (hinted += dt) < 0.2) return;
   hinted = 0;
   const p = camera.position, e = camera.matrixWorld.elements;
   let say = "";
-  if (world.player.engaged && !laptop?.open && p.z < -2.2 && world.player.leaned === 0)
-    for (const [[x, y, z], r, name] of TAPS) {
+  if (world.player.engaged && !laptop?.open && world.player.leaned === 0)
+    for (const [at, r, name] of [...(p.z < -2.2 ? TAPS : []), ...(touch?.near ?? [])]) {
+      const [x, y, z] = typeof at === "function" ? at() : at; if ((z < -8.3) !== (p.z < -2.2) && Math.abs(z - p.z) > 3) continue;
       const dx = x - p.x, dy = y - p.y, dz = z - p.z, d = Math.hypot(dx, dy, dz);
       if (d < r && -(dx * e[8] + dy * e[9] + dz * e[10]) / d > 0.93) say = `${matchMedia("(pointer: coarse)").matches ? "tap" : "click"} ${name}`;
     }
@@ -1413,6 +1415,7 @@ function setupUI() {
   const soundBtn = document.getElementById("sound");
   // a gamepad that took over before the card was there
   if (world.player.engaged) card.hidden = true;
+  touch = createTouch({ shot: (n) => world.sound.shot(n), moved: () => world.place.relight?.(), person: () => camera.position });
   const song = document.getElementById("song");
   record = SILENT ? null : createRecord({ onChange: (s) => { followSong(s.wanted ? s.title : null); song.textContent = s.title; song.hidden = !s.wanted; song.setAttribute("aria-label", `Playing ${s.title}. Next song`); } });
   song.addEventListener("click", () => record.next());
@@ -1449,6 +1452,7 @@ function setupUI() {
     const locked = document.pointerLockElement === canvas, b = canvas.getBoundingClientRect();
     const x = locked ? 0 : ((e.clientX - b.left) / b.width) * 2 - 1, y = locked ? 0 : 1 - ((e.clientY - b.top) / b.height) * 2;
     if (DESK && laptop?.tap(x, y)) return;
+    if (touch?.tap(camera, x, y)) return;
     if (record.tap(camera, x, y) && world.sound.muted) { world.sound.setMuted(false); record.setMuted(false); }
     syncSound();
   });

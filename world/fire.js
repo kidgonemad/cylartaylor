@@ -9,6 +9,7 @@ import { WIND, WIND_GLSL } from "./wind.js";
 import { NIGHT, MOON_DIR } from "./night.js";
 import { FINE, photo } from "./tex.js";
 import { built } from "./built.js";
+import { TOUCH } from "./touch.js";
 
 const M = new THREE.Vector3(...MOON_DIR).normalize(), num = (v) => v.toFixed(4), glv = (x, y, z) => `vec3(${num(x)}, ${num(y)}, ${num(z)})`;
 const hash = (n) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
@@ -22,17 +23,19 @@ const add = (scene, geo, mat, name, order = 0) => {
 
 /** Candle flames: small, steady, each a tear drawn out off a black wick, blue
  *  at its foot, with a little light in the air round it.
- *  at: [x, y (the wick's foot), z, its height, how bright]. */
-export function buildCandles({ scene, uniforms, at }) {
+ *  at: [x, y (the wick's foot), z, its height, how bright]; first: which of
+ *  touch.js's flames the first of them is. */
+export function buildCandles({ scene, uniforms, at, first = 0 }) {
   const g = new THREE.BufferGeometry(), p = [], c = [], ix = [];
   at.forEach(([x, y, z, h, b], i) => { for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) p.push(x, y, z), c.push(u, v, h, b); ix.push(...[0, 1, 2, 0, 2, 3].map((q) => q + i * 4)); });
   g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("aC", new THREE.Float32BufferAttribute(c, 4)); g.setIndex(ix);
   const mat = new THREE.ShaderMaterial({
-    uniforms: air(uniforms),
+    uniforms: { ...air(uniforms), uOut: TOUCH.uOut, uWick: TOUCH.uWick, uLean: TOUCH.uLean },
     vertexShader: /* glsl */ `
 ${VR_VERT}
-attribute vec4 aC; varying vec3 vC; varying float vS;
+attribute vec4 aC; varying vec3 vC, vO; varying float vS; uniform float uOut[4], uWick[4], uLean[4];
 void main() {
+  int own = gl_VertexID / 4 + ${first}; vO = vec3(uOut[own], uWick[own], uLean[own]);
   vec3 to = cameraPosition - position, s = normalize(vec3(to.z, 0.0, -to.x)); vec2 q = vec2(aC.x * 2.2, aC.y * 2.2 + 0.5);
   vC = vec3(q, aC.w); vS = position.x * 31.0 + position.z * 17.0;
   gl_Position = projectionMatrix * viewMatrix * vec4(position + (s * q.x + vec3(0.0, q.y, 0.0)) * aC.z, 1.0); ${VR_VERT_END}
@@ -40,10 +43,10 @@ void main() {
     fragmentShader: /* glsl */ `
 ${VR_FRAG}
 ${NOISE}
-uniform float uTime; varying vec3 vC; varying float vS;
+uniform float uTime; varying vec3 vC, vO; varying float vS;
 void main() {
-  float b = fv_noise(vec2(uTime * 2.3 + vS, vS)), f = fv_noise(vec2(uTime * 9.0 + vS, 3.0 + vS)), hgt = 0.86 + 0.2 * b + 0.05 * f;
-  vec2 q = vC.xy; float y = q.y / hgt; q.x -= (0.16 * (fv_noise(vec2(uTime * 1.7 + vS, 9.0)) - 0.5) + 0.05 * (f - 0.5)) * y * y;
+  float b = fv_noise(vec2(uTime * 2.3 + vS, vS)), f = fv_noise(vec2(uTime * 9.0 + vS, 3.0 + vS)), hgt = (0.86 + 0.2 * b + 0.05 * f) * mix(1.0, 0.16, vO.x);
+  vec2 q = vC.xy; float y = q.y / hgt; q.x -= (0.16 * (fv_noise(vec2(uTime * 1.7 + vS, 9.0)) - 0.5) + 0.05 * (f - 0.5) + 0.7 * vO.z) * y * y;
   float yy = clamp(y, 0.0, 1.0), w = 0.36 * pow(yy + 0.03, 0.5) * pow(1.0 - yy, 0.72) + 1e-3, e = abs(q.x) / w, px = fwidth(q.x) / w;
   float in_ = (1.0 - smoothstep(0.72 - px, 1.0 + px, e)) * smoothstep(-0.03, 0.03, y) * step(y, 1.0) / (1.0 + 0.7 * min(px, 6.0)); // (smaller than a pixel: no brighter for it)
   // round the wick it is clear and dim; above, the soot glows; its foot burns blue
@@ -52,13 +55,45 @@ void main() {
   c += vec3(0.05, 0.11, 0.4) * in_ * smoothstep(0.2, 0.9, e) * (1.0 - smoothstep(0.05, 0.34, y));
   c *= 1.0 - 0.9 * (1.0 - smoothstep(0.03, 0.05 + px * 0.05, abs(q.x))) * (1.0 - smoothstep(0.17, 0.21, y)); // the wick
   float d = length(q - vec2(0.0, 0.5)); c += vec3(1.0, 0.5, 0.18) * 0.02 * (0.9 + 0.2 * b) * pow(max(1.0 - d / 2.1, 0.0), 2.0) / (0.3 + d * d);
+  c *= 1.0 - smoothstep(0.25, 1.0, vO.x);
+  // blown out: the wick's end glows, and dies away
+  c += vec3(1.0, 0.16, 0.02) * 0.5 * vO.x * vO.y * vO.y * (0.7 + 0.3 * f) * (1.0 - smoothstep(0.04, 0.075, length((vC.xy - vec2(0.0, 0.16)) * vec2(1.0, 0.75))));
   gl_FragColor = vec4(c * vC.z, 1.0);
   ${VR_ADD}
   #include <colorspace_fragment>
 }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
   });
+  threads({ scene, uniforms, at, first });
   return add(scene, g, mat, "candles", 4);
+}
+
+/** What rises off a wick that was blown out: one thin thread, curling as it slows, for four seconds. */
+function threads({ scene, uniforms, at, first }) {
+  const g = new THREE.PlaneGeometry(1, 1, 1, 24).translate(0, 0.5, 0), parts = at.map(([x, y, z, h], i) => { const q = g.clone(), n = q.attributes.position.count; q.setAttribute("aAt", new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [x, y + h * 0.3, z, i + first]).flat(), 4)); return q; });
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { ...air(uniforms), uSmoke: TOUCH.uSmoke },
+    vertexShader: /* glsl */ `
+${VR_VERT}
+attribute vec4 aAt; uniform float uSmoke[4]; uniform float uTime; varying vec2 vQ; varying float vA;
+void main() {
+  float t = uSmoke[int(aAt.w + 0.5)], up = position.y; vQ = vec2(position.x * 2.0, up); vA = t;
+  vec3 to = cameraPosition - aAt.xyz, s = normalize(vec3(to.z, 0.0, -to.x)); float rise = up * min(0.42, 0.05 + t * 0.19), w = 0.0022 + 0.011 * up * up;
+  float curl = (sin(up * 11.0 - t * 5.2 + aAt.w * 2.0) * 0.010 + sin(up * 23.0 - t * 8.0) * 0.004) * smoothstep(0.12, 0.9, up);
+  gl_Position = t > 4.2 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(aAt.xyz + s * (position.x * w * 2.0 + curl) + vec3(0.0, rise, 0.0), 1.0); ${VR_VERT_END}
+}`,
+    fragmentShader: /* glsl */ `
+${VR_FRAG}
+varying vec2 vQ; varying float vA;
+void main() {
+  float a = exp(-3.2 * vQ.x * vQ.x) * smoothstep(0.0, 0.05, vQ.y) * (1.0 - smoothstep(0.55, 1.0, vQ.y)) * smoothstep(0.0, 0.25, vA) * (1.0 - smoothstep(1.7, 4.2, vA)) * (1.0 - smoothstep(0.2, 1.0, vQ.y - 1.6 + vA * 0.35));
+  gl_FragColor = vec4(vec3(0.42, 0.33, 0.25) * 0.11 * a, 1.0);
+  ${VR_ADD}
+  #include <colorspace_fragment>
+}`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+  });
+  const m = add(scene, mergeGeometries(parts), mat, "candle smoke", 5); m.frustumCulled = false; m.userData.indoor = first === 0; return m;
 }
 
 /** The wood and the bed: burnt logs leaned together, checked into scales and

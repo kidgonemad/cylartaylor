@@ -606,6 +606,37 @@ export const VOICES = {
     const hit = (g) => { const f0 = 150 + rand() * 40; return mix([tone(rate, 0.3, (t) => f0 - 60 * t, (t) => Math.exp(-t / 0.045) * Math.min(1, t / 0.0015), 3, 1.1), g], [tone(rate, 0.2, () => f0 * 2.76, (t) => Math.exp(-t / 0.02)), g * 0.5], [biquad(noise(Math.floor(rate * 0.06), rand), "band", 1500, 0.9, rate).map((v, i) => v * Math.exp(-i / rate / 0.007)), g * 1.1]); };
     return peakTo(echo(mix([hit(1), 1], [hit(0.45), 1, Math.floor(rate * (0.13 + rand() * 0.05))]), rate, [[0.21, 0.16], [0.52, 0.07]]), 0.708);
   },
+  // the front door: its hinges, dry iron on iron as it swings, two short complaints and a long one
+  hinge(rate, rand) {
+    const L = 1.7, out = new Float32Array(Math.floor(rate * L));
+    for (let t = 0.03; t < L - 0.1; ) {
+      const u = t / L, amp = (0.35 + 0.65 * bell(t, 0.02, 0.5) + 0.8 * bell(t, 0.62, L - 0.05)) * (0.6 + 0.4 * rand()), i0 = Math.floor(t * rate);
+      for (const [f, tau, g] of [[610 + 210 * Math.sin(u * 5), 0.0045, 1], [1490 + 330 * Math.sin(u * 5 + 0.6), 0.0022, 0.5], [230, 0.012, 0.5]])
+        for (let i = 0; i < rate * tau * 6 && i0 + i < out.length; i++) out[i0 + i] += amp * g * Math.sin((TAU * f * i) / rate) * Math.exp(-i / rate / tau);
+      t += 0.0075 + 0.012 * rand() + 0.006 * Math.sin(u * 9) ** 2;
+    }
+    return peakTo(biquad(out, "low", 4200, 0.7, rate), 0.5);
+  },
+  // its latch lifted: a small iron lever, two clicks
+  latch(rate, rand) {
+    const click = (f0, g) => mix([tone(rate, 0.09, () => f0, (t) => Math.exp(-t / 0.011), 3, 1.4), g], [biquad(noise(Math.floor(rate * 0.02), rand), "high", 2400, 0.8, rate).map((v, i) => v * Math.exp(-i / rate / 0.0025)), g * 0.8]);
+    return peakTo(mix([click(1850, 0.7), 1], [click(1240, 1), 1, Math.floor(rate * 0.085)]), 0.5);
+  },
+  // shut: heavy planks into their frame, the latch dropping into its keeper
+  shut(rate, rand) {
+    const thump = mix([tone(rate, 0.35, (t) => 96 - 70 * t, (t) => Math.exp(-t / 0.06) * Math.min(1, t / 0.0015), 3, 1.1), 1], [biquad(noise(Math.floor(rate * 0.08), rand), "low", 900, 0.7, rate).map((v, i) => v * Math.exp(-i / rate / 0.012)), 0.9]);
+    const iron = mix([tone(rate, 0.16, () => 1320, (t) => Math.exp(-t / 0.02), 4, 1.3), 0.3], [tone(rate, 0.12, () => 2140, (t) => Math.exp(-t / 0.012), 2, 1), 0.16]);
+    return peakTo(echo(mix([thump, 1], [iron, 1, Math.floor(rate * 0.055)]), rate, [[0.05, 0.12], [0.11, 0.06]]), 0.7);
+  },
+  // open as far as it goes: a soft knock
+  thud(rate, rand) { return peakTo(mix([tone(rate, 0.2, (t) => 120 - 80 * t, (t) => Math.exp(-t / 0.03) * Math.min(1, t / 0.002), 2, 1), 1], [biquad(noise(Math.floor(rate * 0.04), rand), "low", 700, 0.7, rate).map((v, i) => v * Math.exp(-i / rate / 0.008)), 0.5]), 0.5); },
+  // a candle blown out, and a match struck
+  puff(rate, rand) { const L = 0.34; return peakTo(biquad(biquad(noise(Math.floor(rate * L), rand), "band", 900, 0.6, rate), "low", 2600, 0.7, rate).map((v, i) => { const t = i / rate; return v * bell(t, 0, L) ** 0.7 * (t < 0.12 ? 1 : Math.exp(-(t - 0.12) / 0.07)); }), 0.5); },
+  match(rate, rand) {
+    const L = 1.15, scrape = biquad(noise(Math.floor(rate * 0.13), rand), "band", 3600, 0.9, rate).map((v, i) => v * bell(i / rate, 0, 0.13) * (0.6 + 0.4 * Math.sin(TAU * 60 * (i / rate))));
+    const flare = biquad(noise(Math.floor(rate * L), rand), "band", 1700, 0.5, rate).map((v, i) => { const t = i / rate; return v * Math.min(1, t / 0.05) * Math.exp(-t / 0.24); });
+    return peakTo(mix([scrape, 1], [flare, 0.9, Math.floor(rate * 0.12)]), 0.5);
+  },
   // rain on hot coals: a hiss that jumps up and sinks away, spitting
   quench(rate, rand) {
     const L = 2.6, x = biquad(biquad(noise(Math.floor(rate * L), rand), "high", 2200, 0.7, rate), "low", 8000, 0.7, rate).map((v, i) => { const t = i / rate; return v * Math.min(1, t / 0.05) * Math.exp(-t / 0.75); });

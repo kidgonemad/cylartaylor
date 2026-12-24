@@ -11,6 +11,7 @@ import { BODY } from "./config.js";
 
 /** Normalise a collision box and precompute what the tests need. */
 export function toSolid(b) {
+  if (b.c !== undefined) return b; // (one that moves is taken as it is, and moves itself: touch.js)
   const o = b.cx === undefined ? { cx: (b.x0 + b.x1) / 2, cz: (b.z0 + b.z1) / 2, hx: (b.x1 - b.x0) / 2, hz: (b.z1 - b.z0) / 2, ry: 0 } : b;
   const ry = o.ry || 0;
   return { cx: o.cx, cz: o.cz, hx: o.hx, hz: o.hz, ry, c: Math.cos(ry), s: Math.sin(ry), reach: Math.hypot(o.hx, o.hz) };

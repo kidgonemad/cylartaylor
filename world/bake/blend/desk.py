@@ -319,4 +319,4 @@ for i, o in enumerate(out): # (each sheet its own colour: pack.mjs takes materia
     k.inputs["Base Color"].default_value = (.2 + .2 * sorted(objs).index(m.name[5:]), .5, .5, 1)
     for a in ("g", "st", "t", "metal"): o.data.attributes.remove(o.data.attributes[a])
 K.save("desk", out, float(os.environ.get("PHONE", "1")))
-K.packs({"desk-" + k: (SIZE, min(SIZE, 2048), min(SIZE, 2048) // 2) for k in objs.keys() & set(WHICH)}, (210, 235), (200, 220))
+K.packs({"desk-" + k: (SIZE, min(SIZE, 2048), 1024) for k in sorted(objs.keys() & set(WHICH))}, big=(210, 220), small=(200, 160)) # (the phone's relief at half the size)
