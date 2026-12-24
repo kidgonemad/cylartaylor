@@ -5,6 +5,7 @@
 // nothing. The hearth's share is kept apart, so it can flicker.
 import { FINE, SCAN_GLSL, scan } from "./surface.js";
 import { pack, finish } from "./pack.js";
+import { indoors } from "./indoors.js";
 import { photo } from "./tex.js";
 import * as THREE from "three";
 import { buildEmbers, buildCandles } from "./fire.js";
@@ -737,6 +738,8 @@ void main(){
 #endif
 #ifdef FV_METAL
   float me = texture2D(tMet, vU).r;
+#elif defined(FV_BARE)
+  float me = .92;
 #else
   float me = 0.;
 #endif
@@ -956,8 +959,12 @@ export async function buildHouse({ scene, uniforms }) {
   await Promise.all([...new Set(scans.map((s) => s.m))].map(async (m) => { const f = await finish(m); coats[m] = { on: { ...(f.k ? { FV_METAL: 1 } : {}), ...(f.soft ? { FV_CUT: 1 } : {}) }, u: { tMap: { value: f.c }, tNor: { value: f.n }, tMet: { value: f.k } } }; }));
   for (const s of scans) { bake(s.geo);
     add(s.geo, new THREE.ShaderMaterial({ defines: coats[s.m].on, uniforms: { ...coats[s.m].u, ...(LAMPLIGHT ? ROOMLIGHT : {}), uLift: { value: new THREE.Vector2(...(s.lift ?? [1, 1])) }, uTime: uniforms.uTime, ...vol, uGain: { value: GAIN * FILL } }, vertexShader: SVERT, fragmentShader: SFRAG, side: THREE.DoubleSide }), "scan " + s.name); }
+  // what was built in Blender for the room (indoors.js), in the same light
+  const made = await indoors();
+  for (const s of made) { bake(s.geo);
+    add(s.geo, new THREE.ShaderMaterial({ defines: s.metal ? { FV_BARE: 1 } : {}, uniforms: { tMap: { value: s.map }, tNor: { value: s.nor }, ...(LAMPLIGHT ? ROOMLIGHT : {}), uLift: { value: new THREE.Vector2(1, 1) }, uTime: uniforms.uTime, ...vol, uGain: { value: GAIN * FILL } }, vertexShader: SVERT, fragmentShader: SFRAG, side: THREE.DoubleSide }), "made " + s.name); }
   // (?dump: the room as the baker wants it, bake/bake.mjs)
-  if (new URLSearchParams(location.search).has("dump")) window.__room = dumpRoom([{ geo: g }, ...scans]);
+  if (new URLSearchParams(location.search).has("dump")) window.__room = dumpRoom([{ geo: g }, ...scans, ...made]);
   { const e = buildEmbers({ scene, uniforms, at: { x: 0, y: 0.32, z: -8.86 }, k: 0.82, gain: 2.6 }); e.userData.indoor = true; }
   buildCandles({ scene, uniforms, at: CANDLES.map(({ x, y, z }, i) => [x, y + 0.004, z, 0.036 + 0.004 * i, 46]) }).userData.indoor = true;
   // the glass
