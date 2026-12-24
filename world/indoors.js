@@ -8,12 +8,14 @@ import { built } from "./built.js";
 import { FINE, photo } from "./tex.js";
 
 /** Files that stand in the room: models/<file>.glb. */
-export const ROOM = ["desk", "kitchen"];
+export const ROOM = ["hearth", "kitchen", "desk"];
 
 /** -> [{ name, geo, sheet, metal, map, nor }] */
 export async function indoors() {
   const tag = FINE ? "" : "1", o = { wrap: false, anisotropy: FINE ? 16 : 8 }, sheets = {};
   const sheet = (s) => (sheets[s] ??= Promise.all([photo("built/" + s + tag, o), photo("built/" + s + "-n" + tag, o)]));
   const files = await Promise.all(ROOM.map((f) => built(f).catch((e) => (console.error("indoors", f, e?.message ?? e), {}))));
+  // (the stack stops under the back slope of the ceiling: standing up square, it came out through the roof)
+  for (const { geo } of Object.values(files[ROOM.indexOf("hearth")] ?? {})) { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) if (p.getZ(i) < -8.4 && p.getY(i) > 3) p.setY(i, Math.min(p.getY(i), 3.36 + 0.833 * (p.getZ(i) + 9.4))); }
   return Promise.all(files.flatMap((shapes) => Object.entries(shapes)).map(async ([name, { geo, sheet: s }]) => { const [map, nor] = await sheet(s); return { name, geo, sheet: s, metal: /^metal/.test(name), map, nor }; }));
 }
