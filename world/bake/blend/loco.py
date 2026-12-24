@@ -212,7 +212,7 @@ for i, o in enumerate((half, one)): o.data.attributes.new("part", "INT", "FACE")
 bpy.ops.object.select_all(action="DESELECT"); half.select_set(True); one.select_set(True); C.view_layer.objects.active = half; bpy.ops.object.join(); K.unwrap(half, 66, .0008); K.sheet(half, "loco", SIZE); D.objects.remove(mate)
 m2 = K.copy(half); m2.data = half.data.copy(); q = bmesh.new(); q.from_mesh(m2.data); k = q.faces.layers.int["part"]; bmesh.ops.delete(q, geom=[f for f in q.faces if f[k] == 1], context="FACES"); q.to_mesh(m2.data); q.free(); m2.data.transform(Matrix.Scale(-1, 4, (0, 1, 0))); m2.data.flip_normals()
 loco = K.join("loco", [half, m2]); loco.data.attributes.remove(loco.data.attributes["part"])
-for o in (loco, glass, lamps): o.data.name = o.name
+for o, n in ((loco, "loco"), (glass, "glass"), (lamps, "lamps")): o.name = o.data.name = n
 K.save("loco", [loco, glass, lamps], 1)
 import subprocess; print(subprocess.run(["node", K.HERE + "/lighter.mjs", K.OUT + "/loco.glb", K.WORLD + "/models/loco1.glb", "glass=1,lamps=1,.5", ".002"], capture_output=True, text=True).stdout.split("\n")[-2])
 K.pack("loco", (SIZE, SIZE // 2))
