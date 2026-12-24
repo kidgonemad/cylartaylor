@@ -129,11 +129,11 @@ def rug():
         k = 0; v = .012
         while v < h - .006:
             X = w * s; a, b = wander(X, v); d = 1 if s else -1; base = Vector((x0 + X + a + d * .005, y0 + v + b, .071 + hill(X, v) * .8)); an = rr(-.75, .75) + .35 * math.sin(v * 5 + s); l = rr(.042, .080); lay = Vector((d * math.cos(an), math.sin(an), 0)); side = Vector((-lay.y, lay.x, 0))
-            kn = base + lay * .012 + Vector((0, 0, -.0005)); RUG.L.append(rope(RUG, yarn, [base - lay * .004, base + lay * .006, kn], .0032, 5)); o = K.mesh("knot", *ball(kn, (.0062, .0068, .0052), 7, 5)); patch(o, RUG, yarn, .03, .02); RUG.L.append(o)
+            kn = base + lay * .012 + Vector((0, 0, -.0005)); RUG.L.append(rope(RUG, yarn, [base - lay * .004, base + lay * .006, kn], .0032, 5)); o = K.mesh("knot", *ball(kn, (.0062, .0068, .0052), 6, 4)); patch(o, RUG, yarn, .03, .02); RUG.L.append(o)
             for q in range(3):
                 g = rr(-.16, .16) + (q - 1) * .10; cu = rr(-.75, .75); pts = []
-                for j in range(5): t = j / 4; p = kn + lay * (l * t * math.cos(g)) + side * (l * (t * math.sin(g) + cu * t * t * .5)); p.z = max(.0635, lerp(kn.z, .0635 + .001 * q, min(1, t * 2.2))); pts.append(p)
-                RUG.L.append(rope(RUG, yarn, pts, .0037, 4, taper=.75))
+                for j in range(4): t = j / 3; p = kn + lay * (l * t * math.cos(g)) + side * (l * (t * math.sin(g) + cu * t * t * .5)); p.z = max(.0635, lerp(kn.z, .0635 + .001 * q, min(1, t * 2.2))); pts.append(p)
+                RUG.L.append(rope(RUG, yarn, pts, .0037, 3, taper=.75))
             v += rr(.0185, .0235)
     # a boot has caught the corner by the sofa and thrown it over on itself
     c, s = math.cos(.70), math.sin(.70); X, Y, r = x0 + w - .150, y0 + .175, .0105; along = (c, -s)
@@ -161,7 +161,12 @@ def ball(c, r, nu=8, nv=6):
     return V, [(j * nu + i, j * nu + (i + 1) % nu, (j + 1) * nu + (i + 1) % nu, (j + 1) * nu + i) for j in range(nv) for i in range(nu)]
 def patch(o, sheet, at, w, h):
     """Small things all of one stuff: laid on its patch by where they are."""
-    merge(o) if o.name.startswith("knot") else 0; l = o.data.uv_layers.new(name="uv")
+    if o.name.startswith("knot"): merge(o)
+    l = o.data.uv_layers.new(name="uv")
+    if o.name.startswith("knot"): # (in one piece: its yarn runs on)
+        f = o.data.vertices[0].co.copy(); a, b = rr(.3, .6), rr(.1, .8)
+        for k in o.data.loops: q = o.data.vertices[k.vertex_index].co - f; l.data[k.index].uv = ((at[0] + w * a + q.x * .8) / sheet.m, (at[1] + h * b + q.y * .8 + q.z) / sheet.m)
+        o.data.shade_smooth(); return o
     for p in o.data.polygons:
         a, b = rr(0, .7), rr(0, .7)
         for n, k in enumerate(p.loop_indices): l.data[k].uv = ((at[0] + w * (a + .3 * (n in (1, 2)))) / sheet.m, (at[1] + h * (b + .3 * (n > 1))) / sheet.m)
@@ -204,16 +209,9 @@ def cushion(at_, turn, size, paint, S, seed=0, **k):
         z = s * .078 * e * (1 + .16 * noise.noise(Vector((a * 1.6 + seed, b * 1.6, s)))) + .0048 * rim * math.sin(run * 19 + 2 * math.sin(run * 5 + seed) + seed + s) + .010 * noise.noise(Vector((a * 1.2, b * 1.2, seed + 5))) - (.024 * math.exp(-((a + .1) ** 2 + (b - .15) ** 2) / .16) if s > 0 else 0)
         z += s * .010 * e * abs(noise.noise(Vector((a * 3 + seed, b * 3, 9)))) - s * .011 * e * math.exp(-((a * b * 4 - .9 + .2 * math.sin(seed + a * 3)) / .22) ** 2) + .012 * (a * b) * abs(a * b); return Vector((x, y, z))
     P = {(s, i, j): turn @ spot(s, i, j) for s in (1, -1) for i in range(n + 1) for j in range(n + 1)}
-    def deep(at, seat=False): # how far it goes in
-        m = 0
-        for (s, i, j), p in P.items():
-            if i % 2 or j % 2: continue
-            c, nr, _, d = tree.find_nearest(at + p)
-            if (at + p - c).dot(nr) < 0 and d < .2 and (nr.z > .6 or not seat): m = max(m, d)
-        return m
-    at = Vector(at_)
-    while deep(at) < .014 and at.x < 3.8: at.x += .006
-    while deep(at, True) < .016 and at.z > .3: at.z -= .005
+    def gap(at, way, over=-9): # how far it can go that way before it touches
+        d = [h[3] for (s, i, j), p in P.items() if not (i % 2 or j % 2) and p.z > over for h in (tree.ray_cast(at + p, way),) if h[0] is not None]; return min(d) if d else 0
+    at = Vector((at_[0], at_[1], 1.02)); at.z -= gap(at, Vector((0, 0, -1))) - .002; at.x += max(0, gap(at, Vector((1, 0, 0)), .08) - .002); at.z -= gap(at, Vector((0, 0, -1))) - .002; at.x += .016; at.z -= .020 # (let down on the seat, pushed to the back, and heavy)
     side = lambda s, a: cut("cushion", [[at + P[s, i, j] for i in range(n + 1)] for j in range(n + 1)], SOFT, a, (size, size), s < 0)
     o = K.join("cushion", [side(1, A), side(-1, B)], 180); merge(o, 2e-4); SOFT.L.append(o); print("cushion at", [round(q, 2) for q in at], flush=True); return o
 def piping(o, sheet, tone):
@@ -236,18 +234,18 @@ SKIN = Matrix.Translation((-1.52, 7.12, .0605)) @ Matrix.Rotation(.42, 4, "Z")
 def sheepskin():
     """A whole fleece, wool up: locks that lean and part, trodden flat in the middle, its thin edge curling; legs and neck still show in its outline."""
     def rim(a): # (its outline: the four legs, the broad rump, the neck)
-        r = 1 / ((abs(math.cos(a)) / .49) ** 2.6 + (abs(math.sin(a)) / .335) ** 2.6) ** (1 / 2.6)
-        for b, w, k in ((.60, .16, .105), (math.pi - .56, .17, .095), (math.pi + .62, .16, .09), (-.64, .17, .11), (.03, .22, .045), (math.pi - .02, .16, .085)): d = (a - b + math.pi) % TAU - math.pi; r += k * math.exp(-(d / w) ** 2)
+        r = 1 / ((abs(math.cos(a)) / .47) ** 2 + (abs(math.sin(a)) / .285) ** 2) ** .5 - .022 * math.exp(-(math.cos(a) / .30) ** 2)
+        for b, w, k in ((.66, .20, .135), (math.pi - .60, .19, .120), (math.pi + .66, .18, .115), (-.70, .20, .140), (.03, .20, .030), (math.pi - .02, .17, .120)): d = (a - b + math.pi) % TAU - math.pi; r += k * math.exp(-(d / w) ** 2)
         return r + .012 * noise.noise(Vector((math.cos(a) * 3, math.sin(a) * 3, 1))) + .008 * noise.noise(Vector((math.cos(a) * 11, math.sin(a) * 11, 2)))
     R_ = np.random.default_rng(31); G_ = {}
     def lock(x, y): # (locks an inch across: how high here, how near its middle)
-        s = .026; i, j = math.floor(x / s), math.floor(y / s); best = 9; 
+        s = .046; i, j = math.floor(x / s), math.floor(y / s); best = 9; 
         for b in range(j - 1, j + 2):
             for a in range(i - 1, i + 2):
                 if (a, b) not in G_: G_[a, b] = R_.random(3)
                 p = G_[a, b]; d = math.hypot((a + p[0]) * s - x, (b + p[1]) * s - y) / s
                 if d < best: best, tall = d, p[2]
-        return max(0, 1 - best * 1.15) ** .7 * (.55 + .7 * tall)
+        return (.5 + .5 * math.cos(math.pi * min(1, best * .95))) * (.55 + .7 * tall)
     m = 1.24; at = SMALL.lay(m, .90, fleece); nr, na = 46, 176; P = []; f = lambda x, y: SKIN @ Vector((x, y, 0))
     def high(x, y, e): # e: how far in from the edge
         tread = math.exp(-((x + .05) / .22) ** 2 - ((y - .02) / .17) ** 2); k = min(1, e / .05) ** .6; return .004 + k * (.026 - .012 * tread + (.020 - .009 * tread) * lock(x, y) + .009 * noise.noise(Vector((x * 7, y * 7, 3)))) + .010 * math.exp(-((x - .42) / .10) ** 2 - ((y + .30) / .10) ** 2)
@@ -259,10 +257,10 @@ def sheepskin():
     o = cut("skin", P, SMALL, at, (m, .90), False, lambda i, j: (.5 + pts[j * (na + 1) + i][0] / m, .5 + pts[j * (na + 1) + i][1] / .90)); SMALL.L.append(merge(o))
     # single locks: a fringe of them along the edge, others standing out of the pile; each a curved wisp
     V, F, U = [], [], []
-    for k in range(1500):
-        edge = k < 620; a = rr(0, TAU); r = rim(a); t = 1 - rr(0, .035) if edge else math.sqrt(rr(0, .93)); x, y = r * t * math.cos(a), r * t * math.sin(a); h = high(x, y, r * (1 - t)) - .002; b = a + rr(-.6, .6) if edge else 2.1 * noise.noise(Vector((x * 4, y * 4, 8))) + a + rr(-.8, .8); l = rr(.022, .046) if edge else rr(.016, .032); d = Vector((math.cos(b), math.sin(b), 0)); s = Vector((-d.y, d.x, 0)); w = rr(.0030, .0062); cu = rr(-.45, .45); n0 = len(V)
-        for q in range(4): z = q / 3; c = Vector((x, y, h)) + d * l * z + s * l * cu * z * z + Vector((0, 0, (.010 if edge else .012) * math.sin(math.pi * min(1, z * .9)) - (h - .0015) * z * z * (1 if edge else .15))); c.z = max(.0012, c.z); g = w * (1 - z) ** .7; V += [c - s * g, c + s * g] if q < 3 else [c]
-        F += [(n0, n0 + 1, n0 + 3, n0 + 2), (n0 + 2, n0 + 3, n0 + 5, n0 + 4), (n0 + 4, n0 + 5, n0 + 6)]
+    for k in range(720):
+        edge = True; a = rr(0, TAU); r = rim(a); t = 1 - rr(0, .035) if edge else math.sqrt(rr(0, .93)); x, y = r * t * math.cos(a), r * t * math.sin(a); h = high(x, y, r * (1 - t)) - .002; b = a + rr(-.6, .6) if edge else 2.1 * noise.noise(Vector((x * 4, y * 4, 8))) + a + rr(-.8, .8); l = rr(.016, .034) if edge else rr(.012, .022); d = Vector((math.cos(b), math.sin(b), 0)); s = Vector((-d.y, d.x, 0)); w = rr(.0022, .0042); cu = rr(-.9, .9); n0 = len(V)
+        for q in range(4): z = q / 3; c = Vector((x, y, h)) + d * l * z + s * l * cu * z * z + Vector((0, 0, (.010 if edge else .012) * math.sin(math.pi * min(1, z * .9)) - (h - .0015) * z * z * (1 if edge else .15))); c.z = max(.0012, c.z); g = w * (1 - .62 * z * z); V += [c - s * g, c + s * g]
+        F += [(n0, n0 + 1, n0 + 3, n0 + 2), (n0 + 2, n0 + 3, n0 + 5, n0 + 4), (n0 + 4, n0 + 5, n0 + 7, n0 + 6)]
     o = K.mesh("wisps", [SKIN @ v for v in V], F); l = o.data.uv_layers.new(name="uv")
     for p in o.data.polygons:
         for k in p.loop_indices: q = V[o.data.loops[k].vertex_index]; l.data[k].uv = ((at[0] + m / 2 + min(.6, max(-.6, q.x * .97))) / SMALL.m, (at[1] + .45 + min(.44, max(-.44, q.y * .97))) / SMALL.m)
@@ -454,7 +452,7 @@ def fleece(u, v, w, h, g):
     for q in (-1, 0, 1):
         for p in (-1, 0, 1): e, f = (j + q) % 256, (i + p) % 256; dx, dy = i + p + r[0][e, f] - x, j + q + r[1][e, f] - y; d = np.hypot(dx, dy); m = d < d1; d1 = np.where(m, d, d1); tone = np.where(m, r[2][e, f], tone); ang = np.where(m, np.arctan2(dy, dx), ang)
     curl = .5 + .5 * np.sin(d1 * 17 + ang * 2 + tone * 40); fine = nz(u * 1.0, v, .0022, 83, 2); up = np.clip(1 - d1 * .95, 0, 1); s_, hh = shade("curly_teddy_natural", u, v, .30); low = nz(u, v, .16, 84); mid = nz(u, v, .04, 85)
-    c = np.float32([.565, .475, .345]) * ((.36 + .62 * up ** .7) * (.80 + .16 * curl + .20 * (fine - .5) * 2) * (.72 + .30 * s_) * (.80 + .34 * tone))[..., None]; c = mix(c, c * np.float32([1.02, .86, .60]), .55 * st(.4, .75, low)); tread = np.exp(-(((u - w / 2 + .05) / .24) ** 2 + ((v - h / 2 - .02) / .19) ** 2)); c = mix(c, c * np.float32([.60, .57, .54]), tread * (.35 + .5 * mid)); c = mix(c, (.12, .085, .05), .45 * st(.68, .82, nz(u, v, .05, 86)))
+    c = np.float32([.86, .75, .575]) * ((.50 + .50 * up ** .7) * (.80 + .16 * curl + .20 * (fine - .5) * 2) * (.72 + .30 * s_) * (.80 + .34 * tone))[..., None]; c = mix(c, c * np.float32([1.02, .86, .60]), .55 * st(.4, .75, low)); tread = np.exp(-(((u - w / 2 + .05) / .24) ** 2 + ((v - h / 2 - .02) / .19) ** 2)); c = mix(c, c * np.float32([.74, .70, .66]), tread * (.35 + .5 * mid)); c = mix(c, (.34, .26, .17), .35 * st(.68, .82, nz(u, v, .05, 86)))
     return c, np.full_like(u, .96), .0011 * up + .00035 * curl + .0002 * fine + .0002 * hh
 def canvas(u, v, w, h, g, cuff=False):
     s, hh = shade("denim_fabric", u, v, .30); z = g["pos"][..., 2]; low = nz(u, v, .16, 40); c = np.float32([.275, .165, .075]) * ((.25 + .75 * s) * (.60 + .72 * low))[..., None]; crease = nz(u, v * 1.6, .022, 41); c = mix(c, np.float32([.42, .30, .17]) * (.5 + .5 * s)[..., None], .20 * st(.5, .8, crease)) # (the wax gone along the folds)
@@ -522,7 +520,7 @@ if __name__ == "__main__":
     for a, b, c in (((-9, 9), (0, 12), .0605),): f = K.mesh("floor", [(a[0], b[0], c), (a[1], b[0], c), (a[1], b[1], c), (a[0], b[1], c)], [(0, 1, 2, 3)])
     wall = K.mesh("wall", [(.66, 2.575, 0), (1.45, 2.575, 0), (1.45, 2.575, 3), (.66, 2.575, 3)], [(3, 2, 1, 0)])
     for s in (CUR, RUG, SOFT, SMALL):
-        if os.environ.get("ONLY", s.name) == s.name: paint(s, ob[s.name], SIZE)
+        if s.name in os.environ.get("ONLY", s.name): paint(s, ob[s.name], SIZE)
     for s in (CUR, RUG, SOFT, SMALL): # from here on it wears its sheet
         o = ob[s.name]; m = D.materials.new(s.name); m.use_nodes = True; b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"); b.inputs["Base Color"].default_value = (.1 * len(s.name) / 2, .5, .5, 1); o.data.materials.clear(); o.data.materials.append(m)
         for p in o.data.polygons: p.material_index = 0
@@ -533,5 +531,5 @@ if __name__ == "__main__":
         W = Image.new("RGB", (1500, 1560))
         for i, (e, a, l, u) in enumerate(V): K.look(f"{K.OUT}/cl{i}.png", e, a, l, (500, 520), u, 12); W.paste(Image.open(f"{K.OUT}/cl{i}.png").convert("RGB"), (i % 3 * 500, i // 3 * 520))
         W.save(f"{K.OUT}/cloth-look.png"); said("look")
-    K.packs({s.name: (min(SIZE, 2048), 2048 if s is SOFT else 1024) for s in (CUR, RUG, SOFT, SMALL)}, (200, 200), (140, 130))
-    K.save_shares("cloth", list(ob.values()), "cloth-curtain=.16", "cloth-rug=.17", "cloth-soft=.17", "cloth-small=.21")
+    K.packs({s.name: (min(SIZE, 2048), 2048, 1024) for s in (CUR, RUG, SOFT, SMALL) if s.name in os.environ.get("ONLY", s.name)}, (200, 200), (140, 130))
+    K.save_shares("cloth", list(ob.values()), "cloth-curtain=.13", "cloth-rug=.14", "cloth-soft=.15", "cloth-small=.18")
