@@ -10,7 +10,7 @@ import { FINE, photo, slopes } from "./tex.js";
 
 const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), files = {};
 /** models/<file>.glb -> { name: { geo, sheet } }, in metres and in the place it was built at. */
-export const built = (file) => (files[file] ??= L.loadAsync(new URL(`./models/${file}${FINE ? "" : "1"}.glb`, import.meta.url).href).then(({ scene }) => {
+export const built = (file, tag = FINE ? "" : "1") => (files[file] ??= L.loadAsync(new URL(`./models/${file}${tag}.glb`, import.meta.url).href).then(({ scene }) => {
   const out = {};
   scene.updateMatrixWorld(true);
   scene.traverse((o) => {
