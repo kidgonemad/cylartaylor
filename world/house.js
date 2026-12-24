@@ -19,6 +19,7 @@ import { DAY } from "./config.js";
 import { SUN, DAY_SKY, DAY_SNOW } from "./sky.js";
 import { NIGHT } from "./night.js";
 import { band, updateBands } from "./bands.js";
+import { TURN, DISC_GLSL, disc, smoked } from "./deck.js";
 import { LAMPLIGHT, ROOMLIGHT, lampSight, lookRound } from "./roomlight.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), H = Math.PI / 2;
@@ -51,15 +52,6 @@ export const HEARTH_FIRE = { x: 0, y: 0.35, z: -8.84, r: 0.26, h: 0.56, gain: DA
 /** The candles on the mantel: where each stands and how tall. */
 const CANDLES = [[-0.75, 0.2], [-0.62, 0.13], [0.66, 0.17]].map(([x, h]) => ({ x, z: -8.43, h, y: 1.565 + h }));
 
-/** How far the record has turned (record.js turns it while a song plays). */
-export const SPIN = { value: 0 };
-/** The record changer: its arm (radians round from its rest, how far the tip
- *  is up in metres), and its five records: how far each still has to fall,
- *  and which song is on its label. record.js moves them. */
-export const TURN = {
-  at: [-3.15, -8.86], pivot: [-2.94, 1.05, -8.965], reach: 0.222, plate: 1.007, thick: 0.0042, wait: 0.066,
-  uArm: { value: new THREE.Vector2(0, 0) }, uDrop: { value: [0, 0.066, 0.066, 0.066, 0.066] }, uSong: { value: [0, 1, 2, 3, 4] },
-};
 const parts = [], boxes = [], solids = [];
 /** One piece: its shape, colour, photograph, how glossy, how much it glows. */
 function put(g, color, { ph = 0, gloss = 0, emit = 0, axis = 0, uv = null, jitter = 0.1, glow = null } = {}) {
@@ -240,7 +232,7 @@ function furnish(art) {
   block(-4.04, -3.36, 0.72, 0.79, dz - 0.85, dz + 0.85);
   // his amp, and the record shelf with the turntable
   gone(9);
-  put(new THREE.SphereGeometry(0.009, 8, 8).translate(-3.69, 0.48, -5.98), 0xff2410, { emit: 1.7, gloss: 0.8 });
+  put(new THREE.SphereGeometry(0.009, 8, 8).translate(-3.7235, 0.48, -5.98), 0xff2410, { emit: 1.7, gloss: 0.8 });
   block(-4.0, -3.7, 0.06, 0.56, -6.5, -5.9);
   const sx0 = -3.55, sx1 = -1.75, sz = -8.86;
   gone(7);
@@ -425,16 +417,15 @@ vec3 fvRoom(vec3 p, vec3 r, float soft){
   vec3 t = (mix(vec3(-3.98, .06, -9.), vec3(3.98, 4.1, -2.6), step(vec3(0.), r)) - p)/r; float d = max(min(t.x, min(t.y, t.z)), 0.);
   return textureLod(tRoom, p + r*d - ${glv(EYE_AT)}, soft*clamp(.3 + .35*d, .3, 1.)).rgb/uGain; }`;
 const VERT = `${WIND_GLSL}
-uniform vec2 uArm; uniform float uDrop[5];
+uniform vec2 uRec[5];
 attribute vec3 aCol; attribute vec4 aM; attribute vec2 aUv; attribute vec4 aBake;
 varying vec3 vW, vN, vC; varying vec4 vM; varying vec2 vU; varying vec3 vB; varying float vS;
 void main(){ vS = aBake.w; vec4 w = modelMatrix * vec4(position, 1.0);
   // the curtains stir with the wind through the open door
   if (floor(aM.x + .01) == 6. && position.y > .5) { float g = fvGust(vec2(position.x, -2.)), low = (1. - smoothstep(1., 2.35, position.y)); vec3 k = abs(position.x) > 3.4 ? vec3(-sign(position.x), 0., .25) : vec3(.25, 0., 1.); w.xyz += k*low*(.012 + .13*g)*(.45 + .55*sin(uWTime*1.6 + position.x*2.1 + position.z*3.3 + position.y*1.4))*(position.z > -8. || abs(position.x) > 3.4 ? 1. : .6); }
   vN = normal; vU = aUv;
-  // the record changer: a record on its way down, and the tone arm round its post
-  if (floor(aM.x + .01) == 7.) { float d = uDrop[int(aUv.x + .5)]; w.y += d; vU.y = d > .0005 ? 1. : 0.; }
-  if (floor(aM.x + .01) == 8.) { vec3 o = vec3(${TURN.pivot.map((v) => v.toFixed(4)).join(",")}), q = w.xyz - o; float c = cos(uArm.x), s = sin(uArm.x); q.xz = mat2(c, s, -s, c)*q.xz; q.y += (uArm.y)*length(q.xz)/${TURN.reach.toFixed(4)}*(dot(q.xz, vec2(-.9, .43)) > -.02 ? 1. : -1.); w.xyz = o + q; vN.xz = mat2(c, s, -s, c)*vN.xz; }
+  // a record: how far it still has to fall, how far it has turned (deck.js)
+  if (floor(aM.x + .01) == 7.) { vec2 d = uRec[int(aUv.x + .5)]; w.y += d.x; vU.y = d.y; }
   vW = w.xyz; vC = aCol; vM = aM; vB = vec3(aBake.x*aBake.x, aBake.y*aBake.y, aBake.z)*vec3(1.6,1.6,1.0); gl_Position = projectionMatrix * viewMatrix * w; }`;
 const lampGLSL = [...LAMPS.map((L) => ({ ...L })), { ...(LAMPLIGHT ? FLAME : HEARTH), c: [1, 0.5, 0.18] }];
 const CLOTH = { value: null };
@@ -442,7 +433,7 @@ const CLOTH = { value: null };
 const YARN = `float fvYarn(int k, vec2 u, vec3 s, vec3 t, float sl, inout vec3 n){
   vec2 dx = dFdx(u), dy = dFdy(u), e = textureGrad(tCl, vec3(u, k), dx, dy).ra - .502, l = textureGrad(tCl, vec3(u, 2.), dx, dy).ra / max(textureLod(tCl, vec3(.5, .5, 2.), 12.0).ra, vec2(.02));
   n = normalize(n + 2.*sl*(s*e.x + t*e.y)); return k == 0 ? l.x : l.y; }`;
-const FRAG = `uniform sampler2D tRock, tArt; uniform float uTime, uGain, uSpin, uSong[5]; uniform bool uMapped;
+const FRAG = `uniform sampler2D tRock, tArt; uniform float uTime, uGain, uSong[5]; uniform bool uMapped;
 ${MIRROR}
 varying vec3 vW, vN, vC; varying vec4 vM; varying vec2 vU; varying vec3 vB; varying float vS;
 const vec3 CN[3] = vec3[3](${CANDLES.map((c) => `vec3(${c.x.toFixed(3)}, ${(c.y + 0.022).toFixed(3)}, ${c.z.toFixed(3)})`)});
@@ -452,16 +443,18 @@ ${RELIEF}
 ${SIGHT}
 ${LIGHT}
 ${NEAR_GLSL}
+const vec2 SPOT = vec2(${TURN.at.map((v) => v.toFixed(4))});
+${DISC_GLSL}
 void main(){
   vec3 n = normalize(vN), v = normalize(cameraPosition - vW), alb = vC; if (dot(n,v) < 0.0 && uMapped) n = -n;
   float id = floor(vM.x + .01); float gloss = vM.y;
   vec3 nb = vec3(0.); float lum = 1.0;
   if (uMapped) alb = texture2D(tArt, vU).rgb * vC;
   else if (id == 5.0) alb = texture2D(tArt, vU).rgb;
-  else if (id == 7.0) { vec2 d = vW.xz - vec2(-3.15, -8.86); float r = length(d), a = atan(d.y, d.x) + (vU.y > .5 ? 0. : uSpin);
-    // (its label is the song's own cover, cut round)
-    if (n.y > .5 && r < .051) { vec2 k = vec2(cos(a), sin(a))*r/.051*.47; k = vec2(.5 + k.x, .5 - k.y); alb = texture2D(tArt, vec2((uSong[int(vU.x + .5)] + .003 + k.x*.994)/5., .004 + k.y*.992)).rgb*(1. - .5*smoothstep(.0485, .0505, r))*step(.0036, r); gloss = .25; }
-    else { float g = .8 + .35*sin(r*2600.)*(1. - smoothstep(.0002, .001, fwidth(r))); for (int i = 0; i < 4; i++) g -= .4*(1. - smoothstep(.0006, .0016, abs(r - .064 - .0213*float(i)))); alb *= g + .5*pow(abs(cos(atan(d.y, d.x) + .8)), 40.0); } }
+  // a record: its label the song's own cover, cut round, pressed into the vinyl; its grooves and what lies on them (deck.js)
+  vec3 di = vec3(0.); if (id == 7.0) { vec2 d = vW.xz - SPOT; float r = length(d), a = atan(d.y, d.x) - vU.y, px = max(fwidth(d.x), fwidth(d.y)); int k = int(vU.x + .5);
+    if (n.y > .5 && r < .0502) { vec2 q = vec2(cos(a), sin(a))*r/.0502*.47; q = vec2(.5 + q.x, .5 - q.y); alb = textureGrad(tArt, vec2((uSong[k] + .003 + q.x*.994)/5., .004 + q.y*.992), dFdx(d)*vec2(9.4/5., 9.4), dFdy(d)*vec2(9.4/5., 9.4)).rgb*.86; gloss = .32; alb *= 1. - .45*smoothstep(.0012, .0, abs(r - .0166)) - .55*smoothstep(.0484, .0502, r) - .25*smoothstep(.0090, .0036, r); alb = mix(alb, vec3(.2,.18,.15), .10 + .10*step(.985, fract(sin(dot(floor(vec2(cos(a), sin(a))*r*1400.), vec2(12.9898,78.233)))*43758.5453))); }
+    else if (n.y > .5) { di = fvDisc(r, a, uSong[k], px); alb = mix(vec3(.0095,.009,.009)*(1. + .5*di.y*di.x), vec3(.20,.175,.14), di.z*.8 + .012); gloss = mix(.86, .66, di.x)*(1. - .6*di.z); } else alb = vec3(.012); }
   // the notebook: ruled, a red margin, the left leaf and half the right gone over in pencil
   if (id == 11.0) { float leaf = step(1., vU.x), px = max(fwidth(vU.y)*24., .02); vec2 p = vec2(fract(vU.x), vU.y); float row = floor(p.y*24.), ry = fract(p.y*24.), h = fract(sin(row*31.7 + leaf*9.1)*437.5);
     alb *= mix(vec3(1.), vec3(.55,.66,.8), .75*(1. - smoothstep(.05, .05 + px, abs(ry - .12)))*step(p.y, .9)*min(1., .12/px)); alb *= mix(vec3(1.), vec3(.85,.42,.38), 1. - smoothstep(.004, .004 + fwidth(p.x), abs(p.x - .15)));
@@ -504,10 +497,10 @@ void main(){
   if (gloss > .01) { vec3 r = reflect(-v, ${FINE ? "n" : "normalize(mix(n, n0, .5))"}); float fr = .04 + .96*pow(1.0 - max(dot(n,v),0.0), 5.0);
     for (int i=0;i<${NL};i++){ vec3 d = LP[i]-vW; float l2 = dot(d,d); float sp = pow(max(dot(r, d/sqrt(l2)),0.0), pw)*(pw+2.0)/8.0; s += (i==${NL - 1}?fl:1.0)*LC[i]*sp*fr/(l2+.3)${LAMPLIGHT ? "*fvSv[i]" : ""}; }
     s *= kg*2.0; vec3 e = fvLobe(tStill, vW + r*.6, r) + fvLobe(tFire, vW + r*.6, r)*fl; if (uRoom > .5) e = mix(e, fvRoom(vW, normalize(mix(r, reflect(-v, n0), .6)), 6.4*(1. - gloss)), smoothstep(.12, .35, gloss));
-    vec2 a; float w0 = fvOut(vW, r, mix(.35, .03, gloss), a); e = mix(e, fvSkyAt(r), w0); s += min(fr,.6)*e*2.0*air*smoothstep(.0, .35, gloss)*clamp(lum, .6, 1.3); }
+    vec2 a; float w0 = fvOut(vW, r, mix(.35, .03, gloss), a); e = mix(e, fvSkyAt(r), w0); s += min(fr,.6)*e*(id == 7.0 ? 1.1 : 2.0)*air*smoothstep(.0, .35, gloss)*clamp(lum, .6, 1.3); }
   // a record's grooves: they run round and round, so every lamp draws a bright wedge across the disc, broken up by the quieter bands between the songs
-  if (id == 7.0 && n0.y > .9) { vec2 q = vW.xz - vec2(-3.15, -8.86); float rr = length(q); if (rr > .054 && rr < .148) { vec3 T = vec3(-q.y, 0., q.x)/rr; float k = .75 + .25*sin(rr*2100.)*smoothstep(.0012, .0004, fwidth(rr)); k *= .55 + .45*fract(sin(floor(rr*420.)*12.9)*43.7); for (int i = 0; i < 4; i++) k *= 1. - .8*smoothstep(.0009 + fwidth(rr), .0002, abs(rr - (.064 + .0213*float(i))));
-    vec3 g = vec3(0.); for (int i=0;i<${NL};i++){ vec3 d = LP[i] - vW; float l2 = dot(d, d); vec3 h = normalize(d/sqrt(l2) + v); float th = dot(T, h); g += (i==${NL - 1}?fl:1.0)*LC[i]*pow(max(1. - th*th, 0.), 420.)*pow(max(h.y, 0.), 1.5)*max(d.y, 0.)/sqrt(l2)/(l2+.3)${LAMPLIGHT ? "*mix(.35, 1., fvSv[i])" : ""}; } s += g*k*.42*air; } }
+  if (id == 7.0 && n0.y > .9) { vec2 q = vW.xz - SPOT; float rr = length(q); if (rr > .0528 && rr < .1466) { vec3 T = vec3(-q.y, 0., q.x)/rr; float wob = .010*sin(atan(q.y, q.x) - vU.y + uSong[int(vU.x + .5)]*2.1), k = di.x*di.y*(1. - .7*di.z); // (no record lies quite flat: its shine sways as it turns)
+    vec3 g = vec3(0.); for (int i=0;i<${NL};i++){ vec3 d = LP[i] - vW; float l2 = dot(d, d); vec3 h = normalize(d/sqrt(l2) + v); float th = dot(T, h) + wob; g += (i==${NL - 1}?fl:1.0)*LC[i]*(pow(max(1. - th*th, 0.), 420.) + .07*pow(max(1. - th*th, 0.), 60.))*pow(max(h.y, 0.), 1.5)*max(d.y, 0.)/sqrt(l2)/(l2+.3)${LAMPLIGHT ? "*mix(.35, 1., fvSv[i])" : ""}; } s += g*k*.46*air; } }
   // the fire's own shape in whatever is polished, drawn out by the boards
   if (gloss > .15) { vec3 r = reflect(-v, n0); if (r.z < -.02) { float t = (-8.62 - vW.z)/r.z; vec3 h = vW + r*t; float sf = .06 + .3*(1. - gloss)*min(t, 2.5);
     float k = (1. - smoothstep(.42 - .6*sf, .42 + sf, abs(h.x)))*smoothstep(.3 - sf, .42 + sf, h.y)*(1. - smoothstep(.62 - sf, .98 + 2.5*sf, h.y)); if (t > 0.) s += vec3(1.,.36,.08)*k*fl*(.05 + .95*pow(1. - max(dot(n0,v),0.), 5.))*gloss*clamp(lum, .4, 1.5)*air*2.4*smoothstep(0., .03, vB.y); } }
@@ -527,7 +520,13 @@ attribute vec4 color; varying vec4 vT;
 #ifdef FV_GRAIN
 attribute vec3 aGr; varying vec3 vGr;
 #endif
+#ifdef FV_PART
+attribute vec3 aPart; uniform mat4 uMove[FV_PART]; varying vec2 vPart; // (the record player: which part it moves with, how much of a metal it is, how much it glows, deck.js)
+#endif
 void main(){ vS = aBake.w; vW = position; vN = normal; vU = uv;
+#ifdef FV_PART
+  { mat4 m = uMove[int(aPart.x + .5)]; vW = (m*vec4(position, 1.)).xyz; vN = mat3(m)*normal; vPart = aPart.yz; }
+#endif
 #ifdef FV_GRAIN
   vGr = aGr;
 #endif
@@ -541,6 +540,9 @@ void main(){ vS = aBake.w; vW = position; vN = normal; vU = uv;
   vB = vec3(aBake.x*aBake.x, aBake.y*aBake.y, aBake.z)*vec3(1.6,1.6,1.0); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`;
 const SFRAG = `uniform sampler2D tMap, tNor, tMet; uniform float uTime, uGain; uniform vec2 uLift; ${MIRROR}
 varying vec3 vW, vN; varying vec2 vU; varying vec3 vB; varying float vS;
+#ifdef FV_PART
+varying vec2 vPart;
+#endif
 #ifdef FV_TONE
 varying vec4 vT; // (what a shape carries at its corners: shade, soot, its own tone, bake/blend/hearth.py; the shell's, room.py, how dull it is as well)
 #endif
@@ -598,6 +600,8 @@ void main(){
 #endif
 #ifdef FV_METAL
   float me = texture2D(tMet, vU).r;
+#elif defined(FV_PART)
+  float me = .92*vPart.x;
 #elif defined(FV_BARE)
   float me = .92;
 #else
@@ -619,6 +623,9 @@ void main(){
 #endif
   s *= mix(vec3(1.), vec3(.62,.44,.28), own);
   vec3 c = alb*(1.0-me)*E*.36*1.25 + s*.6; c += fvBeam(vW);
+#ifdef FV_PART
+  c += alb*vPart.y*.40;
+#endif
   gl_FragColor = vec4(c.r + c.g + c.b < 1e6 ? max(c, 0.)*uGain : vec3(0.), 1.0); // (one point that is no number would spread through the whole mirror image)
   #include <colorspace_fragment>
 }`;
@@ -676,22 +683,11 @@ async function probes() {
   return [lamps, fire].map((d) => { const t = new THREE.Data3DTexture(d, nx * 6, ny, nz); t.format = THREE.RGBAFormat; t.type = THREE.HalfFloatType; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; });
 }
 
-/** The record changer on the shelf: a platter, a tall spindle with the records
- *  that wait on it, the arm that holds them level, and the tone arm. */
+/** The record player's five records (deck.js); the player itself stands in models/player.glb. */
 function turntable() {
-  const [x, z] = TURN.at, y = TURN.plate, [px, py, pz] = TURN.pivot;
   gone(3);
-  for (let k = 0; k < 5; k++) put(new THREE.CylinderGeometry(0.15, 0.15, 0.0026, 48, 1).translate(x, y + (k + 0.5) * TURN.thick, z), 0x0c0b0b, { ph: PH.disc, gloss: 0.8, jitter: 0, uv: [k, 0, 0, 0] });
-  gone(4);
-  // the tone arm, drawn at its rest: along the changer's side, off the record
-  gone(2);
-  const d = V(x - px, 0, z - pz).normalize().applyAxisAngle(V(0, 1, 0), -TURN.rest), at = (r, h = 0) => V(px + d.x * r, py + h, pz + d.z * r), part = { ph: PH.arm, gloss: 0.8, jitter: 0 };
-  put(rodI(at(-0.03), at(TURN.reach - 0.018), 0.0042, 8), 0xc4c1ba, part);
-  put(rodI(at(-0.052), at(-0.026), 0.0125, 14), 0x2c2927, part);
-  put(rb(0.036, 0.009, 0.018, 0.002, 0, 0, 0, -Math.atan2(d.z, d.x)).translate(at(TURN.reach - 0.008).x, py - 0.003, at(TURN.reach - 0.008).z), 0x1b1917, part);
-  put(rodI(at(TURN.reach, -0.006), at(TURN.reach + 0.001, -0.013), 0.0012, 5), 0xd8d2c4, part);
-  put(rodI(at(TURN.reach + 0.008, 0), at(TURN.reach + 0.022, 0.006), 0.0012, 5), 0xc4c1ba, part);
-  gone(3);
+  for (let k = 0; k < 5; k++) put(disc(k), 0x0c0b0b, { ph: PH.disc, gloss: 0.8, jitter: 0, uv: [k, 0, 0, 0] });
+  gone(4 + 2 + 5 + 3); // (the old changer's arm and body)
 }
 /** The kitchen stands in models/kitchen.glb (bake/blend/kitchen.py, indoors.js):
  *  here only the throws of the dice it used to take. */
@@ -700,10 +696,6 @@ function kitchen() {
   for (let k = 0; k < 2 * 98 * 7; k++) R(); // (the rug's fringe)
   for (let k = 0; k < 16; k++) R(); // (the towel)
 }
-/** How far round the tone arm stands when its needle is r metres from the spindle (0: straight at it). */
-export const armAt = (r) => { const D = Math.hypot(TURN.at[0] - TURN.pivot[0], TURN.at[1] - TURN.pivot[2]), L = TURN.reach; return Math.acos(Math.max(-1, Math.min(1, (D * D + L * L - r * r) / (2 * D * L)))); };
-TURN.rest = armAt(0.187);
-
 /** The room as bare triangles with their mean colours, and its lights, for bake/bake.mjs. */
 function dumpRoom(list) {
   const P = [], A = [];
@@ -736,7 +728,7 @@ export async function buildHouse({ scene, uniforms }) {
   const scans = await furniture(); // (first: what it shades is baked into the room)
   await cloth;
   const g = mergeGeometries(parts); bake(g);
-  const mat = (map) => new THREE.ShaderMaterial({ uniforms: { tRock: { value: tRock }, tArt: { value: map ?? tArt }, ...(LAMPLIGHT ? ROOMLIGHT : {}), uTime: uniforms.uTime, uSpin: SPIN, uArm: TURN.uArm, uDrop: TURN.uDrop, uSong: TURN.uSong, uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, ...vol, ...NEAR, uGain: { value: GAIN * FILL }, uMapped: { value: !!map } }, vertexShader: VERT, fragmentShader: FRAG, side: map ? THREE.DoubleSide : THREE.FrontSide });
+  const mat = (map) => new THREE.ShaderMaterial({ uniforms: { tRock: { value: tRock }, tArt: { value: map ?? tArt }, ...(LAMPLIGHT ? ROOMLIGHT : {}), uTime: uniforms.uTime, uRec: TURN.uRec, uSong: TURN.uSong, uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, ...vol, ...NEAR, uGain: { value: GAIN * FILL }, uMapped: { value: !!map } }, vertexShader: VERT, fragmentShader: FRAG, side: map ? THREE.DoubleSide : THREE.FrontSide });
   const add = (geo, m, name) => { const o = new THREE.Mesh(geo, m); o.name = name; o.userData.indoor = true; scene.add(o); return o; };
   band(add(g, mat(), "house inside"), { step: 0.9 });
   const coats = {};
@@ -746,7 +738,8 @@ export async function buildHouse({ scene, uniforms }) {
   // what was built in Blender for the room (indoors.js), in the same light
   const made = await indoors();
   for (const s of made) { bake(s.geo);
-    add(s.geo, new THREE.ShaderMaterial({ defines: { ...(s.metal ? { FV_BARE: 1 } : {}), ...(s.geo.attributes.color ? { FV_TONE: s.geo.attributes.color.itemSize } : {}), ...(s.geo.attributes.aGr ? { FV_GRAIN: 1 } : {}), ...(/^firebox/.test(s.name) ? { FV_SOOT: 1 } : {}), ...(/^curtain/.test(s.name) ? { FV_HUNG: 1 } : {}), ...(WEAVE[s.sheet] ? { FV_YARN: WEAVE[s.sheet][1], FV_WIDE: (WEAVE[s.sheet][0] * WEAVE[s.sheet][2]).toFixed(3) } : {}) }, uniforms: { ...GRAIN, tCl: CLOTH, uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, tMap: { value: s.map }, tNor: { value: s.nor }, ...(LAMPLIGHT ? ROOMLIGHT : {}), uLift: { value: new THREE.Vector2(1, 1) }, uTime: uniforms.uTime, ...vol, ...NEAR, uGain: { value: GAIN * FILL } }, vertexShader: SVERT, fragmentShader: SFRAG, side: THREE.DoubleSide }), "made " + s.name); }
+    if (s.name === "player-cover") { add(s.geo, smoked({ NL, head: `${MIRROR}\nconst vec3 LP[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.p.map((v) => v.toFixed(3))})`)});\nconst vec3 LC[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.c.map((v) => (v * L.k).toFixed(3))})`)});`, uniforms: { uTime: uniforms.uTime, tRoom: vol.tRoom, uRoom: vol.uRoom, uGain: { value: GAIN * FILL } } }), "house glass cover").renderOrder = 4; continue; }
+    add(s.geo, new THREE.ShaderMaterial({ defines: { ...(s.name === "player" ? { FV_PART: TURN.parts } : {}), ...(s.metal ? { FV_BARE: 1 } : {}), ...(s.geo.attributes.color ? { FV_TONE: s.geo.attributes.color.itemSize } : {}), ...(s.geo.attributes.aGr ? { FV_GRAIN: 1 } : {}), ...(/^firebox/.test(s.name) ? { FV_SOOT: 1 } : {}), ...(/^curtain/.test(s.name) ? { FV_HUNG: 1 } : {}), ...(WEAVE[s.sheet] ? { FV_YARN: WEAVE[s.sheet][1], FV_WIDE: (WEAVE[s.sheet][0] * WEAVE[s.sheet][2]).toFixed(3) } : {}) }, uniforms: { ...GRAIN, uMove: TURN.uMove, tCl: CLOTH, uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, tMap: { value: s.map }, tNor: { value: s.nor }, ...(LAMPLIGHT ? ROOMLIGHT : {}), uLift: { value: new THREE.Vector2(1, 1) }, uTime: uniforms.uTime, ...vol, ...NEAR, uGain: { value: GAIN * FILL } }, vertexShader: SVERT, fragmentShader: SFRAG, side: THREE.DoubleSide }), "made " + s.name); }
   // (?dump: the room as the baker wants it, bake/bake.mjs)
   if (new URLSearchParams(location.search).has("dump")) window.__room = dumpRoom([{ geo: g }, ...scans, ...made]);
   { const e = buildEmbers({ scene, uniforms, at: { x: 0, y: 0.32, z: -8.86 }, k: 0.82, gain: 3.2 }); e.userData.indoor = true; }

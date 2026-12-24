@@ -244,3 +244,17 @@ def packs(sizes, big=(170, 170), small=(120, 130)):
                 z = min(z, im.width); f = f"{OUT}/{name}{tail}{t}-{z}.png"; (im if z == im.width else Image.merge(im.mode, [c.resize((z, z), Image.LANCZOS) for c in ch])).save(f, compress_level=1); jobs.append((f"{WORLD}/textures/built/{name}{tail}{t}.ktx2", f, q[bool(tail)], kind))
     def one(j): o, f, q, kind = j; p = subprocess.run([B, "-ktx2", "-mipmap", "-comp_level", "1", "-q", str(q), "-output_file", o, *kind, "-file", f], capture_output=True, text=True); return f"{os.path.basename(o)} {os.path.getsize(o) >> 10 if p.returncode == 0 else 'FAILED ' + p.stdout[-300:]} KB"
     for t in ThreadPoolExecutor(2).map(one, jobs): print(t, flush=True)
+
+def layout(o, share, margin=.0006, angle=60, at=2048):
+    """As unwrap(), but each patch of the sheet as large as it is looked at: share(middle, normal) -> 1 for what is seen, less for what hardly is. Says how fine it came out."""
+    from bpy_extras.mesh_utils import mesh_linked_uv_islands
+    bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); C.view_layer.objects.active = o; m = o.data
+    while m.uv_layers: m.uv_layers.remove(m.uv_layers[0])
+    m.uv_layers.new(name="uv"); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.smart_project(angle_limit=math.radians(angle), island_margin=0, area_weight=.6, correct_aspect=True); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode="OBJECT")
+    n = len(m.polygons); g = lambda k, w, t=np.float32: (lambda a: (m.polygons.foreach_get(k, a), a.reshape(-1, w) if w > 1 else a)[1])(np.empty(n * w, t)); mid, nor, area, per = g("center", 3), g("normal", 3), g("area", 1), g("loop_total", 1, np.int32); first = np.cumsum(per) - per
+    uv = np.empty(len(m.loops) * 2, np.float32); m.uv_layers[0].data.foreach_get("uv", uv); uv = uv.reshape(-1, 2); big = np.ones(n, np.float32)
+    for isle in mesh_linked_uv_islands(m):
+        f = np.array(isle); w = area[f] + 1e-12; k = share(np.average(mid[f], axis=0, weights=w), np.average(nor[f], axis=0, weights=w)); big[f] = k
+    uv *= np.repeat(big, per)[:, None]; m.uv_layers[0].data.foreach_set("uv", uv.ravel()); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.pack_islands(rotate=True, margin=margin); bpy.ops.object.mode_set(mode="OBJECT")
+    q = np.empty(len(m.loops) * 2, np.float32); m.uv_layers[0].data.foreach_get("uv", q); q = q.reshape(-1, 2); ua = np.array([abs(sum(q[s + i][0] * q[s + (i + 1) % c][1] - q[s + (i + 1) % c][0] * q[s + i][1] for i in range(c))) / 2 for s, c in zip(first, per)]); d = np.sqrt(ua / np.maximum(area, 1e-12)) * at; s = big >= 1
+    print("layout", o.name, "texels per metre at", at, "where it is seen:", int(np.average(d[s], weights=area[s])), "filled", round(float(ua.sum()), 2), flush=True)
