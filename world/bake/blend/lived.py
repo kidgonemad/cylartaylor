@@ -202,7 +202,7 @@ def hat(w, z0):
         v = Vector((ox * c, h + lift, oz * s)); return M @ (v + N.noise_vector(v * 13) * .0034)
     H = (.070, .058, .048); add(skin([[pt(*spline(cr, i / 28), TAU * k / n) for k in range(n)] for i in range(29)] + [[pt(*spline(br, i / 16), TAU * k / n) for k in range(n)] for i in range(1, 17)], felt_, H, ring=True, flip=True))
     add(skin([[pt(a, b, TAU * k / n, c) for k in range(n)] for a, b, c in [(.1788, .0075, 0), (.1775, .0055, 0)] + [(*spline(br, 1 - i / 12), -.0030) for i in range(1, 13)] + [(.088, .02, -.002), (.082, .05, -.003), (.074, .082, -.003), (.04, .098, -.003), (.004, .098, -.003)]], felt_, H, ring=True, flip=True))
-    add(skin([[pt(a, b, TAU * k / n) for k in range(n)] for a, b in ((.0893, .0015), (.0918, .003), (.0908, .014), (.0890, .026), (.0866, .0275))], strap_, (.045, .030, .020), ring=True, flip=True))
+    add(skin([[pt(a, b, TAU * k / n) for k in range(n)] for a, b in ((.0893, .0015), (.0936, .003), (.0926, .014), (.0908, .026), (.0866, .0275))], strap_, (.045, .030, .020), ring=True, flip=True))
 def pacboot(at, turn, lean, m, k_, snow):
     """A snow boot: rubber foot with its bead, leather shaft, felt standing out of it, the lace loose."""
     prof = [(.088, .285, -.050, .292, .055), (.086, .238, -.045, .24, .0520), (.083, .185, -.040, .188, .0475), (.084, .145, -.036, .14, .0445), (.097, .120, -.045, .085, .044), (.116, .105, -.049, .045, .0435), (.137, .095, -.025, .026, .043), (.163, .085, .055, .024, .0455), (.193, .076, .125, .024, .0505), (.224, .069, .185, .024, .0505), (.250, .058, .225, .025, .044), (.267, .042, .254, .027, .026)]
@@ -712,6 +712,7 @@ GROUPS = dict(a=[door, hearthside, board, deskthings], b=[shelves, trunk, crate,
 def wall(x0, x1, y0, y1, z0, z1, m): return put(K.box("w", x0, x1, y0, y1, z0, z1, None, 0), m, (.30, .20, .12))
 def seen(p, n):
     """What looks at the wall, the floor or into itself gets little of the sheet."""
+    if p[0] < -4.052 + .045 and -6.15 < p[2] < -5.6 and .87 < p[1] < 1.8 and n[0] > .5: return .8 if p[0] < -4.0398 or p[1] > 1.16 and (abs(p[2] + 5.875) > .238 or abs(p[1] - 1.5) > .297) else 1.9 # (what is written; the cork behind it)
     if 3.57 < p[0] < 3.94 and -5.46 < p[2] < -5.14 and p[1] < .43: return .10 if abs(n[0]) > .6 and abs(p[0] - 3.755) < .168 and p[1] < .27 else .5 if abs(n[0]) > .6 else 1.0 # (sleeve against sleeve)
     if p[0] < -3.55 and -6.2 < p[2] < -5.6 and .478 < p[1] < .700 and abs(n[1]) > .6: return .12 # (fold upon fold)
     if -4.05 < p[0] < -3.6 and -6.25 < p[2] < -5.5 and p[1] < .60 and (abs(n[1]) > .7 and p[1] < .464 or n[0] < -.7): return .08 # (inside the trunk, and its back)
@@ -761,7 +762,7 @@ for p in "" if PART[0] == "-" else PART: # (-a: only packs what is baked)
     for a in ("g", "st", "t", "metal"): o.data.attributes.remove(o.data.attributes[a])
     if HOLD: q = K.join("glass-lived", HOLD, 180); q.data.transform(TURNED); q.name = q.data.name = "glass-lived"
     bpy.ops.wm.save_as_mainfile(filepath=f"{K.OUT}/{n}.blend", check_existing=False, copy=True)
-PHONE = int(os.environ.get("PHONE", 1664))
+PHONE = int(os.environ.get("PHONE", 0))
 def filled(f):
     """What is empty on a sheet takes the colour of what lies next to it: no dark seams when it is made small, and a smaller file."""
     from PIL import Image
@@ -782,5 +783,6 @@ for n in have:
         C.scene.collection.objects.link(o); objs.append(o)
         if o.name.startswith("glass"): o.data.materials.clear(); o.data.materials.append(D.materials.new("lived-glass")); o.data.uv_layers or o.data.uv_layers.new(name="uv")
         else: o.name = n; o.data.materials[0].name = n
-ZONES = [f"at:{q}" for q in ("lived,2.53,-2.88,.36,.30", "lived-b,3.255,-5.285,.24,.34", "lived-b,2.2,-3.99,.62,.26", "lived-b,3.93,-7.0,.9,.30")]
-QC, QN = (int(q) for q in os.environ.get("Q", "30,20").split(",")); K.save_shares("lived", objs, *(f"{n}={os.environ.get('SHARE', '.10,.092').split(',')[n != 'lived']}" for n in have), *ZONES, "slip=.0018", "bits=16,8,12"); [filled(f"{K.OUT}/{n}.png") for n in have]; K.packs({n: (min(SIZE, 4096), min(SIZE, PHONE), 768) for n in have if n == ("lived" if "a" in PART else "lived-b") or "ab" in PART}, (150, 140), (QC, QN)); print("done", round(time.time() - T0), "s", flush=True)
+        while len(o.data.uv_layers) > 1: o.data.uv_layers.remove(o.data.uv_layers[1])
+ZONES = [f"at:{q}" for q in ("lived,2.53,-2.88,.36,.27", "lived-b,2.2,-3.99,.62,.2")] # (what is all cords and withes may lose more)
+QC, QN = (int(q) for q in os.environ.get("Q", "30,20").split(",")); K.save_shares("lived", objs, *(f"{n}={os.environ.get('SHARE', '.10,.092').split(',')[n != 'lived']}" for n in have), *ZONES, "slip=.0015", "most=.0022", "bits=14,8,12"); [filled(f"{K.OUT}/{n}.png") for n in have]; K.packs({n: (min(SIZE, 4096), min(SIZE, PHONE or (1600 if n == "lived" else 1536)), 768) for n in have if "g" not in PART and (n == ("lived" if "a" in PART else "lived-b") or "ab" in PART)}, (150, 140), (QC, QN)); print("done", round(time.time() - T0), "s", flush=True)
