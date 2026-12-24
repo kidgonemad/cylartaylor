@@ -53,7 +53,7 @@ export function createLaptop({ scene, renderer, canvas, camera, player, record: 
   let os = null, loading = null, on = false, own = 0, grown = 0, grows = false, full = false, sharp = false, stale = true, leaning = false, asked = null, cssW = 1, cssH = 1, dpr = 1, last = "", wait = 0;
   const load = () => (loading ??= import("./laptop/os.js").then(({ VibeOs }) => VibeOs.load(calm, fine ? 2 : Math.min(3, devicePixelRatio || 1), fine, true)).then(async (o) => {
     o.fit(...UNITS, D0); await renderer.compileAsync(o, o.camera).catch(() => {});
-    Object.assign(o, { onControls: controls, onFields: fields, onFocus: (f) => { asked = f; attend(); }, onField: write, onCursor: (c) => { root.style.cursor = c; }, onOpen: (u) => window.open(u, "_blank", "noopener"), onOff: () => leave(),
+    Object.assign(o, { onControls: controls, onFields: fields, onFocus: (f) => { asked = f; if (f && !inputs[f]) field(f).style.cssText = "left:12%;top:8%;width:60%;height:5%"; attend(); }, onField: write, onCursor: (c) => { root.style.cursor = c; }, onOpen: (u) => window.open(u, "_blank", "noopener"), onOff: () => leave(),
       onPlay: (yes) => { wake(); if (yes !== record().state().playing) record().toggle(); }, onSong: (k) => { wake(); record().play(k); }, onStep: (by) => { wake(); const s = record().state(); record().play((TRACKS.findIndex((t) => t.title === s.title) + by + TRACKS.length) % TRACKS.length); },
       onSeek: (s) => { const l = record().state().length; if (l) record().seek(s / l); } });
     os = o; stale = true; onChange(on);
@@ -68,17 +68,19 @@ export function createLaptop({ scene, renderer, canvas, camera, player, record: 
     nav.replaceChildren(...list.map((c) => { let b = kept.get(c.id); if (!b) { b = document.createElement("button"); b.type = "button"; b.dataset.id = c.id; b.onfocus = () => b.matches(":focus-visible") && os.mark(c.id); b.onblur = () => os.mark(null); b.onclick = () => os.act(c.id); } b.setAttribute("aria-label", c.label); lay(b, c); return b; }));
     if (had && document.activeElement?.dataset?.id !== had) nav.querySelector(`[data-id="${CSS.escape(had)}"]`)?.focus({ preventScroll: true });
   }
+  // (made in the tap that asks for it, not a picture later: a phone brings its keyboard up for nothing else)
+  const field = (name) => inputs[name] ??= (() => {
+    const i = Object.assign(document.createElement("input"), { type: "text", autocomplete: "off", spellcheck: false, maxLength: 120, value: os.desk.fields[name].value }); i.setAttribute("autocapitalize", "off"); i.setAttribute("autocorrect", "off"); i.setAttribute("aria-label", name === "search" ? "Search" : "Terminal");
+    const read = () => os.input(name, i.value, i.selectionStart ?? i.value.length, i.selectionEnd ?? i.value.length);
+    for (const t of ["input", "keyup", "select"]) i.addEventListener(t, read);
+    i.onfocus = () => os.focused(name); i.onblur = () => setTimeout(() => { if (!(document.activeElement instanceof HTMLInputElement)) scrollTo(0, 0); // (where a phone's keyboard had pushed the page)
+      if (asked === name && document.activeElement !== inputs[name]) { asked = null; os.focused(null); } });
+    root.append(i); return i;
+  })();
   function fields(list) {
     for (const k of Object.keys(inputs)) if (!list.some((f) => f.name === k)) { inputs[k].remove(); delete inputs[k]; }
     for (const f of list) {
-      const i = (inputs[f.name] ??= (() => {
-        const i = Object.assign(document.createElement("input"), { type: "text", autocomplete: "off", spellcheck: false, maxLength: 120, value: os.desk.fields[f.name].value }); i.setAttribute("autocapitalize", "off"); i.setAttribute("autocorrect", "off"); i.setAttribute("aria-label", f.name === "search" ? "Search" : "Terminal");
-        const read = () => os.input(f.name, i.value, i.selectionStart ?? i.value.length, i.selectionEnd ?? i.value.length);
-        for (const t of ["input", "keyup", "select"]) i.addEventListener(t, read);
-        i.onfocus = () => os.focused(f.name); i.onblur = () => setTimeout(() => { if (!(document.activeElement instanceof HTMLInputElement)) scrollTo(0, 0); // (where a phone's keyboard had pushed the page)
-          if (asked === f.name && document.activeElement !== inputs[f.name]) { asked = null; os.focused(null); } });
-        root.append(i); return i;
-      })());
+      const i = field(f.name);
       lay(i, f);
     }
     attend();
@@ -87,6 +89,7 @@ export function createLaptop({ scene, renderer, canvas, camera, player, record: 
   const write = (name, f) => { const i = inputs[name]; if (i && i.value !== f.value) { i.value = f.value; i.setSelectionRange(f.from, f.to); } };
   const point = (what, e) => os?.pointer(what, ...at(e));
   root.addEventListener("pointerdown", (e) => { if (!os || e.button) return; os.touch = e.pointerType !== "mouse"; if (!(e.target instanceof HTMLInputElement)) root.setPointerCapture(e.pointerId); point("down", e); });
+  root.addEventListener("mousedown", (e) => { if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); }); // (or the press would take the focus back from a field)
   root.addEventListener("pointermove", (e) => point("move", e));
   root.addEventListener("pointerup", (e) => { if (!os) return; point("up", e); if (e.pointerType !== "mouse") point("leave", e); });
   for (const t of ["pointercancel", "pointerleave"]) root.addEventListener(t, (e) => point("leave", e));
