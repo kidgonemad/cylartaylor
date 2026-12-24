@@ -6,7 +6,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { cyl, rod, timber, solidLocal, runSolid, V3 } from "./kit.js";
 import { WIND, WIND_GLSL } from "./wind.js";
 import { leafy, cutout } from "./foliage.js";
-import { photo, slopes } from "./tex.js";
+import { FINE, photo, slopes } from "./tex.js";
 import { pack, coat } from "./pack.js";
 import { hillAt } from "./hill.js";
 
@@ -70,7 +70,7 @@ export async function placeScans(scene) {
     hold.name = "scan " + f; hold.userData.passable = true;
     hold.updateMatrixWorld(true);
     scene.add(hold);
-    if (f === "car") { hold.children.forEach(inward); scene.add(fallen(hold), ropes(hold)); }
+    if (f === "car") { hold.children.forEach(inward); scene.add(await fallen(hold), ropes(hold)); }
   }));
 }
 // noise, and how far the cloth hangs out at a point s along the hem, y up: folds
@@ -85,20 +85,33 @@ float cvHang(float s, float y) {
  *  pulls in creases over the roof, is bleached on top and damp and green below. */
 const TIES = [-1.42, -0.12, 1.3]; // where the ropes go over it, along the car
 const CINCH = `float cvCinch(float x){ float k = 0.0; ${TIES.map((x) => `k += exp(-pow((x - (${x.toFixed(2)})) / 0.13, 2.0));`).join(" ")} return min(1.0, k); }`;
+const AT = `${TRUCK.x.toFixed(2)}, 0.0, ${TRUCK.z.toFixed(2)}`, LOCAL = `float ca = cos(${TRUCK.ry.toFixed(3)}), sa = sin(${TRUCK.ry.toFixed(3)}); vec2 l = vec2(ca * q.x - sa * q.z, sa * q.x + ca * q.z), ln = vec2(ca * n.x - sa * n.z, sa * n.x + ca * n.z);`; // (l: along the car, across it)
+/** How far the folds stand out at W (in the world), as GLSL. */
+const FOLD = `{ vec3 q = W - vec3(${AT}), n = vec3(0.0, 1.0, 0.0); ${LOCAL} float s = atan(l.y * 2.6, l.x) * 2.3; vec2 o = normalize(vec2(l.x * 0.15, l.y));
+  // (by place alone, so the panels stay sewn together)
+  out_ = vec3(ca * o.x + sa * o.y, 0.0, ca * o.y - sa * o.x) * cvHang(s, q.y) * 0.075 * (1.0 - 0.94 * cvCinch(l.x)) * smoothstep(0.27, 0.36, q.y); }`;
+/** The moon's shade of the boughs above, as soft as from so far up: half a
+ *  degree of moon makes a hand's breadth of it over ten metres. */
+const SOFT_MOON = `float cvMoon(sampler2DShadow m, vec2 s, float i, float b, float r, vec4 c) {
+  if (s.x < 3000.0) return getShadow(m, s, i, b, r, c);
+  vec3 p = c.xyz / c.w; if (min(p.x, p.y) < 0.0 || max(max(p.x, p.y), p.z) > 1.0) return 1.0;
+  float a = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), k = 0.0;
+  for (int j = 0; j < 14; j++) { float d = sqrt((float(j) + 0.5) / 14.0), t = a + float(j) * 2.399963; k += texture(m, vec3(p.xy + 0.0034 * d * vec2(cos(t), sin(t)), p.z + b - 0.0016 * d)); }
+  return mix(1.0, k / 14.0, 0.82 * i); }`;
 function canvas(m) {
   m.roughness = 1; m.metalness = 0;
-  const AT = `${TRUCK.x.toFixed(2)}, 0.0, ${TRUCK.z.toFixed(2)}`, LOCAL = `float ca = cos(${TRUCK.ry.toFixed(3)}), sa = sin(${TRUCK.ry.toFixed(3)}); vec2 l = vec2(ca * q.x - sa * q.z, sa * q.x + ca * q.z), ln = vec2(ca * n.x - sa * n.z, sa * n.x + ca * n.z);`; // (l: along the car, across it)
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vCar, vCarN;\n" + CLOTH + CINCH).replace("#include <project_vertex>", `vCar = (modelMatrix * vec4(transformed, 1.0)).xyz; vCarN = mat3(modelMatrix) * objectNormal;
-{ vec3 q = vCar - vec3(${AT}), n = normalize(vCarN); ${LOCAL} float s = atan(l.y * 2.6, l.x) * 2.3; vec2 o = normalize(vec2(l.x * 0.15, l.y));
-  // (by place alone, so the panels stay sewn together)
-  transformed += inverse(mat3(modelMatrix)) * vec3(ca * o.x + sa * o.y, 0.0, ca * o.y - sa * o.x) * cvHang(s, q.y) * 0.075 * (1.0 - 0.94 * cvCinch(l.x)) * smoothstep(0.27, 0.36, q.y); }
+{ vec3 W = vCar, out_; ${FOLD}
+  transformed += inverse(mat3(modelMatrix)) * out_; }
 #include <project_vertex>`);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
 varying vec3 vCar, vCarN;
 ${CLOTH}
 ${CINCH}
 float cvCloth = 0.0, cvHgt = 0.0;`)
+      .replace("#include <shadowmap_pars_fragment>", "#include <shadowmap_pars_fragment>\n#ifdef USE_SHADOWMAP\n" + SOFT_MOON + "\n#endif")
+      .replace("#include <lights_fragment_begin>", "#ifdef USE_SHADOWMAP\n#define getShadow cvMoon\n#endif\n#include <lights_fragment_begin>\n#undef getShadow")
       .replace("#include <map_fragment>", `#include <map_fragment>
 { vec3 q = vCar - vec3(${AT}), n = normalize(vCarN);
   ${LOCAL}
@@ -174,32 +187,82 @@ function ropes(car) {
   m.name = "car ropes"; m.castShadow = m.receiveShadow = true; m.userData.passable = true;
   return m;
 }
-/** What came down on it since: aspen leaves and spruce needles, where they'd lie. */
-function fallen(car) {
-  const ray = new THREE.Raycaster(), down = V3(0, -1, 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = V3(0, 1, 0), C = new THREE.Color(), list = [];
-  for (let k = 0; list.length < 170 && k < 420; k++) {
-    const a = (hash(k) - 0.5) * 4.6, b = (hash(k + 0.4) - 0.5) * 1.7, ca = Math.cos(TRUCK.ry), sa = Math.sin(TRUCK.ry);
-    ray.set(V3(TRUCK.x + ca * a + sa * b, 4, TRUCK.z - sa * a + ca * b), down);
-    const h = ray.intersectObject(car, true)[0];
-    if (!h || h.point.y < 0.7) continue;
-    const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (n.y < 0) n.negate();
-    if (n.y < 0.72 + 0.2 * hash(k + 0.7)) continue; // (off a slope they slide)
-    list.push([h.point, n, k]);
-  }
-  // an aspen's leaf: round, drawn to a point, on a long thin stalk
-  const o = new THREE.Shape(); o.moveTo(0.02, -0.42); o.bezierCurveTo(0.42, -0.5, 0.62, -0.05, 0.36, 0.2); o.quadraticCurveTo(0.16, 0.4, 0, 0.62); o.quadraticCurveTo(-0.16, 0.4, -0.36, 0.2); o.bezierCurveTo(-0.62, -0.05, -0.42, -0.5, -0.02, -0.42); o.lineTo(-0.05, -1.0); o.lineTo(-0.01, -1.0);
-  const g = new THREE.ShapeGeometry(o, 5).rotateX(-H), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setY(i, 0.35 * Math.abs(p.getX(i)) + 0.2 * p.getZ(i) ** 2);
-  g.computeVertexNormals();
-  const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ roughness: 0.85, side: THREE.DoubleSide, envMapIntensity: 0.025 }), list.length);
-  list.forEach(([at, n, k], i) => {
-    const needle = k % 5 > 1, s = needle ? 1 : 0.03 + 0.02 * hash(k + 3);
-    Q.setFromUnitVectors(up, n).multiply(new THREE.Quaternion().setFromAxisAngle(up, hash(k + 5) * 6.28));
-    m.setMatrixAt(i, M.compose(at.clone().addScaledVector(n, 0.003), Q, needle ? V3(0.003, 0.003, 0.01 + 0.012 * hash(k + 4)) : V3(s, s, s * 1.15)));
-    m.setColorAt(i, needle ? C.setRGB(0.07, 0.05, 0.028) : C.setHex([0xa08a35, 0x7a5a30, 0x8f7a2c, 0x5c4030][k % 4]));
+/** What came down on it since: leaves of birch and poplar (Afterlight's litter,
+ *  cut out leaf by leaf by bake/fallen.py) and spruce needles. They lie where
+ *  wind and rain leave them: in the hollows of the cloth, along the ropes, a few
+ *  anywhere; each dried into a curl of its own, over the cloth as it runs. */
+const KINDS = [[0, 0.115, 3], [1, 0.1, 6], [2, 0.11, 2], [3, 0.11, 6], [4, 0.098, 3], [5, 0.1, 3], [6, 0.112, 3], [7, 0.1, 2], [8, 0.115, 3], [9, 0.1, 3], [10, 0.095, 1], [11, 0.1, 2], [12, 0.095, 2], [13, 0.045, 4], [14, 0.05, 3], [15, 0.05, 3]]; // [which of the sheet, its square's width, how often]
+async function fallen(car) {
+  const map = await photo("flora/fallen" + (FINE ? "" : "1"), { anisotropy: FINE ? 8 : 4 });
+  // the cloth from above, as heights along and across the car
+  const A = 2.6, B = 1.15, C = 0.035, NA = Math.round((2 * A) / C), NB = Math.round((2 * B) / C), top = new Float32Array(NA * NB).fill(-1), ca = Math.cos(TRUCK.ry), sa = Math.sin(TRUCK.ry), v = V3(0, 0, 0);
+  car.children.forEach((o) => {
+    const p = o.geometry.attributes.position, I = o.geometry.index.array, L = new Float32Array(p.count * 3);
+    for (let k = 0; k < p.count; k++) { v.fromBufferAttribute(p, k).applyMatrix4(o.matrixWorld); const x = v.x - TRUCK.x, z = v.z - TRUCK.z; L[k * 3] = (ca * x - sa * z + A) / C - 0.5; L[k * 3 + 1] = (sa * x + ca * z + B) / C - 0.5; L[k * 3 + 2] = v.y; }
+    for (let f = 0; f < I.length; f += 3) {
+      const [a, b, c] = [I[f] * 3, I[f + 1] * 3, I[f + 2] * 3], d = (L[b] - L[a]) * (L[c + 1] - L[a + 1]) - (L[c] - L[a]) * (L[b + 1] - L[a + 1]); if (Math.abs(d) < 1e-9) continue;
+      for (let y = Math.max(0, Math.ceil(Math.min(L[a + 1], L[b + 1], L[c + 1]))); y <= Math.min(NB - 1, Math.max(L[a + 1], L[b + 1], L[c + 1])); y++)
+        for (let x = Math.max(0, Math.ceil(Math.min(L[a], L[b], L[c]))); x <= Math.min(NA - 1, Math.max(L[a], L[b], L[c])); x++) {
+          const u = ((x - L[a]) * (L[c + 1] - L[a + 1]) - (L[c] - L[a]) * (y - L[a + 1])) / d, w = ((L[b] - L[a]) * (y - L[a + 1]) - (x - L[a]) * (L[b + 1] - L[a + 1])) / d;
+          if (u >= -1e-6 && w >= -1e-6 && u + w <= 1.000002) { const h = L[a + 2] + u * (L[b + 2] - L[a + 2]) + w * (L[c + 2] - L[a + 2]); if (h > top[y * NA + x]) top[y * NA + x] = h; }
+        }
+    }
   });
-  m.name = "car leaves"; m.receiveShadow = true; m.userData.passable = true;
-  return m;
+  const H_ = (a, b) => { const x = Math.min(NA - 1.001, Math.max(0, (a + A) / C - 0.5)), y = Math.min(NB - 1.001, Math.max(0, (b + B) / C - 0.5)), i = Math.floor(x), j = Math.floor(y), s = x - i, t = y - j, k = j * NA + i; return (top[k] * (1 - s) + top[k + 1] * s) * (1 - t) + (top[k + NA] * (1 - s) + top[k + NA + 1] * s) * t; };
+  const steep = (a, b) => Math.hypot(H_(a + 0.05, b) - H_(a - 0.05, b), H_(a, b + 0.05) - H_(a, b - 0.05)) / 0.1;
+  const hollow = (a, b) => (H_(a + 0.16, b) + H_(a - 0.16, b) + H_(a, b + 0.13) + H_(a, b - 0.13)) / 4 - H_(a, b);
+  const bag = KINDS.flatMap(([k, s, n]) => Array(n).fill([k, s])), P = [], U = [], T = [], X = [], most = FINE ? 260 : 190; let n = 0;
+  /** One leaf: a small sheet laid on the cloth, bent across and along, its stalk in the air. */
+  const leaf = (a, b, k, lift) => {
+    const [tile, size] = bag[Math.floor(hash(k + 0.11) * bag.length)], s = size * (0.72 + 0.5 * hash(k + 0.23)), N = 4, turn = hash(k + 0.31) * 6.283, c = Math.cos(turn), d = Math.sin(turn), flip = hash(k + 0.37) < 0.35 ? -1 : 1, at = P.length / 3;
+    const dry = hash(k + 0.41) ** 1.6, b1 = 0.15 + 1.25 * dry, b2 = (hash(k + 0.43) - 0.3) * 0.9 * dry, tw = (hash(k + 0.47) - 0.5) * 0.9, lean = [(hash(k + 0.53) - 0.5) * 0.22, (hash(k + 0.59) - 0.5) * 0.22];
+    const gold = tile === 1 || tile === 3 || tile === 13 ? hash(k + 0.61) : 0, lit = 0.95 + 0.75 * hash(k + 0.67), tint = [lit * (1 + 0.55 * gold), lit * (1 + 0.32 * gold), lit * (1 - 0.35 * gold)];
+    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+      const u = i / N - 0.5, w = j / N - 0.5, x = a + s * (c * u - d * w), y = b + s * (d * u + c * w), rise = b1 * u * u + b2 * w * w + tw * u * w + lean[0] * u + lean[1] * w + 0.12 * Math.abs(lean[0] + lean[1]);
+      const e = H_(x, y) + lift + 0.0035 + s * Math.max(0, rise), z = TRUCK.z - sa * x + ca * y, q = 0.62 + Math.min(0.55, 5 * Math.max(0, rise)); // (in its own shade where it touches)
+      P.push(TRUCK.x + ca * x + sa * y, e, z); U.push(((tile % 4) + 0.5 + u * flip * 0.985) / 4, (Math.floor(tile / 4) + 0.5 + w * 0.985) / 4); T.push(tint[0] * q, tint[1] * q, tint[2] * q);
+      if (i < N && j < N) { const o = at + j * (N + 1) + i; X.push(o, o + N + 1, o + 1, o + 1, o + N + 1, o + N + 2); }
+    }
+    n++;
+  };
+  for (let k = 0; n < most && k < 2600; k++) {
+    const a = (hash(k) - 0.5) * 4.7, b = (hash(k + 0.4) - 0.5) * 1.8, h = H_(a, b); if (h < 0.72) continue;
+    const st = steep(a, b); if (st > 0.75) continue;
+    const by = Math.min(...TIES.map((t) => Math.abs(a - t))), here = 0.05 + 9 * Math.max(0, hollow(a, b) - 0.004) + (by < 0.09 && by > 0.015 ? 0.4 : 0);
+    if (hash(k + 0.7) > here * (1 - 0.9 * st)) continue;
+    leaf(a, b, k, 0);
+    // (where one has caught, others catch on it)
+    for (let i = 0, more = here > 0.3 ? Math.floor(hash(k + 0.8) * 3.6) : 0; i < more && n < most; i++) { const x = a + (hash(k + i + 0.83) - 0.5) * 0.16, y = b + (hash(k + i + 0.87) - 0.5) * 0.16; if (H_(x, y) > 0.7 && steep(x, y) < 0.8) leaf(x, y, k + i * 7.7 + 3000, 0.004 * (i + 1)); }
+  }
+  // and on its flanks, flat and wet, as rain pasted them there
+  const ray = new THREE.Raycaster(), E = V3(0, 0, 0), F = V3(0, 0, 0);
+  for (let k = 0, m = 0; m < 26 && k < 60; k++) {
+    const side = k % 3 ? 1 : -1, a = (hash(k + 500) - 0.5) * 4.2, y = 0.5 + 0.75 * Math.sqrt(hash(k + 500.3)), from = V3(TRUCK.x + ca * a + sa * side * 3, y + 0.5, TRUCK.z - sa * a + ca * side * 3), to = V3(-sa * side, -0.12, -ca * side).normalize();
+    ray.set(from, to); const h = ray.intersectObject(car, true)[0]; if (!h || h.point.y < 0.42) continue;
+    const N = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (N.dot(to) > 0) N.negate(); if (N.y < -0.1) continue;
+    const [tile, size] = bag[Math.floor(hash(k + 500.5) * bag.length)], s = size * (0.72 + 0.45 * hash(k + 500.6)), t = hash(k + 500.7) * 6.283, at = P.length / 3, G = 2, lit = 0.6 + 0.45 * hash(k + 500.8);
+    E.set(0, 1, 0).cross(N).normalize(); F.copy(N).cross(E); const X1 = E.clone().multiplyScalar(Math.cos(t)).addScaledVector(F, Math.sin(t)), Y1 = F.clone().multiplyScalar(Math.cos(t)).addScaledVector(E, -Math.sin(t));
+    for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) {
+      const u = i / G - 0.5, w = j / G - 0.5, p = h.point.clone().addScaledVector(X1, u * s).addScaledVector(Y1, w * s).addScaledVector(N, 0.007 + 0.012 * hash(k + i * 3 + j * 7) * Math.hypot(u, w));
+      P.push(p.x, p.y, p.z); U.push(((tile % 4) + 0.5 + u * 0.985) / 4, (Math.floor(tile / 4) + 0.5 + w * 0.985) / 4); T.push(lit, lit * 0.96, lit * 0.88);
+      if (i < G && j < G) { const o = at + j * (G + 1) + i; X.push(o, o + G + 1, o + 1, o + 1, o + G + 1, o + G + 2); }
+    }
+    m++;
+  }
+  // needles, brown, in twos; many more of them than leaves
+  for (let k = 0, m = 0; m < (FINE ? 420 : 240) && k < 1500; k++) {
+    const a = (hash(k + 7000) - 0.5) * 4.7, b = (hash(k + 7000.4) - 0.5) * 1.8; if (H_(a, b) < 0.72 || steep(a, b) > 0.7 || hash(k + 7000.7) > 0.3 + 9 * Math.max(0, hollow(a, b))) continue;
+    for (const o of [0, 0.32]) {
+      const t = hash(k + 7000.2) * 6.283 + o, l = 0.008 + 0.006 * hash(k + 7000.5), c = Math.cos(t), d = Math.sin(t), r = 0.0008, at = P.length / 3, g = 0.35 + 0.4 * hash(k + 7000.6);
+      for (const [u, w] of [[0, -r], [0, r], [2 * l, 0]]) { const x = a + c * u - d * w, y = b + d * u + c * w; P.push(TRUCK.x + ca * x + sa * y, H_(x, y) + 0.003, TRUCK.z - sa * x + ca * y); U.push(3.42 / 4, 1.6 / 4); T.push(g, g * 0.85, g * 0.6); }
+      X.push(at, at + 1, at + 2);
+    }
+    m++;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(T, 3)); g.setIndex(X); g.computeVertexNormals();
+  const m = leafy(new THREE.MeshStandardMaterial({ map, roughness: 0.8, metalness: 0, side: THREE.DoubleSide, vertexColors: true, alphaTest: 0.42, alphaToCoverage: FINE, envMapIntensity: 0.025 }), { key: "fallen", vertex: [["#include <common>", "#include <common>\n" + CLOTH + CINCH], ["#include <project_vertex>", `{ vec3 W = transformed, out_; ${FOLD} transformed += out_; }\n#include <project_vertex>`]], through: 0.25, tame: 0.35, sheen: 0.5, silver: 0.35 });
+  const mesh = new THREE.Mesh(g, cutout(m, map.image.width)); mesh.name = "car leaves"; mesh.receiveShadow = true; mesh.userData.passable = true;
+  return mesh;
 }
 
 /** A candle's light on one thing beside it: too small for a lamp of its own. */
