@@ -162,7 +162,7 @@ export function createTouch({ at = FLAMES, shot = () => {}, moved = () => {}, pe
       let draw = 1;
       if (sky) {
         // wind over the chimney draws the fire up; rain and wet snow come down it
-        const falls = Math.max(sky.rain, 0.55 * Math.max(0, sky.snow - 0.12)); draw = 1 + 0.30 * sky.wind * sky.gust - 0.20 * sky.rain - 0.12 * sky.snow;
+        const falls = Math.max(sky.rain, 0.55 * Math.max(0, sky.snow - 0.12)); draw = 1 + 0.30 * sky.wind * sky.gust - 0.20 * sky.rain - 0.12 * sky.snow + 0.42 * (sky.blaze ?? 0);
         spit += dt; if ((next -= dt * Math.min(1, falls * 2.2)) < 0) { next = 3.5 + 8 * Math.random(); if (level[HEARTH] > 0.5) { spit = 0; deep = 0.35 + 0.45 * Math.min(1, sky.rain + 0.3 * Math.random()); hiss(deep); } }
         if (spit < 4) draw *= 1 - deep * Math.min(1, spit / 0.10) * Math.exp(-Math.max(0, spit - 0.10) / 0.42) + 0.22 * deep * Math.exp(-((spit - 1.5) ** 2) / 0.35);
       }

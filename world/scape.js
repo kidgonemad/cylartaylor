@@ -606,6 +606,11 @@ export const VOICES = {
     const hit = (g) => { const f0 = 150 + rand() * 40; return mix([tone(rate, 0.3, (t) => f0 - 60 * t, (t) => Math.exp(-t / 0.045) * Math.min(1, t / 0.0015), 3, 1.1), g], [tone(rate, 0.2, () => f0 * 2.76, (t) => Math.exp(-t / 0.02)), g * 0.5], [biquad(noise(Math.floor(rate * 0.06), rand), "band", 1500, 0.9, rate).map((v, i) => v * Math.exp(-i / rate / 0.007)), g * 1.1]); };
     return peakTo(echo(mix([hit(1), 1], [hit(0.45), 1, Math.floor(rate * (0.13 + rand() * 0.05))]), rate, [[0.21, 0.16], [0.52, 0.07]]), 0.708);
   },
+  // somebody at the front door: three knuckle knocks on thick planks, not quite even
+  knock(rate, rand) {
+    const one = (g) => { const f0 = 172 + rand() * 14; return mix([tone(rate, 0.26, (t) => f0 - 90 * t, (t) => Math.exp(-t / 0.034) * Math.min(1, t / 0.0012), 3, 1.1), g], [tone(rate, 0.12, () => f0 * 2.31, (t) => Math.exp(-t / 0.014)), g * 0.42], [tone(rate, 0.07, () => f0 * 5.1, (t) => Math.exp(-t / 0.006)), g * 0.2], [biquad(noise(Math.floor(rate * 0.03), rand), "low", 1500, 0.7, rate).map((v, i) => v * Math.exp(-i / rate / 0.005)), g * 0.8]); };
+    return peakTo(echo(mix([one(0.85), 1], [one(1), 1, Math.floor(rate * 0.34)], [one(0.92), 1, Math.floor(rate * (0.69 + 0.03 * rand()))]), rate, [[0.06, 0.12], [0.17, 0.08]]), 0.7);
+  },
   // the front door: its hinges, dry iron on iron as it swings, two short complaints and a long one
   hinge(rate, rand) {
     const L = 1.7, out = new Float32Array(Math.floor(rate * L));
