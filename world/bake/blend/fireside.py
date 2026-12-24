@@ -233,20 +233,40 @@ def lean(logs, pm):
     print("leans", t, "gap left", [round(q, 4) for q in gap(t, y)], "y", round(y, 3)); return at(t, y), T_
 
 # ---- the stones and the char ------------------------------------------------
-def stone(seed, size, sub=4):
-    b = bmesh.new(); bmesh.ops.create_icosphere(b, subdivisions=sub, radius=1); P = []
-    for k in range(15): z = 1 - 2 * (k + .5) / 15; a = k * 2.399 + h1(seed) * 6; q = math.sqrt(1 - z * z); P.append((Vector((q * math.cos(a), q * math.sin(a), z)) + Vector((h1(seed + k) - .5, h1(seed + k + .3) - .5, h1(seed + k + .6) - .5)) * .6)); P[-1].normalize(); P[-1] = (P[-1], .72 + .3 * h1(seed * 3 + k))
-    for v in b.verts: # cut by planes, as field stone breaks, the edges knocked round
-        d = v.co.normalized(); s = sum(math.exp(-9 * h / max(.05, d.dot(n))) for n, h in P if d.dot(n) > .05); r = -math.log(s) / 9; r = min(1.25, r) + .05 * N3.noise(d * 2.3 + Vector((seed, 0, 0))) + .025 * N3.noise(d * 6 + Vector((0, seed, 0))); v.co = d * r
+def stone(seed, size, sub=5, hot=None, split=0.0):
+    """Field stone: broken along planes, its edges knocked round by ice and carrying. hot: the way to the fire, where the heat has thrown a shell off it (f.x there 1, just within its lip -> 0). split: cracked through, its halves so far apart."""
+    b = bmesh.new(); bmesh.ops.create_icosphere(b, subdivisions=sub, radius=1); P = []; S_ = Vector((seed, seed * .7, 0)); lay = b.verts.layers.float_vector.new("f")
+    for k in range(13): z = 1 - 2 * (k + .5) / 13; a = k * 2.399 + h1(seed) * 6; q = math.sqrt(1 - z * z); n = (Vector((q * math.cos(a), q * math.sin(a), z)) + Vector((h1(seed + k) - .5, h1(seed + k + .3) - .5, h1(seed + k + .6) - .5)) * .8).normalized(); P.append((n, .66 + .34 * h1(seed * 3 + k)))
+    sp = [((Vector((hot.x, hot.y, .25 + .8 * h1(seed + 2))) + Vector((h1(seed + 5) - .5, h1(seed + 6) - .5, 0)) * .9).normalized(), .60 + .1 * h1(seed + 8)), ((Vector((hot.x * .3, hot.y * .3, 1)) + Vector((h1(seed + 15) - .5, h1(seed + 16) - .5, 0)) * 1.4).normalized(), .70 + .1 * h1(seed + 18))] if hot else []
+    cut = Vector((math.cos(seed * 5), math.sin(seed * 5), .25)).normalized()
+    for v in b.verts:
+        d = v.co.normalized(); s = sum(math.exp(-17 * h / max(.05, d.dot(n))) for n, h in P if d.dot(n) > .05); r = min(1.25, -math.log(s) / 17); r += .045 * N3.noise(d * 2.3 + S_) + .022 * N3.fractal(d * 5 + S_, 1.0, 2.0, 4); fresh = 0
+        for n, h in sp:
+            if d.dot(n) > .1:
+                e = (h + .05 * N3.fractal(d * 4 + S_, 1.0, 2.0, 3)) / d.dot(n); fresh = max(fresh, min(1, max(0, (r - e) / .05)))
+                if e < r: r = e + .012 * math.sin((d.dot(n.orthogonal()) * r) * 26) * min(1, (r - e) * 9)
+        p = d * r; w = .05 * N3.fractal(p * 3 + S_, 1.0, 2.0, 3); t = p.dot(cut) + w
+        if split: p = p + cut * (split * math.tanh(t / .03)) - d * .16 * math.exp(-(t / .05) ** 2)
+        v.co = p; v[lay] = (fresh, math.exp(-(t / .035) ** 2) if split else 0, h1(seed + 33))
     m = D.meshes.new("stone"); b.to_mesh(m); b.free(); o = D.objects.new("stone", m); C.scene.collection.objects.link(o); m.transform(Matrix.Diagonal((*size, 1))); m.shade_smooth(); return o
-def rock(name, scan, tint, seed):
-    g = G(name); u = K.scan(scan); turn = (seed * 1.3, seed * .7, seed); c = g.mix(1.0, g.tri(u["c"], .42, turn=turn), (*tint, 1), "MULTIPLY"); H = g.tri(u["h"], .42, turn=turn); n, mid, fine = g.noise(.12, 5, seed=seed), g.noise(.03, 4, seed=seed + 1), g.noise(.003, 3, seed=seed + 2)
-    c = g.mix(1.0, c, g.grey(g.math("ADD", .7, g.math("MULTIPLY", fine, .6))), "MULTIPLY"); p = g.n("VectorMath", {0: g.pos, 1: (*FIRE, 0)}, operation="SUBTRACT").outputs[0]; q = g.sep(p); flat = g.n("CombineXYZ", {0: q[0], 1: q[1]}).outputs[0]; d = g.n("VectorMath", {0: flat}, operation="LENGTH").outputs["Value"]
-    face = g.math("MULTIPLY", g.n("VectorMath", {0: g.nrm, 1: g.n("VectorMath", {0: flat}, operation="NORMALIZE").outputs[0]}, operation="DOT_PRODUCT").outputs["Value"], -1.0); soot = g.math("MULTIPLY", g.ramp(g.math("ADD", face, g.math("MULTIPLY", n, 1.1)), .3, 1.05), g.ramp(d, .72, .5)); soot = g.math("MULTIPLY", soot, .93)
-    c = g.mix(g.math("MULTIPLY", g.ramp(g.math("ADD", face, n), .1, .6), g.math("MULTIPLY", g.ramp(d, .8, .55), .5)), c, g.mix(1.0, c, (.85, .55, .42, 1), "MULTIPLY")) # (burnt a little red, then black)
-    c = g.mix(soot, c, g.mix(mid, (.036, .032, .029, 1), (.1, .088, .078, 1))); ash = g.math("MULTIPLY", g.ramp(g.math("ADD", g.sep(g.nrm)[2], g.math("MULTIPLY", mid, .8)), .9, 1.35), g.ramp(d, .66, .5)); c = g.mix(g.math("MULTIPLY", ash, .7), c, (.33, .31, .29, 1))
-    li = g.math("MULTIPLY", g.ramp(g.noise(.045, 4, seed=seed + 7), .6, .64), g.math("MULTIPLY", g.ramp(d, .56, .7), .8)); c = g.mix(li, c, g.mix(fine, (.20, .22, .14, 1), (.38, .40, .31, 1))); c = g.mix(g.math("MULTIPLY", g.ramp(g.math("ADD", q[2], g.math("MULTIPLY", mid, .05)), .07, .0), .8), c, (.07, .055, .04, 1)); c = g.mix(1.0, c, g.grey(g.math("SUBTRACT", 1.0, g.math("MULTIPLY", g.shut(.08), .6))), "MULTIPLY")
-    return g.done(c, .9, g.math("ADD", g.math("MULTIPLY", H, .014), g.math("ADD", g.math("MULTIPLY", mid, .003), g.math("MULTIPLY", fine, .0012))))
+def rock(name, scan, tint, seed, size=.42, kind="4k"):
+    g = TR.G(name); u = K.scan(scan, kind); T_ = (seed * 1.3, seed * .7, seed); f = g.attr("f"); c = g.mix(1.0, g.tri(u["c"], size, turn=T_), (*tint, 1), "MULTIPLY"); H = g.tri(u["h"], size, turn=T_); n, mid, fine = g.noise(.12, 5, seed=seed), g.noise(.03, 4, seed=seed + 1), g.noise(.0028, 3, seed=seed + 2); lum = g.n("RGBToBW", {0: c}).outputs[0]
+    c = g.mix(1.0, c, g.grey(g.add(.62, g.mul(fine, .5), g.mul(f[2], .3))), "MULTIPLY"); p = g.n("VectorMath", {0: g.pos, 1: (*FIRE, 0)}, operation="SUBTRACT").outputs[0]; q = g.sep(p); flat = g.n("CombineXYZ", {0: q[0], 1: q[1]}).outputs[0]; d = g.n("VectorMath", {0: flat}, operation="LENGTH").outputs["Value"]; up = g.sep(g.nrm)[2]
+    vein = g.ramp(g.math("ABSOLUTE", g.math("SUBTRACT", g.noise(.16, 3, (1, .5, 1.6), seed=seed + 11), .5)), .009, .003); vein = g.mul(vein, g.ramp(g.noise(.3, 2, seed=seed + 12), .45, .55)); c = g.mix(g.mul(vein, .55), c, (.48, .46, .42, 1)) # (a seam of quartz)
+    face = g.mul(g.n("VectorMath", {0: g.nrm, 1: g.n("VectorMath", {0: flat}, operation="NORMALIZE").outputs[0]}, operation="DOT_PRODUCT").outputs["Value"], -1.0); near = g.ramp(d, .74, .5)
+    burnt = g.mul(g.ramp(g.add(face, n), .1, .7), near); c = g.mix(g.mul(burnt, .6), c, g.mix(1.0, c, (1.0, .56, .38, 1), "MULTIPLY"))
+    fr = g.ramp(g.add(f[0], g.mul(g.math("SUBTRACT", fine, .5), .3)), .25, .5); c = g.mix(fr, c, g.mix(mid, (.36, .25, .19, 1), (.50, .41, .34, 1))) # where a shell has flown off: clean, pinkish, step on step
+    # soot in tongues up the inner faces, the newest breaks nearly free of it
+    lick = g.n("TexNoise", {"Vector": g.n("Mapping", {"Vector": g.pos, "Scale": (22, 22, 5)}), "Scale": 1.0, "Detail": 4}).outputs[0]; soot = g.mul(g.ramp(g.add(face, g.mul(lick, 1.3), g.mul(up, .15)), .55, 1.25), near, g.math("SUBTRACT", .96, g.mul(fr, .62)))
+    c = g.mix(soot, c, g.mix(mid, (.022, .020, .019, 1), (.07, .062, .056, 1)))
+    # cracks from the heat, open where it is hottest
+    cr = g.n("TexVoronoi", {"Vector": g.n("VectorMath", {0: g.n("Mapping", {"Vector": g.pos, "Scale": (6, 6, 6), "Location": (seed, 0, 0)}), 1: g.n("VectorMath", {0: g.n("TexNoise", {"Vector": g.pos, "Scale": 26, "Detail": 4}).outputs["Color"], 1: (.35, .35, .35)}, operation="MULTIPLY").outputs[0]}, operation="ADD").outputs[0], "Scale": 1.0}, feature="DISTANCE_TO_EDGE").outputs[0]
+    crack = g.math("MAXIMUM", g.mul(g.ramp(cr, .0075, .0015), g.ramp(g.add(g.mul(near, .45), g.noise(.09, 3, seed=seed + 21)), .92, 1.0)), g.ramp(f[1], .45, .95)); c = g.mix(g.mul(crack, .9), c, (.018, .014, .012, 1))
+    ash = g.mul(g.ramp(g.add(up, g.mul(mid, .9), g.mul(n, .5)), 1.25, 1.62), g.ramp(d, .66, .5)); c = g.mix(g.mul(ash, .75), c, (.36, .34, .32, 1))
+    # lichen in rosettes and moss, only where it never gets hot
+    cold = g.mul(g.ramp(d, .60, .72), g.math("SUBTRACT", 1.0, fr)); v = g.n("TexVoronoi", {"Vector": g.pos, "Scale": 26.0, "Randomness": 1.0}, feature="F1").outputs[0]; ros = g.mul(g.ramp(g.add(v, g.mul(fine, .1)), .40, .34), g.ramp(g.noise(.09, 3, seed=seed + 7), .52, .56), cold); c = g.mix(g.mul(ros, .85), c, g.mix(g.ramp(v, .12, .34), (.20, .23, .16, 1), (.44, .47, .38, 1)))
+    mo = g.mul(g.ramp(g.add(g.noise(.05, 4, seed=seed + 9), g.mul(up, .12)), .60, .66), cold); c = g.mix(mo, c, g.mix(fine, (.035, .05, .012, 1), (.13, .16, .045, 1))); e = g.ramp(g.add(q[2], g.mul(mid, .05)), .075, .015); c = g.mix(g.mul(e, .85), c, g.mix(near, (.075, .058, .042, 1), (.13, .12, .11, 1)))
+    c = g.mix(1.0, c, g.grey(g.inv(g.mul(g.shut(.08), .7))), "MULTIPLY"); return g.done(c, g.math("SUBTRACT", .93, g.mul(vein, .3)), g.add(g.mul(H, .010), g.mul(mid, .002), g.mul(fine, .0009), g.mul(crack, -.006), g.mul(mo, fine, .004), g.mul(ros, .0006)))
 def charred():
     # char in plates as an alligator's back, checked deep across and along the grain; ash on the backs. The sheet's fourth channel is not how rough it is but how deep in a crack (fire.js lights them)
     g = G("charred"); q = g.sep(g.n("Attribute", attribute_name="m").outputs["Vector"]); a = g.math("MULTIPLY", q[0], 2 * PI); at = g.n("CombineXYZ", {0: g.math("MULTIPLY", g.math("COSINE", a), 1.35), 1: g.math("MULTIPLY", g.math("SINE", a), 1.35), 2: g.math("ADD", g.math("MULTIPLY", q[1], 17.0), g.math("MULTIPLY", q[2], 7.0))}).outputs[0]
@@ -312,13 +332,16 @@ if WHAT == "guitar":
     for a in [a for a in all_.data.attributes if a.name in ("m", "part")]: all_.data.attributes.remove(a)
     all_.name = all_.data.name = "guitar"; K.save("fire-guitar", [all_], 1); import shutil; shutil.copy(f"{K.WORLD}/models/fire-guitar.glb", f"{K.WORLD}/models/fire-guitar1.glb"); K.packs({"fire-guitar": (SIZE, min(SIZE, 2048))}, (215, 230), (90, 75))
 if WHAT == "stones":
-    M = [rock("r1", "rock_boulder_dry", (.95, .9, .82), 1), rock("r2", "rock_08", (.9, .86, .8), 2), rock("r3", "rock_boulder_dry", (1.0, .82, .68), 3), rock("r4", "rock_08", (.72, .74, .76), 4)]; S = []
-    for k in range(11):
-        a = 2 * PI * (k + .22 * (h1(k + 40) - .5)) / 11; t, r_, u = .135 + .035 * h1(k), .10 + .025 * h1(k + 9), .09 + .05 * h1(k + 5); o = stone(k * 3.1 + 2, (r_, t, u)); d = .525 + .02 * h1(k + 3); o.data.transform(Matrix.Translation((FIRE[0] + d * math.cos(a), FIRE[1] + d * math.sin(a), u * .62)) @ Matrix.Rotation(a, 4, "Z") @ Matrix.Rotation((h1(k + 7) - .5) * .5, 4, "Y")); o.data.materials.append(M[k * 7 % 4]); S.append(o)
-    o = stone(77, (.125, .1, .085)); o.data.transform(Matrix.Translation((-.95, -.45, .04)) @ Matrix.Rotation(.8, 4, "Z")); o.data.materials.append(M[2]); S.append(o) # one that was left over
-    for k in range(9): a = h1(k + 60) * 6.28; d = .76 + .3 * h1(k + 70); s = .018 + .022 * h1(k + 80); o = stone(k + 100, (s * 1.2, s, s * .7), 2); o.data.transform(Matrix.Translation((d * math.cos(a), FIRE[1] + d * math.sin(a), s * .3))); o.data.materials.append(M[k % 4]); S.append(o)
-    if SIZE == 0: looks([((-.9, -2.2, 1.0), (0, -.8, .05), 45), ((.25, -.8, .45), (-.5, -.75, .05), 40)], "stones")
-    o = K.join("stones", S, 80); K.mod(o, "DECIMATE", ratio=.42); o = K.real(o); o.data.shade_smooth(); finish(o, "stones", (SIZE, min(SIZE, 1024)), share=.85, q=((180, 210), (110, 100)))
+    M = [rock("r1", "rock_boulder_dry", (.82, .80, .76), 1), rock("r2", "rock_08", (.80, .77, .73), 2), rock("r3", "rock_boulder_dry", (.95, .74, .60), 3), rock("r4", "rock_08", (.55, .58, .62), 4)]; S = []; lay = lambda o, k: (o.data.materials.append(M[k]), S.append(o))
+    N_ = 12; wide = [.8 + .5 * h1(k * 3.7 + 1) for k in range(N_)]; tot = sum(wide); a = .3
+    for k in range(N_): # each as wide as its place in the ring, some low, some standing
+        da = 2 * PI * wide[k] / tot; a += da / 2; t = .54 * da / 2 * 1.10; u = .075 + .075 * h1(k + 5); r_ = .085 + .04 * h1(k + 9); tilt = Matrix.Rotation((h1(k + 7) - .5) * .5, 4, "Y") @ Matrix.Rotation((h1(k + 17) - .5) * .35, 4, "X"); o = stone(k * 3.1 + 2, (r_, t, u), hot=Vector((-1, 0, 0)) if h1(k + 90) < .72 else None, split=.03 if k in (3, 8) else 0); d = .525 + .035 * h1(k + 3)
+        o.data.transform(Matrix.Translation((FIRE[0] + d * math.cos(a), FIRE[1] + d * math.sin(a), u * .60)) @ Matrix.Rotation(a, 4, "Z") @ tilt); lay(o, k * 7 % 4); a += da / 2
+    for x, y, z, sz, tn, sd, k in ((-.95, -.45, .045, (.125, .1, .085), .8, 77, 2), (-.70, -.36, .02, (.05, .036, .034), 2.0, 78, 0), (.66, -.30, .02, (.06, .045, .03), .4, 79, 3)): o = stone(sd, sz); o.data.transform(Matrix.Translation((x, y, z)) @ Matrix.Rotation(tn, 4, "Z")); lay(o, k) # left over
+    for k in range(16): a = h1(k + 60) * 6.28; d = .68 + .36 * h1(k + 70); s = .010 + .024 * h1(k + 80) ** 2; o = stone(k + 100, (s * 1.3, s, s * .45), 3); o.data.transform(Matrix.Translation((d * math.cos(a), FIRE[1] + d * math.sin(a), s * .2)) @ Matrix.Rotation(k, 4, "Z")); lay(o, k % 4) # shells and splinters that flew
+    o = K.join("stones", S, 60); b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.delete(b, geom=[f for f in b.faces if max(v.co.z for v in f.verts) < -.004], context="FACES"); b.to_mesh(o.data); b.free()
+    if SIZE == 0: looks([((-.9, -2.2, 1.0), (0, -.8, .05), 45), ((.25, -.8, .55), (-.5, -.75, .05), 35), ((-1.1, -.1, .4), (-.45, -.55, .05), 45), ((.2, .5, .5), (.1, -.3, .05), 45)], "stones")
+    K.mod(o, "DECIMATE", ratio=.45); o = K.real(o); o.data.shade_smooth(); K.layout(o, lambda c, n: .3 if n[2] < -.35 or c[2] < .012 else 1, .0012, 66, 2048); o.name = "stones"; K.sheet(o, "fire-stones", SIZE); [o.data.attributes.remove(o.data.attributes[k]) for k in ("f",)]; K.save("fire-stones", [o], .35); K.packs({"fire-stones": (SIZE, 1536, 768)}, (185, 200), (115, 115))
 if WHAT == "char":
     m = charred(); L = []
     for k, (a, b, r) in enumerate(CHAR):
