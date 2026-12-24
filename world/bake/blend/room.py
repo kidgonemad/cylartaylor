@@ -5,7 +5,7 @@
 #   room.py ship          packs both again
 #   room.py save          the shapes, computer's and phone's
 # 730 dots to the metre at 4096. Each corner carries a tone, and in its fourth part how rough it is. Also needs scipy.
-import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sys, os; sys.dont_write_bytecode = True; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit as K, numpy as np, math
 from kit import D, C
 what = sys.argv[1]; N = 4096; PX = 730; GAIN = 1.6
@@ -14,7 +14,7 @@ FLOOR = [(i * 208, 208) for i in range(10)]; CEIL = [(2080 + 176 * i, 176) for i
 def ship(name):
     from PIL import Image
     B = os.environ.get("NODE_DIR", "/tmp/blend-node") + "/node_modules/basisu/bin/linux/x64/basisu"; os.chmod(B, 0o755); run = []
-    for tail, sizes, q in (("", (4096, 2560 if name == "room-log" else 2048), (90, 60)), ("-n", (2560 if name == "room-log" else 2048, 1536 if name == "room-log" else 1024), (90, 90))):
+    for tail, sizes, q in (("", (4096, 2048 if name == "room-log" else 2560), (90, 60 if name == "room-log" else 45)), ("-n", (2560 if name == "room-log" else 2048, 1536 if name == "room-log" else 1280), (90, 65))):
         im = Image.open(f"{K.OUT}/{name}{tail}.png")
         for t, z, k in zip(("", "1"), sizes, q):
             f = f"{K.OUT}/{name}{tail}-{z}.png"; (im if z == im.width else Image.merge(im.mode, [c.resize((z, z), Image.LANCZOS) for c in im.split()])).save(f, compress_level=1); o = f"{K.WORLD}/textures/built/{name}{tail}{t}.ktx2"
@@ -93,17 +93,18 @@ if what == "log":
         put(row, c, np.clip(.56 + .16 * noise(h, N, 40, 260, 3) + .2 * bast[..., 0] + .3 * ck - .06 * fac, .4, 1), 4.5 * (t["h"] - .5) + 3.2 * fac + 1.3 * tip + lift - 9 * ck + 1.2 * kn * ring, .5); print("log", i, flush=True)
     pl, rk = scan("rough_plaster_03"), scan("rock_boulder_dry")
     for row, tone in zip(MORT, (1, .9, 1.07, .95)): # lime, pressed in with a small trowel
-        h = row[1]; Y, X = YX(h); t = lay(pl, Y, X, 1.87); u = lay(rk, Y, X, 2.4); g = noise(h, N, 4, 4, 2); grit = st(noise(h, N, 7, 7, 1), .76, .85); sw = (X / 210 + 2.2 * noise(h, N, 90, 260, 2) + Y / 160) % 1; c = tinted(t["c"] ** .55, np.array((.5, .455, .375)) * tone, .4) * (.86 + .14 * u["c"].mean(-1) / u["c"].mean())[..., None] * (.86 + .28 * g)[..., None] * (.8 + .4 * noise(h, N, 70, 280, 4))[..., None] * (1 - .3 * grit)[..., None]
+        h = row[1]; Y, X = YX(h); t = lay(pl, Y, X, 1.87); u = lay(rk, Y, X, 2.4); g = noise(h, N, 4, 4, 2); grit = st(noise(h, N, 7, 7, 1), .76, .85); sw = (X / 210 + 2.2 * noise(h, N, 90, 260, 2) + Y / 160) % 1; c = tinted(t["c"] ** .55, np.array((.5, .447, .355)) * tone, .4) * (.86 + .14 * u["c"].mean(-1) / u["c"].mean())[..., None] * (.86 + .28 * g)[..., None] * (.8 + .4 * noise(h, N, 70, 280, 4))[..., None] * (1 - .3 * grit)[..., None]
         ck, _ = cracks(h, [(r.uniform(80, 500), r.uniform(.2, .8), r.uniform(1, 2.2)) for _ in range(16)]); H = 5 * (t["h"] - .5) + 4 * (u["h"] - .5) + 2.4 * g + 2 * grit + 5 * sw * st(sw, 0, .06) - 7 * ck + 5 * noise(h, N, 40, 90, 3)
         for _ in range(26): x0 = int(r.uniform(0, N)); k = np.arange(h); xs = (x0 + .3 * k + I.gaussian_filter1d(np.cumsum(r.normal(0, .8, h)), 1.5)).astype(int) % N; H[k, xs] -= 5; c[k, xs] *= .45
         put(row, c, np.full((h, N), .93, np.float32), H, .5)
     done("room-log")
 
 if what == "board":
-    A, Bp, Hk = scan("wood_planks", .5), scan("brown_planks_09"), scan("hinoki_planks", .5); ra, rb, rh = boards(A), boards(Bp), boards(Hk); assert ra and rh, "no boards found"
+    A, Bp, Hk = scan("wood_planks"), scan("brown_planks_09"), scan("hinoki_planks"); Gr = scan("rough_wood", .8, True); ra, rb, rh = boards(A), boards(Bp), boards(Hk); assert ra and rh, "no boards found"
     def board(row, s, rows, scale, tint, keep, rough, worn=0.0, splits=2, hard=1.0):
-        h = row[1]; Y, X = YX(h); t = lay(s, Y + 5 * (noise(h, N, 120, 600, 2) - .5), X, scale, rows, 4, 700); c = tinted(t["c"], tint, keep); c *= (.84 + .32 * noise(h, N, 14, 900, 3))[..., None] * (.88 + .24 * noise(h, N, 200, 420, 3))[..., None]
-        ck, near = cracks(h, [(r.uniform(150, 900), r.uniform(.08, .92), r.uniform(1.4, 3.6)) for _ in range(splits)] + [(r.uniform(40, 260), r.uniform(.03, .97), r.uniform(.6, 1.4)) for _ in range(16)]); H = 5 * hard * (t["h"] - .5) - 7 * ck + 1.6 * (noise(h, N, 9, 700, 2) - .5) + 3 * (noise(h, N, 120, 300, 2) - .5); ro = rough + .16 * (noise(h, N, 50, 160, 4) - .5) + .3 * ck; c = c * (1 - .85 * ck[..., None])
+        h = row[1]; Y, X = YX(h); t = lay(s, Y + 5 * (noise(h, N, 120, 600, 2) - .5), X, scale, rows, 4, 700); gr = lay(Gr, Y, X, 3.1); gl = gr["c"].mean(-1, keepdims=True); gl = gl / I.gaussian_filter(gl, (30, 90, 0), mode=("nearest", "wrap", "nearest")); c = tinted(t["c"], tint, keep); c = c + .9 * (c - I.gaussian_filter(c, (1.6, 1.6, 0), mode=("nearest", "wrap", "nearest"))); c = np.clip(c, .01, 1) * gl ** (.55 if worn else .35); c *=\
+            (.84 + .32 * noise(h, N, 14, 900, 3))[..., None] * (.88 + .24 * noise(h, N, 200, 420, 3))[..., None]
+        ck, near = cracks(h, [(r.uniform(150, 900), r.uniform(.08, .92), r.uniform(1.4, 3.6)) for _ in range(splits)] + [(r.uniform(40, 260), r.uniform(.03, .97), r.uniform(.6, 1.4)) for _ in range(16)]); H = 5 * hard * (t["h"] - .5) + (4.5 if worn else 2.5) * np.clip(gl[..., 0] - 1, -.6, .4) - 7 * ck + 1.6 * (noise(h, N, 9, 700, 2) - .5) + 3 * (noise(h, N, 120, 300, 2) - .5); ro = rough + .16 * (noise(h, N, 50, 160, 4) - .5) + .3 * ck; c = c * (1 - .85 * ck[..., None])
         if worn: # what feet and chairs do: dents, scratches, old spills, dirt trodden into the edges
             for _ in range(int(120 * worn)): # scratches
                 n = int(r.uniform(14, 260)); a = r.normal(0, .35); k = np.arange(n); y = r.uniform(0, h) + k * math.sin(a) + 3 * np.sin(k / 60 + a * 9); ok = (y > 1) & (y < h - 2); x = ((r.uniform(0, N) + k * math.cos(a))[ok] % N).astype(int); y = y[ok].astype(int); d = r.uniform(.3, 1); H[y, x] -= 2.2 * d; c[y, x] *= 1 + .3 * d * r.choice((-1, .8)); ro[y, x] += .1
@@ -114,7 +115,7 @@ if what == "board":
     for i, row in enumerate(FLOOR): board(row, *((Bp, rb, 2.8) if i % 3 == 2 and rb else (A, ra, 1.87)), FT[i], .55, .5, 1.0, 2 + i % 2); print("floor", i, flush=True)
     CT = [(.42, .279, .148), (.38, .244, .124), (.45, .302, .164), (.36, .231, .12), (.41, .265, .138), (.43, .288, .156), (.37, .242, .128), (.4, .27, .146)]
     for i, row in enumerate(CEIL): board(row, Hk, rh, 1.48, CT[i], .6, .66, 0, 1 + i % 2)
-    for i, row in enumerate(SKIRT): board(row, A, ra, 1.87, [(.27, .165, .092), (.24, .15, .086)][i], .5, .5, .5, 1)
+    for i, row in enumerate(SKIRT): board(row, A, ra, 1.87, [(.19, .11, .06), (.165, .098, .055)][i], .5, .5, .5, 1)
     h = IRON[1]; q = noise(h, N, 20, 40, 5)[..., None]; put(IRON, np.array((.07, .062, .056)) * (1 - st(q, .5, .7)) + st(q, .5, .7) * np.array((.16, .08, .042)), .5 + .3 * q[..., 0], 3 * q[..., 0], .4)
     h = DARK[1]; put(DARK, np.array((.05, .036, .024)) * (.5 + noise(h, N, 8, 20, 3))[..., None], np.ones((h, N), np.float32), 3 * noise(h, N, 6, 10, 2), .5); done("room-board")
 
@@ -136,7 +137,9 @@ if what == "save":
         def made(s, name, sheet):
             V, U, col = map(np.vstack, (s.V, s.U, s.C)); assert U[:, 0].min() >= 0 and U[:, 0].max() < 4 * N, (name, U[:, 0].min(), U[:, 0].max()); o = K.mesh(name, np.column_stack([V[:, 0], -V[:, 2], V[:, 1]]), s.F); m = o.data; li = np.empty(len(m.loops), int); m.loops.foreach_get("vertex_index", li)
             m.uv_layers.new(name="uv").data.foreach_set("uv", np.column_stack([U[li, 0] / N / 4, 1 - U[li, 1] / N]).ravel()); a = m.color_attributes.new("shade", "FLOAT_COLOR", "POINT"); a.data.foreach_set("color", np.clip(col / GAIN, 0, 1).ravel()); m.color_attributes.active_color = a
-            g = D.materials.get(sheet) or D.materials.new(sheet); g.use_nodes = True; b = next(i for i in g.node_tree.nodes if i.type == "BSDF_PRINCIPLED"); b.inputs["Roughness"].default_value = .8 if sheet == "room-log" else .7; m.materials.append(g); m.shade_smooth(); m.set_sharp_from_angle(angle=math.radians(50)); return o
+            g = D.materials.get(sheet) or D.materials.new(sheet); g.use_nodes = True; b = next(i for i in g.node_tree.nodes if i.type == "BSDF_PRINCIPLED"); b.inputs["Roughness"].default_value = .8 if sheet == "room-log" else .7; m.materials.append(g); m.shade_smooth(); m.set_sharp_from_angle(angle=math.radians(50))
+            if sheet == "room-board": K.mod(o, "WEIGHTED_NORMAL", keep_sharp=True); o = K.real(o); o.name = name; a = o.data.color_attributes["shade"]; o.data.color_attributes.active_color = a # (a sawn face stays flat up to its broken edge)
+            return o
     class Wall:
         def __init__(s, name): s.name, s.X = name, name in ("front", "back"); s.sg = -1 if name in ("front", "right") else 1; s.face = dict(front=Z1, back=Z0, left=X0, right=X1)[name] + s.sg * IN; s.out = np.array((0, 0, s.sg) if s.X else (s.sg, 0, 0), float); s.id = "front back left right".split().index(name)
         def at(s, u, y, d): u, y, d = np.broadcast_arrays(u, y, d); o = s.face + s.sg * d; return np.stack([u, y, o] if s.X else [o, y, u], -1) # d: out into the room
@@ -206,7 +209,7 @@ if what == "save":
             a = cuts[-1]; n = max(1, round((lim - a) / .2)); g = np.array([.75 + .55 * rnd() for _ in range(n)]); cuts += list(a + np.cumsum(g / g.sum()) * (lim - a))
         JO = [Z0 + .3 + .62 * i for i in range(12)]; last = -1
         for x0, x1 in zip(cuts, cuts[1:]):
-            mid = (x0 + x1) / 2; gap = .0025 + .003 * rnd(); z = Z0 + .2; zend = Z1 + .02 if abs(mid) < .62 else Z1 - .2; js = sorted(JO[i] for i in {2 + int(rnd() * 3), 6 + int(rnd() * 4)}); ends = [z] + js + [zend]; row = int(rnd() * 9); row += row >= last; last = row
+            mid = (x0 + x1) / 2; gap = .0035 + .0035 * rnd(); z = Z0 + .2; zend = Z1 + .02 if abs(mid) < .62 else Z1 - .2; js = sorted(JO[i] for i in {2 + int(rnd() * 3), 6 + int(rnd() * 4)}); ends = [z] + js + [zend]; row = int(rnd() * 9); row += row >= last; last = row
             for a, b in zip(ends, ends[1:]):
                 t = .86 + .3 * rnd(); wm = rnd() - .5; board(bits, (mid, TOP - .024 + .0012 * (rnd() - .5), a + .001), (0, 0, 1), (1, 0, 0), up, b - a - .002 - .002 * rnd(), x1 - x0 - gap, .024, FLOOR[row % 10], .2 if fine else .34, (t, t * (1 + .03 * wm), t * (1 + .1 * wm)), .0026, feet); row = (row + 3) % 10
                 for j in JO:
