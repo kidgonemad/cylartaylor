@@ -1,5 +1,5 @@
 // Cylar Taylor's cabin (kidgonemad/cylartaylor): Cylar himself, who puts his
-// head up at the foot of the page and says a word on a ribbon, and the finger
+// head up at the foot of the page behind a ribbon with his words, and the finger
 // that points at what answers to a tap. The pop-up goes by "Over the Hills"
 // (McBess and ultranoir: its ribbon, hand and movement, used with permission;
 // lettering: Single Sleeve, Vic Fieger). His faces are one picture a hat,
@@ -27,10 +27,10 @@ const CSS = `
 @font-face { font-family: "single-sleeve"; src: ${url("single-sleeve.woff")} format("woff"); }
 .guide { position: fixed; left: 0; bottom: max(44px, calc(env(safe-area-inset-bottom) + 40px)); z-index: 1; transform-origin: 0 100%; pointer-events: none; visibility: hidden; }
 .guide.up { visibility: visible; }
-.guide-in { position: absolute; left: 118px; bottom: 0; }
-.guide-mask { overflow: hidden; }
-.guide-say { box-sizing: content-box; height: 50px; padding: 15px 100px 55px 50px; margin: 0; background: ${url(XMAS ? "ribbon-white.webp" : "ribbon.webp")} right top / 517px 131px no-repeat; color: ${XMAS ? "#111" : "#1c130b"}; font: 22px/24px "single-sleeve", "Arial Narrow", sans-serif; letter-spacing: 1px; white-space: pre; }
-.guide-who { position: absolute; left: -93px; top: -12px; width: 112px; height: 112px; border-radius: 50%; background: #000; }
+.guide-in { position: absolute; left: 0; bottom: 0; }
+.guide-mask { position: relative; z-index: 1; overflow: hidden; }
+.guide-say { box-sizing: content-box; height: 50px; padding: 8px 112px 62px 26px; margin: 0; background: ${url(XMAS ? "ribbon-white.webp" : "ribbon.webp")} right top / 517px 131px no-repeat; color: ${XMAS ? "#111" : "#1c130b"}; font: 29px/31px "single-sleeve", "Arial Narrow", sans-serif; letter-spacing: 1px; white-space: pre; }
+.guide-who { position: absolute; left: 28px; top: -110px; width: 112px; height: 112px; border-radius: 50%; background: #000; }
 .guide-face { position: absolute; ${XMAS ? "left: -25.4px; top: -47.1px; width: 157.5px; height: 172.8px" : "left: 3px; top: -46px; width: 140px; height: 170.6px"}; background: ${url(XMAS ? "santa.webp" : "cap.webp")} 0 0 / 400% 500% no-repeat; }
 .finger { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .35s; }
 .finger.on { opacity: 1; }
@@ -50,12 +50,12 @@ export function createGuide({ camera, player, lit = () => true, play = () => {} 
   box.innerHTML = `<div class="guide-in"><div class="guide-mask"><p class="guide-say" role="status"></p></div><div class="guide-who"><div class="guide-face"></div></div></div>`;
   document.body.append(box, hand);
   const inner = box.firstChild, text = box.querySelector(".guide-say"), face = box.querySelector(".guide-face"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const fit = () => { box.style.transform = `scale(${Math.min(1.1, innerWidth / 530)})`; }; addEventListener("resize", fit); fit();
+  const fit = () => { box.style.transform = `scale(${Math.min(1.1, innerWidth / 410, innerHeight / 420)})`; }; addEventListener("resize", fit); fit();
 
   // ---- the head and the ribbon, by the sixtieths of a second: 0 away, 20 the ribbon starts, 90 all out
   const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t < 0.5 ? 2 ** (20 * t - 10) / 2 : (2 - 2 ** (10 - 20 * t)) / 2);
   let at = 0, to = 0, next = null, left = 0, talk = 0, frame = 0, beat = 0, blink = 20, ready = false;
-  const put = () => { inner.style.transform = `translate3d(0,${260 * (1 - ease(at / 70))}px,0)`; text.style.transform = `translate3d(${-100 * ease(1 - (at - 20) / 70)}%,0,0)`; };
+  const put = () => { inner.style.transform = `translate3d(0,${360 * (1 - ease(at / 70))}px,0)`; text.style.transform = `translate3d(${-100 * ease(1 - (at - 20) / 70)}%,0,0)`; };
   const show = (k) => { if (k !== frame) face.style.backgroundPositionX = `${((frame = k) * 100) / 3}%`; };
   const say = (words) => { if (!words) return; next = words; to = at > 25 ? 25 : at; };
   const speak = () => {
@@ -108,7 +108,7 @@ export function createGuide({ camera, player, lit = () => true, play = () => {} 
       const s = thing && !busy ? where(thing.p) : null;
       hand.classList.toggle("on", !!s);
       if (s) {
-        if (!aim) { turn = s[0] > innerWidth / 2 ? -35 : 35; if (s[1] > innerHeight - 230) turn = 180 - turn; }
+        if (!aim) { turn = s[0] > innerWidth / 2 ? -35 : 35; if (s[1] > innerHeight - 330) turn = s[0] > innerWidth - 110 ? 145 : -145; }
         aim = s; hand.style.transform = `translate(${s[0].toFixed(1)}px,${s[1].toFixed(1)}px) rotate(${turn}deg)`;
         if ((dwell += dt) > 0.6 && to === 0 && !next && !said.has(thing.name)) { said.add(thing.name); say(WORDS[thing.name]?.come(lit())); }
       }
