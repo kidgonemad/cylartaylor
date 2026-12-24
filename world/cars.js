@@ -84,7 +84,7 @@ function stencils() {
 }
 
 const WORN = /* glsl */ `
-uniform sampler2D tCar, tCarN, tStencil; uniform vec3 uCSky, uCHouse; uniform vec4 uCSnow; uniform float uCDirect;
+uniform sampler2D tCar, tCarN, tStencil; uniform vec3 uCSky, uCHouse; uniform vec2 uCOut; uniform vec4 uCSnow; uniform float uCDirect;
 varying vec2 vCuv; varying vec3 vCoat; varying vec4 vCar; varying float vWay;
 float fvAged = 0.6, fvMoonly = 1.0, fvSheen = 1.0, fvCave = 1.0;
 // (a noise with its slope, for sheets that must bend smoothly)
@@ -256,8 +256,8 @@ vec3 cnFill(vec3 p, vec3 n, vec3 eye, vec3 alb) {
   vec3 seen = 0.6 * mix(moonlit * 0.055 * snow + sky * 0.08, mix(sky * 0.05, sky * 0.55 + moonlit * 0.03, smoothstep(0.16 - soft * 0.4, 0.34 + soft * 0.4, r.y)), smoothstep(-soft * 0.4, soft * 0.4, r.y));
   if (r.z < -0.04) {
     float t = (p.z + 2.08) / -r.z, w = t * soft * 0.42; vec2 at = p.xy + r.xy * t; vec3 warm = uCHouse;
-    if (t > 0.0) { for (int i = 0; i < 2; i++) { vec2 q = abs(at - vec2(i == 0 ? -2.4 : 2.4, 1.55)); vec2 c = smoothstep(vec2(0.62, 0.58) + w, vec2(0.62, 0.58) - w, q) * min(vec2(1.0), vec2(0.62, 0.58) / w * 0.8); seen += warm * 8.0 * c.x * c.y; }
-      vec2 q = at - vec2(0.0, 2.2); seen += warm * 3.0 * exp(-dot(q, q) / (w * w * 0.5 + 0.02)) / (w * w + 0.05); }
+    if (t > 0.0) { for (int i = 0; i < 2; i++) { vec2 q = abs(at - vec2(i == 0 ? -2.4 : 2.4, 1.55)); vec2 c = smoothstep(vec2(0.62, 0.58) + w, vec2(0.62, 0.58) - w, q) * min(vec2(1.0), vec2(0.62, 0.58) / w * 0.8); seen += warm * uCOut.y * 8.0 * c.x * c.y; }
+      vec2 q = at - vec2(0.0, 2.2); seen += warm * uCOut.x * 3.0 * exp(-dot(q, q) / (w * w * 0.5 + 0.02)) / (w * w + 0.05); }
   }
   out_ += seen * F * fvCave;
   // the two signals down the line, red on whatever stands beside them
@@ -278,7 +278,7 @@ export async function cars({ env, uniforms, first, step, top }) {
     const m = paintMaterial({ env, uniforms, color: 0xffffff, rough: 0.6, metal: 0, rust: 0, kind: KIND.paint }), ob = m.onBeforeCompile;
     m.onBeforeCompile = (s, r) => {
       ob(s, r);
-      Object.assign(s.uniforms, { uTrainT: uniforms.uTime, tCar: { value: pics[n * 2] }, tCarN: { value: pics[n * 2 + 1] }, tStencil, uCSky: YARD.uYSky, uCHouse: YARD.uYHouse, uCSnow: SNOW.uSnow, uCDirect: NIGHT.uDirect });
+      Object.assign(s.uniforms, { uTrainT: uniforms.uTime, tCar: { value: pics[n * 2] }, tCarN: { value: pics[n * 2 + 1] }, tStencil, uCSky: YARD.uYSky, uCHouse: YARD.uYHouse, uCOut: YARD.uOutside, uCSnow: SNOW.uSnow, uCDirect: NIGHT.uDirect });
       s.vertexShader = s.vertexShader
         .replace("#include <common>", "#include <common>\nuniform float uTrainT; attribute vec3 aCoat; attribute vec4 aCar; attribute float aWay; varying vec2 vCuv; varying vec3 vCoat; varying vec4 vCar; varying float vWay;")
         // (each car rocks on its springs, a beat of its own)

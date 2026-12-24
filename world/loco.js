@@ -51,9 +51,9 @@ export const trainLight = (m) => {
   const before = m.onBeforeCompile, key = m.customProgramCacheKey();
   m.onBeforeCompile = (s, r) => {
     before?.call(m, s, r);
-    Object.assign(s.uniforms, { uTrSky: YARD.uYSky, uTrHouse: YARD.uYHouse, uTrShut: YARD.uShut, uTrSnow: SNOW.uSnow });
+    Object.assign(s.uniforms, { uTrSky: YARD.uYSky, uTrHouse: YARD.uYHouse, uTrOut: YARD.uOutside, uTrShut: YARD.uShut, uTrSnow: SNOW.uSnow });
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-varying vec3 vTrO; uniform vec3 uTrSky, uTrHouse; uniform float uTrShut; uniform vec4 uTrSnow;
+varying vec3 vTrO; uniform vec3 uTrSky, uTrHouse; uniform vec2 uTrOut; uniform float uTrShut; uniform vec4 uTrSnow;
 // a lamp with a size, at c: what it gives a face, and its image in the paint
 void trLamp(vec3 c, vec3 I, float size, vec3 P, vec3 N, vec3 R, float ro, inout vec3 E, inout vec3 S) {
   vec3 L = c - P; float d2 = dot(L, L), d = sqrt(d2); E += I * max(dot(N, L) / d, 0.0) / d2;
@@ -67,7 +67,7 @@ void trLamp(vec3 c, vec3 I, float size, vec3 P, vec3 N, vec3 R, float ro, inout 
   // (what hangs under the engine sees little of the sky)
   { float under = mix(0.3, 1.0, smoothstep(1.2, 1.85, tP.y)); tE *= 0.35 + 0.65 * under; tS *= under * under; }
   vec3 warm = uTrHouse * HOUSE;
-  trLamp(vec3(-2.9, 1.75, -2.2), warm, 0.6, tP, tN, tR, ro, tE, tS); trLamp(vec3(2.9, 1.75, -2.2), warm, 0.6, tP, tN, tR, ro, tE, tS);
+  trLamp(vec3(-2.9, 1.75, -2.2), warm * uTrOut.y, 0.6, tP, tN, tR, ro, tE, tS); trLamp(vec3(2.9, 1.75, -2.2), warm * uTrOut.y, 0.6, tP, tN, tR, ro, tE, tS);
   // (the sheet's dents and the paint's edges in a raking light, from ahead and above: in an even one they are lost)
   tE *= clamp(1.0 + 2.6 * dot(tN - normalize(nonPerturbedNormal * mat3(viewMatrix)), vec3(-0.45, 0.85, -0.25)), 0.35, 2.2);
   trLamp(vec3(0.0, 1.9, -2.3), warm * (1.5 - uTrShut), 0.7, tP, tN, tR, ro, tE, tS);
