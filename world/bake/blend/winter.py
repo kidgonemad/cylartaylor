@@ -70,7 +70,7 @@ def cap(path, out, wo, wi, T, seed, base=None, lip=None, gaps=(), step=.028, tai
     P, R, K = np.zeros((n, m, 3)), np.zeros((n, m, 3)), np.zeros((n, m)); g0 = np.ones((n, m)); jit = R_(seed).uniform(-1, 1, (n, m)) * .012 * ragged
     for a, b in ((-1, 0), (L, L + 1), *gaps): # broken off square, a little ragged
         z = S[:, None] + jit + .03 * (wave(np.arange(m) * .3 + a * 3, .5, seed + 7) - .5); w = ends if a < 0 or b > L else .035; g0 = np.minimum(g0, np.where(z < (a + b) / 2, 1 - st(a - w, a, z), st(b, b + w, z)))
-    g = np.sqrt(np.clip(g0, 0, 1)); bb = np.zeros((n, m)); aa = np.zeros((n, m))
+    g = np.sqrt(np.clip(g0, 0, 1)); bare = np.zeros(n, bool); bb = np.zeros((n, m)); aa = np.zeros((n, m))
     for j, (k, q) in enumerate(prof):
         c, s_ = math.cos(q), math.sin(q)
         if k == "o": aa[:, j] = crown + (wo - crown) * np.sign(c) * abs(c) ** .8
@@ -81,11 +81,23 @@ def cap(path, out, wo, wi, T, seed, base=None, lip=None, gaps=(), step=.028, tai
         for j in range(m):
             a = float(np.clip(aa[i, j], lo[i], hi[i])); x, z = X[i] + out * a; v = down(x, z, y0, bv=bv); bb[i, j] = v
             R[i, j] = x, v, z
+    if bothsides and bv is not ROOF and lip is None: # (it reaches no further out than what holds it, but for a finger's breadth)
+        mid_ = no - 1
+        for i in range(n):
+            for way in (range(mid_, -1, -1), range(mid_, m)):
+                y = bb[i, mid_]; at = aa[i, mid_]
+                for j in way:
+                    if np.isfinite(bb[i, j]) and bb[i, j] > y - .10: y, at = bb[i, j], np.clip(aa[i, j], lo[i], hi[i]) if j != mid_ else aa[i, j]
+                    elif np.isfinite(y): bb[i, j] = y; aa[i, j] = at + np.clip(aa[i, j] - at, -.012, .012); R[i, j, [0, 2]] = X[i] + out * at
     for j in range(m): # (what missed what it should lie on takes its neighbours' height)
         v = bb[:, j]; ok = np.isfinite(v)
+        if bothsides and lip is None and bv is not ROOF: miss = ~ok; miss[1:] |= ~ok[:-1]; miss[:-1] |= ~ok[1:]; g[miss] *= (0 if abs(j - no + 1) < no / 2 else 1); bare |= miss & (abs(j - no + 1) <= 1)
         if ok.any(): med = np.array([np.median(v[ok][np.argsort(abs(S[ok] - s))[:7]]) for s in S]); v = np.where(ok & (abs(v - med) < .12), v, med)
         bb[:, j] = v
-    R[..., 1] = bb; so = bb.copy()
+    if bare.any() and not bare.all(): # (where nothing is under it, it ends at the last place that held it)
+        good = np.flatnonzero(~bare); X = X.copy()
+        for i in np.flatnonzero(bare): k = good[np.abs(good - i).argmin()]; e = X[i] - X[k]; X[i] = X[k] + e * min(1, .006 / max(np.linalg.norm(e), 1e-6)); bb[i] = bb[k]; R[i] = R[k]; aa[i] = aa[k]
+    g[bare] = 0; R[..., 1] = bb; so = bb.copy() # (nothing under it, nothing on it)
     for _ in range(int(smooth * (2 if FINE else 1))): so[1:-1] = np.maximum(so[1:-1], (so[:-2] + 2 * so[1:-1] + so[2:]) / 4) * .5 + (so[:-2] + 2 * so[1:-1] + so[2:]) / 8 # it bridges what is uneven under it
     for j, (k, q) in enumerate(prof):
         s_ = math.sin(q); at = aa[:, j]
@@ -108,8 +120,8 @@ def heap(c, r, T, seed, turn=0.0, y0=9.0, rim=.30, bv=ALL, n=None, shape=2.2, li
     for i in range(n + 1):
         last = top; held = A(*c)
         for j, q in enumerate(rings):
-            u, v = math.cos(w[i]) * r[0] * q * e[i], math.sin(w[i]) * r[1] * q * e[i]; x, z = c[0] + ca * u - sa * v, c[1] + sa * u + ca * v; y = down(x, z, y0, bv=bv, miss=last)
-            if y < last - limit or not np.isfinite(y): # over the edge of what holds it: a finger's breadth, no more
+            u, v = math.cos(w[i]) * r[0] * q * e[i], math.sin(w[i]) * r[1] * q * e[i]; x, z = c[0] + ca * u - sa * v, c[1] + sa * u + ca * v; y = down(x, z, y0, bv=bv)
+            if not y >= last - limit: # over the edge of what holds it: a finger's breadth, no more
                 o = A(x, z) - held; f = min(1, .018 / max(np.linalg.norm(o), 1e-6)); x, z = held + o * f; y = last - .004
             else: held = A(x, z)
             last = y; h = T * (1 - q ** shape) ** .55; bump = (noise(A(x, y, z), .09, seed + 5) - .5) * .4 * T; end = j == m - 1; k = rim * T if j == m - 2 else 0
@@ -259,7 +271,8 @@ def ground_things():
     for i, t in enumerate(parts("flora (rock|stump|log|trunk|rootball)")): # stones, stumps, fallen trunks in the meadow
         V = t.reshape(-1, 3); lo, hi = V.min(0), V.max(0); c = (lo + hi) / 2; d = hi - lo
         if hi[1] < .14 or max(d[0], d[2]) < .22 or abs(c[0]) > 10.5 or c[2] < -4 or np.hypot(*(c[[0, 2]] - fire)) < 3.4: continue
-        if max(d[0], d[2]) > 1.1 and max(d[0], d[2]) / max(.05, min(d[0], d[2])) > 2.2: member(t, .05, 400 + i, step=.06, wide=.75)
+        w = np.linalg.eigvalsh(np.cov(V[:, [0, 2]].T)); far = np.sqrt(12 * w) # (its length and width, however it lies)
+        if far[1] > 1.0 and far[1] / far[0] > 2.2: member(t, .05, 400 + i, step=.06, wide=.75)
         else: topped(t, min(.085, .035 + .10 * max(d[0], d[2])), 400 + i, r=None if hi[1] - lo[1] < .3 else np.clip(.34 * min(d[0], d[2]), .07, .34), n=None if FINE else 12); 
         n += 1
     print("stones and stumps", n)
