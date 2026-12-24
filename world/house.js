@@ -261,12 +261,14 @@ function hearth() {
   const st = (g) => put(g, [0x8b8378, 0x756c60, 0x9a8f7e, 0x6a655f, 0x84705a][Math.floor(R() * 5)], { ph: PH.rock, gloss: 0.02, jitter: 0.18 });
   const hole = [-0.55, 0.55, 0.3, 1.12];
   stones(-w, w, 0.06, 2.0, zb, zf, st, hole);
-  stones(-0.75, 0.75, 2.0, 4.25, zb, zf - 0.1, st);
+  // (cut off under the back slope of the ceiling: standing up square, the ones at the back came out through the roof)
+  const under = (g) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.min(p.getY(i), 3.36 + 0.833 * (p.getZ(i) + 9.4))); return g; };
+  stones(-0.75, 0.75, 2.0, 4.25, zb, zf - 0.1, (g) => st(under(g)));
   // the mortar behind them, open at the firebox
   const mo = { ph: PH.rock, jitter: 0.03 };
   for (const s of [-1, 1]) put(bx(w - 0.55, 1.95, 0.5, s * (0.55 + (w - 0.55) / 2), 1.0, zf - 0.32), 0x4e4840, mo);
   put(bx(2 * w - 0.1, 0.9, 0.5, 0, 1.57, zf - 0.32), 0x4e4840, mo);
-  put(bx(1.4, 2.2, 0.4, 0, 3.1, zf - 0.36), 0x4e4840, mo);
+  put(under(bx(1.4, 2.2, 0.4, 0, 3.1, zf - 0.36)), 0x4e4840, mo);
   // the firebox: sooty brick
   put(bx(1.1, 0.86, 0.03, 0, 0.72, zb + 0.03, 0, 0.1), 0x2a211c, mo);
   for (const s of [-1, 1]) put(bx(0.03, 0.86, 0.6, s * 0.56, 0.72, zb + 0.3, 0, 0.1), 0x2a211c, mo);

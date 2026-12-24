@@ -23,7 +23,7 @@ import { buildWalls } from "./walls.js";
 import { buildRoof } from "./roof.js";
 import { buildTrain, headlightLamp, noseAt, trainLength, TRAIN } from "./train.js";
 import { DAY } from "./config.js";
-import { buildHouse, HOUSE, DOOR, WINDOWS, HEARTH_FIRE, courses, gable, stones } from "./house.js";
+import { buildHouse, HOUSE, HEARTH_FIRE, stones } from "./house.js";
 import { carSolid, porchSolids, placeScans, buildFence, plantNear, ROAD, LANTERN_FLAME, GLOW_AT, TRUCK } from "./yard.js";
 import { guitarParts } from "./guitar.js";
 import { leafy } from "./foliage.js";
@@ -1474,9 +1474,6 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     floor: paint(0x4d3a2a, 0.7, 0, 0, KIND.wood),
     trim: paint(0x4a3626, 0.75, 0, 0, KIND.wood),
     planks: paint(0x5c4c3a, 0.85, 0, 0, KIND.wood),
-    shutter: paint(0x36423a, 0.85, 0, 0, KIND.wood), // an old green, gone grey
-    shutterhung: paint(0x36423a, 0.85, 0, 0, KIND.wood),
-    shutteriron: paint(0x1c1a18, 0.6, 0.4, 0.5, KIND.metal),
     roof: paint(0x454b47, 0.45, 0.4, 0.4, KIND.metal),
     rail: paint(0x3a2a20, 0.82, 0.25, 0.35, KIND.metal),
     dark: paint(0x1c1a18, 0.6, 0.4, 0.5, KIND.metal),
@@ -1553,7 +1550,6 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
       else if (name === "hoop") surface(m, "rust", { size: 0.5, k: 0.8, axis: 0 });
       else if (name === "ringstone") surface(m, "stone", { size: 0.7, k: 1.1, axis: 1, sl: 1.5, deep: 0.01 });
       else if (/^(stone|pebble|wetstone)$/.test(name)) surface(m, "stone", { size: 1.1, k: 1.1, axis: 1, sl: 1.5, deep: name === "stone" ? 0.015 : 0 });
-      else if (/^shutter(hung)?$/.test(name)) surface(m, "log", { size: 0.5, k: 1, axis: 1, sl: 1.1, deep: 0.004 });
       else if (name === "door" || name === "floor") surface(m, "log", { size: 0.5, axis: 1, sl: 1.1, deep: 0.004 });
       else if (name === "roof") surface(m, "roof", { size: 1.3, k: 1, axis: 2, sl: 1.2, key: "roof", code: `
 { // thirty winters: each sheet faded its own way, run with rain, rust along the foot and the seams, moss where the trees drip, needles lying in it
