@@ -26,6 +26,9 @@ def grain(o, axis=0, size=None):
 def loc(o):
     m = o.data; t = m.attributes.get("loc") or m.attributes.new("loc", "FLOAT_VECTOR", "POINT"); a = np.empty(len(m.vertices) * 3, np.float32); m.vertices.foreach_get("co", a); t.data.foreach_set("vector", a); return o
 def at(o, M): o.data.transform(M); return o
+def plate(*a):
+    """kit's, its turn and place gone into its points, so that at() can move it."""
+    o = K.plate(*a); o.data.transform(o.matrix_world); o.matrix_world = Matrix(); return o
 def add(sheet, *L):
     for o in L: BIN[sheet].append(o)
     return L[0]
@@ -284,7 +287,7 @@ def sink():
         # where the tap has dripped for years; hard water where it stands
         wob = g.math("MULTIPLY", g.math("SUBTRACT", g.mid, .5), .02); y = g.math("ABSOLUTE", g.math("ADD", g.math("SUBTRACT", g.y, 3.9), wob)); a = g.math("MULTIPLY", g.ramp(y, .011, .001), g.math("MULTIPLY", g.ramp(g.x, 3.67, 3.72), g.math("MULTIPLY", g.ramp(g.x, 3.80, 3.77), g.ramp(g.z, .80, .75))))
         d = g.n("VectorMath", {0: g.pos, 1: (3.66, 3.9, .73)}, operation="DISTANCE").outputs["Value"]; b = g.math("MULTIPLY", g.ramp(g.math("ADD", d, g.math("MULTIPLY", wob, 2.0)), .075, .042), g.ramp(g.z, .76, .74)); c = g.mix(g.math("MULTIPLY", g.math("MAXIMUM", a, g.math("MULTIPLY", b, .8)), .62), c, (.36, .15, .04, 1))
-        sc = g.math("MULTIPLY", g.ramp(g.z, .80, .735), g.math("MULTIPLY", g.ramp(g.x, 3.41, 3.425), g.ramp(g.noise(.004, 2, (1, .15, 1), seed=6), .5, .75))); return g.mix(g.math("MULTIPLY", sc, .32), c, (.33, .27, .2, 1)), g.math("ADD", r, g.math("MULTIPLY", sc, .25))
+        sc = g.math("MULTIPLY", g.ramp(g.z, .80, .735), g.math("MULTIPLY", g.ramp(g.x, 3.41, 3.425), g.ramp(g.noise(.004, 2, (1, .15, 1), seed=6), .5, .75))); return g.mix(g.math("MULTIPLY", sc, .1), c, (.33, .27, .2, 1)), g.math("ADD", r, g.math("MULTIPLY", sc, .25))
     m = glaze("enamel", (.74, .675, .555), .14, crack=.12, pool=.08, extra=rust, knocks=(((3.389, 4.105, .921), .0075), ((3.398, 4.118, .930), .004), ((3.394, 3.632, .918), .006), ((3.40, 4.188, .86), .005), ((3.389, 3.97, .716), .008), ((3.872, 3.70, .931), .005))); N = 12 # points to a corner
     def ring(x0, x1, y0, y1, r, z):
         out = []
@@ -369,23 +372,23 @@ def about():
     br = plain("bracket", (.27, .14, .062), .55, .8, .45)
     for y in (4.90, 5.48):
         out = [(3.835, SH - .0005), (3.835, SH - .024)] + [(3.985 - .135 * (1 - k / 9), SH - .024 - .125 * (k / 9) ** 2.2 - .003 * math.sin(k * .7)) for k in range(1, 10)] + [(3.985, SH - .175), (4.012, SH - .175), (4.012, SH - .0005)]
-        o = K.plate("bracket", [rounded(out, .006, 2)], .011, -y, br, .002); o.data.transform(Matrix.Scale(1, 4)); at(o, T(0, 2 * y, 0)); P.append(grain(o, 0))
+        o = plate("bracket", [rounded(out, .006, 2)], .011, -y, br, .002); at(o, T(0, 2 * y, 0)); P.append(grain(o, 0))
     # a bread board leaning at the logs, a hole in its handle; its face dished and cut
     bd = plain("lean", (.44, .25, .115), .5, .9, .42); w, h = .112, .30; L = rounded([(-w, 0, .02), (w, 0, .02), (w, h - .075, .035), (.030, h - .045, .03), (.026, h + .035, .024), (-.026, h + .035, .024), (-.030, h - .045, .03), (-w, h - .075, .035)], .02, 6)
-    o = K.plate("board", [L, [(.011 * math.cos(t), h + .008 + .011 * math.sin(t)) for t in [k * PI / 8 for k in range(16)]]], .0105, 0, bd, .003); grain(o, 2); P.append(at(o, T(3.935, 4.435, .9262) @ R3(0, .165, 0) @ R3(0, 0, PI / 2) @ R3(.0, .0, 0)))
+    o = plate("board", [L, [(.011 * math.cos(t), h + .008 + .011 * math.sin(t)) for t in [k * PI / 8 for k in range(16)]]], .0105, 0, bd, .003); grain(o, 2); P.append(at(o, T(3.935, 4.435, .9262) @ R3(0, .165, 0) @ R3(0, 0, PI / 2) @ R3(.0, .0, 0)))
     ck = plain("cork", (.40, .25, .135), .75, .35, .2)
     for y, z, r in ((5.42, .1185, .0325), (5.225, .1345, .0275)): P.append(at(grain(turned([(0, -.008), (r - .003, -.008), (r - .001, .001), (r + .002, .002, .001), (r + .0025, .013, .003), (0, .0145)], ck, 28), 0), T(3.905, y, SH + .0262 + z)))
     # spoons and a spatula
     sp = plain("spoon", (.46, .29, .15), .6, .5, .25); bx, by, bz = 3.93, 3.315, .942
     for k, (a, tilt, l, kind) in enumerate(((.4, .20, .265, 0), (2.3, .24, .28, 1), (3.9, .17, .25, 0), (5.2, .26, .24, 2))):
         s = [horn("stem", [(0, 0, 0), (0, 0, l * .5), (0, 0, l * .8), (0, 0, l * .86)], [.0052, .0046, .0055, .0075], sp, 10, 4, .8)]
-        if kind == 2: b = K.plate("blade", [rounded([(-.009, l * .8), (.009, l * .8), (.023, l * .93), (.022, l * 1.12), (-.024, l * 1.15), (-.023, l * .93)], .01, 4)], .0028, 0, sp, .0016)
+        if kind == 2: b = plate("blade", [rounded([(-.009, l * .8), (.009, l * .8), (.023, l * .93), (.022, l * 1.12), (-.024, l * 1.15), (-.023, l * .93)], .01, 4)], .0028, 0, sp, .0016)
         else:
             b = lathe("bowl", rounded_line([(0, -.004), (.010, -.0035), (.0185, .0005, .004), (.0215, .005, .001), (.0200, .0056, .001), (.0165, .0025, .005), (0, -.0005)], 4), sp, 28, "z"); at(b, T(0, 0, l * .82 + .028) @ R3(PI / 2 + .12, 0, 0) @ Matrix.Diagonal((1.0, 1.4, 1.25, 1)))
         s.append(b); M = T(bx - .026 * math.cos(a), by - .026 * math.sin(a), bz) @ R3(0, 0, a) @ R3(0, tilt, 0) @ R3(0, 0, k * 1.7); P += [at(grain(q, 2), M) for q in s]
     # knife's handle, two scales; the brush's block
-    hd = plain("scales", (.12, .06, .03), .42, .3, .3); o = K.plate("scale", [rounded([(-.012, .0115), (-.012, -.010), (-.05, -.0125), (-.095, -.0105), (-.116, -.015), (-.119, .004), (-.105, .0105), (-.06, .009)], .006, 4)], .0074, 0, hd, .003, "z"); P.append(at(grain(o, 0), KNIFE))
-    bk = plain("brush", (.42, .25, .12), .6, .5, .3); o = K.plate("block", [rounded([(-.024, -.066), (.024, -.066), (.027, 0), (.022, .066), (-.022, .066), (-.027, 0)], .02, 5)], .0085, 0, bk, .004, "z"); P.append(at(grain(o, 1), BRUSH @ T(0, 0, .0285)))
+    hd = plain("scales", (.12, .06, .03), .42, .3, .3); o = plate("scale", [rounded([(-.012, .0115), (-.012, -.010), (-.05, -.0125), (-.095, -.0105), (-.116, -.015), (-.119, .004), (-.105, .0105), (-.06, .009)], .006, 4)], .0074, 0, hd, .003, "z"); P.append(at(grain(o, 0), KNIFE))
+    bk = plain("brush", (.42, .25, .12), .6, .5, .3); o = plate("block", [rounded([(-.024, -.066), (.024, -.066), (.027, 0), (.022, .066), (-.022, .066), (-.027, 0)], .02, 5)], .0085, 0, bk, .004, "z"); P.append(at(grain(o, 1), BRUSH @ T(0, 0, .0285)))
     return P
 BRUSH = T(3.968, 4.12, .9258) @ R3(0, 0, .12)
 add("wood", *about())
