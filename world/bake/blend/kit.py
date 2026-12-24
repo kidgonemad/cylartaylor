@@ -244,3 +244,10 @@ def packs(sizes, big=(170, 170), small=(120, 130)):
                 z = min(z, im.width); f = f"{OUT}/{name}{tail}{t}-{z}.png"; (im if z == im.width else Image.merge(im.mode, [c.resize((z, z), Image.LANCZOS) for c in ch])).save(f, compress_level=1); jobs.append((f"{WORLD}/textures/built/{name}{tail}{t}.ktx2", f, q[bool(tail)], kind))
     def one(j): o, f, q, kind = j; p = subprocess.run([B, "-ktx2", "-mipmap", "-comp_level", "1", "-q", str(q), "-output_file", o, *kind, "-file", f], capture_output=True, text=True); return f"{os.path.basename(o)} {os.path.getsize(o) >> 10 if p.returncode == 0 else 'FAILED ' + p.stdout[-300:]} KB"
     for t in ThreadPoolExecutor(2).map(one, jobs): print(t, flush=True)
+
+def save_shares(file, objs, *shares):
+    """As save(), the phone's share of the triangles told sheet by sheet: "cloth-rug=.3" (shares.mjs)."""
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs: o.select_set(True)
+    f = f"{OUT}/{file}.glb"; bpy.ops.export_scene.gltf(filepath=f, export_format="GLB", use_selection=True, export_apply=True, export_yup=True, export_tangents=False, export_materials="EXPORT", export_image_format="NONE")
+    q = subprocess.run(["node", f"{HERE}/shares.mjs", f, f"{WORLD}/models/{file}", *shares], capture_output=True, text=True); print(q.stdout, q.stderr[-800:], flush=True)

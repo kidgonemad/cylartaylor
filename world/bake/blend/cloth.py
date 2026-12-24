@@ -7,13 +7,13 @@
 # painted there from scans of real stuff (Poly Haven, CC0): threads run with
 # the cut, seams and stitches where a tailor puts them, wear and mud by where
 # each spot is in the room (baked: its place, and how shut in it lies).
-#   python cloth.py [size] [look] ; needs /tmp/w/sofa.json (the sofa's shape: SOFA) for what lies on it
+#   python cloth.py [size] [look] ; needs the sofa's shape (sofa.py, first) for what lies on it
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit as K, bpy, bmesh, math, json, random, time
 import numpy as np
 from mathutils import Vector, Matrix, noise
 from kit import D, C
-SIZE = int(sys.argv[1]) if len(sys.argv) > 1 else 1024; LOOK = "look" in sys.argv; T0 = time.time()
+SIZE = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 1024; LOOK = "look" in sys.argv; T0 = time.time()
 K.start(16); TAU = 2 * math.pi; rnd = random.Random(23); rr = rnd.uniform
 lerp = lambda a, b, t: a + (b - a) * t
 def said(*a): print(round(time.time() - T0), "s", *a, flush=True)
@@ -24,7 +24,21 @@ class Sheet:
     def lay(s, w, h, paint, **k):
         n = math.ceil((w + .012) * 250); y, i = min((s.top[i:i + n].max(), i) for i in range(len(s.top) - n + 1)); assert y + h + .006 <= s.m, (s.name, "is full", y + h)
         s.top[i:i + n] = y + h + .010; at = (i / 250 + .006, float(y)); s.R.append((*at, w, h, paint, k)); return at
-CUR, RUG, SOFT, SMALL = Sheet("cloth-curtain", 3.62), Sheet("cloth-rug", 2.84), Sheet("cloth-soft", 2.4), Sheet("cloth-small", 1.54)
+class Planned(Sheet):
+    """A sheet that is filled twice: once to learn how large its pieces are, then with the tall ones first, as small as they fit."""
+    def __init__(s, name): super().__init__(name, 9); s.want, s.at = [], None
+    def lay(s, w, h, paint, **k):
+        if s.at is None: s.want.append((w, h)); return (float(len(s.want)), 0.)
+        at = s.at.pop(0); s.R.append((*at, w, h, paint, k)); return at
+    def plan(s):
+        m = math.sqrt(sum(w * h for w, h in s.want)) * 1.02; order = sorted(range(len(s.want)), key=lambda i: (-s.want[i][1], -s.want[i][0]))
+        while True:
+            Sheet.__init__(s, s.name, m); at = {}
+            try:
+                for i in order: at[i] = Sheet.lay(s, *s.want[i], None)
+            except (AssertionError, ValueError): m *= 1.01; continue
+            s.R, s.L = [], []; s.at = [at[i] for i in range(len(s.want))]; print(s.name, "sheet", round(m, 2), "m, full", round(sum(w * h for w, h in s.want) / m / m, 2), flush=True); return
+CUR, RUG, SOFT, SMALL = (Planned("cloth-" + n) for n in ("curtain", "rug", "soft", "small"))
 def cut(name, P, sheet, at, size, flip=False, uv=None):
     """A piece from rows of points, its flat shape size (w, h) at that place on the sheet."""
     nv, nu = len(P) - 1, len(P[0]) - 1; w, h = size; V = [q for row in P for q in row]; n = nu + 1
@@ -114,13 +128,24 @@ def rug():
     for s in (0, 1):
         k = 0; v = .012
         while v < h - .006:
-            X = w * s; a, b = wander(X, v); d = 1 if s else -1; base = Vector((x0 + X + a + d * .005, y0 + v + b, .071 + hill(X, v) * .8)); an = rr(-.5, .5) + .25 * math.sin(v * 5 + s); l = rr(.055, .092); lay = Vector((d * math.cos(an), math.sin(an), 0)); side = Vector((-lay.y, lay.x, 0))
+            X = w * s; a, b = wander(X, v); d = 1 if s else -1; base = Vector((x0 + X + a + d * .005, y0 + v + b, .071 + hill(X, v) * .8)); an = rr(-.75, .75) + .35 * math.sin(v * 5 + s); l = rr(.042, .080); lay = Vector((d * math.cos(an), math.sin(an), 0)); side = Vector((-lay.y, lay.x, 0))
             kn = base + lay * .012 + Vector((0, 0, -.0005)); RUG.L.append(rope(RUG, yarn, [base - lay * .004, base + lay * .006, kn], .0032, 5)); o = K.mesh("knot", *ball(kn, (.0062, .0068, .0052), 7, 5)); patch(o, RUG, yarn, .03, .02); RUG.L.append(o)
             for q in range(3):
-                g = rr(-.35, .35) + (q - 1) * .22; cu = rr(-.35, .35); pts = []
+                g = rr(-.16, .16) + (q - 1) * .10; cu = rr(-.75, .75); pts = []
                 for j in range(5): t = j / 4; p = kn + lay * (l * t * math.cos(g)) + side * (l * (t * math.sin(g) + cu * t * t * .5)); p.z = max(.0635, lerp(kn.z, .0635 + .001 * q, min(1, t * 2.2))); pts.append(p)
-                RUG.L.append(rope(RUG, yarn, pts, .0029, 4, taper=.6))
+                RUG.L.append(rope(RUG, yarn, pts, .0037, 4, taper=.75))
             v += rr(.0185, .0235)
+    # a boot has caught the corner by the sofa and thrown it over on itself
+    c, s = math.cos(.70), math.sin(.70); X, Y, r = x0 + w - .150, y0 + .175, .0105; along = (c, -s)
+    for o in RUG.L:
+        for v in o.data.vertices:
+            q = (v.co.x - X) * along[0] + (v.co.y - Y) * along[1]; g = v.co.z - .0605
+            if q <= 0: continue
+            a = q / r; keep = v.co.copy(); up = g
+            if a < math.pi: d, z = (r - up + .012) * math.sin(a), .0 + r + .006 - (r + .006 - up) * math.cos(a)
+            else: d, z = -(q - math.pi * r) * .985, 2 * (r + .006) - up + .010 * math.exp(-((q - .10) / .05) ** 2) - .0085 * min(1, max(0, q - .05) / .12)
+            v.co.x, v.co.y, v.co.z = keep.x + along[0] * (d - q), keep.y + along[1] * (d - q), .0605 + max(.0030, z)
+        o.data.update()
     # the mat: coir standing in a woven back, trodden down in the middle; its bristles out past the edge
     w, h, X0, Y0 = .9, .5, -.40, 2.70; at = RUG.lay(w, h, coir); nu, nv = 60, 36
     def mz(x, y): e = min(x, w - x, y, h - y); return .0645 + .021 * min(1, e / .006) ** .5 * (1 - .28 * math.exp(-(((x - .43) / .24) ** 2 + ((y - .26) / .15) ** 2))) + .0016 * noise.noise(Vector((x * 30, y * 30, 2)))
@@ -143,25 +168,24 @@ def patch(o, sheet, at, w, h):
     o.data.shade_smooth(); return o
 
 # ---- on the sofa ----
-SOFA = json.load(open(os.environ.get("SOFA", "/tmp/w/sofa.json")))["sofa"]
 def sofa():
-    v = np.array(SOFA[0]).reshape(-1, 3); o = K.mesh("sofa", v.tolist(), np.array(SOFA[1]).reshape(-1, 3).tolist()); return merge(o, 1e-4)
+    SOFA = json.load(open(os.environ.get("SOFA", K.OUT + "/sofa.json")))["sofa"]; v = np.array(SOFA[0]).reshape(-1, 3); o = K.mesh("sofa", v.tolist(), np.array(SOFA[1]).reshape(-1, 3).tolist()); return merge(o, 1e-4)
 def blanket(S):
     w, h = .92, 1.62; at = SOFT.lay(w, h, throw); nu, nv = 74, 126; P = []
     # (thrown across the arm: held flat above it, a little askew and gathered, and let go)
     for j in range(nv + 1):
         v = (j / nv - .5) * h; row = []
         for i in range(nu + 1):
-            u = (i / nu - .5) * w; g = .68 + .05 * math.sin(v * 3); x = 3.33 + u * g + v * .05 + .016 * math.sin(u * 26 + v * 3); y = 5.80 + v * .93 - u * .06; arch = .87 + .03 * math.cos(v * 5) + .028 * math.sin(u * 26 + v * 3 + 1) + .012 * noise.noise(Vector((u * 5, v * 5, 1)))
+            u = (i / nu - .5) * w; g = .80 + .05 * math.sin(v * 3); x = 3.33 + u * g + v * .05 + .010 * math.sin(u * 17 + v * 3); y = 5.80 + v * .93 - u * .06; arch = .87 + .03 * math.cos(v * 5) + .012 * math.sin(u * 17 + v * 3 + 1) + .012 * noise.noise(Vector((u * 5, v * 5, 1)))
             row.append((x, y, arch))
         P.append(row)
     o = cut("blanket", P, SOFT, at, (w, h)); from mathutils.bvhtree import BVHTree
     tree = BVHTree.FromPolygons([v.co.copy() for v in S.data.vertices], [tuple(p.vertices) for p in S.data.polygons]); pin = {}
     for j in range(nv + 1): # (where it bears on the arm's back it stays: wool on cloth does not slide)
-        if abs((j / nv - .5) * h + .10) > .045: continue
-        for i in range(12, nu - 11, 3):
+        if abs((j / nv - .5) * h + .10) > .015: continue
+        for i in range(9, nu - 8, 11):
             v = o.data.vertices[j * (nu + 1) + i]; hit = tree.ray_cast(Vector((v.co.x, v.co.y, 1.4)), Vector((0, 0, -1)))[0]
-            if hit and hit.z < .9: v.co.z = hit.z + .009; pin[j * (nu + 1) + i] = .6
+            if hit and hit.z < .9: v.co.z = hit.z + .009; pin[j * (nu + 1) + i] = .4
     print("held by", len(pin), flush=True); o = fall(o, 60, pin, mass=.45, stiff=12, bend=2.2, hit=True, self_=True)
     # thick wool: a second face a few millimetres in, the edge between them round
     K.mod(o, "SMOOTH", factor=.5, iterations=7); m = K.mod(o, "SOLIDIFY", thickness=.0045, offset=-1.0); o = K.real(o); SOFT.L.append(o); said("blanket")
@@ -206,6 +230,43 @@ def piping(o, sheet, tone):
         if not n_ or n_[0] == s or len(way) > 400: break
         way.append(n_[0])
     pts = [co[i] for i in way] + [co[way[0]]]; at = sheet.lay(.03, .3, cord, tone=tone); r = rope(sheet, at, pts, .0042, 7, "piping"); sheet.L.append(r)
+
+# ---- before the hearth ----
+SKIN = Matrix.Translation((-1.52, 7.12, .0605)) @ Matrix.Rotation(.42, 4, "Z")
+def sheepskin():
+    """A whole fleece, wool up: locks that lean and part, trodden flat in the middle, its thin edge curling; legs and neck still show in its outline."""
+    def rim(a): # (its outline: the four legs, the broad rump, the neck)
+        r = 1 / ((abs(math.cos(a)) / .49) ** 2.6 + (abs(math.sin(a)) / .335) ** 2.6) ** (1 / 2.6)
+        for b, w, k in ((.60, .16, .105), (math.pi - .56, .17, .095), (math.pi + .62, .16, .09), (-.64, .17, .11), (.03, .22, .045), (math.pi - .02, .16, .085)): d = (a - b + math.pi) % TAU - math.pi; r += k * math.exp(-(d / w) ** 2)
+        return r + .012 * noise.noise(Vector((math.cos(a) * 3, math.sin(a) * 3, 1))) + .008 * noise.noise(Vector((math.cos(a) * 11, math.sin(a) * 11, 2)))
+    R_ = np.random.default_rng(31); G_ = {}
+    def lock(x, y): # (locks an inch across: how high here, how near its middle)
+        s = .026; i, j = math.floor(x / s), math.floor(y / s); best = 9; 
+        for b in range(j - 1, j + 2):
+            for a in range(i - 1, i + 2):
+                if (a, b) not in G_: G_[a, b] = R_.random(3)
+                p = G_[a, b]; d = math.hypot((a + p[0]) * s - x, (b + p[1]) * s - y) / s
+                if d < best: best, tall = d, p[2]
+        return max(0, 1 - best * 1.15) ** .7 * (.55 + .7 * tall)
+    m = 1.24; at = SMALL.lay(m, .90, fleece); nr, na = 46, 176; P = []; f = lambda x, y: SKIN @ Vector((x, y, 0))
+    def high(x, y, e): # e: how far in from the edge
+        tread = math.exp(-((x + .05) / .22) ** 2 - ((y - .02) / .17) ** 2); k = min(1, e / .05) ** .6; return .004 + k * (.026 - .012 * tread + (.020 - .009 * tread) * lock(x, y) + .009 * noise.noise(Vector((x * 7, y * 7, 3)))) + .010 * math.exp(-((x - .42) / .10) ** 2 - ((y + .30) / .10) ** 2)
+    pts = []
+    for j in range(nr + 1):
+        t = (j / nr) ** .85; row = []
+        for i in range(na + 1): a = TAU * (i % na) / na; r = rim(a); x, y = r * t * math.cos(a), r * t * math.sin(a); e = r * (1 - t); h = high(x, y, e); row.append(SKIN @ Vector((x, y, h))); pts.append((x, y))
+        P.append(row)
+    o = cut("skin", P, SMALL, at, (m, .90), False, lambda i, j: (.5 + pts[j * (na + 1) + i][0] / m, .5 + pts[j * (na + 1) + i][1] / .90)); SMALL.L.append(merge(o))
+    # single locks: a fringe of them along the edge, others standing out of the pile; each a curved wisp
+    V, F, U = [], [], []
+    for k in range(1500):
+        edge = k < 620; a = rr(0, TAU); r = rim(a); t = 1 - rr(0, .035) if edge else math.sqrt(rr(0, .93)); x, y = r * t * math.cos(a), r * t * math.sin(a); h = high(x, y, r * (1 - t)) - .002; b = a + rr(-.6, .6) if edge else 2.1 * noise.noise(Vector((x * 4, y * 4, 8))) + a + rr(-.8, .8); l = rr(.022, .046) if edge else rr(.016, .032); d = Vector((math.cos(b), math.sin(b), 0)); s = Vector((-d.y, d.x, 0)); w = rr(.0030, .0062); cu = rr(-.45, .45); n0 = len(V)
+        for q in range(4): z = q / 3; c = Vector((x, y, h)) + d * l * z + s * l * cu * z * z + Vector((0, 0, (.010 if edge else .012) * math.sin(math.pi * min(1, z * .9)) - (h - .0015) * z * z * (1 if edge else .15))); c.z = max(.0012, c.z); g = w * (1 - z) ** .7; V += [c - s * g, c + s * g] if q < 3 else [c]
+        F += [(n0, n0 + 1, n0 + 3, n0 + 2), (n0 + 2, n0 + 3, n0 + 5, n0 + 4), (n0 + 4, n0 + 5, n0 + 6)]
+    o = K.mesh("wisps", [SKIN @ v for v in V], F); l = o.data.uv_layers.new(name="uv")
+    for p in o.data.polygons:
+        for k in p.loop_indices: q = V[o.data.loops[k].vertex_index]; l.data[k].uv = ((at[0] + m / 2 + min(.6, max(-.6, q.x * .97))) / SMALL.m, (at[1] + .45 + min(.44, max(-.44, q.y * .97))) / SMALL.m)
+    o.data.shade_smooth(); SMALL.L.append(o); said("sheepskin")
 
 # ---- by the door ----
 def tubes(name, rings, n, sheet, paint, flip=False, **k):
@@ -340,9 +401,9 @@ def tartan(u, v, w, h, g, cell, off, hem):
     c = mix(c, (.13, .095, .065), .35 * st(.10, 0, y) * st(.3, .7, nz(u, v, .06, 7))); return c, .93 - .04 * s, .00016 * hh + .00010 * h2 - .0006 * dr + .0004 * th
 def rugwool(u, v, w, h, g):
     x, y = u - .018, v - .018; wob = .010 * (nz(u, v, .5, 1) - .5) + .004 * (nz(u, v, .09, 2) - .5); s, hh = shade("wool_boucle", u, v, .62); s2, h2 = shade("curly_teddy_natural", v * 1.03, u, .5)
-    c = plaid(x + wob, y + wob * .8 + .06, .385, .0052, .024); pile = nz(u, v, .012, 4, 2)
+    c = plaid(x + wob, y + wob * .8 + .06, .385, .0040, .034); c = mix(c, c.mean(2, keepdims=True) * np.float32([1.12, .98, .82]), .16 + .30 * nz(u, v, .8, 17)); c = mix(c, c * np.float32([.70, .62, .55]), st(.45, .80, nz(u, v, .33, 18)) * .7); pile = nz(u, v, .012, 4, 2)
     c = c * (.48 + .34 * s + .18 * s2)[..., None] * (.70 + .6 * nz(u, v, .7, 8))[..., None]
-    ridge = .5 + .5 * np.sin(v / .0052 * TAU + 2 * nz(u, v, .03, 9)); c *= (.86 + .2 * ridge)[..., None]
+    ridge = .5 + .5 * np.sin(v / .0040 * TAU + 2 * nz(u, v, .03, 9)); c *= (.86 + .2 * ridge)[..., None]
     # walked on: from the door's side to the fire and before the sofa the nap is down and pale, in one place through to the warp
     path = np.exp(-((x - 1.02 - .22 * np.sin(y * 1.6)) / .30) ** 2) * .8 + np.exp(-(((x - 2.42) / .22) ** 2)) * np.exp(-((y - 1.0) / .75) ** 2) * .6; worn = np.clip(path * (.4 + 1.0 * nz(u, v, .22, 10)), 0, 1)
     gray = c.mean(2, keepdims=True); c = mix(c, gray * np.float32([1.35, 1.08, .82]) + .022, .55 * worn); bare = st(.98, 1.2, worn * .8 + .55 * nz(u, v, .035, 11)); c = mix(c, np.float32([.33, .26, .17]) * (.55 + .5 * ridge)[..., None], bare * .6)
@@ -387,6 +448,14 @@ def camp(u, v, w, h, g):
     for z, t, k in ((.092, .011, (.50, .40, .24)), (.122, .017, (.20, .035, .018)), (.152, .011, (.50, .40, .24))): c = mix(c, k, st(t / 2 + .0006, t / 2 - .0006, np.abs(x - z)))
     pill = st(.70, .82, nz(u, v, .0075, 72, 2)) * st(.4, .7, nz(u, v, .08, 73)); c = c * ((.45 + .55 * s) * (.74 + .30 * tw) * (.62 + .72 * nz(u, v, .11, 74)))[..., None]; c = mix(c, c * 1.5 + .02, .5 * pill); fade = st(.35, .8, nz(u, v, .22, 75)); c = mix(c, c * 1.18 + np.float32([.018, .015, .008]), .6 * fade)
     e = np.minimum(np.minimum(u, w - u), np.minimum(v, h - v)); d = np.exp(-(e / .006) ** 2); return c * (1 - .4 * d)[..., None], np.full_like(u, .95), .0004 * hh + .0003 * tw + .0008 * pill - .0009 * d
+def fleece(u, v, w, h, g):
+    """Cream wool, yellower at its tips, grey where it is walked on, dark down between the locks."""
+    a, b = u + .010 * (nz(u, v, .05, 80) - .5), v + .010 * (nz(u, v, .05, 81) - .5); r = np.random.default_rng(82).random((3, 256, 256)).astype(np.float32); s = .0145; x, y = a / s, b / s; i, j = np.floor(x).astype(int), np.floor(y).astype(int); d1 = np.full(u.shape, 9., np.float32); tone = np.zeros_like(u); ang = np.zeros_like(u)
+    for q in (-1, 0, 1):
+        for p in (-1, 0, 1): e, f = (j + q) % 256, (i + p) % 256; dx, dy = i + p + r[0][e, f] - x, j + q + r[1][e, f] - y; d = np.hypot(dx, dy); m = d < d1; d1 = np.where(m, d, d1); tone = np.where(m, r[2][e, f], tone); ang = np.where(m, np.arctan2(dy, dx), ang)
+    curl = .5 + .5 * np.sin(d1 * 17 + ang * 2 + tone * 40); fine = nz(u * 1.0, v, .0022, 83, 2); up = np.clip(1 - d1 * .95, 0, 1); s_, hh = shade("curly_teddy_natural", u, v, .30); low = nz(u, v, .16, 84); mid = nz(u, v, .04, 85)
+    c = np.float32([.565, .475, .345]) * ((.36 + .62 * up ** .7) * (.80 + .16 * curl + .20 * (fine - .5) * 2) * (.72 + .30 * s_) * (.80 + .34 * tone))[..., None]; c = mix(c, c * np.float32([1.02, .86, .60]), .55 * st(.4, .75, low)); tread = np.exp(-(((u - w / 2 + .05) / .24) ** 2 + ((v - h / 2 - .02) / .19) ** 2)); c = mix(c, c * np.float32([.60, .57, .54]), tread * (.35 + .5 * mid)); c = mix(c, (.12, .085, .05), .45 * st(.68, .82, nz(u, v, .05, 86)))
+    return c, np.full_like(u, .96), .0011 * up + .00035 * curl + .0002 * fine + .0002 * hh
 def canvas(u, v, w, h, g, cuff=False):
     s, hh = shade("denim_fabric", u, v, .30); z = g["pos"][..., 2]; low = nz(u, v, .16, 40); c = np.float32([.275, .165, .075]) * ((.25 + .75 * s) * (.60 + .72 * low))[..., None]; crease = nz(u, v * 1.6, .022, 41); c = mix(c, np.float32([.42, .30, .17]) * (.5 + .5 * s)[..., None], .20 * st(.5, .8, crease)) # (the wax gone along the folds)
     th, dr = np.zeros_like(u), np.zeros_like(u)
@@ -440,26 +509,29 @@ def paint(S, o, size):
     Image.fromarray(u8(np.dstack([s, np.clip(ro, 0, 1)]))).save(f"{K.OUT}/{S.name}.png", compress_level=1); Image.fromarray(u8(nrm)).save(f"{K.OUT}/{S.name}-n.png", compress_level=1); said("sheet", S.name, size, round(px), "dots a metre")
 
 if __name__ == "__main__":
-    S = solid(sofa()); curtains(); rug(); blanket(S)
-    Rz = lambda a, x: Matrix.Rotation(a, 4, x)
-    c1 = cushion((2.95, 7.22, .82), Rz(.16, "Z") @ Rz(math.radians(-68), "Y") @ Rz(.10, "Z"), .47, kilim, S, 1)
-    c2 = cushion((2.95, 6.66, .80), Rz(-.16, "Z") @ Rz(math.radians(-60), "Y") @ Rz(.07, "Z"), .42, camp, S, 4); piping(c1, SOFT, (.060, .030, .018)); piping(c2, SOFT, (.30, .24, .15)); said("cushions")
-    coat(); felt_hat(); knit_cap(); boots()
+    for turn in (0, 1): # (once to learn how much stuff it takes, once to cut it)
+        rnd.seed(23)
+        S = solid(sofa()); curtains(); rug(); blanket(S)
+        Rz = lambda a, x: Matrix.Rotation(a, 4, x)
+        c1 = cushion((2.95, 7.22, .82), Rz(.16, "Z") @ Rz(math.radians(-68), "Y") @ Rz(.10, "Z"), .47, kilim, S, 1)
+        c2 = cushion((2.95, 6.66, .80), Rz(-.16, "Z") @ Rz(math.radians(-60), "Y") @ Rz(.07, "Z"), .42, camp, S, 4); piping(c1, SOFT, (.060, .030, .018)); piping(c2, SOFT, (.30, .24, .15)); said("cushions")
+        sheepskin(); coat(); felt_hat(); knit_cap(); boots()
+        if not turn: [D.objects.remove(o) for o in list(D.objects)]; [q.plan() for q in (CUR, RUG, SOFT, SMALL)]
     ob = {}
     for s in (CUR, RUG, SOFT, SMALL): ob[s.name] = K.join(s.name.replace("cloth-", "") if s is not CUR else "curtain", s.L, 180 if s is not SMALL else 50); print(s.name, K.tris(ob[s.name]), "triangles; full to", round(float(s.top.max()), 2), "of", s.m, flush=True)
     for a, b, c in (((-9, 9), (0, 12), .0605),): f = K.mesh("floor", [(a[0], b[0], c), (a[1], b[0], c), (a[1], b[1], c), (a[0], b[1], c)], [(0, 1, 2, 3)])
     wall = K.mesh("wall", [(.66, 2.575, 0), (1.45, 2.575, 0), (1.45, 2.575, 3), (.66, 2.575, 3)], [(3, 2, 1, 0)])
     for s in (CUR, RUG, SOFT, SMALL):
-        if os.environ.get("ONLY", s.name) == s.name: paint(s, ob[s.name], SIZE if s is not SMALL else min(SIZE, 2048))
+        if os.environ.get("ONLY", s.name) == s.name: paint(s, ob[s.name], SIZE)
     for s in (CUR, RUG, SOFT, SMALL): # from here on it wears its sheet
         o = ob[s.name]; m = D.materials.new(s.name); m.use_nodes = True; b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"); b.inputs["Base Color"].default_value = (.1 * len(s.name) / 2, .5, .5, 1); o.data.materials.clear(); o.data.materials.append(m)
         for p in o.data.polygons: p.material_index = 0
     if LOOK:
         from PIL import Image
         for s in (CUR, RUG, SOFT, SMALL): m = ob[s.name].data.materials[0]; t = m.node_tree; q = t.nodes.new("ShaderNodeTexImage"); q.image = D.images.load(f"{K.OUT}/{s.name}.png"); q.image.alpha_mode = "CHANNEL_PACKED"; b = next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED"); t.links.new(q.outputs[0], b.inputs["Base Color"]); b.inputs["Roughness"].default_value = .85; e = t.nodes.new("ShaderNodeTexImage"); e.image = D.images.load(f"{K.OUT}/{s.name}-n.png"); e.image.colorspace_settings.name = "Non-Color"; nn = t.nodes.new("ShaderNodeNormalMap"); t.links.new(e.outputs[0], nn.inputs["Color"]); t.links.new(nn.outputs[0], b.inputs["Normal"])
-        V = [((.3, 4.4, 1.6), (1.0, 2.6, 1.35), 40, (-.3, .8, .6)), ((1.5, 3.05, .45), (1.03, 2.70, .13), 50, (.2, .8, .6)), ((1.5, 5.2, 1.6), (3.4, 6.6, .55), 32, (-.7, -.2, .7)), ((2.0, 6.0, 1.25), (3.3, 6.9, .65), 42, (-.6, -.5, .7)), ((2.3, 4.6, 1.3), (3.35, 5.65, .55), 42, (-.6, -.5, .7)), ((.05, 4.0, 1.2), (.05, 2.95, .06), 45, (-.6, .4, .6))]
-        W = Image.new("RGB", (1500, 1040))
+        V = [((.3, 4.4, 1.6), (1.0, 2.6, 1.35), 40, (-.3, .8, .6)), ((1.5, 3.05, .45), (1.03, 2.70, .13), 50, (.2, .8, .6)), ((1.5, 5.2, 1.6), (3.4, 6.6, .55), 32, (-.7, -.2, .7)), ((2.0, 6.0, 1.25), (3.3, 6.9, .65), 42, (-.6, -.5, .7)), ((2.3, 4.6, 1.3), (3.35, 5.65, .55), 42, (-.6, -.5, .7)), ((.05, 4.0, 1.2), (.05, 2.95, .06), 45, (-.6, .4, .6)), ((.9, 5.1, .75), (1.6, 5.95, .06), 45, (-.6, -.4, .6)), ((-.5, 6.0, 1.1), (-1.5, 7.1, .06), 42, (.6, -.4, .5)), ((-.9, 6.6, .45), (-1.4, 7.1, .06), 45, (.6, -.4, .4))]
+        W = Image.new("RGB", (1500, 1560))
         for i, (e, a, l, u) in enumerate(V): K.look(f"{K.OUT}/cl{i}.png", e, a, l, (500, 520), u, 12); W.paste(Image.open(f"{K.OUT}/cl{i}.png").convert("RGB"), (i % 3 * 500, i // 3 * 520))
         W.save(f"{K.OUT}/cloth-look.png"); said("look")
     K.packs({s.name: (min(SIZE, 2048), 2048 if s is SOFT else 1024) for s in (CUR, RUG, SOFT, SMALL)}, (200, 200), (140, 130))
-    K.save("cloth", list(ob.values()), .42)
+    K.save_shares("cloth", list(ob.values()), "cloth-curtain=.16", "cloth-rug=.17", "cloth-soft=.17", "cloth-small=.21")

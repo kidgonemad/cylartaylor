@@ -1,15 +1,16 @@
-# What stands about in the room: the sofa, the armchair and the
-# stool, clock, lantern, instrument cases, basket, tea things, books and
-# glasses are photo-scanned (Poly Haven, CC0), taken whole at their full size
-# and gathered on three sheets; the bench table and the lantern over the room
-# are built here. models/furniture.glb, in the room's own metres.
-#   python furniture.py [sheets to bake: sofa,seats,things,brass or none] [size]
+# What stands about in the room: the armchair and the stool, clock, lantern,
+# basket, tea things, books and glasses are photo-scanned (Poly Haven, CC0),
+# worn further here and gathered on two sheets; the bench table and the
+# lantern over the room are built here, the old leather sofa in sofa.py, the
+# cases and what lies by the hearth in made.py (run those two first).
+# models/furniture.glb, in the room's own metres.
+#   python furniture.py [sheets to bake: sofa,made,seats,things,brass or none] [size]
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit as K, math, bpy, bmesh, json, random, re, numpy as np
 from mathutils import Vector, Matrix, Euler
 from kit import D, C
-WHICH = (sys.argv[1] if len(sys.argv) > 1 else "sofa,seats,things,brass").split(","); SIZE = int(sys.argv[2]) if len(sys.argv) > 2 else 1024
-MODELS = os.environ.get("MODELS", "/tmp/models"); PI = math.pi; H = PI / 2; K.start(6); RES = {"sofa_03": "4k"}
+WHICH = (sys.argv[1] if len(sys.argv) > 1 else "sofa,made,seats,things,brass").split(","); SIZE = int(sys.argv[2]) if len(sys.argv) > 2 else 1024
+MODELS = os.environ.get("MODELS", "/tmp/models"); PI = math.pi; H = PI / 2; K.start(6); RES = {}
 P2B = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1))) # (the page's axes -> Blender's)
 
 # ---- the scans, fetched and stood in their places --------------------------
@@ -59,7 +60,39 @@ def photo(asset, m):
     if r:
         a = g.n("SeparateColor", {0: tex(r, True)}).outputs; ro = a[1]
         if "arm" in r.name: col = g.mix(1.0, col, g.n("CombineColor", {i: g.math("ADD", .45, g.math("MULTIPLY", a[0], .55)) for i in range(3)}).outputs[0], "MULTIPLY")
-    nn = g.n("NormalMap", {"Color": tex(n, True)}, uv_map="src").outputs[0]; b = g.n("BsdfPrincipled", {"Base Color": col, "Roughness": ro, "Metallic": 0.0, "Normal": nn}); g.n("OutputMaterial", {"Surface": b.outputs[0]}); return g.m
+    nn = g.n("NormalMap", {"Color": tex(n, True)}, uv_map="src").outputs[0]
+    for key, touch in WORN.items():
+        if re.search(key, m): col, ro, nn = touch(g, col, ro, nn)
+    b = g.n("BsdfPrincipled", {"Base Color": col, "Roughness": ro, "Metallic": 0.0, "Normal": nn}); g.n("OutputMaterial", {"Surface": b.outputs[0]}); return g.m
+
+# ---- what years did to them: laid over the scans' own colour ----------------
+def worked(g):
+    """Where things are in the room, how near an edge, how shut in, how far up they look."""
+    q = g.n("NewGeometry"); g.pos = q.outputs["Position"]; g.nrm = q.outputs["Normal"]; b = g.n("Bevel", {"Radius": .012}, samples=6).outputs[0]; g.near = g.ramp(g.math("SUBTRACT", 1.0, g.n("VectorMath", {0: g.nrm, 1: b}, operation="DOT_PRODUCT").outputs["Value"]), .01, .22); g.shut = g.math("SUBTRACT", 1.0, g.n("AmbientOcclusion", {"Distance": .07}, samples=10).outputs["AO"]); g.up = g.ramp(g.n("SeparateXYZ", {0: g.nrm}).outputs[2], .3, .9); g.z = g.n("SeparateXYZ", {0: g.pos}).outputs[2]
+    return lambda v: g.n("CombineColor", {i: v for i in range(3)}).outputs[0]
+def net(g, size, wide, seed=0.0):
+    """Cracks: 1 on a line of a wandering net."""
+    p = g.n("Mapping", {"Vector": g.n("VectorMath", {0: g.pos, 1: g.n("VectorMath", {0: g.n("TexNoise", {"Vector": g.pos, "Scale": 1 / size / 2.5, "Detail": 3.0}).outputs[1], 3: size * .9}, operation="SCALE").outputs[0]}, operation="ADD").outputs[0], "Scale": (1 / size,) * 3, "Location": (seed, seed * 2, seed * 3)}); return g.ramp(g.n("TexVoronoi", {"Vector": p, "Scale": 1.0}, feature="DISTANCE_TO_EDGE").outputs[0], wide, wide * .3)
+def old_hide(g, c, r, n):
+    """The armchair's seat and back: black once; brown shows where it is sat on, it is cracked and gone at the welts."""
+    k = worked(g); l = g.n("RGBToBW", {0: c}).outputs[0]; big, mid, fine = g.noise(.16, seed=3), g.noise(.035, seed=4), g.noise(.006, 3, seed=5); u = g.math("ADD", .55, g.math("MULTIPLY", g.ramp(l, .004, .06), .75))
+    c = g.mix(g.ramp(big, .30, .68), (.044, .025, .017, 1), (.098, .049, .028, 1)); c = g.mix(1.0, c, k(g.math("MULTIPLY", u, g.math("ADD", .70, g.math("MULTIPLY", mid, .6)))), "MULTIPLY")
+    rub = g.math("ADD", g.math("MULTIPLY", g.near, .75), g.math("ADD", g.math("MULTIPLY", g.up, .22), g.math("ADD", g.math("MULTIPLY", mid, .55), g.math("MULTIPLY", big, .35)))); w = g.ramp(rub, .62, 1.05); c = g.mix(g.math("MULTIPLY", w, .75), c, (.215, .118, .062, 1)); gone = g.math("MULTIPLY", g.ramp(rub, .98, 1.10), g.ramp(fine, .40, .56)); c = g.mix(gone, c, (.36, .24, .15, 1))
+    x = g.math("MAXIMUM", g.math("MULTIPLY", net(g, .0065, .10), g.ramp(rub, .60, .85)), g.math("MULTIPLY", net(g, .021, .055, 4.0), g.ramp(rub, .72, .95))); c = g.mix(g.math("MULTIPLY", x, .75), c, (.020, .012, .008, 1)); c = g.mix(g.math("MULTIPLY", g.ramp(g.shut, .35, .85), .6), c, (.055, .042, .031, 1)); h = g.math("MULTIPLY", g.math("ADD", x, gone), -.0010)
+    return c, g.math("ADD", g.math("SUBTRACT", .60, g.math("MULTIPLY", w, .16)), g.math("MULTIPLY", g.math("MAXIMUM", x, gone), .28), clamp=True), g.n("Bump", {"Strength": .8, "Distance": 1.0, "Height": h, "Normal": n}).outputs[0]
+def handled(g, c, r, n):
+    """Its frame: oil gone from the arms where hands lie, dark round them, scuffed at the feet, nicked at the edges."""
+    k = worked(g); mid, fine, big = g.noise(.04, seed=6), g.noise(.007, 3, seed=7), g.noise(.2, seed=8); s = g.noise(.05, 5, (1, 1, 1), seed=9); c = g.mix(1.0, c, k(g.math("ADD", .62, g.math("MULTIPLY", big, .7))), "MULTIPLY"); arm = g.math("MULTIPLY", g.up, g.ramp(g.z, .50, .56)); rub = g.math("ADD", g.math("MULTIPLY", arm, .55), g.math("ADD", g.math("MULTIPLY", g.near, .55), g.math("MULTIPLY", mid, .5)))
+    c = g.mix(g.math("MULTIPLY", g.ramp(rub, .55, 1.0), .62), c, g.mix(1.0, c, (2.1, 1.9, 1.7, 1), "MULTIPLY")); c = g.mix(g.math("MULTIPLY", g.ramp(g.math("MULTIPLY", g.near, g.math("ADD", fine, .15)), .42, .62), .7), c, (.42, .29, .17, 1)); hand = g.math("MULTIPLY", arm, g.ramp(big, .52, .66)); c = g.mix(g.math("MULTIPLY", hand, .55), c, (.040, .022, .012, 1))
+    foot = g.math("MULTIPLY", g.ramp(g.z, .22, .07), g.ramp(mid, .35, .65)); c = g.mix(g.math("MULTIPLY", foot, .55), c, (.24, .185, .13, 1)); c = g.mix(g.math("MULTIPLY", g.ramp(g.shut, .3, .8), .75), c, (.030, .020, .013, 1)); return c, g.math("SUBTRACT", .60, g.math("MULTIPLY", arm, .20)), n
+def oiled(g, c, r, n):
+    """The stool by the desk: its scan is grey; here it is pine, sat smooth and honey-brown, grey only where nobody touches it."""
+    k = worked(g); l = g.n("RGBToBW", {0: c}).outputs[0]; mid, big = g.noise(.04, seed=10), g.noise(.12, seed=11); w = g.mix(g.ramp(l, .05, .42), (.060, .030, .014, 1), (.43, .265, .135, 1)); sat = g.math("MULTIPLY", g.up, g.ramp(g.z, .40, .44)); rung = g.math("MULTIPLY", g.ramp(g.math("ABSOLUTE", g.math("SUBTRACT", g.z, .20)), .07, .02), g.near); c = g.mix(g.math("ADD", .62, g.math("MULTIPLY", sat, .3)), c, w); c = g.mix(1.0, c, k(g.math("ADD", .72, g.math("MULTIPLY", big, .55))), "MULTIPLY")
+    c = g.mix(g.math("MULTIPLY", g.ramp(g.math("ADD", g.near, g.math("MULTIPLY", mid, .6)), .5, 1.0), .45), c, (.50, .33, .19, 1)); c = g.mix(g.math("MULTIPLY", rung, .4), c, (.48, .32, .18, 1)); c = g.mix(g.math("MULTIPLY", g.ramp(g.z, .2, .07), g.math("MULTIPLY", mid, .9)), c, (.11, .082, .056, 1)); c = g.mix(g.ramp(g.math("ADD", g.shut, g.math("MULTIPLY", mid, .2)), .35, .95), c, (.035, .022, .013, 1)); return c, g.math("SUBTRACT", .68, g.math("MULTIPLY", sat, .24)), n
+def steeped(g, c, r, n):
+    """The tea things: the glaze crazed, tea in every crack, a brown bloom where it dries."""
+    worked(g); mid = g.noise(.03, seed=12); x = g.math("MULTIPLY", net(g, .0085, .055, 2.0), g.ramp(mid, .42, .66)); c = g.mix(g.math("MULTIPLY", x, .42), c, (.20, .11, .05, 1)); t = g.math("MULTIPLY", g.ramp(g.math("ADD", g.shut, g.math("MULTIPLY", mid, .5)), .45, 1.0), .6); return g.mix(t, c, (.22, .125, .055, 1), "MULTIPLY"), r, n
+WORN = {"arm_chair_01_pillow": old_hide, "arm_chair_01_legs": handled, "wooden_stool": oiled, "tea_set": steeped}
 
 # ---- the bench table: three old boards in breadboard ends, pegged legs ------
 rnd = random.Random(12)
@@ -115,8 +148,17 @@ def oak(x, z):
     c = g.mix(g.math("MULTIPLY", g.math("MULTIPLY", up, g.ramp(big, .4, .65)), .4), c, (.48, .27, .12, 1)); c = g.mix(g.math("MULTIPLY", near, .5), c, (.5, .33, .18, 1)); ro = g.math("ADD", .42, g.math("MULTIPLY", mid, .3)); cup = 0.0
     for px, pz, r in ((.09, -.36, .036), (.13, .12, .034), (-.12, .3, .041), (.02, -.06, .037), (-.05, .52, .036), (.06, .56, .036)): # (page: beside the pot, where a cup is put down)
         d = g.n("VectorMath", {0: g.pos, 1: (x + px, -(z + pz), .481)}, operation="DISTANCE").outputs["Value"]; cup = g.math("MAXIMUM", cup, g.math("MULTIPLY", g.ramp(g.math("ABSOLUTE", g.math("SUBTRACT", d, r)), .0035, .001), g.ramp(g.noise(.045, 2, seed=px * 9), .4, .6)))
-    c = g.mix(g.math("MULTIPLY", cup, .55), c, (.06, .03, .014, 1)); foot = g.ramp(S[2], .2, .07); c = g.mix(g.math("MULTIPLY", foot, g.math("MULTIPLY", mid, .8)), c, (.1, .075, .05, 1)); c = g.mix(g.ramp(g.math("ADD", shut, g.math("MULTIPLY", mid, .25)), .3, .95), c, (.035, .02, .011, 1))
-    h = g.math("ADD", g.math("MULTIPLY", bh, .0022), g.math("ADD", g.math("MULTIPLY", aw, .0007), g.math("MULTIPLY", fine, .00025))); nn = g.n("Bump", {"Strength": .8, "Distance": 1.0, "Height": h, "Normal": bev}).outputs[0]
+    c = g.mix(g.math("MULTIPLY", cup, .72), c, (.05, .024, .011, 1)); top = g.math("MULTIPLY", up, g.ramp(S[2], .470, .4765)); white = 0.0
+    for px, pz, r in ((.055, -.30, .039), (-.02, .44, .036)): d = g.n("VectorMath", {0: g.pos, 1: (x + px, -(z + pz), .481)}, operation="DISTANCE").outputs["Value"]; white = g.math("MAXIMUM", white, g.math("MULTIPLY", g.ramp(g.math("ABSOLUTE", g.math("SUBTRACT", d, r)), .0055, .001), g.ramp(g.noise(.03, 3, seed=pz * 7), .38, .60)))
+    c = g.mix(g.math("MULTIPLY", white, .42), c, (.62, .48, .34, 1)) # (hot and wet: white in the wax)
+    # a pan set down without thinking; the knife's cuts beside it, clean ones pale and old ones black; dents
+    d = g.math("ADD", g.n("VectorMath", {0: g.pos, 1: (x - .10, -(z + .06), .481)}, operation="DISTANCE").outputs["Value"], g.math("MULTIPLY", g.math("SUBTRACT", mid, .5), .020)); burn = g.math("MULTIPLY", g.math("MULTIPLY", g.ramp(d, .074, .058), g.math("ADD", g.math("MULTIPLY", g.ramp(mid, .25, .70), .85), g.math("MULTIPLY", g.ramp(d, .048, .064), .30))), top); c = g.mix(g.math("MULTIPLY", burn, .80), c, (.018, .011, .007, 1)); cut = old = 0.0; q = random.Random(8)
+    for i in range(26):
+        a = q.gauss(.35, .38) + (PI if q.random() < .3 else 0); cx, cy, l = x + q.gauss(-.02, .10), -(z + q.gauss(.12, .20)), q.uniform(.012, .055); u_ = g.math("ADD", g.math("MULTIPLY", g.math("SUBTRACT", S[0], cx), math.cos(a)), g.math("MULTIPLY", g.math("SUBTRACT", S[1], cy), math.sin(a))); v_ = g.math("SUBTRACT", g.math("MULTIPLY", g.math("SUBTRACT", S[1], cy), math.cos(a)), g.math("MULTIPLY", g.math("SUBTRACT", S[0], cx), math.sin(a)))
+        k_ = g.math("MULTIPLY", g.ramp(g.math("ABSOLUTE", v_), .0010, .0003), g.ramp(g.math("ABSOLUTE", u_), l, l * .7)); cut, old = (g.math("MAXIMUM", cut, k_), old) if i % 3 == 0 else (cut, g.math("MAXIMUM", old, k_))
+    c = g.mix(g.math("MULTIPLY", g.math("MULTIPLY", cut, top), .6), c, (.56, .40, .24, 1)); c = g.mix(g.math("MULTIPLY", g.math("MULTIPLY", old, top), .75), c, (.030, .017, .010, 1)); dent = g.math("MULTIPLY", g.ramp(g.noise(.030, 2, seed=21), .68, .76), up); c = g.mix(g.math("MULTIPLY", dent, .45), c, (.08, .042, .02, 1)); grimy = g.math("MULTIPLY", g.ramp(g.noise(.22, 5, seed=22), .48, .70), top); c = g.mix(g.math("MULTIPLY", grimy, .38), c, (.075, .040, .020, 1))
+    edge = g.math("MULTIPLY", g.ramp(g.math("MULTIPLY", near, g.math("ADD", g.noise(.03, 4, seed=23), .1)), .45, .60), 1.0); c = g.mix(g.math("MULTIPLY", edge, .55), c, (.55, .38, .22, 1)); foot = g.ramp(S[2], .2, .07); c = g.mix(g.math("MULTIPLY", foot, g.math("MULTIPLY", mid, .8)), c, (.1, .075, .05, 1)); c = g.mix(g.ramp(g.math("ADD", shut, g.math("MULTIPLY", mid, .25)), .3, .95), c, (.035, .02, .011, 1))
+    h = g.math("ADD", g.math("MULTIPLY", bh, .0022), g.math("ADD", g.math("MULTIPLY", aw, .0007), g.math("SUBTRACT", g.math("MULTIPLY", fine, .00025), g.math("ADD", g.math("MULTIPLY", g.math("MAXIMUM", cut, old), g.math("MULTIPLY", up, .0008)), g.math("MULTIPLY", dent, .0010))))); nn = g.n("Bump", {"Strength": .8, "Distance": 1.0, "Height": h, "Normal": bev}).outputs[0]
     b = g.n("BsdfPrincipled", {"Base Color": c, "Roughness": g.math("ADD", ro, g.math("MULTIPLY", shut, .3), clamp=True), "Metallic": 0.0, "Normal": nn}); g.n("OutputMaterial", {"Surface": b.outputs[0]}); return g.m
 
 # ---- the lantern over the room: forged and riveted, on a chain --------------
@@ -137,16 +179,23 @@ def ceiling():
     return out
 
 # ---- together ---------------------------------------------------------------
-BIN = dict(sofa=scan("sofa", "sofa_03", ".", .88, (3.42, .06, -6.75), -H),
+def ready(file):
+    """What sofa.py and made.py left: laid out and painted already."""
+    with D.libraries.load(f"{K.OUT}/{file}.blend") as (src, to): to.objects = [n for n in src.objects if n.startswith("furn ")]
+    o = to.objects[0]; o.name = "furn " + file; C.scene.collection.objects.link(o); print(file, K.tris(o), "triangles", flush=True); return [o]
+OWN = ("sofa", "made")
+BIN = dict(sofa=ready("sofa"), made=ready("made"),
   seats=scan("armchair", "modern_arm_chair_01", ".", .95, (-3.28, .06, -7.2), 1.95, weight=1.15) + scan("stool", "wooden_stool_01", ".", 1.05, (-3.0, .06, -4.45), .5, weight=1.2) + table(2.12, -6.75, oak(2.12, -6.75)),
-  things=scan("clock", "mantel_clock_01", ".", .95, (0, 1.565, -8.44), 0, weight=2.2, cut=.38) + scan("lantern", "wooden_lantern_01", ".", .8, (-.92, .3, -8.24), .4, weight=1.3) + scan("cases", "vintage_suitcase", ".", .95, (-2.35, .06, -2.72), PI + .08, weight=2.3, cut=.7)
+  things=scan("clock", "mantel_clock_01", ".", .95, (0, 1.565, -8.44), 0, weight=2.2, cut=.38) + scan("lantern", "wooden_lantern_01", ".", .8, (-.92, .3, -8.24), .4, weight=1.3)
     + scan("teapot", "tea_set_01", "teapot", 1, (2.06, .482, -6.42), .7, weight=2.4, cut=.6) + scan("saucer", "tea_set_01", "saucer_circular_03$", 1, (2.27, .482, -6.86), 0, weight=2) + scan("cup", "tea_set_01", "cup_small_01$", 1, (2.27, .49, -6.86), 2.2, weight=2.4, cut=.7)
     + scan("book", "book_encyclopedia_set_01", "book03$", 1, (2.02, .482, -7.08), .35, roll=H, weight=2, cut=.35) + scan("book", "book_encyclopedia_set_01", "book07$", .97, (2.03, .52, -7.07), .62, roll=H, weight=2, cut=.35) + scan("books", "book_encyclopedia_set_01", "book(0[1-9]|10)$", 1, (-2.42, .878, -8.86), 0, weight=1.4, cut=.22)
     + scan("basket", "wicker_basket_01", ".", 1.15, (1.42, .06, -8.5), .3, weight=.8, cut=.62) + scan("binocular", "vintage_binocular", ".", 1, (-3.56, .786, -3.82), .9, weight=2.4, cut=.45) + ceiling(),
   brass=scan("brasspot", "brass_pot_01", ".", .72, (.98, .3, -8.28), .8))
-NAME = dict(sofa="furn-sofa", seats="furn-seats", things="furn-things", brass="metal-pot"); OUT = {}
+SHARE = ("furn-sofa=.235", "furn-made=.27", "furn-seats=.36", "furn-things=.27", "metal-pot=.35") # (of the triangles, on the phone)
+NAME = dict(sofa="furn-sofa", made="furn-made", seats="furn-seats", things="furn-things", brass="metal-pot"); OUT = {}
 if True:
     for k, L in BIN.items():
+        if k in OWN: OUT[k] = L[0]; continue
         L = [K.real(o) if o.modifiers else o for o in L]
         for o in L:
             o.data.shade_smooth() if not o.data.has_custom_normals else None
@@ -155,7 +204,7 @@ if True:
             for u in [u.name for u in o.data.uv_layers if u.name != "src"]: o.data.uv_layers.remove(o.data.uv_layers[u])
             f = o.data.attributes.new("weight", "FLOAT", "FACE"); pale = [.4 if "paper" in m.name else 1 for m in o.data.materials]; f.data.foreach_set("value", [o.get("w", 1.0) * pale[p.material_index] for p in o.data.polygons]); f = o.data.attributes.new("own", "INT", "FACE"); f.data.foreach_set("value", [int(o.data.materials[0].name in ("bench", "lantern-iron"))] * len(o.data.polygons))
         bpy.ops.object.select_all(action="DESELECT"); [o.select_set(True) for o in L]; C.view_layer.objects.active = L[0]; bpy.ops.object.join() if len(L) > 1 else None; o = L[0]; o.name = ("metal" if k == "brass" else "") + "furn " + k; OUT[k] = o; print(k, K.tris(o), "triangles", flush=True)
-        if k == "sofa": o.data.uv_layers["src"].name = "uv"; continue
+        
         f = f"{K.OUT}/furn-uv-{k}.npy"; l = o.data.uv_layers.new(name="uv"); o.data.uv_layers.active = l; l.active_render = True
         if k not in WHICH and os.path.exists(f): a = np.load(f); assert len(a) == 2 * len(o.data.loops), k + " has changed: bake it again"; l.data.foreach_set("uv", a); continue
         a = np.empty(2 * len(o.data.loops), np.float32); o.data.uv_layers["src"].data.foreach_get("uv", a); l.data.foreach_set("uv", a)
@@ -168,19 +217,17 @@ if True:
 if __name__ == "__main__":
     from PIL import Image
     for k, o in OUT.items():
-        if k in WHICH and k == "sofa": # (its own sheet, whole; lifted as house.js did it: it is a dark hide)
-            T = f"{MODELS}/sofa_03/textures/sofa_03_"; c = np.asarray(Image.open(T + "diff_4k.jpg").convert("RGB"), np.float32) / 255; c = np.where(c < .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4); c = np.clip(c ** .95 * np.array([.86, .74, .62]), 0, 1); c = np.where(c < .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055)
-            r = np.asarray(Image.open(T + "rough_4k.jpg").convert("RGB"))[..., 1:2]; Image.fromarray(np.dstack([(c * 255 + .5).astype(np.uint8), r])).save(f"{K.OUT}/furn-sofa.png", compress_level=1); Image.open(T + "nor_gl_4k.jpg").convert("RGB").save(f"{K.OUT}/furn-sofa-n.png", compress_level=1)
-        elif k in WHICH: K.sheet(o, NAME[k], {"brass": SIZE // 2}.get(k, SIZE))
+        if k in OWN: continue
+        if k in WHICH: K.sheet(o, NAME[k], {"brass": SIZE // 2}.get(k, SIZE))
         [setattr(q, 'name', 'old') for q in D.materials if q.name == NAME[k]]; m = D.materials.new(NAME[k]); o.data.materials.clear(); o.data.materials.append(m); [setattr(p, "material_index", 0) for p in o.data.polygons]; m.use_nodes = True; next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (.1 + .2 * list(OUT).index(k), .3, .5, 1)
         for q in [q.name for q in o.data.uv_layers if q.name != "uv"]: o.data.uv_layers.remove(o.data.uv_layers[q])
         for q in ("weight", "own", "one"):
             if o.data.attributes.get(q): o.data.attributes.remove(o.data.attributes[q])
-    K.packs({NAME[k]: {"sofa": (4096, 2048), "seats": (SIZE, min(2048, SIZE)), "things": (SIZE, min(2048, SIZE)), "brass": (SIZE // 2, 256)}[k] for k in OUT if k in WHICH}, (130, 130), (165, 110))
+    K.packs({NAME[k]: {"sofa": (4096, 2048), "made": (2048, 1024), "seats": (SIZE, min(2048, SIZE)), "things": (SIZE, min(2048, SIZE)), "brass": (SIZE // 2, 256)}[k] for k in OUT if k in WHICH}, (130, 130), (165, 110))
     for k in OUT: # (the phone's relief at half the size of its colour)
         if k in WHICH:
-            import subprocess; n = f"{K.OUT}/{NAME[k]}-n"; z = {"sofa": 1024, "seats": 1024, "things": 1024, "brass": 128}[k]; Image.merge("RGB", [c.resize((z, z), Image.LANCZOS) for c in Image.open(n + ".png").split()]).save(n + "p.png")
+            import subprocess; n = f"{K.OUT}/{NAME[k]}-n"; z = {"sofa": 1024, "made": 512, "seats": 1024, "things": 1024, "brass": 128}[k]; Image.merge("RGB", [c.resize((z, z), Image.LANCZOS) for c in Image.open(n + ".png").split()]).save(n + "p.png")
             subprocess.run([os.environ.get("NODE_DIR", "/tmp/blend-node") + "/node_modules/basisu/bin/linux/x64/basisu", "-ktx2", "-mipmap", "-comp_level", "1", "-q", "170", "-output_file", f"{K.WORLD}/textures/built/{NAME[k]}-n1.ktx2", "-linear", "-separate_rg_to_color_alpha", "-file", n + "p.png"], capture_output=True, check=True)
     import subprocess; bpy.ops.object.select_all(action="DESELECT"); [o.select_set(True) for o in OUT.values()]; f = K.OUT + "/furniture.glb"
     bpy.ops.export_scene.gltf(filepath=f, export_format="GLB", use_selection=True, export_apply=True, export_yup=True, export_tangents=False, export_materials="EXPORT", export_image_format="NONE")
-    print(subprocess.run(["node", K.HERE + "/pack.mjs", f, K.WORLD + "/models/furniture", ".45", ".0002"], capture_output=True, text=True).stdout) # (a millimetre and no more: it is all small, and one shape as wide as the room)
+    print(subprocess.run(["node", K.HERE + "/shares.mjs", f, K.WORLD + "/models/furniture", *SHARE], capture_output=True, text=True))
