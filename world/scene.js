@@ -1495,7 +1495,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
       setNight();
       insects?.update(time, camera.position, NIGHT.uSkyM.value.w, TOUCH.uPorch.value);
       // the porch bulb on its cord (its lamp goes with it: lights.js)
-      if (meshes.bulb) { const [sx, sz] = swayAt(time); meshes.bulb.position.set(sx * 0.09, 0, sz * 0.09); meshes.bulb.material.uniforms.uColor.value.setRGB(...BULB).multiplyScalar(4000 * Math.max(TOUCH.uPorch.value, 0.0002)); }
+      if (meshes.bulb) { const [sx, sz] = swayAt(time); meshes.bulb.position.set(sx * 0.09, 0, sz * 0.09); meshes.bulb.material.uniforms.uColor.value.setRGB(...BULB).multiplyScalar(4000 * Math.max(TOUCH.uPorch.value, 0.00003)); }
       if (gl) house.refresh(gl);
       shutter(time, sound, steady); rocks?.(time, steady);
       // the storm's own sounds: rain on the coals, off the eaves, and the last of it dripping

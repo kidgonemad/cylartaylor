@@ -207,7 +207,7 @@ export function buildSnowfall({ scene, uniforms, lightU, quality }) {
       const share = (few) => SNOW.fall * (SNOW.fall < 0.5 ? few : few + (1 - few) * ((SNOW.fall - 0.5) / 0.5) ** 1.4), thick = Math.min(1, SNOW.fall * 3) * Math.min(1, 0.4 + Math.max(0, SNOW.fall - 0.42));
       for (const m of meshes) {
         m.visible = on || warm > 0; if (!m.visible) continue;
-        const u = m.material.uniforms; u.uCam.value.copy(camPos); u.uGone.value.copy(gone); u.uFall.value = share([0.42, 0.22, 0.3][meshes.indexOf(m)]); u.uThick.value = thick; m.geometry.instanceCount = on ? MANY.get(m) : 1;
+        const u = m.material.uniforms; u.uCam.value.copy(camPos); u.uGone.value.copy(gone); u.uFall.value = share([0.6, 0.42, 0.5][meshes.indexOf(m)]); u.uThick.value = thick; m.geometry.instanceCount = on ? MANY.get(m) : 1;
         u.uMoonS.value.set(0.62, 0.76, 1).multiplyScalar(0.11 * NIGHT.uDirect.value + 0.028 * NIGHT.uMoonGain.value);
       }
       if (warm > 0) warm--;

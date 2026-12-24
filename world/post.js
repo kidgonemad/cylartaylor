@@ -713,7 +713,8 @@ void bead(vec2 d, float r, float amount) {
 float wayAt(float y, float w, vec2 h) { return w * 0.22 * (0.62 * sin(y * 9.0 + h.x * 40.0) + 0.38 * sin(y * 23.0 + h.y * 31.0)); }
 vec4 fv_lensWater(vec2 uv, float t) {
   gBest = vec4(0.0); if (uWetLens < 0.004) return gBest;
-  vec2 p = vec2(uv.x * uAspect, uv.y); float dry = 0.0, much = min(1.0, uWetLens * 2.4);
+  float big = uAspect > 1.0 ? 0.74 : 1.0; // (a wide picture is a big one: its drops keep their size on it)
+  vec2 p = vec2(uv.x * uAspect, uv.y) * big; float dry = 0.0, much = min(1.0, uWetLens * 2.4);
   for (int k = 0; k < 2; k++) {
     // runners: each has a lane; they hang, let go, catch again, and leave a wet way of small beads behind them
     float fk = float(k), W = k == 0 ? 0.094 : 0.063, lane = floor(p.x / W + fk * 0.37), x0 = (lane + 0.5 - fk * 0.37) * W;
@@ -738,7 +739,7 @@ vec4 fv_lensWater(vec2 uv, float t) {
     float r = q * (0.07 + 0.17 * e.x * e.x) * (1.0 + 0.45 * exp(-f * 60.0)) * (1.0 - smoothstep(0.7, 1.0, f)) * smoothstep(0.0, 0.004, f);
     vec2 d = p - (cell + 0.3 + 0.4 * vec2(e.y, g.y)) * q; d.y *= d.y > 0.0 ? 0.82 : 1.0; d.x *= 1.0 + 0.2 * (h.x - 0.5); bead(d, r, 1.0 - dry);
   }
-  gBest.xy = gBest.xy * gBest.z / vec2(uAspect, 1.0);
+  gBest.xy = gBest.xy * gBest.z / vec2(uAspect, 1.0) / big;
   return gBest;
 }
 void main() {
