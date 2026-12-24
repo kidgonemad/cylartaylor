@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { built } from "./built.js";
 import { FINE, photo } from "./tex.js";
 import { playerShape } from "./deck.js";
+import { doorShapes } from "./touch.js";
 
 /** Files that stand in the room: models/<file>.glb. */
 export const ROOM = ["hearth", "kitchen", "desk", "room", "furniture", "cloth", "mantel", "player", "laptop"];
@@ -45,8 +46,9 @@ export async function indoors() {
   // (a fifth cup, one of the potter's four from the window, left on the mantel)
   { const k = files[ROOM.indexOf("kitchen")] ?? {}, w = Object.entries(k).find(([n]) => /^(kitchen)?ware/.test(n))?.[1]; if (w) files.push({ "mantel-cup": { ...w, geo: another(w.geo, [3.77, 0.9258, -2.835], 0.075, [0.86, 1.567, -8.42], 3.75) } }); }
   { const i = ROOM.indexOf("player"), { cover } = files[i] ?? {}; if (cover) { files[i] = playerShape(files[i]); files.push({ "player-cover": { geo: cover.geo, sheet: "player" } }); } } // (its moving parts in one shape, its smoked cover apart)
+  { const h = files[ROOM.indexOf("hearth")]; if (h) files.push(doorShapes(h, h)); } // (the front door, to swing)
   files.push({ "map-paper": { geo: chart(), sheet: "map" } });
   // (the frames round the covers and the map: bake/blend/mantel.py now; what the desk's file still holds of them is left out)
   for (const { geo } of Object.values(files[ROOM.indexOf("desk")] ?? {})) { const p = geo.attributes.position, I = geo.index.array, on = (i) => { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); return (y > 1.44 && y < 2.06 && ((x < -1.66 && x > -3.64 && z < -8.955) || (x > 3.945 && z > -7.48 && z < -6.22))) || (x < -3.965 && y > 1.16 && y < 2.28 && z > -7.87 && z < -6.23); }; const keep = []; for (let k = 0; k < I.length; k += 3) if (!(on(I[k]) && on(I[k + 1]) && on(I[k + 2]))) keep.push(I[k], I[k + 1], I[k + 2]); if (keep.length < I.length) geo.setIndex(keep); }
-  return Promise.all(files.flatMap((shapes) => Object.entries(shapes)).map(async ([name, { geo, sheet: s }]) => { if (/^glass/.test(name)) return { name, geo, glass: true }; const [map, nor] = await sheet(s); return { name, geo, sheet: s, metal: /^metal/.test(name), map, nor }; }));
+  return Promise.all(files.flatMap((shapes) => Object.entries(shapes)).map(async ([name, { geo, sheet: s }]) => { if (/^glass/.test(name)) return { name, geo, glass: true }; const [map, nor] = await sheet(s); return { name, geo, sheet: s, metal: /^metal/.test(name), swung: /^(door-|metal-door)/.test(name), map, nor }; }));
 }

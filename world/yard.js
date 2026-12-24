@@ -1,5 +1,6 @@
 // The yard: the car under its cover, the two-track road it came in on, a pole fence,
 // and the spruces near the walk as whole trees rather than cards.
+import { TOUCH } from "./touch.js";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { cyl, rod, timber, solidLocal, runSolid, V3 } from "./kit.js";
@@ -207,10 +208,10 @@ export function glow(m, at) {
   const before = m.onBeforeCompile;
   m.onBeforeCompile = (s, r) => {
     before?.(s, r);
-    s.uniforms.uWTime = WIND.uWTime;
+    s.uniforms.uWTime = WIND.uWTime; s.uniforms.uOut = TOUCH.uOut;
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vGlow;").replace("#include <project_vertex>", "#include <project_vertex>\nvGlow = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vGlow; uniform float uWTime;").replace("#include <opaque_fragment>", `{ vec3 to = vec3(${at.toArray().map((v) => v.toFixed(3))}) - vGlow, gn = normalize(cross(dFdx(vGlow), dFdy(vGlow))); if (dot(gn, cameraPosition - vGlow) < 0.0) gn = -gn;
-  float d2 = dot(to, to) + 0.009; outgoingLight += diffuseColor.rgb * vec3(1.0, 0.52, 0.2) * (0.011 * (0.25 + 0.75 * max(dot(gn, to) / sqrt(d2), 0.0)) / d2 * (0.9 + 0.1 * sin(uWTime * 9.0) * sin(uWTime * 5.3))); }
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vGlow; uniform float uWTime, uOut[4];").replace("#include <opaque_fragment>", `{ vec3 to = vec3(${at.toArray().map((v) => v.toFixed(3))}) - vGlow, gn = normalize(cross(dFdx(vGlow), dFdy(vGlow))); if (dot(gn, cameraPosition - vGlow) < 0.0) gn = -gn;
+  float d2 = dot(to, to) + 0.009; outgoingLight += (1.0 - uOut[3]) * diffuseColor.rgb * vec3(1.0, 0.52, 0.2) * (0.011 * (0.25 + 0.75 * max(dot(gn, to) / sqrt(d2), 0.0)) / d2 * (0.9 + 0.1 * sin(uWTime * 9.0) * sin(uWTime * 5.3))); }
 #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => "fv-glow";

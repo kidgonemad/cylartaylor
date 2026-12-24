@@ -159,7 +159,7 @@ export const SOUNDSCAPE = {
     { name: "drips", voice: "drips", level: 0.5, cue: true },
     { name: "eaves", voice: "gutter", level: 0.8, at: [0, 0.6, -0.2], near: 2.2, cue: true },
   ],
-  shots: { fish: { voice: "plop", level: 0.1 } },
+  shots: { fish: { voice: "plop", level: 0.1 }, latch: { voice: "latch", level: 0.1 }, hinge: { voice: "hinge", level: 0.12 }, shut: { voice: "shut", level: 0.34 }, thud: { voice: "thud", level: 0.12 }, puff: { voice: "puff", level: 0.12 }, match: { voice: "match", level: 0.1 } },
   calls: [{ name: "owl", voice: "hoot", level: 0.16, every: [40, 95], dist: [50, 110], high: [8, 18], answer: "second owl" },
     { name: "second owl", voice: "kewick", level: 0.05, dist: [80, 150], high: [8, 18], cue: true },
     { name: "loon", voice: "loon", level: 0.17, every: [110, 260], first: [38, 80], dist: [90, 170] },
