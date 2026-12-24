@@ -1,6 +1,9 @@
 # The fireplace, the windows and the door from inside, in the room's own metres
 # (house.js; here y = -z of the page). One part at a time, then the file:
-#   python hearth.py stone|wood|sash|iron|beam <sheet size, 0: only a picture>; python hearth.py all (all 1: only the shapes)
+# Stones, bricks and boards each wear their own patch, turned their own way, of
+# two sheets of scans (hearth-stone, hearth-wood) and carry their shade, soot
+# and tone at their corners (sqrt(tone / 1.6)); iron and beams wear baked sheets.
+#   python hearth.py sheets [size]; stone|wood|sash [0: a picture]; iron|beam <size>; all (all 1: only the shapes)
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit as K; from kit import *
 import random
@@ -21,6 +24,31 @@ def loft(name, loops, m=None, caps=True, closed=True):
         for j in range(n if closed else n - 1): k = (j + 1) % n; F.append((i * n + j, i * n + k, (i + 1) * n + k, (i + 1) * n + j))
     if caps: F += [tuple(range(n))[::-1], tuple(range(len(V) - n, len(V)))]
     o = K.mesh(name, V, F, m); K.fix(o); return o
+SM_, WM = 2.1, 2.4 # (how many metres the two sheets are across)
+CELL = {"rock0": (0, 0, 1.05, 1.05, SM_), "rock1": (1.05, 0, 1.05, 1.05, SM_), "rock2": (0, 1.05, 1.05, 1.05, SM_), "mortar": (1.05, 1.05, .525, 1.05, SM_), "brick": (1.575, 1.05, .525, 1.05, SM_), "board": (0, 0, 1.1, 2.4, WM), "split": (1.1, 0, .55, 1.2, WM), "bark": (1.65, 0, .75, 1.2, WM), "end": (1.1, 1.2, 1.3, .6, WM), "endpale": (1.1, 1.8, 1.3, .6, WM)}
+SPEC = dict(old=("board", (1, 1, 1)), trim=("board", (1.06, 1, .95)), inner=("board", (.80, .74, .70)), shelf=("board", (1.0, .97, .93)), split=("split", (1, 1, 1)), straw=("split", (.75, .66, .48)), putty=("mortar", (1, 1, 1)), butt=("end", (1, 1, 1)), pale=("endpale", (1, 1, 1)), bark=("bark", (1, 1, 1)), rock=("rock0", (1, 1, 1)), mortar=("mortar", (1, 1, 1)), brick=("brick", (1, 1, 1)))
+def dummy(name): m = D.materials.get(name) or D.materials.new(name); return m
+def into(cell, P):
+    """Measures in metres (n x 2) set down somewhere within a cell of its sheet."""
+    x0, y0, w, h, S = CELL[cell]; P = np.asarray(P, float); lo, hi = P.min(0), P.max(0); k = min(1, (w - .02) / max(hi[0] - lo[0], 1e-6), (h - .02) / max(hi[1] - lo[1], 1e-6)); d = (hi - lo) * k; o = np.array((x0 + .01 + R.random() * (w - .02 - d[0]), y0 + .01 + R.random() * (h - .02 - d[1]))); return (o + (P - lo) * k) / S
+def intoend(cell, P):
+    """A sawn end, about its heart: onto one of the eight there."""
+    x0, y0, w, h, S = CELL[cell]; P = np.asarray(P, float); k = min(1, .146 / max(1e-6, np.abs(P).max())); return (np.array((x0 + .1625 + .325 * R.randrange(4), y0 + .15 + .30 * R.randrange(2))) + P * k) / S
+def tone(o, rgb):
+    a = o.data.color_attributes.get("Col") or o.data.color_attributes.new("Col", "FLOAT_COLOR", "CORNER"); a.data.foreach_set("color", np.tile(np.array((*rgb, 1), np.float32), len(a.data))); return o
+def wearing(o, keys):
+    """keys: for each corner (which cell, which way it faces); layer w holds the metres: -> layer uv."""
+    m = o.data; W_ = m.uv_layers["w"].data; w = np.empty(len(W_) * 2, np.float32); W_.foreach_get("uv", w); w = w.reshape(-1, 2); U = np.zeros_like(w); by = {}
+    for i, k in enumerate(keys): by.setdefault(k, []).append(i)
+    for k, I in by.items(): U[I] = (intoend if k[0].startswith("end") else into)(k[0], w[I])
+    (m.uv_layers.get("uv") or m.uv_layers.new(name="uv")).data.foreach_set("uv", U.ravel()); m.uv_layers.remove(m.uv_layers["w"]); return o
+def boxed(o, cell, rgb=(1, 1, 1)):
+    """Any block: each side of it its own patch."""
+    m = o.data; L = m.uv_layers.new(name="w"); K_ = [None] * len(L.data)
+    for f in m.polygons:
+        a = max(range(3), key=lambda i: abs(f.normal[i])); i, j = [q for q in range(3) if q != a]
+        for l in f.loop_indices: p = m.vertices[m.loops[l].vertex_index].co; L.data[l].uv = (p[i], p[j]); K_[l] = (cell, a)
+    return tone(wearing(o, K_), rgb)
 AX = {"x": Vector((1, 0, 0)), "y": Vector((0, 1, 0)), "z": Vector((0, 0, 1))}
 def grain(o, ax, side, end, heart=None, bark=None, isbark=None):
     """Where the wood's own grain runs: a second measure "w" in metres (across, along), the sawn ends apart."""
@@ -36,7 +64,12 @@ def grain(o, ax, side, end, heart=None, bark=None, isbark=None):
         if isbark and isbark(f): f.material_index = 2
         c = e1 if abs(n.dot(e1)) < abs(n.dot(e2)) else e2; k = du + (0 if c is e1 else .37)
         for i in f.loop_indices: p = m.vertices[m.loops[i].vertex_index].co; L.data[i].uv = (p.dot(c) + k, p.dot(a) + dv)
-    return o
+    mats = [q.name for q in m.materials]; K_ = [None] * len(L.data)
+    if mats[0] not in SPEC: return o
+    for f in m.polygons:
+        n = f.normal; c = abs(n.dot(e1)) < abs(n.dot(e2)); q = SPEC[mats[f.material_index]][0]
+        for i in f.loop_indices: K_[i] = (q, c)
+    t = SPEC[mats[0]][1]; q = rr(.80, 1.16); h = rr(-.05, .05); return tone(wearing(o, K_), (t[0] * q * (1 + h), t[1] * q, t[2] * q * (1 - h)))
 def drop(o, dirs):
     """Faces nobody can see are left out."""
     b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.delete(b, geom=[f for f in b.faces if any(f.normal.dot(Vector(d)) > .9 for d in dirs)], context="FACES"); b.to_mesh(o.data); b.free(); return o
@@ -83,6 +116,15 @@ def finish(name, groups, angle=40, sheet=True):
     K.sheet(o, name, SIZE)
     for n in [u.name for u in o.data.uv_layers if u.name != "uv"]: o.data.uv_layers.remove(o.data.uv_layers[n])
     return [o]
+def finish2(name, L, angle=42):
+    """Many pieces -> one shape; what each face is stays with it (kind)."""
+    kinds = list(SPEC); L = [K.real(o) for o in L]
+    for o in L:
+        for n in [u.name for u in o.data.uv_layers if u.name != "uv"]: o.data.uv_layers.remove(o.data.uv_layers[n])
+        a = o.data.attributes.new("kind", "INT", "FACE"); M_ = [kinds.index(m.name) for m in o.data.materials]; a.data.foreach_set("value", [M_[f.material_index] for f in o.data.polygons])
+    o = K.join(name, L, angle); o.data.materials.clear(); o.data.materials.append(dummy("hearth-stone" if name == "stone" else "hearth-wood"))
+    for f in o.data.polygons: f.material_index = 0
+    o.data.name = name; return o
 def keep(objs): D.libraries.write(f"{OUT}/hearth-{PART}.blend", set(objs), fake_user=True)
 def pics(V):
     from PIL import Image
@@ -100,38 +142,6 @@ def grey(g, v): return g.n("CombineColor", {0: v, 1: v, 2: v}).outputs[0]
 def end(g, c, r, h, strength=.6, shade=.5):
     c = g.mix(1.0, c, grey(g, g.math("SUBTRACT", 1.0, g.math("MULTIPLY", g.shut, shade))), "MULTIPLY"); nn = g.n("Bump", {"Strength": strength, "Distance": 1.0, "Height": h, "Normal": g.bev})
     b = g.n("BsdfPrincipled", {"Base Color": c, "Roughness": r, "Metallic": 0.0, "Normal": nn.outputs[0]}); g.n("OutputMaterial", {"Surface": b.outputs[0]}); return g.m
-def soot(g, c, r, k=1.0):
-    """Black from the fire: out of the opening, up under the shelf, thinning."""
-    x, y, z = [g.n("SeparateXYZ", {0: g.pos}).outputs[i] for i in range(3)]; ax = g.math("ABSOLUTE", x); up = g.math("SUBTRACT", z, 1.1)
-    dx = g.math("MAXIMUM", g.math("SUBTRACT", ax, g.math("SUBTRACT", .5, g.math("MULTIPLY", up, .35))), 0.0); dz = g.math("MULTIPLY", g.math("MAXIMUM", up, 0.0), .62)
-    d = g.math("ADD", g.math("SQRT", g.math("ADD", g.math("MULTIPLY", dx, dx), g.math("MULTIPLY", dz, dz))), g.math("MULTIPLY", g.math("SUBTRACT", g.noise(.22, 6, (1, 1, .55), seed=4), .5), .34))
-    f = g.math("MULTIPLY", g.ramp(d, .52, .04), g.ramp(z, .34, .85)); inn = g.ramp(y, 8.58, 8.66); inn = g.math("MULTIPLY", inn, g.math("MULTIPLY", g.ramp(ax, .6, .56), g.ramp(z, 1.3, 1.2)))
-    clean = g.math("MULTIPLY", g.ramp(g.math("ADD", g.math("ADD", ax, g.math("ABSOLUTE", g.math("SUBTRACT", z, .55))), g.math("MULTIPLY", g.noise(.16, seed=8), .3)), .42, .16), .42) # (burnt clean again where it is hottest)
-    f = g.math("MAXIMUM", g.math("MULTIPLY", f, .82), g.math("MULTIPLY", inn, g.math("SUBTRACT", .95, g.math("MULTIPLY", clean, .6)))); f = g.math("MULTIPLY", f, k)
-    return g.mix(f, c, (.016, .0125, .010, 1)), g.math("ADD", r, g.math("MULTIPLY", f, .1), clamp=True)
-def ash(g, c):
-    x, y, z = [g.n("SeparateXYZ", {0: g.pos}).outputs[i] for i in range(3)]; nz = g.n("SeparateXYZ", {0: g.nrm}).outputs[2]
-    f = g.math("MULTIPLY", g.ramp(g.math("ADD", g.math("ADD", g.math("MULTIPLY", g.math("ABSOLUTE", x), .55), g.math("SUBTRACT", 8.62, y)), g.math("MULTIPLY", g.math("SUBTRACT", g.noise(.13, 7, seed=6), .5), .9)), .42, .02), g.math("MULTIPLY", g.ramp(nz, .7, .95), g.ramp(z, .36, .33)))
-    return g.mix(g.math("MULTIPLY", f, .6), c, (.075, .068, .06, 1))
-def rock():
-    g = head("rock"); edges(g, .012); S = [K.scan(n) for n in ("rock_face_03", "rock_3", "rock_boulder_dry", "rock_2", "rock_surface")]
-    c = h = None; a, b_ = dice(g, 1), dice(g, 2)
-    for i, (s, z, t) in enumerate(zip(S, (1.1, .8, .8, .8, .9), ((.95, .92, .9), (1.25, 1.2, 1.15), (.62, .58, .54), (.72, .66, .58), (1.35, 1.25, 1.12)))):
-        sc = K.G.mix(g, 1.0, g.tri(s["c"], z, .3), (*t, 1), "MULTIPLY"); sh = g.tri(s["h"], z, .3)
-        if c is None: c, h = sc, sh
-        else: f = g.math("GREATER_THAN", a, (0, .30, .52, .68, .84)[i]); c = g.mix(f, c, sc); h = g.mix(f, h, sh)
-    c = g.mix(.42, c, g.mix(b_, (.21, .175, .14, 1), (.25, .235, .215, 1))); c = g.mix(1.0, c, grey(g, g.math("ADD", .62, g.math("MULTIPLY", dice(g, 3), .75))), "MULTIPLY")
-    m = g.noise(.09, 7, seed=2); c = g.mix(1.0, c, grey(g, g.math("ADD", .62, g.math("MULTIPLY", m, .76))), "MULTIPLY"); c = g.mix(g.math("MULTIPLY", g.near, .12), c, (.36, .32, .27, 1))
-    d = g.math("MULTIPLY", g.ramp(g.math("ADD", g.shut, g.math("MULTIPLY", m, .4)), .4, .95), .6); c = g.mix(d, c, (.075, .058, .042, 1)); c = ash(g, c); r = g.math("ADD", .62, g.math("MULTIPLY", m, .4), clamp=True); c = g.mix(1.0, c, (1.22, 1.06, .88, 1), "MULTIPLY"); c, r = soot(g, c, r)
-    return end(g, c, r, g.math("ADD", g.math("MULTIPLY", h, .011), g.math("MULTIPLY", m, .005)), .8, .45)
-def mortar():
-    g = head("mortar"); edges(g, .004); s = K.scan("granular_concrete"); m = g.noise(.05, 7, seed=5); b = g.noise(.4, seed=1)
-    c = g.mix(1.0, g.tri(s["c"], .35), g.mix(b, (1.75, 1.5, 1.2, 1), (1.3, 1.12, .92, 1)), "MULTIPLY"); c = g.mix(1.0, c, grey(g, g.math("ADD", .6, g.math("MULTIPLY", m, .8))), "MULTIPLY")
-    c = ash(g, c); c, r = soot(g, c, .93); return end(g, c, r, g.math("ADD", g.math("MULTIPLY", m, .008), g.math("MULTIPLY", g.noise(.007, 3), .0022)), .9, .7)
-def firebrick():
-    g = head("brick"); edges(g, .004); s = K.scan("rock_surface"); m = g.noise(.03, 7, seed=5)
-    c = g.mix(dice(g, 1), (.25, .125, .07, 1), (.31, .20, .125, 1)); c = g.mix(.35, c, g.tri(s["c"], .5)); c = g.mix(1.0, c, grey(g, g.math("ADD", .55, g.math("MULTIPLY", m, .9))), "MULTIPLY"); c = g.mix(1.0, c, (.42, .40, .40, 1), "MULTIPLY"); c, r = soot(g, c, .88)
-    return end(g, c, r, g.math("ADD", g.math("MULTIPLY", m, .003), g.math("MULTIPLY", g.noise(.006, 3), .0012)), .8, .5)
 def wmap(g, img, sx, sy, off=0.0):
     p = g.n("Mapping", {"Vector": g.n("UVMap", uv_map="w").outputs[0], "Scale": (1 / sx, 1 / sy, 1), "Location": (off, off * 1.7, 0)}); q = g.n("TexImage", {"Vector": p}); q.image = img; return q.outputs[0]
 def lum(g, c): return g.n("RGBToBW", {0: c}).outputs[0]
@@ -163,7 +173,7 @@ def iron(name="forged", c0=(.17, .16, .155), hi=(.46, .43, .40), rust=.45):
     r = g.math("SUBTRACT", g.math("ADD", g.math("ADD", .44, g.math("MULTIPLY", k, .4)), g.math("MULTIPLY", m, .2)), g.math("MULTIPLY", e, .16)); return end(g, c, r, g.math("ADD", g.math("MULTIPLY", g.noise(.022, 2, seed=5), .0022), g.math("MULTIPLY", f, .0005)), .8, .45)
 
 # ---- stones laid in mortar ------------------------------------------------------
-def rubble(region, radii, sy=1.45, gap=(.009, .021)):
+def rubble(region, radii, sy=1.38, gap=(.009, .021)):
     """Fieldstones of all sizes, wider than tall, big ones first, none cut square."""
     x0, y0, x1, y1 = region.bounds; P = prep(region.buffer(.02)); S = []
     for r, tries in radii:
@@ -182,7 +192,8 @@ def rubble(region, radii, sy=1.45, gap=(.009, .021)):
         if cell.is_empty: continue
         out.append(sscale(cell, 1, 1 / sy, origin=(0, 0)).intersection(region))
     return [q for q in (soften(c, rr(*gap)) for c in out) if q]
-def soften(c, gap, k=.085):
+def soften(c, gap, k=None):
+    k = R.choice((.02, .035, .05, .08, .12)) if k is None else k
     if c.geom_type != "Polygon": c = max(getattr(c, "geoms", [c]), key=lambda q: q.area)
     c = c.buffer(-gap / 2); r = k * math.sqrt(max(c.area, 0)); c = c.buffer(-r).buffer(r, 4)
     if c.is_empty: return None
@@ -191,8 +202,8 @@ def soften(c, gap, k=.085):
 STONES = []
 def stone(poly, H, mp, cuts=(), rough=1.0, tilt=.1, deep=-.035, fine=1.0, sides=0):
     """One stone: its outline, how proud it stands, where that is (u, v, height -> the room)."""
-    E_ = poly.exterior; n = max(16, min(64, int(E_.length / .02))); c = poly.centroid; cx, cy = c.x, c.y; s = rr(0, 500); B = []
-    for i in range(n): p = E_.interpolate(i / n, normalized=True); q = .010 * rough; B.append((p.x + q * fbm((p.x, p.y, s), .07, 2), p.y + q * fbm((p.x, p.y, s + 9), .07, 2)))
+    E_ = poly.exterior; n = max(18, min(60, int(E_.length / .017))); c = poly.centroid; cx, cy = c.x, c.y; s = rr(0, 500); B = []
+    for i in range(n): p = E_.interpolate(i / n, normalized=True); q = .013 * rough; B.append((p.x + q * fbm((p.x, p.y, s), .06, 4), p.y + q * fbm((p.x, p.y, s + 9), .06, 4)))
     big = min(1.0, math.sqrt(poly.area) / .25); tx, ty = rr(-tilt, tilt), rr(-tilt, tilt); P = [(rr(0, 2 * pi), rr(.3, .85), rr(.35, .8)) for _ in range(4)]; rad = math.sqrt(poly.area / pi)
     prof = [(1.0, deep), *([(1.004, deep * .6), (.995, deep * .25)] if sides else []), (1.0, -.004), (.99, .4), (.962, .74), (.90, .93), (.76, 1), (.52, 1), (.27, 1)]; b = bmesh.new(); uv = b.loops.layers.uv.new("uv"); W_ = []
     def at(t, h, i):
@@ -208,16 +219,16 @@ def stone(poly, H, mp, cuts=(), rough=1.0, tilt=.1, deep=-.035, fine=1.0, sides=
         for i, v in enumerate(L): D_[i] += (v.co - prev[i].co).length; a = math.atan2(B[i][1] - cy, B[i][0] - cx); UV[v] = (D_[i] * math.cos(a) * fine, D_[i] * math.sin(a) * fine)
         prev = L
     F = [b.faces.new((A[i], A[(i + 1) % n], B_[(i + 1) % n], B_[i])) for A, B_ in zip(R_, R_[1:]) for i in range(n)] + [b.faces.new((R_[-1][i], R_[-1][(i + 1) % n], top)) for i in range(n)]
-    ox, oy = len(STONES) % 40 * 3, len(STONES) // 40 * 3
+    rk = R.choice((0, 0, 1, 1, 2)); th = rr(0, 2 * pi); X0, Y0, W0_, _, S_ = CELL[f"rock{rk}"]; rad2 = max(math.hypot(*q) for q in UV.values()); ks = min(1.0, .515 / rad2); g_ = .52 - rad2 * ks; ox, oy = X0 + .525 + rr(-g_, g_), Y0 + .525 + rr(-g_, g_); ct, st_ = math.cos(th) * ks, math.sin(th) * ks
     for f in F:
-        for l in f.loops: q = UV[l.vert]; l[uv].uv = (q[0] + ox, q[1] + oy)
+        for l in f.loops: q = UV[l.vert]; l[uv].uv = ((ox + q[0] * ct - q[1] * st_) / S_, (oy + q[0] * st_ + q[1] * ct) / S_)
     for u in cuts:
         if min(p[0] for p in B) < u < max(p[0] for p in B): bmesh.ops.bisect_plane(b, geom=b.verts[:] + b.edges[:] + b.faces[:], dist=1e-5, plane_co=(u, 0, 0), plane_no=(1, 0, 0))
     b.normal_update(); q = Vector((cx, cy, H)); up = Vector(mp(cx, cy, H + .05)) - Vector(mp(cx, cy, H))
     for v in b.verts: v.co = mp(*v.co)
     b.normal_update(); ref = sum((f.normal for f in top.link_faces), Vector())
     if ref.dot(up) < 0: bmesh.ops.reverse_faces(b, faces=b.faces[:])
-    m = D.meshes.new("stone"); b.to_mesh(m); b.free(); m.materials.append(ROCK); o = D.objects.new("stone", m); C.scene.collection.objects.link(o); STONES.append(o); return o
+    m = D.meshes.new("stone"); b.to_mesh(m); b.free(); m.materials.append(ROCK); o = D.objects.new("stone", m); C.scene.collection.objects.link(o); t = R.choice(((1, .96, .90), (1.08, .95, .82), (.88, .90, .93), (.74, .70, .66), (1.18, 1.08, .94), (.98, .84, .72), (.86, .86, .84))); q = rr(.72, 1.2); tone(o, [v * q for v in t]); STONES.append(o); return o
 def strip(path, r=.035):
     """A wall going round corners, unrolled: -> (u, v, height) -> the room, where it bends, how long."""
     P = [Vector(p) for p in path]; L = [(b - a).length for a, b in zip(P, P[1:])]; S = [sum(L[:i]) for i in range(len(P))]; T = [(b - a).normalized() for a, b in zip(P, P[1:])]
@@ -232,18 +243,19 @@ def bed(mp, us, vs, holes, amp=.007, k=.45, lay=(0, 0), low=0.0):
     """The mortar between them, only where it shows."""
     U = prep(unary_union([p.buffer(-.012) for p in holes])); V, F, I, T = [], [], {}, []
     def vt(i, j):
-        if (i, j) not in I: I[(i, j)] = len(V); u, v = us[i], vs[j]; V.append(mp(u, v, low + amp * fbm((u, v, 3), .06))); T.append((u * k + lay[0], v * k + lay[1]))
+        if (i, j) not in I: I[(i, j)] = len(V); u, v = us[i], vs[j]; V.append(mp(u, v, low + amp * fbm((u, v, 3), .06))); T.append((u + lay[0], v + lay[1]))
         return I[(i, j)]
     for i in range(len(us) - 1):
         for j in range(len(vs) - 1):
             if not U.contains(rect(us[i], vs[j], us[i + 1], vs[j + 1])): F.append((vt(i, j), vt(i + 1, j), vt(i + 1, j + 1), vt(i, j + 1)))
     o = K.mesh("mortar", V, F, MORTAR); L = o.data.uv_layers.new(name="uv").data
-    for l in o.data.loops: L[l.index].uv = T[l.vertex_index]
-    return o
+    fold = lambda x, w: abs((x / w) % 2 - 1) * w; X0, Y0, w_, h_, S_ = CELL["mortar"]
+    for l in o.data.loops: a, b = T[l.vertex_index]; L[l.index].uv = ((X0 + .01 + fold(a, w_ - .02)) / S_, (Y0 + .01 + fold(b, h_ - .02)) / S_)
+    return tone(o, (1, .96, .88))
 def steps(a, b, d, must=()): n = max(1, round((b - a) / d)); return sorted(set([round(a + (b - a) * i / n, 5) for i in range(n + 1)] + [round(q, 5) for q in must]))
 
 if PART == "stone":
-    ROCK, MORTAR, BRICK = rock(), mortar(), firebrick(); beds = []; bricks = []; other = []
+    ROCK, MORTAR, BRICK = dummy("rock"), dummy("mortar"), dummy("brick"); beds = []; bricks = []; other = []
     # the breast, its sides and front in one; the opening under a flat arch
     mp, cuts, S = strip([(-1.05, 9.14), (-1.05, 8.55), (1.05, 8.55), (1.05, 9.14)]); c = S[1] + 1.05; hole = rect(c - .55, 0, c + .55, 1.122)
     arch = []; W0, W1, n = .64, .74, 7
@@ -254,19 +266,19 @@ if PART == "stone":
     for p in cells: d = p.distance(hole) < .03; stone(p, rr(.022, .052) * (.7 + .5 * min(1, p.area / .04)), mp, cuts, deep=-.12 if d else -.022, fine=1 if S[1] - .06 < p.centroid.x < S[2] + .06 else .8)
     A = [soften(p, .014, .12) for p in arch]
     for p in A: stone(p, rr(.042, .056), mp, cuts, rough=.7, tilt=.04, deep=-.13)
-    beds.append(bed(mp, steps(0, S[-1], .022, [c - .55, c + .55, *cuts]), steps(.04, 1.99, .022, [1.122, .27]), cells + A + [hole.buffer(.013, join_style=2)]))
+    beds.append(bed(mp, steps(0, S[-1], .022, [c - .55, c + .55, *cuts]), steps(.04, 1.99, .022, [1.122, .27]), cells + A + [hole.buffer(.013, join_style=2)], low=.012))
     # the stack over it, and the flags on its shoulders
-    m2, c2, S2 = strip([(-.75, 9.14), (-.75, 8.65), (.75, 8.65), (.75, 9.14)]); up = rect(0, 2.0, S2[-1], 4.02); cells = rubble(up, [(.15, 260), (.115, 500), (.08, 900), (.052, 1500), (.034, 1200)])
+    m2, c2, S2 = strip([(-.75, 9.14), (-.75, 8.52), (.75, 8.52), (.75, 9.14)]); top = Polygon([(-.1, 1.9), (S2[-1] + .1, 1.9), (S2[-1] + .1, 3.50), (S2[2] + .02, 4.055), (S2[1] - .02, 4.055), (-.1, 3.50)]); up = rect(0, 2.0, S2[-1], 4.10).intersection(top); cells = rubble(up, [(.15, 260), (.115, 500), (.08, 900), (.052, 1500), (.034, 1200)])
     for p in cells: stone(p, rr(.02, .048), m2, c2, deep=-.022, fine=(.8 if p.centroid.y < 2.8 else .55) * (1 if S2[1] - .05 < p.centroid.x < S2[2] + .05 else .7))
-    beds.append(bed(m2, steps(0, S2[-1], .025, c2), steps(1.99, 4.02, .025), cells, k=.32, lay=(4, 0)))
+    beds.append(bed(m2, steps(0, S2[-1], .025, c2), steps(1.99, 4.10, .025), cells + [rect(-.2, 1.8, S2[-1] + .2, 4.2).difference(top.buffer(.03))], lay=(4, 0), low=.012))
     flat = lambda z: (lambda u, v, h: (u, v, z + h)); X = [-1.1, -.70, -.22, .19, .66, 1.1]
-    for a, b in zip(X, X[1:]): e = [rr(-.03, .03) for _ in range(2)]; stone(soften(Polygon([(a, 8.485), (b, 8.485), (b + e[0], 8.68), (a + e[1], 8.68)]), .012, .1), .02, flat(2.012), rough=.5, tilt=.03, deep=-.05, sides=1)
+    for a, b in zip(X, X[1:]): e = [rr(-.03, .03) for _ in range(2)]; stone(soften(Polygon([(a, 8.44), (b, 8.44), (b + e[0], 8.56), (a + e[1], 8.56)]), .012, .1), .02, flat(2.012), rough=.5, tilt=.03, deep=-.05, sides=1)
     for s in (-1, 1):
-        for a, b in ((8.68, 8.93), (8.93, 9.14)): stone(soften(rect(*((.72, a, 1.1, b) if s > 0 else (-1.1, a, -.72, b))), .012, .1), .02, flat(2.012), rough=.5, tilt=.03, deep=-.05, sides=1)
+        for a, b in ((8.56, 8.86), (8.86, 9.14)): stone(soften(rect(*((.72, a, 1.1, b) if s > 0 else (-1.1, a, -.72, b))), .012, .1), .02, flat(2.012), rough=.5, tilt=.03, deep=-.05, sides=1)
     # the raised hearth: a course of small stones, slabs over it
     m3, c3, S3 = strip([(-1.12, 8.6), (-1.12, 8.045), (1.12, 8.045), (1.12, 8.6)]); cells = rubble(rect(0, .045, S3[-1], .232), [(.12, 120), (.09, 200), (.06, 400), (.036, 500)])
     for p in cells: stone(p, rr(.012, .024), m3, c3)
-    beds.append(bed(m3, steps(0, S3[-1], .022, c3), steps(.04, .235, .02), cells, lay=(0, 3)))
+    beds.append(bed(m3, steps(0, S3[-1], .022, c3), steps(.04, .235, .02), cells, lay=(0, 3), low=.006))
     slabs = [soften(Polygon(q), .013, .07) for q in ([(-1.17, 8.0), (-.52, 7.995), (-.60, 8.32), (-.545, 8.62), (-1.17, 8.62)], [(-.52, 7.995), (.24, 8.0), (.31, 8.29), (-.60, 8.32)], [(-.60, 8.32), (.31, 8.29), (.55, 8.30), (.553, 8.64), (-.545, 8.64)], [(.24, 8.0), (1.17, 7.997), (1.17, 8.27), (.55, 8.30), (.31, 8.29)], [(.55, 8.30), (1.17, 8.27), (1.17, 8.62), (.553, 8.62)])]
     for p in slabs: stone(p, .012, flat(.288), rough=.34, tilt=.004, deep=-.066, sides=1, fine=1.1)
     beds.append(bed(flat(.284), steps(-1.15, 1.15, .03), steps(8.02, 8.64, .03), slabs, amp=.004, lay=(4, 3)))
@@ -275,7 +287,7 @@ if PART == "stone":
         q = [(8.57, 1.12), (8.50, 1.13), (8.42, 1.18), (8.36, 1.255), (8.335, 1.30), (8.33, 1.396), (8.57, 1.396)]; L = []
         for i in range(9):
             t = i / 8; w = lerp(-.095, .095, t); k = .9 if i in (0, 8) else 1; L.append([(s * .80 + w, 8.57 - (8.57 - y) * k + .006 * fbm((w, y, z), .05), (z - 1.396) * (k if z < 1.39 else 1) + 1.396 + (.004 * fbm((w + 5, y, z), .05) if z < 1.39 else 0)) for y, z in q])
-        o = loft("corbel", L, ROCK); K.mod(o, "BEVEL", width=.008, segments=2, limit_method="ANGLE", angle_limit=.4); other.append(o)
+        o = loft("corbel", L, ROCK); K.mod(o, "BEVEL", width=.008, segments=2, limit_method="ANGLE", angle_limit=.4); other.append(boxed(real(o), "rock1", (.95, .9, .82)))
     # the firebox: burnt brick in courses, the floor of it, the throat
     def wall(w, h, place, d=.02):
         y = 0; r = 0
@@ -283,25 +295,24 @@ if PART == "stone":
             x = -.11 * (r % 2) - rr(0, .02)
             while x < w:
                 a, b = max(x, 0), min(x + .213, w)
-                if b - a > .025: e = rr(-.003, .004); o = K.box("brick", a, b, -d, .008 + e, y, min(y + .064, h), BRICK, .005, 2); [setattr(v, "co", place @ (v.co + Vector((0, .003 * fbm(v.co + Vector((r, x, 0)), .05), 0)))) for v in o.data.vertices]; K.fix(o); drop(o, [place.to_3x3() @ Vector((0, -1, 0))]); bricks.append(o)
+                if b - a > .025: e = rr(-.003, .004); o = K.box("brick", a, b, -d, .008 + e, y, min(y + .064, h), BRICK, .005, 2); [setattr(v, "co", place @ (v.co + Vector((0, .003 * fbm(v.co + Vector((r, x, 0)), .05), 0)))) for v in o.data.vertices]; K.fix(o); drop(o, [place.to_3x3() @ Vector((0, -1, 0))]); o = real(o); q = rr(.75, 1.15); bricks.append(boxed(o, "brick", (q, q * rr(.88, 1.02), q * rr(.8, 1))))
                 x += .222
             y += .073; r += 1
-        o = K.mesh("bed", [place @ Vector(p) for p in ((0, 0, 0), (w, 0, 0), (w, 0, h), (0, 0, h))], [(0, 1, 2, 3)], MORTAR); o.data.update(); o.data.flip_normals() if o.data.polygons[0].normal.dot(place.to_3x3() @ Vector((0, 1, 0))) < 0 else 0; other.append(o)
+        o = K.mesh("bed", [place @ Vector(p) for p in ((0, 0, 0), (w, 0, 0), (w, 0, h), (0, 0, h))], [(0, 1, 2, 3)], MORTAR); o.data.update(); o.data.flip_normals() if o.data.polygons[0].normal.dot(place.to_3x3() @ Vector((0, 1, 0))) < 0 else 0; other.append(boxed(o, "mortar", (.8, .74, .66)))
     wall(1.14, .87, Matrix.Translation((.57, 9.028, .3)) @ Matrix.Rotation(pi, 4, "Z")); wall(.44, .87, Matrix.Translation((-.558, 9.045, .3)) @ Matrix.Rotation(-pi / 2, 4, "Z")); wall(.44, .87, Matrix.Translation((.558, 8.605, .3)) @ Matrix.Rotation(pi / 2, 4, "Z"))
     wall(1.13, .42, Matrix.Translation((-.565, 8.625, .305)) @ Matrix.Rotation(pi / 2, 4, "X") @ Matrix.Diagonal((1, 1, -1, 1)))
-    other += [K.box("throat", -.6, .6, 8.60, 9.14, 1.165, 1.2, MORTAR), *[K.box("cheek", *sorted((s * .553, s * .62)), 8.545, 8.63, .28, 1.17, MORTAR, .006) for s in (-1, 1)]]
-    st = K.join("st", STONES, 70); G_ = finish("stone", [([st] + beds, 0), (other, .9), (bricks, .75)], 70)
-    if SIZE == 0: pics([((.3, 5.6, 1.5), (0, 8.6, 1.1), 30), ((1.9, 6.6, 1.2), (.5, 8.6, 1.1), 34), ((0, 6.8, 1.9), (0, 8.6, 2.6), 32), ((-.9, 7.3, .9), (-.2, 8.5, .5), 32)]); sys.exit()
-    keep(G_)
+    other += [boxed(real(q), "mortar", (.8, .74, .66)) for q in (K.box("throat", -.6, .6, 8.60, 9.14, 1.165, 1.2, MORTAR), *[K.box("cheek", *sorted((s * .553, s * .62)), 8.545, 8.63, .28, 1.17, MORTAR, .006) for s in (-1, 1)])]
+    o = finish2("stone", STONES + beds + other + bricks, 70); print("stone", K.tris(o))
+    if SIZE == 9: pics([((.3, 5.6, 1.5), (0, 8.6, 1.1), 30), ((1.9, 6.6, 1.2), (.5, 8.6, 1.1), 34), ((0, 6.8, 1.9), (0, 8.6, 2.6), 32), ((-.9, 7.3, .9), (-.2, 8.5, .5), 32)]); pass
+    keep([o] if PART in ("stone", "wood", "sash") else G_)
 
 WARMW = dict(tint=(.40, .195, .078), dark=(.10, .042, .016))
 if PART == "wood":
-    hand = lambda g, c, r: (g.mix(g.math("MULTIPLY", g.ramp(g.n("VectorMath", {0: g.pos, 1: (-.7, 3.72, 1.08)}, operation="DISTANCE").outputs["Value"], .26, .05), .5), c, (.06, .028, .013, 1)), g.math("SUBTRACT", r, g.math("MULTIPLY", g.ramp(g.n("VectorMath", {0: g.pos, 1: (-.7, 3.72, 1.08)}, operation="DISTANCE").outputs["Value"], .26, .05), .22))) # (where hands have been)
-    old, cut, bark = timber("old", rough=.52, wear=.4, more=hand, **WARMW), butt("butt", (.30, .175, .085), (.15, .075, .032)), barky(); shelf = timber("shelf", (.33, .185, .088), (.10, .046, .02), .5, 1.3, .5, size=.6); split = timber("split", (.52, .335, .175), (.30, .165, .075), .8, 1.5, .2, True, size=.45); pale = butt("pale", (.50, .33, .18), (.30, .17, .08)); OM = (old, cut)
+    old, cut, bark, shelf, split, pale, straw = map(dummy, ("old", "butt", "bark", "shelf", "split", "pale", "straw")); OM = (old, cut)
     door, mantel, logs, small = [], [], [], []
     # the door, standing open: five planks, ledges, a brace; nails and hinges are iron
     y = 2.598; W_ = [.27, .235, .262, .222, .255]
-    for i, w in enumerate(W_): door.append(bd(-.7425 + rr(-.002, .002), -.6975 + rr(-.002, .002), y + .0018, y + w - .0018, .07 + rr(0, .006), 2.268 + rr(-.004, .004), "z", OM, .004, .003, .14)); y += w
+    for i, w in enumerate(W_): door.append(bd(-.7425 + rr(-.002, .002), -.6975 + rr(-.002, .002), y + rr(.0022, .0036), y + w - rr(.0022, .0036), .07 + rr(0, .006), 2.268 + rr(-.004, .004), "z", OM, .006, .003, .14)); y += w
     for z in (.45, 1.85): door.append(bd(-.699, -.662, 2.655, 3.80, z - .062, z + .062, "y", OM, .009, .004, .14, hide=[(-1, 0, 0)]))
     a, b = Vector((0, 2.75, .505)), Vector((0, 3.70, 1.795)); l = (b - a).length; o = bd(-.699, -.664, -.055, .055, 0, l, "z", OM, .009, .004, .14, hide=[(-1, 0, 0)]); t = math.atan2(b.y - a.y, b.z - a.z); o.data.transform(Matrix.Translation((0, a.y, a.z)) @ Matrix.Rotation(-t, 4, "X"))
     for v in o.data.vertices: v.co.z = max(.505, min(1.795, v.co.z)) # (cut to lie against the ledges)
@@ -313,7 +324,7 @@ if PART == "wood":
         for k in range(12):
             a = lerp(.12, 1.42, k / 11); q = 1 + .035 * fbm((x * 1.3, a * 2, 1), .16) + .02 * fbm((x, a * 3, 4), .045); P.append((8.42 + f - math.cos(a) * .158 * q, 1.55 - math.sin(a) * .152 * q))
         P += [(8.46, 1.397), (8.53, 1.397), (8.60, 1.397)]; return [(x + (.012 * fbm((y * 3, z * 3, i), .1) if i in (0, n) else 0), 8.6 + (y - 8.6) * e, 1.565 + (z - 1.565) * e) for y, z in P]
-    n = 72; o = loft("mantel", [sec(lerp(-1.15, 1.15, i / n), i, n) for i in range(n + 1)]); grain(o, "x", shelf, butt("sawn", (.36, .21, .11), (.18, .092, .042)), Vector((0, 8.50, 1.56)), bark, lambda f: f.normal.y < -.12 and f.normal.z < .5 and fbm((f.center.x, 0, f.center.z * 2), .16) + (f.center.z - 1.45) * 5 > -.08); mantel.append(o)
+    n = 72; o = loft("mantel", [sec(lerp(-1.15, 1.15, i / n), i, n) for i in range(n + 1)]); grain(o, "x", shelf, cut, Vector((0, 8.50, 1.56))); mantel.append(o)
     # firewood: split billets, let fall into the cradle
     def billet(r, a, l):
         s = rr(0, 99); L = []; n = 13; na, ns = max(5, int(a / .2)), 6; cr = rr(-.02, .02)
@@ -328,7 +339,7 @@ if PART == "wood":
     bpy.ops.rigidbody.world_add(); sc = C.scene; sc.rigidbody_world.substeps_per_frame = 20; sc.rigidbody_world.solver_iterations = 30
     def solid(o, kind, shape="CONVEX_HULL"): C.view_layer.objects.active = o; bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.ops.rigidbody.object_add(type=kind); o.rigid_body.collision_shape = shape; o.rigid_body.friction = .75; o.rigid_body.use_margin = True; o.rigid_body.collision_margin = .0008; return o
     pen = [solid(K.box("pen", *b), "PASSIVE") for b in ((1.0, 2.0, 8, 9.6, -.1, .088), (1.0, 1.222, 8, 9.6, 0, 3), (1.778, 2.0, 8, 9.6, 0, 3), (1.0, 2.0, 9.035, 9.6, 0, 3), (1.0, 2.0, 8, 8.625, 0, 3))]
-    for k in range(17): r, a = R.choice(((.105, 1.57), (.12, 1.35), (.095, 2.0), (.082, 3.1), (.115, 1.1), (.13, 1.0))); o = billet(r * rr(.92, 1.06), a, rr(.33, .375)); o.location = (1.5 + rr(-.13, .13), 8.83 + rr(-.008, .008), .25 + k * .17); o.rotation_euler = (0, rr(0, 6.3), rr(-.05, .05)); solid(o, "ACTIVE"); o.rigid_body.mass = 2; o.rigid_body.angular_damping = .4; logs.append(o)
+    for k in range(15): r, a = R.choice(((.105, 1.57), (.12, 1.35), (.095, 2.0), (.082, 3.1), (.115, 1.1), (.13, 1.0))); o = billet(r * rr(.92, 1.06), a, rr(.33, .375)); o.location = (1.5 + rr(-.13, .13), 8.83 + rr(-.008, .008), .25 + k * .17); o.rotation_euler = (0, rr(0, 6.3), rr(-.05, .05)); solid(o, "ACTIVE"); o.rigid_body.mass = 2; o.rigid_body.angular_damping = .4; logs.append(o)
     sc.frame_end = 260; sc.rigidbody_world.point_cache.frame_end = 260
     for f in range(1, 261): sc.frame_set(f)
     g = C.evaluated_depsgraph_get(); M_ = [o.evaluated_get(g).matrix_world.copy() for o in logs]
@@ -344,11 +355,10 @@ if PART == "wood":
     small.append(bd(.80, 1.315, 2.546, 2.583, 1.80, 1.898, "x", OM, .008, .003, .1, hide=[(0, -1, 0)]))
     for x in (.84, 1.0, 1.16, 1.275): o = K.lathe("peg", [(0, 0), (.0095, .001), (.008, .03), (.0075, .05), (.013, .058), (.0145, .066), (.011, .074), (0, .077)], None, 12, "y"); grain(o, "y", old, cut); o.data.transform(Matrix.Translation((x, 2.58, 1.845)) @ Matrix.Rotation(.2, 4, "X")); small.append(o)
     BX, BY = -1.42, 8.60; o = K.lathe("handle", [(0, .69), (.008, .688), (.011, .67), (.0085, .62), (.0095, .5), (.0085, .40), (.013, .375), (.019, .36), (.02, .335), (0, .334)], None, 14, "z", (BX + .085, BY, 0)); grain(o, "z", old, cut); small.append(o)
-    straw = timber("straw", (.30, .21, .11), (.07, .045, .022), .9, .6, .1, True)
     for k in range(70): a, q = k * 2.4, .017 * math.sqrt((k + .5) / 70); e = 1.9 + rr(-.3, .4); o = K.tube("hair", [(BX + .085 + q * math.cos(a), BY + q * math.sin(a), .345), (BX + .085 + q * e * .8 * math.cos(a), BY + q * e * .8 * math.sin(a), .28), (BX + .085 + q * e * math.cos(a + .2), BY + q * e * math.sin(a + .2), .205 + rr(0, .02))], .0021, None, 4); grain(o, "z", straw, straw); small.append(o)
-    G_ = finish("timber", [(door, 1), (mantel, 1.25), (logs, .95), (small, 1)], 42)
-    if SIZE == 0: pics([((1.4, 5.0, 1.5), (-.7, 3.2, 1.1), 28), ((.2, 6.9, 1.75), (.1, 8.4, 1.45), 32), ((1.9, 7.5, .9), (1.5, 8.8, .25), 40), ((-1.1, 8.0, 1.62), (-1.0, 8.4, 1.5), 28), ((1.05, 3.4, 1.8), (1.05, 2.55, 1.84), 40), ((-1.9, 7.7, .6), (-1.42, 8.6, .4), 40)]); sys.exit()
-    keep(G_)
+    o = finish2("timber", door + mantel + logs + small); print("timber", K.tris(o))
+    if SIZE == 9: pics([((1.4, 5.0, 1.5), (-.7, 3.2, 1.1), 28), ((.2, 6.9, 1.75), (.1, 8.4, 1.45), 32), ((1.9, 7.5, .9), (1.5, 8.8, .25), 40), ((-1.1, 8.0, 1.62), (-1.0, 8.4, 1.5), 28), ((1.05, 3.4, 1.8), (1.05, 2.55, 1.84), 40), ((-1.9, 7.7, .6), (-1.42, 8.6, .4), 40)]); pass
+    keep([o] if PART in ("stone", "wood", "sash") else G_)
 
 # ---- the windows: (from, to, bottom, top, turn into the room, whether its u runs backwards, bars) ----
 def turned(wall): return {"front": Matrix.Translation((0, 2.2, 0)), "back": Matrix.Translation((0, 9.4, 0)) @ Matrix.Rotation(pi, 4, "Z"), "left": Matrix.Translation((-4.4, 0, 0)) @ Matrix.Rotation(-pi / 2, 4, "Z"), "right": Matrix.Translation((4.4, 0, 0)) @ Matrix.Rotation(pi / 2, 4, "Z")}[wall]
@@ -356,7 +366,7 @@ WIN = [("front", 1.45, 3.35, .8625, 2.2875), ("back", 1.7, 3.1, 1.1475, 2.2875),
 def spans(): # (u runs to the right as one stands outside)
     for w, a, b, y0, y1 in WIN: a, b = (a, b) if w in ("front", "left") else (-b, -a); yield w, a, b, y0, y1, max(2, round((b - a) / .62)), turned(w)
 if PART == "sash":
-    trim, cut = timber("trim", rough=.5, wear=.4, **WARMW), butt("butt", (.26, .14, .065), (.13, .06, .025)); inner = timber("inner", (.31, .145, .056), (.08, .033, .012), .48, .6, .8); TM, SM = (trim, cut), (inner, cut); walls = []
+    trim, cut, inner, putty = map(dummy, ("trim", "butt", "inner", "putty")); TM, SM = (trim, cut), (inner, cut); walls = []
     for w, a0, a1, y0, y1, nu, M in spans():
         L = []; c, m, W_, hh = (a0 + a1) / 2, (y0 + y1) / 2, a1 - a0, y1 - y0; add = lambda *a, **k: L.append(bd(*a, **k))
         # the lining: the logs' cut ends boarded over, two boards deep
@@ -384,16 +394,20 @@ if PART == "sash":
             else: bar((u, z0), (u, z1), "z"); stops += [u - .012, None, u + .012]
         stops.append(a1 - .068); P = [q for q in stops if q is not None]
         for a, b in zip(P[::2], P[1::2]): bar((a - .002, hz), (b + .002, hz), "x")
-        o = K.join("win", L, 42); o.data.transform(M); walls.append(o)
+        for a, b in zip(P[::2], P[1::2]): # putty round every pane, outside
+            for c0, c1 in ((z0 + .002, hz - .012), (hz + .012, z1 - .002)):
+                for p, q, n in (((a, c0), (b, c0), (0, 1)), ((a, c1), (b, c1), (0, -1)), ((a, c0), (a, c1), (1, 0)), ((b, c0), (b, c1), (-1, 0))):
+                    N_ = max(2, int(math.dist(p, q) / .07)); L.append(boxed(loft("putty", [[(lerp(p[0], q[0], i / N_) + n[0] * u * w_, .1495 - v, lerp(p[1], q[1], i / N_) + n[1] * u * w_) for u, v in ((0, 0), (.0105, 0), (.0085, .0015), (0, .0115))] for i in range(N_ + 1) for w_ in (1 + .22 * fbm((i * .9, p[0], p[1]), 1),)], putty), "mortar"))
+        o = finish2("win", L); o.data.transform(M); walls.append(o)
     # the doorway: jambs, the strip it shuts on, casings, a sill walked hollow
     L = []; add = lambda *a, **k: L.append(bd(*a, **k)); Y = 2.2875
     for s in (-1, 1):
         add(*sorted((s * .608, s * .627)), 2.21, 2.61, .055, Y - .022, "z", TM, .004, .001, hide=[(s, 0, 0)]); add(*sorted((s * .59, s * .609)), 2.322, 2.358, .07, Y - .04, "z", SM, .005, .001); add(*sorted((s * .632, s * .775)), 2.555, 2.594, .06, Y + .005, "z", TM, .006, .004, hide=[(0, -1, 0)])
     add(-.625, .625, 2.21, 2.61, Y - .042, Y - .023, "x", TM, .004, .001, hide=[(0, 0, 1)]); add(-.60, .60, 2.322, 2.358, Y - .06, Y - .041, "x", SM, .005, .001); add(-.83, .83, 2.555, 2.600, Y + .006, Y + .155, "x", TM, .006, .004, hide=[(0, -1, 0)]); add(-.845, .845, 2.555, 2.624, Y + .156, Y + .178, "x", TM, .008, .003, hide=[(0, -1, 0)])
-    add(-.622, .622, 2.22, 2.52, .05, .078, "x", TM, .008, .002, .06, hide=[(0, 0, -1)], wear=lambda p: (p[0], p[1], p[2] - (.009 * math.exp(-((p[0] - .06) / .27) ** 2) if p[2] > .065 else 0)))
-    walls.append(K.join("door", L, 42)); G_ = finish("sash", [(walls, 1)], 42)
-    if SIZE == 0: pics([((1.6, 5.4, 1.6), (1.6, 2.4, 1.5), 28), ((2.0, 3.3, 1.5), (1.5, 2.4, 1.0), 30), ((2.7, 3.2, 1.75), (2.4, 2.35, 1.75), 45), ((-2.4, 4.4, 1.6), (-4.2, 4.4, 1.5), 32)]); sys.exit()
-    keep(G_)
+    add(-.622, .622, 2.22, 2.52, .05, .078, "x", TM, .008, .002, .06, hide=[(0, 0, -1)], wear=lambda p: (p[0], p[1], p[2] - (.014 * math.exp(-((p[0] - .06) / .27) ** 2) if p[2] > .065 else 0)))
+    walls.append(finish2("door", L)); o = K.join("sash", walls, 42); o.data.name = "sash"; print("sash", K.tris(o))
+    if SIZE == 9: pics([((1.6, 5.4, 1.6), (1.6, 2.4, 1.5), 28), ((2.0, 3.3, 1.5), (1.5, 2.4, 1.0), 30), ((2.7, 3.2, 1.75), (2.4, 2.35, 1.75), 45), ((-2.4, 4.4, 1.6), (-4.2, 4.4, 1.5), 32)]); pass
+    keep([o] if PART in ("stone", "wood", "sash") else G_)
 
 if PART == "iron":
     I = iron(); used = iron("used", (.22, .205, .195), (.62, .58, .53), .3); burnt = iron("burnt", (.13, .115, .105), (.30, .26, .23), .7); brass = iron("brass", (.50, .33, .13), (.80, .60, .30), .1); A, S_ = [], []; rod = lambda P, r, m=I, s=12, L=A: L.append(K.tube("rod", P, r, m, s))
@@ -452,8 +466,8 @@ if PART == "iron":
         z = 1.83; S_.append(ring((x, 2.625, z), .017, .0013, used, (0, 1, .15), 18, 5))
         for k in range(n): t = (k - (n - 1) / 2) * .28 + rr(-.05, .05); l = rr(.05, .075); m = brass if k == 1 else used; o = K.join("key", [ring((0, 0, -.012), .0095, .0022, m, (0, 1, 0), 12, 5), K.tube("s", [(0, 0, -.021), (0, 0, -.021 - l)], .0026, m, 8), K.box("bit", .001, .013, -.0013, .0013, -.021 - l, -.021 - l + .014, m, .0004)], 45); o.data.transform(Matrix.Translation((x + .003 * k, 2.625 + .004 * k, z - .012)) @ Matrix.Rotation(t, 4, "Y")); S_.append(o)
     G_ = finish("metal-iron", [(A, 1), (S_, 1.4)], 45)
-    if SIZE == 0: pics([((.4, 7.5, .8), (0, 8.6, .5), 45), ((-1.1, 7.7, .7), (-1.42, 8.6, .45), 45), ((.3, 3.9, 1.3), (-.7, 3.2, 1.1), 40), ((2.9, 3.4, 2.3), (3.2, 2.6, 2.4), 40)]); sys.exit()
-    keep(G_)
+    if SIZE == 9: pics([((.4, 7.5, .8), (0, 8.6, .5), 45), ((-1.1, 7.7, .7), (-1.42, 8.6, .45), 45), ((.3, 3.9, 1.3), (-.7, 3.2, 1.1), 40), ((2.9, 3.4, 2.3), (3.2, 2.6, 2.4), 40)]); pass
+    keep([o] if PART in ("stone", "wood", "sash") else G_)
 
 # ---- the roof's timbers: peeled logs, two trusses pegged and strapped ----
 if PART == "beam":
@@ -499,40 +513,82 @@ if PART == "beam":
     for i in range(9): k = (i + 1) % 3; again(1 + k, Matrix.Translation((X[i] + X[k], 0, 0)) @ turn)
     q = K.join("beam", L, 45); q.name = q.data.name = "beam"; q.data.attributes.remove(q.data.attributes["part"]); keep([q])
 
-def deepen():
-    """The flame stands a hand from them: firebox and slabs darker in the finished sheet (from stone-raw.png, the sheet as baked)."""
-    from PIL import Image, ImageDraw, ImageFilter
-    import shutil
-    raw, f = f"{OUT}/stone-raw.png", f"{OUT}/stone.png"; b = f"{OUT}/hearth-stone.blend"
-    if not os.path.exists(raw) or os.path.getmtime(raw) < os.path.getmtime(b) - 60: shutil.copy2(f, raw)
-    im = Image.open(raw); n = im.width; k = Image.new("L", (n, n), 255); d = ImageDraw.Draw(k)
-    with D.libraries.load(b) as (x, y): y.objects = list(x.objects)
-    m = y.objects[0].data; U = m.uv_layers["uv"].data
-    for p in m.polygons:
-        c = p.center; v = 120 if abs(c.x) < .60 and 8.596 < c.y < 9.06 and .29 < c.z < 1.19 else 185 if c.z > .2 and c.z < .31 and c.y < 8.66 and p.normal.z > .5 else 0
-        if v: d.polygon([(U[i].uv.x * n, (1 - U[i].uv.y) * n) for i in p.loop_indices], fill=v, outline=v)
-    for w in list(m.materials): D.materials.remove(w)
-    D.objects.remove(y.objects[0]); D.meshes.remove(m) # (or the next one read in gets another name)
-    k = k.filter(ImageFilter.MinFilter(5)); a = np.asarray(im).copy(); q = np.asarray(k)[..., None].astype(np.uint16) * np.ones(3, np.uint16); q[q[..., 0] == 120] = (158, 112, 86); # (brick stays warm: dark grey comes out green once pressed)
-    a[..., :3] = (a[..., :3] * q // 255).astype(np.uint8); Image.fromarray(a).save(f, compress_level=1)
+# ---- the two sheets of scans ----
+if PART == "sheets":
+    from PIL import Image
+    T = int(sys.argv[2]) if len(sys.argv) > 2 else 4096; H_ = T // 2; lin = lambda a: np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4); srgb = lambda a: np.where(a <= .0031308, a * 12.92, 1.055 * np.clip(a, 0, 1) ** (1 / 2.4) - .055)
+    pic = lambda n, k, z: np.asarray(Image.open(f"{K.DL}/{n}-{k}-2k.jpg").convert("RGB" if k in "cn" else "L").resize(z, Image.LANCZOS), np.float32) / 255
+    def cell(n, mean, sat=1.0, w=H_, warm=(1, 1, 1), big=1.0):
+        K.scan(n); z = int(H_ * big); c = lin(pic(n, "c", (z, z)))[:H_, :w]; g = c.mean(2, keepdims=True); c = g + (c - g) * sat; c = c * mean / c.mean() * np.array(warm); q = pic(n, "r", (z, z))[:H_, :w] if os.path.exists(f"{K.DL}/{n}-r-2k.jpg") else np.full((H_, w), .85); return srgb(np.minimum(c, .9)), q, pic(n, "n", (z, z))[:H_, :w]
+    W2 = H_ // 2; A = [[cell("rock_face_03", .27, .75), cell("rock_boulder_dry", .27, 1.1)], [cell("rock_04", .25, .7), tuple(np.concatenate(p, 1) for p in zip(cell("rough_concrete", .33, .2, W2, (1.10, 1.0, .85)), cell("rock_05", .23, .9, W2, (1.25, .93, .70))))]]
+    full = [np.concatenate([np.concatenate([q[i] for q in row], 1) for row in A[::-1]], 0) for i in range(3)]; u8 = lambda a: (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)
+    Image.fromarray(np.dstack([u8(full[0]), u8(np.clip(full[1] * .5 + .5, .55, 1))])).save(f"{OUT}/hearth-stone.png", compress_level=1); Image.fromarray(u8(full[2])).save(f"{OUT}/hearth-stone-n.png", compress_level=1); print("stones", flush=True)
+    # the woods, a wide plank of each, and sawn ends
+    Q = [(0, 0, 1.1, 2.4, timber("board", (.40, .235, .115), (.12, .056, .024), .5, 1.3, 0)), (1.1, 0, .55, 1.2, timber("split", (.56, .385, .22), (.33, .19, .09), .8, 1.8, 0, True, size=.45)), (1.65, 0, .75, 1.2, barky())]
+    e1, e2 = butt("end", (.33, .20, .10), (.17, .09, .04)), butt("endpale", (.55, .385, .225), (.36, .22, .11)); P = []
+    for x, y, w, h, m in Q: P.append((x, y, w, h, m, (x, y)))
+    for k in range(16): x, y = 1.1 + .325 * (k % 4), 1.2 + .30 * (k // 4); P.append((x, y, .325, .30, e1 if k < 8 else e2, (x + .1625, y + .15)))
+    L = []
+    for x, y, w, h, m, c in P:
+        o = K.mesh("plane", [(x, y, 0), (x + w, y, 0), (x + w, y + h, 0), (x, y + h, 0)], [(0, 1, 2, 3)], m); a = o.data.uv_layers.new(name="uv"); b = o.data.uv_layers.new(name="w")
+        for l in o.data.loops: v = o.data.vertices[l.vertex_index].co; a.data[l.index].uv = (v.x / WM, v.y / WM); b.data[l.index].uv = (v.x - c[0], v.y - c[1])
+        L.append(o)
+    o = K.join("hearth-wood", L); o.data.uv_layers.active = o.data.uv_layers["uv"]; o.data.uv_layers["uv"].active_render = True; K.sheet(o, "hearth-wood", T)
+
+# ---- shade, soot and tone at the corners; then the file ----
+def smooth(x, a, b): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+def noises(P, s, o=4, seed=0): return np.array([N.fractal(Vector(p) / s + Vector((seed, 0, 0)), 1.0, 2.0, o) for p in P], np.float32)
+def shade(o, reach=.14):
+    m = o.data; n = len(m.vertices); a = m.color_attributes.new("ao", "FLOAT_COLOR", "CORNER"); m.color_attributes.active_color = a; bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); C.view_layer.objects.active = o
+    C.scene.render.bake.target = "VERTEX_COLORS"; C.scene.world.light_settings.distance = reach; C.scene.cycles.samples = 24; bpy.ops.object.bake(type="AO"); nl = len(m.loops); vi = np.empty(nl, np.int32); m.loops.foreach_get("vertex_index", vi); q = np.empty(nl * 4, np.float32); m.color_attributes["ao"].data.foreach_get("color", q); q = q.reshape(-1, 4)[:, 0]
+    ao = np.bincount(vi, q, n) / np.maximum(np.bincount(vi, minlength=n), 1); m.color_attributes.remove(m.color_attributes["ao"]); co = np.empty(n * 3, np.float32); m.vertices.foreach_get("co", co); co = co.reshape(-1, 3); no = np.empty(n * 3, np.float32); m.vertices.foreach_get("normal", no); no = no.reshape(-1, 3)
+    e = np.empty(len(m.edges) * 2, np.int32); m.edges.foreach_get("vertices", e); e = e.reshape(-1, 2); d = co[e[:, 0]] - co[e[:, 1]]; d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9); cv = np.bincount(e[:, 0], (no[e[:, 0]] * d).sum(1), n) - np.bincount(e[:, 1], (no[e[:, 1]] * d).sum(1), n); cv /= np.maximum(np.bincount(e.ravel(), minlength=n), 1) # (how sharp an edge it stands on)
+    return vi, ao, co, no, cv
+def tones(o):
+    vi, ao, co, no, cv = shade(o); m = o.data; x, y, z = co.T; f1 = noises(co, .11, 5); f2 = noises(co, .5, 3, 7); T = np.ones((len(co), 3), np.float32); ax = np.abs(x)
+    ls = np.empty(len(m.polygons), np.int32); m.polygons.foreach_get("loop_total", ls); kd = np.empty(len(m.polygons), np.int32); m.attributes["kind"].data.foreach_get("value", kd); kd = np.repeat(kd, ls); kinds = list(SPEC); is_ = lambda *k: np.isin(kd, [kinds.index(q) for q in k])
+    c = np.empty(len(vi) * 4, np.float32); m.color_attributes["Col"].data.foreach_get("color", c); c = c.reshape(-1, 4)
+    if o.name.startswith("stone"):
+        up = z - 1.1; dx = np.maximum(ax - (.5 - .3 * np.clip(up, 0, 1)), 0); dz = np.maximum(up, 0) * .7; s = smooth(-(np.hypot(dx, dz) + f1 * .10 + f2 * .07), -.46, -.02) * smooth(z, .36, .85) * (y < 8.66) * .8
+        box = (ax < .60) & (y > 8.585) & (y < 9.12) & (z > .29) & (z < 1.21); burnt = smooth(-(np.hypot(x * .9, (z - .56) * 1.3) + f1 * .16 + f2 * .1), -.40, -.10); s = np.where(box, .985 - .10 * burnt - .05 * np.clip(f1, 0, 1), s)
+        T *= 1 + s[:, None] * (np.array((.05, .040, .033)) - 1)
+        flat = (no[:, 2] > .7) & (z > .25) & (z < .32) & (y < 8.68); near = smooth(-(ax * .6 + (8.6 - y) + f1 * .22), -.55, -.05) * flat; T *= 1 + (near * .5)[:, None] * (np.array((.50, .47, .44)) - 1) # (black dust trodden out of the fire)
+    else:
+        hand = np.exp(-(((x + .7) / .2) ** 2 + ((y - 3.74) / .13) ** 2 + ((z - 1.06) / .2) ** 2)) + .8 * np.exp(-(((y - 3.86) / .05) ** 2 + ((z - 1.1) / .5) ** 2 + ((x + .72) / .1) ** 2)); T *= 1 - (.45 * np.clip(hand + .3 * hand * f1, 0, 1))[:, None]
+        T *= (1 + .30 * f2 * .5 + .22 * f1 * .5)[:, None]; low = smooth(-(z + f1 * .06), -.24, -.07) * ((y < 4) & (ax < .8)); T *= 1 - (.4 * low)[:, None] # (boots)
+        wn = np.clip(cv * 1.4 - .12, 0, 1) * np.clip(.6 + 1.2 * f1, 0, 1.3); T *= 1 + (.42 * wn)[:, None] * np.array((1, .93, .84))
+        tr = np.exp(-((x - .06) / .3) ** 2) * ((z < .09) & (ax < .63) & (y < 2.56)); T *= 1 + (.75 * tr * np.clip(1 + .8 * f1, .4, 1.4))[:, None] * np.array((1, .96, .88))
+        E_ = 2.598 + np.cumsum([0, .27, .235, .262, .222, .255]); leaf = (x < -.6855) & (x > -.75) & (y > 2.59) & (y < 3.85); ao = np.where(leaf, np.maximum(ao, .8), ao); e = np.empty(len(m.edges) * 2, np.int32); m.edges.foreach_get("vertices", e); e = e.reshape(-1, 2); lb = np.arange(len(co))
+        while True: # (each plank whole: its corners wander over the joints)
+            q = np.minimum(lb[e[:, 0]], lb[e[:, 1]]); n_ = lb.copy(); np.minimum.at(n_, e[:, 0], q); np.minimum.at(n_, e[:, 1], q); n_ = n_[n_]
+            if (n_ == lb).all(): break
+            lb = n_
+        k = np.clip(np.searchsorted(E_, (np.bincount(lb, y, len(y)) / np.maximum(np.bincount(lb, minlength=len(y)), 1))[lb]) - 1, 0, 4) # (five planks from five trees, black in the joints)
+        T *= np.where(leaf, np.array((1.04, .74, 1.2, .86, 1.1))[k] * (1 - .55 * np.exp(-np.minimum(y - E_[k], E_[k + 1] - y).clip(0) / .005)), 1)[:, None]
+    dark = np.where(is_("mortar", "putty"), .45, .62); out = c[:, :3] * T[vi] * (1 - dark * (1 - np.clip(ao[vi] * 1.12, 0, 1)) ** 1.1)[:, None]
+    c[:, :3] = np.sqrt(np.clip(out / 1.6, .0004, 1)); m.color_attributes["Col"].data.foreach_set("color", c.ravel()); m.color_attributes.active_color = m.color_attributes["Col"]; m.color_attributes.render_color_index = 0; m.attributes.remove(m.attributes["kind"]); print("tones", o.name, "%.2f" % float(out.mean()), flush=True)
 
 if PART == "all":
-    if SIZE != 1: deepen(); K.packs({"stone": (4096, 1408), "timber": (4096, 1280), "sash": (4096, 1024), "metal-iron": (2048, 768), "beam": (2048, 512)})
-    L = []
+    if SIZE != 1: K.packs({"hearth-stone": (3072, 1408, 1024), "hearth-wood": (3072, 1536, 1024), "metal-iron": (2048, 768), "beam": (2048, 512)}, small=(150, 110))
+    L = []; got = {}; mats = {}
     for p in ("stone", "wood", "sash", "iron", "beam"):
         f = f"{OUT}/hearth-{p}.blend"
-        if not os.path.exists(f): continue
-        with D.libraries.load(f) as (a, b): b.objects = [n for n in a.objects]
+        with D.libraries.load(f) as (a, b): b.objects = list(a.objects)
         for o in b.objects:
-            C.scene.collection.objects.link(o); q = K.G("x"); q.n("OutputMaterial", {"Surface": q.n("BsdfPrincipled", {"Roughness": .3 + .1 * len(L)}).outputs[0]}); n = o.data.materials[0].name; o.data.materials[0].name = "was"; q.m.name = n.split(".")[0]; o.data.materials[0] = q.m # (alike but for their names, the packer would make one of them)
-            if p == "sash" or p == "iron": # the second front window, the first one's mirror image
-                bm = bmesh.new(); bm.from_mesh(o.data); q = [f_ for f_ in bm.faces if 1.0 < f_.calc_center_median().x < 3.85 and 2.1 < f_.calc_center_median().y < 2.85 and not (p == "iron" and f_.calc_center_median().x < 1.32 and f_.calc_center_median().z < 1.9) and not (p == "sash" and f_.calc_center_median().x < 1.2)]
-                bmesh.ops.delete(bm, geom=list(set(bm.faces) - set(q)), context="FACES"); me = D.meshes.new("two"); bm.to_mesh(me); bm.free(); me.materials.append(o.data.materials[0]); me.transform(Matrix.Scale(-1, 4, (1, 0, 0))); me.flip_normals(); t = D.objects.new("two", me); C.scene.collection.objects.link(t); n = o.name; o = K.join(n, [o, t], 45); o.name = o.data.name = n
-            if p == "stone": # the bricks apart: thinned with the stones they lose their faces
-                t = K.copy(o); t.data = o.data.copy(); t.name = t.data.name = "firebox"
-                for q, want in ((o, False), (t, True)):
-                    b = bmesh.new(); b.from_mesh(q.data); seen = lambda f: (lambda c: abs(c.x) < .60 and 8.596 < c.y < 9.06 and .29 < c.z < 1.19)(f.calc_center_median()); bmesh.ops.delete(b, geom=[f for f in b.faces if seen(f) != want], context="FACES"); b.to_mesh(q.data); b.free()
-                L.append(t); print(t.name, K.tris(t))
-            L.append(o); print(o.name, K.tris(o))
-    K.save("hearth", L, 1) # (thinned as one the windows opened at their joints: the phone's by its shapes)
-    print(subprocess.run(["node", f"{HERE}/thin.mjs", f"{OUT}/hearth.glb", f"{K.WORLD}/models/hearth1.glb", json.dumps({"stone": .24, "metal-iron": .6})], capture_output=True, text=True))
+            sheet_ = o.data.materials[0].name.split(".")[0]; C.scene.collection.objects.link(o); got[p] = o
+            if sheet_ not in mats: mats[sheet_] = dummy("of " + sheet_); mats[sheet_].use_nodes = True
+            o.data.materials[0] = mats[sheet_]
+    for p in ("stone", "wood", "sash"): tones(got[p])
+    for m in list(D.materials):
+        if m.name.startswith("of "): continue
+        m.name = "was"
+    for k, m in mats.items(): m.name = k
+    for p in ("sash", "iron"): # the second front window, the first one's mirror image
+        o = got[p]; bm = bmesh.new(); bm.from_mesh(o.data); inw = lambda c: 1.0 < c.x < 3.85 and 2.1 < c.y < 2.85 and not (p == "iron" and c.x < 1.32 and c.z < 1.9) and not (p == "sash" and c.x < 1.2)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if not inw(f.calc_center_median())], context="FACES"); me = D.meshes.new("two"); bm.to_mesh(me); bm.free(); me.materials.append(o.data.materials[0]); me.transform(Matrix.Scale(-1, 4, (1, 0, 0))); me.flip_normals(); t = D.objects.new("two", me); C.scene.collection.objects.link(t); got[p] = K.join(p, [o, t], 45)
+    o = got["stone"]; t = K.copy(o); t.data = o.data.copy(); inb = lambda c: abs(c.x) < .60 and 8.596 < c.y < 9.12 and .29 < c.z < 1.21
+    for q, want in ((o, False), (t, True)): b = bmesh.new(); b.from_mesh(q.data); bmesh.ops.delete(b, geom=[f for f in b.faces if inb(f.calc_center_median()) != want], context="FACES"); b.to_mesh(q.data); b.free() # (the bricks apart: thinned with the stones they lose their faces)
+    L = [(o, "stone"), (t, "firebox"), (K.join("wood", [got["wood"], got["sash"]], 42), "wood"), (got["iron"], "metal-iron"), (got["beam"], "beam")]
+    for o, n in L: o.name = o.data.name = n; print(n, K.tris(o), [a.name for a in o.data.color_attributes])
+    L = [o for o, _ in L]; K.savetoned("hearth", L, "pack.mjs", 1)
+    print(subprocess.run(["node", f"{HERE}/thin.mjs", f"{OUT}/hearth.glb", f"{K.WORLD}/models/hearth1.glb", json.dumps({"stone": .15, "metal-iron": .45, "wood": .68})], capture_output=True, text=True).stdout)
