@@ -6,6 +6,7 @@
 // the next record drops down the spindle onto the last, and the needle comes
 // down at its edge.
 import * as THREE from "three";
+import { PEAKS } from "./peaks.js";
 import { TRACKS } from "../desk2/tracks.js";
 import { SPIN, TURN, armAt } from "./house.js";
 
@@ -69,7 +70,7 @@ export function createRecord({ onChange = () => {} } = {}) {
   let i = 0, ctx = null, gain = null, dull = null, side = null, muted = false, wanted = false, held = false, fit = null;
   const deck = changer();
   const src = (k) => new URL(TRACKS[k].file, new URL("../desk2/", import.meta.url)).href;
-  const state = () => ({ title: TRACKS[i].title, playing: !audio.paused || (wanted && !held && deck.busy), wanted });
+  const state = () => ({ title: TRACKS[i].title, playing: !audio.paused || (wanted && !held && deck.busy), wanted, index: i, time: audio.currentTime || 0, length: audio.duration || PEAKS[TRACKS[i].title][0] });
   const put = (k) => { i = (k + TRACKS.length) % TRACKS.length; audio.src = src(i); onChange(state()); };
   const go = () => audio.play().catch((e) => { if (e?.name === "AbortError") return; wanted = false; onChange(state()); });
   // the needle finding the groove: a soft knock, and a second of dust under it
@@ -105,7 +106,11 @@ export function createRecord({ onChange = () => {} } = {}) {
   return {
     state,
     start() { wire(); ctx.resume(); if (wanted) return; wanted = true; change(i); },
-    play(k) { wire(); ctx.resume(); wanted = true; change(k); },
+    play(k) { wire(); ctx.resume(); wanted = true; held = false; change(k); },
+    /** Stop where it is, or go on (the laptop's button). */
+    toggle() { if (!wanted) return this.play(i); this.hold(!held); onChange(state()); },
+    /** To a place in the song, 0..1. */
+    seek(u) { if (!wanted) this.play(i); if (audio.duration > 0) audio.currentTime = u * audio.duration; },
     next() { this.play(i + 1); },
     /** The page's own pause, and its return. */
     hold(on) { held = on; if (!wanted) return; if (on) audio.pause(); else if (!deck.busy) go(); },

@@ -21,6 +21,7 @@ import { bakeAirLight, MEDIA } from "./air.js";
 import { buildSky, bakeEnvironment, createLightning, buildSun, DAY_AIR, DAY_SNOW, SUN } from "./sky.js";
 import { buildCinders, buildStorm, buildSnow } from "./rain.js";
 import { createSound } from "./sound.js";
+import { createLaptop, SEAT } from "./laptop.js";
 import { createRecord } from "./record.js";
 import { createPost } from "./post.js";
 import { createPlayer, walkThroughs } from "./player.js";
@@ -994,8 +995,8 @@ function render(t, dt, draws) {
   if (!world || vr?.presenting) return;
   read(dt);
   renderer.info.reset();
-  govern(dt);
-  resize();
+  const away = !!laptop?.full; // (his laptop is the whole display: the place is not drawn, nor measured)
+  if (!away) { govern(dt); resize(); }
   // each lookdev frame is taken at its own moment so the lens water and the
   // weather differ between them, as they would in real footage
   const time = shotParam !== null ? 6.0 + shotParam * 7.3 : t;
@@ -1070,6 +1071,8 @@ function render(t, dt, draws) {
     u.uHeatD.value = a.z * 0.5 + 0.5;
   }
   record?.update(dt, camera);
+  laptop?.update(dt);
+  hint(dt);
   if (world.sound.started) {
     // how much of the wind reaches the visitor here (1: open ground)
     const openness = world.place.openness?.(camera.position) ?? 1;
@@ -1091,6 +1094,7 @@ function render(t, dt, draws) {
       from: world.place.callFrom ?? null,
     });
   }
+  if (away) return laptop.cover();
   // the ground's mirror first, unshifted: what the ground shows of it is
   // blurred far beyond a pixel, so a shift would only add noise (none on snow,
   // none on a scene's own uneven ground)
@@ -1160,6 +1164,7 @@ function render(t, dt, draws) {
   const per = dt > 0 ? (1 / 30) / dt : 1; // per-frame motion at 30 fps readout
   skew.set(Math.max(-0.03, Math.min(0.03, -dYaw * per * BODY.rolling / hfov)), Math.max(-0.03, Math.min(0.03, dPitch * per * BODY.rolling / THREE.MathUtils.degToRad(camera.fov))));
   world.post.render(scene, drops, camera, Math.max(dt, 1 / 60), frame++, frame === 1, prevVP, skew, draws);
+  laptop?.cover();
   drawn.calls = renderer.info.render.calls;
   drawn.triangles = renderer.info.render.triangles;
 }
@@ -1174,7 +1179,7 @@ build()
     // (a capture or a held frame shows everything from its first picture)
     if (fixedSize) await w.place.more?.();
     world = w;
-    if (DEBUG) window.__fv = { world, camera, scene, drops, renderer, uniforms };
+    if (DEBUG) window.__fv = { world, camera, scene, drops, renderer, uniforms, get laptop() { return laptop; }, get record() { return record; } };
     // what the automated checks read: the walker, the place and the camera body
     window.__SKILLBAY__.study = () => ({
       sample: BRIEF.sample === true,
@@ -1321,7 +1326,7 @@ function calmFrame(now) {
   const dt = Math.min(0.1, (now - calmLast) / 1000);
   calmLast = now;
   render(stage.time, dt);
-  if (world.player.active) calmUntil = now + 400;
+  if (world.player.active || laptop?.busy) calmUntil = now + 400;
   calmRaf = now < calmUntil ? requestAnimationFrame(calmFrame) : 0;
 }
 function kickCalm() {
@@ -1357,9 +1362,26 @@ function padEngaged() {
 }
 
 let record = null; // his songs (record.js)
+let laptop = null; // what can be used on his desk (laptop.js)
+// near something that answers to a tap, a word about it
+const TAPS = [[[-3.76, 0.92, -4.35], 2.4, "his laptop"], [[-3.15, 1.0, -8.86], 2.2, "the record player"]];
+let hinted = 0, hintEl = null;
+function hint(dt) {
+  if (!hintEl || (hinted += dt) < 0.2) return;
+  hinted = 0;
+  const p = camera.position, e = camera.matrixWorld.elements; let say = "";
+  if (world.player.engaged && !laptop?.busy && p.z < -2.2) for (const [[x, y, z], r, name] of TAPS) {
+    const dx = x - p.x, dy = y - p.y, dz = z - p.z, d = Math.hypot(dx, dy, dz);
+    if (d < r && -(dx * e[8] + dy * e[9] + dz * e[10]) / d > 0.93) say = `${matchMedia("(pointer: coarse)").matches ? "tap" : "click"} ${name}`;
+  }
+  if (say) hintEl.textContent = say;
+  hintEl.classList.toggle("on", !!say);
+}
+const computer = (o) => createLaptop({ scene, renderer, canvas, camera, player: world.player, record: () => record, fine: quality !== "low" && !PHONES, calm: reducedMotion && !captureMode, post: world.post, picture: () => size, ...o });
 function setupUI() {
   if (captureMode || shotParam !== null) {
     ui.hidden = true;
+    laptop = computer(); laptop.load();
     return;
   }
   // the corner: back to the desk (index.html), with the page's own controls
@@ -1373,10 +1395,14 @@ function setupUI() {
     </div>
     <div class="tools">
       ${SILENT ? "" : `<button class="icon" id="sound" type="button" aria-pressed="false" aria-label="Sound on" title="Sound"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5.6 15.7c2.5-.2 5-.1 7.4 0c3.3-2.9 6.3-5.4 9.6-8c.4 8.6.3 17.1.1 25.6c-3.3-2.5-6.5-5.1-9.8-7.8c-2.5.1-5 .2-7.4 0c-.2-3.3-.1-6.5.1-9.8z"/><g class="waves"><path d="M27 15.2c1.8 3.1 1.9 6.4.1 9.8"/><path d="M31.2 11.4c3.6 5.6 3.6 11.4.2 17.3"/></g><g class="x"><path d="M27.3 15.6c2.9 2.9 5.4 5.8 8.2 8.9"/><path d="M35.4 15.3c-2.8 3.1-5.5 6.1-8.4 9.1"/></g></svg></button>`}
+      <button class="icon" id="desk" type="button" aria-label="His laptop" title="His laptop"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M9.2 9.4c7.2-.7 14.4-.6 21.7-.2c.5 5.3.4 10.5-.1 15.7c-7.2.5-14.4.4-21.5-.1c-.5-5.1-.5-10.3-.1-15.400z"/><path d="M4.6 31c10.3-.8 20.6-.7 30.9-.1M9.300 25c-1.7 1.900-3.3 3.900-4.7 6M30.9 24.900c1.7 2 3.2 4 4.6 6"/></svg></button>
       <button class="icon" id="pause" type="button" aria-pressed="false" aria-label="Pause" title="Pause"><svg viewBox="0 0 40 40" aria-hidden="true"><g class="bars"><path d="M14.1 9.6c-.3 7-.1 14 .2 20.9"/><path d="M25.6 9.3c.3 7.1.1 14.2-.3 21.2"/></g><path class="play" d="M13.2 9.4c-.4 7.2.2 14.3-.3 21.4c6.3-3.2 12.3-6.6 18.4-10.5c-5.9-3.7-11.8-7.4-18.1-10.9z"/></svg></button>
     </div>
     <button class="song hand" id="song" type="button" title="Next song" hidden></button>
     <p class="note">${BRIEF.note}</p>
+    <p id="hint" class="hand" aria-hidden="true"></p>
+    <button class="lap-back hand" type="button">Step back</button>
+    <div class="lap-blink"></div>
   `;
   const card = document.getElementById("card");
   const pause = document.getElementById("pause");
@@ -1397,9 +1423,12 @@ function setupUI() {
   let down = null;
   canvas.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now(), on: world.player.engaged }; });
   canvas.addEventListener("pointerup", (e) => {
-    if (!down?.on || !record || performance.now() - down.t > 350 || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) return;
+    if (!down?.on || performance.now() - down.t > 350 || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) return;
+    if (laptop.open) return laptop.leave();
     const locked = document.pointerLockElement === canvas, b = canvas.getBoundingClientRect();
-    if (record.tap(camera, locked ? 0 : ((e.clientX - b.left) / b.width) * 2 - 1, locked ? 0 : 1 - ((e.clientY - b.top) / b.height) * 2) && world.sound.muted) { world.sound.setMuted(false); record.setMuted(false); }
+    const x = locked ? 0 : ((e.clientX - b.left) / b.width) * 2 - 1, y = locked ? 0 : 1 - ((e.clientY - b.top) / b.height) * 2;
+    if (laptop.tap(x, y)) return;
+    if (record?.tap(camera, x, y) && world.sound.muted) { world.sound.setMuted(false); record.setMuted(false); }
     syncSound();
   });
   document.addEventListener("visibilitychange", () => world.sound.sleep(document.hidden)); // (his song plays on)
@@ -1434,10 +1463,25 @@ function setupUI() {
     if (!stage.playing) stage.play();
   });
   canvas.addEventListener("click", () => {
-    if (world.player.engaged && document.pointerLockElement !== canvas && matchMedia("(pointer: fine)").matches) canvas.requestPointerLock?.();
+    if (world.player.engaged && !laptop?.busy && document.pointerLockElement !== canvas && matchMedia("(pointer: fine)").matches) canvas.requestPointerLock?.();
   });
   document.addEventListener("pointerlockchange", () => {
     if (document.pointerLockElement !== canvas && world.player.engaged) card.hidden = true;
+  });
+  // his laptop: a tap leans in to it, and the button up here goes there from anywhere
+  hintEl = document.getElementById("hint");
+  laptop = computer({
+    wake() { if (!world.sound.started) { world.sound.start(); record?.start(); } if (world.sound.muted) { world.sound.setMuted(false); record?.setMuted(false); } syncSound(); },
+    onChange(open) { if (open && pause.classList.contains("paused")) pause.click(); if (open && document.pointerLockElement) document.exitPointerLock(); if (!open && matchMedia("(pointer: fine)").matches) canvas.requestPointerLock?.()?.catch?.(() => {}); kickCalm(); },
+  });
+  ui.querySelector(".lap-back").addEventListener("click", () => laptop.leave());
+  document.getElementById("desk").addEventListener("click", () => {
+    const p = world.player.position, near = p.z < -2.6 && Math.hypot(p.x - SEAT[0], p.z - SEAT[1]) < 3.4, blink = ui.querySelector(".lap-blink");
+    if (!world.sound.started) { world.sound.start(); record?.start(); syncSound(); }
+    world.player.engage(); card.hidden = true; if (pause.classList.contains("paused")) pause.click();
+    if (near) return laptop.enter();
+    blink.classList.add("on"); laptop.load();
+    setTimeout(() => { world.player.place(SEAT[0], SEAT[1]); world.player.face(SEAT[2]); kickCalm(); setTimeout(() => { blink.classList.remove("on"); laptop.enter(); }, 180); }, 300);
   });
   // the headset: its button goes first in the toolbar (vr.js), unless none was asked for
   if (!NO_VR) vr = attachVr({

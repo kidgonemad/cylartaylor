@@ -1808,6 +1808,8 @@ ${
     return next;
   }
   const api = {
+    /** where the finished picture goes: null, the canvas (laptop.js) */
+    out: null,
     sceneRT,
     showsRT,
     final,
@@ -2077,7 +2079,7 @@ ${
       if (skew) final.uniforms.uSkew.value.copy(skew);
       final.uniforms.tAdapt.value = next.texture;
       final.uniforms.uFrame.value = frame;
-      draw(final, null);
+      draw(final, api.out);
       if (!prevViewProj) final.uniforms.uPrevViewProj.value.copy(viewProj);
       havePrev = true;
     },

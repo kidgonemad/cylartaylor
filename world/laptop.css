@@ -1,0 +1,20 @@
+/* his laptop (laptop.js): what a finger or a key touches, laid on its picture */
+.lap { position: fixed; z-index: 6; overflow: hidden; touch-action: none; outline: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.lap[hidden] { display: none; }
+.lap nav button { position: absolute; appearance: none; border: 0; padding: 0; background: none; opacity: 0; pointer-events: none; }
+.lap input { position: absolute; appearance: none; border: 0; border-radius: 0; margin: 0; padding: 0; background: none; color: transparent; caret-color: transparent; outline: 0; font: 16px/1 system-ui, sans-serif; cursor: inherit; user-select: text; -webkit-user-select: text; } /* (Safari types only where text may be selected, and zooms in on anything under 16px) */
+.lap input::selection { background: none; }
+/* the page's own marks step out of the way */
+.at-laptop :is(#song, .note, .corner, #hint, #desk, .card) { display: none !important; }
+.lap-full .tools { display: none; }
+.lap-back { position: fixed; left: 50%; bottom: max(6px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 3; border: 0; background: none; color: var(--ink); cursor: pointer; padding: 8px 22px; font-size: 23px; line-height: 1; text-shadow: 0 1px 8px #000; opacity: 0; visibility: hidden; transition: opacity .2s; }
+.at-laptop .lap-back { opacity: .85; visibility: visible; transition: opacity .5s .6s; }
+.lap-back:hover { opacity: 1; }
+.lap-back:focus-visible { outline: 2px dashed currentColor; border-radius: 8px; }
+.lap-full .lap-back { display: none; }
+/* near something that answers: a word about it */
+#hint { position: fixed; left: 50%; bottom: max(64px, calc(env(safe-area-inset-bottom) + 58px)); transform: translateX(-50%); margin: 0; font-size: 21px; line-height: 1; color: var(--ink); text-shadow: 0 1px 8px #000; pointer-events: none; opacity: 0; transition: opacity .35s; white-space: nowrap; }
+#hint.on { opacity: .92; }
+/* a blink on the way to it from far off */
+.lap-blink { position: fixed; inset: 0; z-index: 2; background: #050403; pointer-events: none; opacity: 0; transition: opacity .28s; }
+.lap-blink.on { opacity: 1; }

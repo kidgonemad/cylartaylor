@@ -341,15 +341,10 @@ function writing() {
   const lead = new THREE.CatmullRomCurve3([[hx + 0.08, 0.791, hz + 0.043], [hx + 0.11, 0.788, hz + 0.09], [hx + 0.03, 0.788, hz + 0.14], [hx - 0.05, 0.788, hz + 0.1], [hx - 0.02, 0.791, hz + 0.07], [hx + 0.05, 0.788, hz + 0.12], [hx + 0.03, 0.788, hz + 0.2], [-3.6, 0.7945, -4.522]].map((p) => V(...p)));
   put(new THREE.TubeGeometry(lead, 70, 0.0016, 5), 0x141414, { gloss: 0.3, jitter: 0 });
 }
-/** The laptop's keys, and the pad under them. */
+/** The lantern's floor. (Two numbers drawn for each key there once was, so the rest of the room keeps its luck) */
 function keys() {
-  put(cy(0.138, 0.138, 0.006, 0, 2.532, -5.3, 28), 0xffbe78, { emit: 1.0, jitter: 0 }); // the lantern's floor: frosted glass, the lamp glowing down through it
-  for (let i = 0; i < 5; i++) for (let j = 0; j < 12; j++) {
-    if (i === 4 && j > 3 && j < 8) continue;
-    put(bx(0.0155, 0.0022, 0.0195, -3.722 + i * 0.0195, 0.8038, -4.4795 + j * 0.0235), 0x17181a, { gloss: 0.25, jitter: 0.05 });
-  }
-  put(bx(0.0155, 0.0022, 0.09, -3.644, 0.8038, -4.35), 0x17181a, { gloss: 0.25, jitter: 0 });
-  put(bx(0.062, 0.001, 0.1, -3.572, 0.8034, -4.35), 0x7c7c7f, { gloss: 0.7, jitter: 0 });
+  put(cy(0.138, 0.138, 0.006, 0, 2.532, -5.3, 28), 0xffbe78, { emit: 1.0, jitter: 0 }); // frosted glass, the lamp glowing down through it
+  for (let k = 0; k < 116; k++) R();
 }
 
 function lampBody(x, y0, z, y, r, h, stand = 0x1c1815) {
@@ -373,8 +368,7 @@ function furnish(art) {
   const dz = -4.45;
   put(rb(0.68, 0.05, 1.7, 0.015, -3.7, 0.76, dz), 0x8c5a30, { ph: PH.wood, axis: 2, gloss: 0.4 });
   for (const a of [-3.98, -3.42]) for (const b of [dz - 0.78, dz + 0.78]) put(bx(0.06, 0.7, 0.06, a, 0.4, b), DARKW, { ph: PH.wood, axis: 1 });
-  put(rb(0.24, 0.016, 0.34, 0.006, -3.62, 0.795, -4.35), 0x8a8a8c, { gloss: 0.6 }); put(rb(0.012, 0.23, 0.34, 0.005, -3.78, 0.9, -4.35, 0, 0, 0.25), 0x777779, { gloss: 0.6 });
-  put(new THREE.PlaneGeometry(0.31, 0.2).rotateY(H).rotateZ(0.25).translate(-3.768, 0.902, -4.35), 0x050607, { ph: PH.screen, gloss: 0.6, jitter: 0, uv: [0, 0, 1, 1] });
+  for (let k = 0; k < 6; k++) R(); // (the laptop: indoors.js, laptop.js)
   for (let k = 0; k < 10; k++) R(); // (the notebook, the pencil and the headphones come last: writing())
   lampBody(-3.82, 0.785, -5.05, 1.24, 0.13, 0.18, 0x6a4a1c);
   block(-4.04, -3.36, 0.72, 0.79, dz - 0.85, dz + 0.85);
@@ -562,6 +556,8 @@ float fvSun(vec3 p, float s){
 // the last of the day as a line sees it, through a window
 vec3 fvSkyAt(vec3 d){ float g = max(dot(d, SD), 0.); return SKYC*(.55 + .6*exp(-max(d.y,0.)*3.)) + SE*(.02*pow(g, 6.) + .10*pow(g, 60.)); }
 // sunlit dust in the air between the eye and the surface
+// what the laptop's lit screen (laptop.js) throws on the desk before it
+vec3 fvScreen(vec3 p, vec3 n){ vec3 q = vec3(-3.7782, .9204, -4.35) - p; float d2 = dot(q, q); if (d2 > 4.) return vec3(0.); q /= sqrt(d2); return vec3(.3,.56,.9)*.024*max(dot(n, q), 0.)*max(-dot(q, vec3(.9394, .3429, 0.)), 0.)/(d2 + .012); }
 vec3 fvBeam(vec3 p){
   vec3 o = cameraPosition, v = p - o; float l = length(v); v /= l;
   // only the part of the line inside the room
@@ -661,15 +657,6 @@ void main(){
     float word = step(.22, fract(sin(floor(p.x*(8. + 5.*h) + h*7.)*12.9 + row*3.3)*43.7)), end = .55 + .38*h, wrote = step(.18, p.x)*step(p.x, end)*word*step(leaf < .5 ? .1 : .52, p.y)*step(p.y, .9)*step(.16, h);
     float hand = .36 + .2*sin(p.x*190. + 5.*sin(p.x*37. + row))*(.55 + .45*sin(p.x*71. + row*2.)) + .06*sin(p.x*23.); alb = mix(alb, vec3(.09), wrote*(.72 - .25*h)*(1. - smoothstep(.055, .055 + px*1.5, abs(ry - hand)))*min(1., .16/px)*smoothstep(1.6, .5, px));
     alb *= .9 + .14*texture2D(tRock, vW.xz*1.3).g; }
-  // the laptop: a song being put together, six tracks of it and the line that runs across
-  vec3 scr = vec3(0.); if (id == 10.0) { vec2 p = vU; float px = fwidth(p.x), row = floor((p.y - .1)*7.5), ry = fract((p.y - .1)*7.5), h = fract(sin(row*17.3)*43.7), h2 = fract(h*91.7);
-    scr = vec3(.055,.058,.064); if (p.y > .9) scr = vec3(.1,.1,.105)*(1. + step(.45, p.x)*step(p.x, .55)*step(.93, p.y)*step(p.y, .97)*3.); else if (p.y < .1) scr = vec3(.075,.077,.085);
-    else if (row < 6.) { if (p.x < .16) scr = vec3(.09,.092,.1) + step(.3, ry)*step(ry, .7)*step(.02, p.x)*step(p.x, .035)*vec3(.2);
-      else { float a = .16 + h*.2, b = .62 + h2*.36, on = step(a, p.x)*step(p.x, b)*(1. - step(abs(p.x - mix(a, b, .3 + .4*h2)), .006))*step(.08, ry)*step(ry, .92);
-        vec3 c = mix(mix(vec3(.52,.27,.12), vec3(.16,.36,.34), step(.35, h)), vec3(.42,.36,.2), step(.7, h2)); float q = floor(p.x*230.), amp = (.12 + .8*fract(sin(q*12.9 + row*7.)*437.5))*(.35 + .65*abs(sin(p.x*(9. + 14.*h) + row)));
-        scr = mix(scr, c*.55, on); scr = mix(scr, c*2.1, on*step(abs(ry - .5)*2., amp*.8)*(1. - smoothstep(.006, .02, px))); } }
-    float run = .16 + .82*fract(uTime*.013); if (p.y < .9 && p.y > .1) scr = mix(scr, vec3(.9), 1. - smoothstep(.001, .001 + px*1.4, abs(p.x - run)));
-    scr *= .42*pow(max(dot(n, v), 0.), .5); }
   // a lampshade: linen over wire, the bulb behind it, a bound edge top and bottom
   float lit = 1.; if (id == 9.0) { float near = 1. - smoothstep(.0008, .004, fwidth(vW.y)), t = max(dot(n, v), 0.), h = vU.y - .42;
     lit = (.42 + 1.05*exp(-h*h*9.)*pow(t, 1.6) + .3*exp(-h*h*40.)*pow(t, 6.))*(1. + near*(.07*sin(vU.y*520. + sin(vU.x*60.)) + .06*sin(vU.x*900.)))*(.94 + .12*texture2D(tRock, vU*vec2(3., 1.)).g);
@@ -711,7 +698,7 @@ ${[[[0, -2.3], [0.15, -4.4]], [[0.15, -4.4], [-0.3, -7.9]], [[-0.3, -7.9], [-2.9
     float k = (1. - smoothstep(.42 - .6*sf, .42 + sf, abs(h.x)))*smoothstep(.3 - sf, .42 + sf, h.y)*(1. - smoothstep(.62 - sf, .98 + 2.5*sf, h.y)); if (t > 0.) s += vec3(1.,.36,.08)*k*fl*(.05 + .95*pow(1. - max(dot(n0,v),0.), 5.))*gloss*clamp(lum, .4, 1.5)*vB.z*2.4*smoothstep(0., .03, vB.y); } }
   if (vM.z > .9 && vM.z < 1.1 && vW.y < 2.56) { float d = length(vW.xz - vec2(0., -5.3)); lit = .5 + 1.5*exp(-d*d*190.) - .35*smoothstep(.12, .138, d); } // (frosted: the lamp behind it a soft round)
   vec3 c = alb*E*.36 + s*.5 + vC*vM.z*.28*lit*(id == 9. ? vec3(1., .93 + .07*min(lit, 1.), .82 + .18*min(lit, 1.)) : vec3(1.));
-  c += fvBeam(vW) + scr;
+  c += fvBeam(vW) + fvScreen(vW, n)*alb;
   gl_FragColor = vec4(c*uGain, 1.0);
   #include <colorspace_fragment>
 }`;
@@ -754,7 +741,7 @@ void main(){
   float open = clamp((vB.x + vB.y)*4.0, .15, 1.0);
   for (int i=0;i<${NL};i++){ vec3 d = LP[i]-vW; float l2 = dot(d,d); s += (i==${NL - 1}?fl:1.0)*LC[i]*pow(max(dot(r, d/sqrt(l2)),0.0), pw*.25)*(pw*.25+2.0)/8.0/(l2+.3)${LAMPLIGHT ? "*fvSv[i]" : ""}; }
   s = s*fr${LAMPLIGHT ? "" : "*open"}; { vec3 e = fvLobe(tStill, vW + r*.4, r) + fvLobe(tFire, vW + r*.4, r)*fl; if (uRoom > .5) e = mix(e, fvRoom(vW, r, 7.*ro), smoothstep(.75, .4, ro)); vec2 a; e = mix(e, fvSkyAt(r), fvOut(vW, r, ro*.6, a)*vS); s += fr*e*1.6*vB.z*(1.0-ro*.6); }
-  vec3 c = alb*(1.0-me)*E*.36*1.25 + s*.6; c += fvBeam(vW);
+  vec3 c = alb*(1.0-me)*E*.36*1.25 + s*.6; c += fvBeam(vW) + fvScreen(vW, n)*alb*(1. - me);
   gl_FragColor = vec4(c*uGain, 1.0);
   #include <colorspace_fragment>
 }`;
