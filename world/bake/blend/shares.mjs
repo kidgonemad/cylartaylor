@@ -1,8 +1,8 @@
-// As pack.mjs, the phone's file lightened sheet by sheet: node shares.mjs in.glb <models/name> <sheet>=<share> ... [at:<sheet>,<x>,<z>,<within>,<share> ...] [slip=<how far a corner may move, in metres>]
+// As pack.mjs, the phone's file lightened sheet by sheet: node shares.mjs in.glb <models/name> <sheet>=<share> ... [at:<sheet>,<x>,<z>,<within>,<share> ...] [slip=<how far a corner may move, in metres>] [bits=<place>,<normal>,<sheet>]
 import { createRequire } from "module"; import { pathToFileURL } from "url"; import fs from "fs";
 const R = createRequire((process.env.NODE_DIR ?? "/tmp/blend-node") + "/x.js"), get = async (n) => import(pathToFileURL(R.resolve(n)).href);
 const { NodeIO } = await get("@gltf-transform/core"), { ALL_EXTENSIONS } = await get("@gltf-transform/extensions"), F = await get("@gltf-transform/functions"), { MeshoptEncoder: E, MeshoptDecoder: D, MeshoptSimplifier: S } = await get("meshoptimizer");
-await Promise.all([E.ready, D.ready, S.ready]); const [, , src, out, ...rest] = process.argv, zones = rest.filter((r) => r.startsWith("at:")).map((r) => { const [, sheet, x, z, r_, share] = r.split(/[:,]/); return { sheet, x: +x, z: +z, r: +r_, share: +share }; }), want = Object.fromEntries(rest.filter((r) => !r.startsWith("at:")).map((r) => r.split("="))), slip = +(want.slip ?? 0.004), io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.encoder": E, "meshopt.decoder": D });
+await Promise.all([E.ready, D.ready, S.ready]); const [, , src, out, ...rest] = process.argv, zones = rest.filter((r) => r.startsWith("at:")).map((r) => { const [, sheet, x, z, r_, share] = r.split(/[:,]/); return { sheet, x: +x, z: +z, r: +r_, share: +share }; }), want = Object.fromEntries(rest.filter((r) => !r.startsWith("at:")).map((r) => r.split("="))), slip = +(want.slip ?? 0.004), bits = (want.bits ?? "16,10,14").split(",").map(Number), io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.encoder": E, "meshopt.decoder": D });
 for (const tag of ["", "1"]) {
   const d = await io.read(src), said = []; await d.transform(F.weld());
   for (const m of d.getRoot().listMeshes()) for (const p of m.listPrimitives()) {
@@ -22,6 +22,6 @@ for (const tag of ["", "1"]) {
     }
     said.push(name + " " + p.getIndices().getCount() / 3);
   }
-  await d.transform(F.dedup({ propertyTypes: ["Accessor", "Mesh", "Texture"] }), F.prune({ keepLeaves: true, keepAttributes: true }), F.meshopt({ encoder: E, level: "high", quantizePosition: 16, quantizeNormal: 10, quantizeTexcoord: 14 }));
+  await d.transform(F.dedup({ propertyTypes: ["Accessor", "Mesh", "Texture"] }), F.prune({ keepLeaves: true, keepAttributes: true }), F.meshopt({ encoder: E, level: "high", quantizePosition: bits[0], quantizeNormal: bits[1], quantizeTexcoord: bits[2] }));
   await io.write(out + tag + ".glb", d); console.log(tag || "full", said.join(", "), fs.statSync(out + tag + ".glb").size >> 10, "KB");
 }

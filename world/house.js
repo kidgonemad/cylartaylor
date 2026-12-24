@@ -269,7 +269,7 @@ function furnish(art) {
   for (let k = 0; k < 9; k++) R(), R(); // (the leaf and its iron: bake/blend/hearth.py)
   boxes.push([-0.76, 0, -3.8, -0.6, 2.27, -2.6]); solids.push(LEAF_SOLID); // (the leaf where it stands open; touch.js moves it)
   gone(1); // (the mat)
-  solids.push(solid(1.675, -2.83, 0.3, 0.22), solid(2.68, -2.8, 0.42, 0.26), solid(-3.9, -2.95, 0.14, 0.34)); // (the boots on their tray, snowshoes and shovel, what hangs in the corner: bake/blend/lived.py)
+  solids.push(solid(1.675, -2.83, 0.3, 0.22), solid(2.68, -2.8, 0.42, 0.26), solid(-3.9, -2.95, 0.14, 0.34), solid(-3.82, -5.875, 0.22, 0.36), solid(3.55, -5.3, 0.46, 0.2), solid(2.69, -8.55, 0.4, 0.28)); // (the boots on their tray, snowshoes and shovel, what hangs in the corner, the trunk, the crate and the wool, the dog's bed: bake/blend/lived.py)
   // hats on pegs by the door
   R(); R(); // (the rail and its pegs: bake/blend/hearth.py)
 }

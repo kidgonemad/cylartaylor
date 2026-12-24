@@ -45,6 +45,11 @@ def skin(P, m, tint, M=None, ring=False, flip=False, thick=0, soft=True, seam=No
     b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-6); bmesh.ops.dissolve_degenerate(b, edges=b.edges, dist=1e-7); b.to_mesh(o.data); b.free()
     if M is not None: o.data.transform(M)
     return o
+def tu(P, r, m, tint=(1, 1, 1), n=8, **k):
+    """A cord or rod; a thin one is marked: it needs its colour, not a patch of its own (laid)."""
+    o = put(K.tube("t", P, r, None, n), m, tint, 1, **k)
+    if r < .0064: o["thin"] = 1
+    return o
 def blob(at, r, m, tint, rough=.25, seed=0, n=2, M=None, foot=None):
     """A lump, uneven; foot: cut flat there."""
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=n, radius=1); o = C.object
@@ -466,7 +471,7 @@ def deskthings():
     H = O @ T(neck[-1]) @ Matrix.Rotation(-PI / 2 + .42, 4, "Z"); body = [(0, -.012), (.0085, -.012), (.0100, -.006), (.0112, .010), (.0150, .040), (.0168, .046), (.0205, .049), (.0205, .054), (.0190, .056)]; add(la(body, (0, 0, 0), blk_, (.050, .049, .047), 32, H)); add(la([(.0190, .055), (.0222, .058), (.0232, .066), (.0222, .078), (.0180, .088), (.0095, .0935), (0, .0948)], (0, 0, 0), mesh_, (.33, .32, .30), 36, H)); add(la([(.0236, .0635), (.0244, .0650), (.0244, .0680), (.0236, .0695)], (0, 0, 0), nick_, (.44, .43, .40), 36, H))
     e = H @ Vector((0, -.012, 0)); add(tu(curve([e, e + Vector((-.016, -.006, .002)), (-3.850, DESK + .11, -3.748), (-3.872, DESK + .045, -3.740), (-3.900, DESK + .0045, -3.725), (-3.940, DESK + .0030, -3.690), (-3.985, DESK + .0030, -3.700), (-4.030, DESK + .0034, -3.735), (-4.0465, DESK - .010, -3.742), (-4.0475, .60, -3.745), (-4.046, .35, -3.760), (-4.035, .12, -3.780), (-4.010, .0660, -3.800), (-3.960, .0650, -3.860), (-3.955, .0650, -4.02), (-3.965, .070, -4.16)], 8), .0026, blk_, (.030, .029, .028), 7))
     for x, z, r, k in ((-3.215, -5.385, .034, 1), (-3.455, -5.560, .031, 2)): # (lines that were no good)
-        crumple(r, k + 4, paper_, (1, 1, 1), T((x, FLOOR + r * .82, z)) @ rot(0, k, 0), lambda v, n: (.16 + v.x * 2.2, .72 + (v.y + v.z) * 2.2, 0), r * .82)
+        crumple(r, k + 4, paper_, (.66, .61, .50), T((x, FLOOR + r * .82, z)) @ rot(0, k, 0), lambda v, n: (9, 0, 0), r * .82)
 
 # ======== (4) shelves =======================================================
 def banded(P):
@@ -477,10 +482,10 @@ def banded(P):
         c, r, h = weave(.0060, .0009)(g, c, r, h); f_ = g.ramp(g.noise(.003, 2, seed=5), .5, .8); return g.mix(g.math("MULTIPLY", f_, .16), c, (.42, .37, .30, 1)), r, h
     return f
 def ragged(g, c, r, h): # (a rug of old shirts: each row another rag)
-    x, y, _ = g.sep(g.g); q = g.math("DIVIDE", g.math("ADD", y, g.math("MULTIPLY", g.math("SUBTRACT", g.mid, .5), .010)), .0135); k = g.math("FLOOR", q); a = g.math("ABSOLUTE", g.math("SUBTRACT", g.math("FRACT", q), .5)); w = g.n("TexWhiteNoise", {"W": k}, noise_dimensions="1D").outputs[0]; e = g.n("TexWhiteNoise", {"W": g.math("ADD", g.math("FLOOR", g.math("DIVIDE", k, 7.0)), .5)}, noise_dimensions="1D").outputs[0]
-    for lo, hi, to in ((0, .22, (.085, .115, .165)), (.22, .42, (.30, .055, .040)), (.42, .62, (.42, .37, .28)), (.62, .80, (.12, .13, .09)), (.80, 1.1, (.20, .125, .065))): c = g.mix(g.math("MULTIPLY", g.math("GREATER_THAN", e, lo), g.math("LESS_THAN", e, hi)), c, (*to, 1))
+    x, y, _ = g.sep(g.g); q = g.math("DIVIDE", g.math("ADD", y, g.math("MULTIPLY", g.math("SUBTRACT", g.mid, .5), .010)), .0135); k = g.math("FLOOR", q); a = g.math("ABSOLUTE", g.math("SUBTRACT", g.math("FRACT", q), .5)); w = g.n("TexWhiteNoise", {"W": k}, noise_dimensions="1D").outputs[0]; e = g.n("TexWhiteNoise", {"W": g.math("ADD", g.math("FLOOR", g.math("DIVIDE", k, 4.0)), .5)}, noise_dimensions="1D").outputs[0]
+    for lo, hi, to in ((0, .22, (.075, .092, .115)), (.22, .36, (.21, .060, .043)), (.36, .62, (.34, .30, .225)), (.62, .82, (.115, .115, .085)), (.82, 1.1, (.17, .115, .068))): c = g.mix(g.math("MULTIPLY", g.math("GREATER_THAN", e, lo), g.math("LESS_THAN", e, hi)), c, (*to, 1))
     c = mul(g, c, g.math("ADD", .62, g.math("MULTIPLY", w, .7))); u = g.math("ABSOLUTE", g.math("SINE", g.math("MULTIPLY", g.math("ADD", x, g.math("MULTIPLY", g.math("MODULO", k, 2.0), .009)), PI / .018))); t = g.math("MULTIPLY", g.math("SUBTRACT", 1.0, g.math("MULTIPLY", a, 1.7)), g.math("ADD", .55, g.math("MULTIPLY", u, .45))); c = mul(g, c, g.math("ADD", .35, g.math("MULTIPLY", t, .85)))
-    d = g.ramp(g.math("ADD", g.math("MULTIPLY", g.big, .7), g.math("MULTIPLY", g.mid, .4)), .48, .70); return g.mix(g.math("MULTIPLY", d, .42), c, (.13, .10, .072, 1)), r, g.math("ADD", h, g.math("MULTIPLY", t, .0022))
+    d = g.ramp(g.math("ADD", g.math("MULTIPLY", g.big, .7), g.math("MULTIPLY", g.mid, .4)), .48, .70); return g.mix(g.math("ADD", .16, g.math("MULTIPLY", d, .46)), c, (.13, .10, .072, 1)), r, g.math("ADD", h, g.math("MULTIPLY", t, .0022))
 def chipped(g, c, r, h): # (enamel: let go to black iron at edges and where it was knocked)
     v = g.math("ADD", g.math("MULTIPLY", g.mid, .8), g.math("MULTIPLY", g.fine, .16)); k = g.ramp(v, .645, .66); e = g.ramp(v, .615, .645); c = g.mix(g.math("MULTIPLY", e, .5), c, (.20, .09, .04, 1)); return g.mix(k, c, (.028, .020, .016, 1)), g.math("ADD", r, g.math("MULTIPLY", k, .4)), g.math("SUBTRACT", h, g.math("MULTIPLY", k, .0006))
 def carved(g, c, r, h): # (gouge strokes)
@@ -516,7 +521,7 @@ def books(x, y, z, way, S, s):
         add(put(K.box("p", -dd / 2 + .003, dd / 2 - .002, .003, hh - .003, -t / 2 + .002, t / 2 - .002, None, .0008, 1), page_, (.46, .39, .27), 1, M))
         for a in (-1, 1): add(put(K.box("c", -dd / 2, dd / 2, 0, hh, a * t / 2 - .0012 * (a > 0) - .0002, a * t / 2 + .0012 * (a < 0) + .0002, None, .0006, 1), clo_, c, 1, M))
         add(skin([[M @ Vector((s * (dd / 2 + .0036 * math.cos(q)), yy, (t / 2 + .0004) * math.sin(q))) for q in np.linspace(-PI / 2, PI / 2, 9)] for yy in [0, .001] + [hh * k / 14 for k in range(1, 14)] + [hh - .001, hh]], clo_, c, thick=.0014, flip=s < 0))
-        for yy in (.16, .20, .78, .84): add(skin([[M @ Vector((s * (dd / 2 + .0046 * math.cos(q)), hh * yy + dy, (t / 2 + .0012) * math.sin(q))) for q in np.linspace(-PI / 2 * .9, PI / 2 * .9, 9)] for dy in (0, .0016 if yy != .20 else .010)], strap_ if t > .03 else clo_, (.34, .24, .10) if t > .028 else shade((.30, .24, .15)), flip=s < 0))
+        for yy in (.16, .20, .78, .84): add(skin([[M @ Vector((s * (dd / 2 + .0062 * math.cos(q)), hh * yy + dy, (t / 2 + .0022) * math.sin(q))) for q in np.linspace(-PI / 2 * .9, PI / 2 * .9, 9)] for dy in (0, .0016 if yy != .20 else .010)], strap_ if t > .03 else clo_, (.34, .24, .10) if t > .028 else shade((.30, .24, .15)), flip=s < 0))
         z += way * (t + .0015 + abs(math.sin(ln)) * hh * .0)
 def radio(at, turn):
     """A table radio in a walnut case, its cloth sagging, one knob a replacement; it is off."""
@@ -544,7 +549,7 @@ def stormlamp(at, turn):
     for s in (-1, 1): add(tu([O @ Vector(p) for p in curve([(s * .066, .020, 0), (s * .080, .034, 0), (s * .084, .070, 0), (s * .084, .150, 0), (s * .080, .205, 0), (s * .062, .232, 0), (s * .036, .238, 0)], 5)], .0060, paint_, TN, 10)); add(tu([O @ Vector((.058 * math.cos(t), .128 + s * .018, .058 * math.sin(t))) for t in [TAU * i / 30 for i in range(31)]], .0013, iron_, IRON, 5))
     add(tu([O @ (Matrix.Rotation(1.50, 4, "X") @ Vector((.088 * math.cos(a), .100 * math.sin(a), 0)) + Vector((0, .208, 0))) for a in [PI * i / 26 for i in range(27)]], .0017, iron_, (.12, .11, .10), 6))
 def shelves():
-    X, Y = 4.036, 2.170; shelf(-1, X, Y, -7.70, -5.64, .205, (-7.42, -6.68, -5.93), 1); x = X - .105
+    X, Y = 4.036, 2.170; shelf(-1, X, Y, -7.70, -5.64, .205, (-7.52, -6.85, -5.93), 1); x = X - .105
     PEACH, BEET, BEAN, BERRY = (.55, .22, .045), (.16, .018, .030), (.17, .19, .050), (.060, .018, .045)
     jar((x - .005, Y, -5.725), .175, PEACH, .74, .3); jar((x + .012, Y, -5.830), .175, BEET, .70, 1, (.30, .06, .045)); jar((x - .012, Y, -5.930), .150, BEAN, .72, 2); jar((x + .010, Y, -6.028), .175, PEACH, .52, 3, (.34, .30, .20)); jar((x + .045, Y, -5.780), .150, BERRY, .7, 1); 
     radio((x + .005, Y, -6.330), -PI / 2 + .10)
@@ -571,14 +576,18 @@ def pencil(M, l, tint, sharp=True, r=.0036):
 
 # ======== (5) floor and corners ============================================
 def folded(M, w, d, h, layers, m, tint, seed):
-    """A blanket folded several times over: rounded at its folds, its layers slipping a little."""
-    n = 40; P = []; L = []; t = h / layers
+    """A blanket folded several times over: thick and round at its folds, its layers slipping and sagging, no edge quite over another."""
+    P = []; L = []; t = h / layers
     for k in range(layers): # (one long line back and forth, seen from the side)
-        y = t * (k + .5); a, b = (-d / 2, d / 2) if k % 2 == 0 else (d / 2, -d / 2); e = .008 * nz(k * 1.7, seed)
-        L += [(lerp(a, b, i / 9) + (e if i in (0, 9) else 0), y + .0045 * nz(i * .5, k, seed)) for i in range(10)]
-        if k < layers - 1: s = 1 if b > 0 else -1; L += [(b + s * t * .5 * math.sin(PI * i / 6), y + t * .5 * (1 - math.cos(PI * i / 6))) for i in range(1, 6)]
-    for u in np.linspace(-w / 2, w / 2, 27): P.append([M @ Vector((u + .006 * nz(z * 10, seed, y * 9) * (abs(u) > w / 2 - .01), y + .0055 * nz(u * 7, z * 7, seed) * (y / h) + .003 * nz(u * 19, z * 19, seed), z + .007 * nz(u * 5, y * 30, seed))) for z, y in L])
-    o = skin([list(r) for r in zip(*P)], m, tint, thick=t * .86); add(o)
+        y = t * (k + .5); a, b = (-d / 2, d / 2) if k % 2 == 0 else (d / 2, -d / 2); e = [.016 * nz(k * 1.7 + j * 5, seed, 3) for j in (0, 1)]
+        L += [(lerp(a + e[0], b + e[1], i / 11), y) for i in range(12)]
+        if k < layers - 1: s = 1 if b > 0 else -1; c = b + e[1]; L += [(c + s * t * .62 * math.sin(PI * i / 7), y + t * .5 * (1 - math.cos(PI * i / 7))) for i in range(1, 7)]
+    n = 34
+    for i in range(n + 1): # (and along the open sides: each layer ends where it likes, rolled a little under)
+        q = i / n * 2 - 1; row = []
+        for z, y in L: k = int(y / t); u = q * (w / 2 + .020 * nz(k * 2.3, seed, 7 + (q > 0)) + .008 * nz(z * 9, k, seed)); f = y / h; sag = -.020 * f * abs(q) ** 5 - .012 * f * clamp(abs(z) / (d / 2) - .55) ** 2 * 4; row.append(M @ Vector((u, max(t * .42, y + sag + .010 * f * nz(u * 6, z * 6, seed) + .0035 * nz(u * 17, z * 17, seed + k)), z + .012 * nz(u * 4, k, seed))))
+        P.append(row)
+    add(skin([list(r) for r in zip(*P)], m, tint, thick=t * .80)); o = things[-1]; K.mod(o, "BEVEL", width=t * .30, segments=3, limit_method="ANGLE", angle_limit=math.radians(50)); things[-1] = K.real(o)
 def trunk():
     """The trunk under the cork board: canvas gone brown, ash slats, tin corners, one strap done up; blankets on it."""
     x0, x1, z0, z1, h = -4.035, -3.615, -6.225, -5.525, .395; F = FLOOR + .012; cx, cz = (x0 + x1) / 2, (z0 + z1) / 2; w, l = x1 - x0, z1 - z0; seam = F + h * .72; CAN = (.120, .082, .046); TIN = (.24, .22, .18)
@@ -589,7 +598,7 @@ def trunk():
     for k in (-.24, 0, .24): # slats over the lid and down the front, each clasped in tin
         z = cz + k; add(put(K.box("s", x0 + .01, x1 - .01, F + h - .001, F + h + .011, z - .021, z + .021, None, .003, 2), ash_, (.25, .155, .080), 0)); add(put(K.box("s", x1 - .001, x1 + .010, F + .03, seam - .012, z - .021, z + .021, None, .003, 2), ash_, (.25, .155, .080), 1)); add(put(K.box("s", x1 - .001, x1 + .010, seam + .012, F + h - .024, z - .021, z + .021, None, .003, 2), ash_, (.25, .155, .080), 1))
         for q in ((x1 - .034, x1 - .004, F + h + .008, F + h + .0125), (x1 + .007, x1 + .0115, F + h - .056, F + h - .026), (x1 + .007, x1 + .0115, F + .028, F + .058)): add(put(K.box("c", *q, z - .023, z + .023, None, .0012, 2), nick_, TIN))
-    for y0, y1 in ((F - .001, F + .022), (seam - .024, seam - .003), (seam + .003, seam + .024), (F + h - .020, F + h + .0015)): # tin along every edge, nailed
+    for y0, y1 in ((F - .001, F + .022), (seam - .024, seam - .003), (seam + .003, seam + .024), (F + h - .020, F + h - .0035)): # tin along every edge, nailed
         add(put(K.box("e", x0 - .002, x1 + .002, y0, y1, z0 - .002, z1 + .002, None, .0025, 2), nick_, TIN, 2)); [add(la([(0, 0), (.0030, 0), (.0024, .0012), (0, .0017)], (x1 + .0018, (y0 + y1) / 2, z0 + .03 + k * .049), nick_, (.34, .26, .14), 8, Matrix.Rotation(-PI / 2, 4, "Z"))) for k in range(14)]
     for sx in (0, 1):
         for sz in (0, 1):
@@ -600,7 +609,7 @@ def trunk():
         add(skin([[Vector((a, b, z + d * .0125 + (.012 * clamp(j / 40 - .75) if k < 0 else 0))) for d in (-1, -.5, 0, .5, 1)] for j, (a, b) in enumerate([(p.x, p.y) for p in curve([(a, b, 0) for a, b in Q], 7)])], strap_, (.115, .058, .028), thick=.0036))
         M = T((x1 + .0115, seam - (.055 if k > 0 else .150), z)) @ Matrix.Rotation(PI / 2, 4, "Y"); add(tu([M @ Vector(p) for p in ((-.017, -.012, 0), (.017, -.012, 0), (.017, .012, 0), (-.017, .012, 0), (-.017, -.012, 0))], .0019, nick_, (.42, .31, .13), 8)); add(tu([M @ Vector(p) for p in ((0, -.012, 0), (.002, .013, .002))], .0015, nick_, (.42, .31, .13), 6))
         if k < 0: add(skin([[Vector((x1 + .0045 + .001 * abs(d), y, z + d * .0125)) for d in (-1, 0, 1)] for y in np.linspace(F + .03, seam - .135, 8)], strap_, (.115, .058, .028), thick=.0034))
-    top = F + h + .0115; folded(T((cx - .010, top, cz - .085)) @ Matrix.Rotation(.05, 4, "Y") @ Matrix.Rotation(PI / 2, 4, "Y"), .42, .315, .088, 4, plaidw_, (.36, .31, .23), 1); folded(T((cx - .018, top + .087, cz - .075)) @ Matrix.Rotation(-.07, 4, "Y") @ Matrix.Rotation(PI / 2, 4, "Y"), .39, .300, .072, 4, bluew_, (.085, .105, .140), 2); folded(T((cx - .012, top + .158, cz - .095)) @ Matrix.Rotation(.10, 4, "Y") @ Matrix.Rotation(PI / 2, 4, "Y"), .35, .285, .050, 3, wool_, (.44, .39, .29), 3)
+    top = F + h + .0115; folded(T((cx - .010, top, cz - .085)) @ Matrix.Rotation(.05, 4, "Y") @ Matrix.Rotation(PI / 2, 4, "Y"), .42, .315, .100, 3, plaidw_, (.36, .31, .23), 1); folded(T((cx - .018, top + .098, cz - .075)) @ Matrix.Rotation(-.07, 4, "Y") @ Matrix.Rotation(PI / 2, 4, "Y"), .39, .300, .086, 3, bluew_, (.085, .105, .140), 2); folded(T((cx - .012, top + .182, cz - .095)) @ Matrix.Rotation(.10, 4, "Y") @ Matrix.Rotation(PI / 2, 4, "Y"), .35, .285, .064, 2, wool_, (.44, .39, .29), 3)
 def crate():
     """A crate of records by the sofa's end: rough boards, wire at the corners, one sleeve half out."""
     M = T((3.755, FLOOR, -5.300)) @ Matrix.Rotation(.08, 4, "Y"); w, h, d = .385, .335, .330; tn = lambda: shade((.30, .20, .11), .22)
@@ -633,11 +642,10 @@ def basket():
     e = O @ Vector((-.095, .218, .085)); add(tu(curve([O @ Vector((-.050, .222, .055)), e, e + Vector((-.045, -.03, .030)), e + Vector((-.055, -.13, .040)), Vector((e.x - .060, FLOOR + .003, e.z + .060)), Vector((e.x - .120, FLOOR + .0022, e.z + .115)), Vector((e.x - .060, FLOOR + .0022, e.z + .180)), Vector((e.x + .05, FLOOR + .0022, e.z + .150))], 8), .0019, yarn_, (.32, .055, .040), 5))
 def ball(M, r, c, seed):
     """Wool wound this way and that."""
-    add(blob(M.translation, (r * .93,) * 3, yarn_, tuple(v * .5 for v in c), .02, seed, 2)); q = random.Random(seed)
-    for k in range(7):
-        A = Matrix.Rotation(q.uniform(0, PI), 4, "X") @ Matrix.Rotation(q.uniform(0, PI), 4, "Z"); w = r * .62; P = []
-        for j in range(9): t0 = lerp(-1, 1, j / 8); a = t0 * w; b = math.sqrt(max(0, r * r - a * a)); P += [M @ (A @ Vector((b * math.cos(t), a + w / 8 * t / TAU, b * math.sin(t)))) for t in [TAU * i / 22 for i in range(22)]]
-        add(tu(P, .0024, yarn_, shade(c, .10), 4))
+    q = random.Random(seed); A = M @ Matrix.Rotation(q.uniform(0, PI), 4, "X") @ Matrix.Rotation(q.uniform(0, PI), 4, "Z"); prof = [(max(.0001, r * .985 * math.sin(PI * i / 22)), -r * .985 * math.cos(PI * i / 22)) for i in range(23)]
+    add(skin([[A @ Vector((k * math.cos(TAU * i / 40), y, k * math.sin(TAU * i / 40))) for i in range(40)] for k, y in prof], yarn_, c, ring=True, flip=True))
+    for k in range(5): # (bands of turns laid across one another)
+        B = M @ Matrix.Rotation(q.uniform(0, PI), 4, "X") @ Matrix.Rotation(q.uniform(0, PI), 4, "Z"); w = r * q.uniform(.25, .42); c0 = q.uniform(-.25, .25) * r; L = [c0 - w + 2 * w * i / 8 for i in range(9)]; add(skin([[B @ (Vector((math.sqrt(max(1e-6, r * r - y * y)) * math.cos(t), y, math.sqrt(max(1e-6, r * r - y * y)) * math.sin(t))) * (1.012 + .004 * k - .05 * (abs(y - c0) / w) ** 4)) for t in [TAU * i / 40 for i in range(40)]] for y in L], yarn_, shade(c, .12), ring=True, flip=True))
 def dogbed():
     """The dog is out. His bed under the back window: a corduroy ring trodden low where he climbs in, a plaid thrown over, a chewed bone."""
     M = T((2.690, FLOOR, -8.545)) @ Matrix.Rotation(-.06, 4, "Y"); n = 96; m = 26; a_, b_ = .335, .225
@@ -656,9 +664,9 @@ def dogbed():
             t = math.atan2(z / b_, x / a_); d = math.hypot(x / a_, z / b_); s = (d - 1) * math.hypot(a_ * math.cos(t), b_ * math.sin(t)); low = 1 - .48 * math.exp(-((((t - 1.35) + PI) % TAU - PI) / .42) ** 2); r = .078 * low; y = r * .92 + math.sqrt(max(0, r * r * 1.10 - s * s)) if abs(s) < r * 1.04 else (.052 + .012 * d if s < 0 else .0); y = max(y, .008 if s > 0 else pad(x, z) + .004); row.append((x, y, z, w))
         P.append(row)
     Y = np.array([[p[1] for p in r] for r in P])
-    for _ in range(6): Q = np.pad(Y, 1, mode="edge"); Y = np.maximum(Y, (Q[:-2, 1:-1] + Q[2:, 1:-1] + Q[1:-1, :-2] + Q[1:-1, 2:]) / 4) # (it spans the hollows)
-    add(skin([[M @ Vector((p[0], Y[j][i] + .009 + abs(p[3]) * .9, p[2])) for i, p in enumerate(r)] for j, r in enumerate(P)], plaidw_, (.40, .35, .26), thick=.006, flip=True))
-    B = M @ T((.165, .078, .055)) @ rot(.1, .7, .05); add(la([(0, -.066), (.010, -.066), (.0165, -.060), (.0170, -.050), (.0105, -.036), (.0085, 0), (.0105, .034), (.0175, .050), (.0165, .061), (.009, .067), (0, .067)], (0, 0, 0), gut_, (.50, .43, .31), 18, B @ Matrix.Rotation(PI / 2, 4, "Z")))
+    for _ in range(2): Q = np.pad(Y, 1, mode="edge"); Y = np.maximum(Y, (Q[:-2, 1:-1] + Q[2:, 1:-1] + Q[1:-1, :-2] + Q[1:-1, 2:]) / 4) # (it spans the hollows)
+    add(skin([[M @ Vector((p[0], Y[j][i] + .007 + abs(p[3]) * 1.15, p[2])) for i, p in enumerate(r)] for j, r in enumerate(P)], plaidw_, (.40, .35, .26), thick=.006, flip=True))
+    B = M @ T((.120, .0175, .365)) @ rot(0, .7, 0); add(la([(0, -.066), (.010, -.066), (.0165, -.060), (.0170, -.050), (.0105, -.036), (.0085, 0), (.0105, .034), (.0175, .050), (.0165, .061), (.009, .067), (0, .067)], (0, 0, 0), gut_, (.50, .43, .31), 18, B @ Matrix.Rotation(PI / 2, 4, "Z")))
 def runner():
     """A rag runner before the kitchen: trodden grey down its middle, rucked up at one end, its ends knotted."""
     x0, x1, z0, z1 = 2.700, 3.255, -4.930, -3.380; nu, nv = 16, 90; P = []
@@ -698,17 +706,43 @@ def small():
             a, t = i * 2.4, math.sqrt((i + .5) / 15) * .28; d = Vector((math.cos(a) * t, -1, math.sin(a) * t)).normalized(); s = Vector((math.cos(a), 0, math.sin(a))); L = u(.20, .32) * big; p0 = tie + Vector((s.x * .006, .045 * u(.6, 1.2), s.z * .006)); Q = curve([p0, tie + s * .005 - Vector((0, .012, 0)), tie + d * L * .5 + s * .010, tie + d * L + s * .004], 4); add(tu(Q, .0014, rawo_, shade((.19, .15, .08), .2), 4))
             for j in range(9): # (leaves, curled as they dried)
                 f = .40 + .60 * j / 8; p = Q[min(len(Q) - 1, int(f * (len(Q) - 1)))]; w = (Matrix.Rotation(u(0, TAU), 3, "Y") @ Vector((1, u(-1.3, .1), 0))).normalized(); e = w.cross(Vector((0, 1, 0))).normalized(); ll = u(.022, .042) * big; ww = ll * u(.20, .34); up = w.cross(e)
-                add(skin([[p + w * ll * v + e * ww * x * math.sin(PI * clamp(v * .93 + .05)) + up * (ww * .55 * x * x + ll * .22 * v * v) for x in (-1, 0, 1)] for v in (0, .3, .62, 1)], duck_, shade(c1, .30)))
+                add(skin([[p + w * ll * v + e * ww * x * math.sin(PI * clamp(v * .93 + .05)) + up * (ww * .55 * x * x + ll * .22 * v * v) for x in (-1, 0, 1)] for v in (0, .3, .62, 1)], duck_, shade(tuple(v * 1.5 for v in c1), .30)))
 
 GROUPS = dict(a=[door, hearthside, board, deskthings], b=[shelves, trunk, crate, basket, dogbed, runner, small])
 def wall(x0, x1, y0, y1, z0, z1, m): return put(K.box("w", x0, x1, y0, y1, z0, z1, None, 0), m, (.30, .20, .12))
 def seen(p, n):
     """What looks at the wall, the floor or into itself gets little of the sheet."""
+    if 3.57 < p[0] < 3.94 and -5.46 < p[2] < -5.14 and p[1] < .43: return .10 if abs(n[0]) > .6 and abs(p[0] - 3.755) < .168 and p[1] < .27 else .5 if abs(n[0]) > .6 else 1.0 # (sleeve against sleeve)
+    if p[0] < -3.55 and -6.2 < p[2] < -5.6 and .478 < p[1] < .700 and abs(n[1]) > .6: return .12 # (fold upon fold)
+    if -4.05 < p[0] < -3.6 and -6.25 < p[2] < -5.5 and p[1] < .60 and (abs(n[1]) > .7 and p[1] < .464 or n[0] < -.7): return .08 # (inside the trunk, and its back)
+    if -4.05 < p[0] < -3.6 and -6.24 < p[2] < -5.5 and p[1] < .5: return .8
+    if 2.2 < p[0] < 3.1 and -9 < p[2] < -8.1 and p[1] < .2: return .8 if p[1] > .03 else .2
+    if p[1] > 2.05 and n[1] < -.75 and p[1] < 2.2: return 1.0 # (a shelf is seen from below)
     if n[1] < -.75: return .3
+    if p[1] > 2.2 and .5 < p[0] < 3: return .6 # (the herbs)
+    if 2.6 < p[0] < 3.35 and p[1] < .12 and p[2] > -5: return .72 # (the runner)
     if p[0] < -3.8 and n[0] < -.6: return .3
     if p[2] > -2.75 and n[2] > .7: return .35
     if 2.25 < p[0] < 2.8 and p[1] < 1 and p[2] > -3.1: return .7 # (laces)
     return 1.0
+def one(name, L):
+    """As K.join(), for pieces that are plain meshes already (many hundreds of them)."""
+    bpy.ops.object.select_all(action="DESELECT"); [q.select_set(True) for q in L]; C.view_layer.objects.active = L[0]; bpy.ops.object.join(); o = L[0]; o.name = name; return o
+def fill(o):
+    U = np.empty(len(o.data.loops) * 2, np.float32); o.data.uv_layers[0].data.foreach_get("uv", U); U = U.reshape(-1, 2); return round(sum(abs(sum(U[a][0] * U[b][1] - U[b][0] * U[a][1] for a, b in zip(p.loop_indices, list(p.loop_indices[1:]) + [p.loop_indices[0]]))) / 2 for p in o.data.polygons), 3)
+def laid(name):
+    """All of it one shape on one sheet: what is seen in patches of its own, crumbs, threads and leaves in small cells along the top."""
+    big, bits = [], []
+    for o in things: A = sum(p.area for p in o.data.polygons); o["area"] = A; (bits if A < .0020 or (o.get("thin") and A < .02) else big).append(o)
+    bits.sort(key=lambda o: -o["area"]); x = y = 0.0; row = 0.0
+    for o in bits: # (a cell for each, both its sides in it, as large as it is looked at)
+        k = 6 if o["area"] < .00004 else max(9, min(44, math.sqrt(o["area"]) * 420)); k = k / 2048; V = np.array([v.co for v in o.data.vertices]); lo, hi = V.min(0), V.max(0); a, b = np.argsort(lo - hi)[:2]; e = max(1e-6, hi[a] - lo[a]), max(1e-6, hi[b] - lo[b])
+        if x + k > 1: x, y, row = 0.0, y + row, 0.0
+        u = o.data.uv_layers.new(name="uv"); I = np.empty(len(o.data.loops), np.int32); o.data.loops.foreach_get("vertex_index", I); m_ = 1.2 / 2048; U = np.stack([x + m_ + (V[I][:, a] - lo[a]) / e[0] * (k - 2 * m_), y + m_ + (V[I][:, b] - lo[b]) / e[1] * (k - 2 * m_)], 1).astype(np.float32); u.data.foreach_set("uv", U.ravel()); x += k; row = max(row, k)
+    if os.environ.get("AREAS"): print(sorted(((round(sum(p.area * seen(o.data.vertices[p.vertices[0]].co, p.normal) ** 2 for p in o.data.polygons), 3), o.data.materials[0].name, tuple(round(v, 2) for v in o.data.vertices[0].co)) for o in big), reverse=True)[:16], flush=True)
+    if os.environ.get("DIAG"): one(name, big); bpy.ops.wm.save_as_mainfile(filepath=K.OUT + "/diag.blend", copy=True); sys.exit()
+    strip = y + row; print(len(big), "pieces,", len(bits), "bits in", round(strip, 3), "of the sheet", flush=True); o = one(name, big); K.layout(o, lambda m, q: seen((m[0], m[1], m[2]), (q[0], q[1], q[2])), margin=.0005, at=SIZE); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.pack_islands(rotate=True, margin=.0004, margin_method="FRACTION"); bpy.ops.object.mode_set(mode="OBJECT"); print("full to", fill(o), flush=True); u = o.data.uv_layers[0].data; U = np.empty(len(u) * 2, np.float32); u.foreach_get("uv", U); U = U.reshape(-1, 2); U[:, 1] = strip + U[:, 1] * (1 - strip); u.foreach_set("uv", U.ravel()); o.data.uv_layers[0].name = "uv"
+    o = one(name, [o] + bits) if bits else o; o.data.transform(TURNED); o.data.shade_smooth(); o.data.set_sharp_from_angle(angle=math.radians(40)); K.mod(o, "WEIGHTED_NORMAL", keep_sharp=True); o = K.real(o); print(name, K.tris(o), "triangles", flush=True); return o
 PXL = int(os.environ.get("PXL", 480))
 def look():
     things.extend(HOLD and [put(o, jam_, (.5, .5, .5)) for o in HOLD] if os.environ.get('GLASS') else [])
@@ -723,8 +757,7 @@ for p in "" if PART[0] == "-" else PART: # (-a: only packs what is baked)
     for f in GROUPS[p]:
         if not ONLY or f.__name__ in ONLY: f(); print(f.__name__, len(things), round(time.time() - T0), "s", flush=True)
     if SIZE == 0: look()
-    n = "lived" if p == "a" else "lived-b"; o = K.join(n, things, 40); o.data.transform(TURNED); print(n, K.tris(o), "triangles", round(time.time() - T0), "s", flush=True)
-    K.layout(o, lambda m, q: seen((m[0], m[2], -m[1]), (q[0], q[2], -q[1])), at=SIZE); print("laid out", round(time.time() - T0), "s", flush=True); K.sheet(o, n, SIZE); o.name = o.data.name = n; print("baked", round(time.time() - T0), "s", flush=True)
+    n = "lived" if p == "a" else "lived-b"; o = laid(n); print("laid out", round(time.time() - T0), "s", flush=True); K.sheet(o, n, SIZE); o.name = o.data.name = n; print("baked", round(time.time() - T0), "s", flush=True)
     for a in ("g", "st", "t", "metal"): o.data.attributes.remove(o.data.attributes[a])
     if HOLD: q = K.join("glass-lived", HOLD, 180); q.data.transform(TURNED); q.name = q.data.name = "glass-lived"
     bpy.ops.wm.save_as_mainfile(filepath=f"{K.OUT}/{n}.blend", check_existing=False, copy=True)
@@ -738,4 +771,5 @@ for n in have:
         C.scene.collection.objects.link(o); objs.append(o)
         if o.name.startswith("glass"): o.data.materials.clear(); o.data.materials.append(D.materials.new("lived-glass")); o.data.uv_layers or o.data.uv_layers.new(name="uv")
         else: o.name = n; o.data.materials[0].name = n
-K.save_shares("lived", objs, *(f"{n}={os.environ.get('SHARE', '.24')}" for n in have), "slip=.0016"); K.packs({n: (min(SIZE, 4096), min(SIZE, 2048), 1024) for n in have if n == ("lived" if "a" in PART else "lived-b") or "ab" in PART}, (150, 140), (105, 110)); print("done", round(time.time() - T0), "s", flush=True)
+ZONES = [f"at:{q}" for q in ("lived,2.53,-2.88,.36,.30", "lived-b,3.255,-5.285,.24,.34", "lived-b,2.2,-3.99,.62,.26", "lived-b,3.93,-7.0,.9,.30")]
+QC, QN = (int(q) for q in os.environ.get("Q", "45,50").split(",")); K.save_shares("lived", objs, *(f"{n}={'.145' if n == 'lived' else '.13'}" for n in have), *ZONES, "slip=.0018", "bits=16,8,12"); K.packs({n: (min(SIZE, 4096), min(SIZE, 2048), 1024) for n in have if n == ("lived" if "a" in PART else "lived-b") or "ab" in PART}, (150, 140), (QC, QN)); print("done", round(time.time() - T0), "s", flush=True)
