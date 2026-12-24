@@ -698,47 +698,48 @@ void main() {
 ${NOISE}
 uniform float uAspect; uniform float uTime; uniform float uWetLens;
 varying vec2 vUv;
-// Water on the lens dome. The dome sits a centimetre from the lens, so the
-// water is far out of focus: soft blobs that blur and bend what is behind
-// them, runs that streak downward, and a thin film that warps the picture.
-// Returns refraction offset (xy), coverage (z) and run coverage (w).
+// Rain on the glass in front of him, all in picture heights. What is worked
+// out here: how far a drop bends what lies behind it (xy, in heights), how
+// much of a drop is there (z), and its dark rim (below 0) or its glint (w).
+vec4 gBest;
+// one drop: a small lens that shows what is behind it upside down
+void bead(vec2 d, float r, float amount) {
+  float l = length(d) / max(r, 1e-5); if (l > 1.0) return;
+  float m = smoothstep(1.0, 0.80, l) * amount; if (m < gBest.z) return;
+  vec2 n = d / r, g = n - vec2(-0.34, 0.42), low = n - vec2(0.22, -0.55);
+  gBest = vec4(-d * (2.2 + 3.6 * l * l), m, exp(-dot(g, g) * 26.0) + 0.45 * exp(-dot(low, low) * 9.0) - 0.62 * smoothstep(0.5, 1.0, l) * smoothstep(-0.9, 0.6, n.y));
+}
+// the way a runner takes down the glass: it is the same for all that follows it
+float wayAt(float y, float w, vec2 h) { return w * 0.22 * (0.62 * sin(y * 9.0 + h.x * 40.0) + 0.38 * sin(y * 23.0 + h.y * 31.0)); }
 vec4 fv_lensWater(vec2 uv, float t) {
-  vec2 aspect = vec2(uAspect, 1.0);
-  vec4 acc = vec4(0.0);
-  for (int layer = 0; layer < 2; layer++) {
-    float sc = layer == 0 ? 3.2 : 6.5;
-    vec2 p = uv * aspect * sc;
-    vec2 cell = floor(p);
-    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-      vec2 c = cell + vec2(float(i), float(j));
-      vec2 h = fv_hash22(c + float(layer) * 31.0);
-      float rate = 0.08 + h.y * 0.12;
-      float gen = floor(t * rate + h.x);
-      float life = fract(t * rate + h.x);
-      vec2 h2 = fv_hash22(c * 1.37 + gen * 7.1);
-      // the wind throws water at the top of the dome: more beads up there
-      float present = step(mix(0.86, 0.55, uv.y), h2.x);
-      float r = (0.06 + h2.y * h2.y * h2.y * h2.y * 0.16) * (layer == 0 ? 1.0 : 0.6) * smoothstep(0.0, 0.2, life);
-      vec2 center = c + 0.15 + h2 * 0.7;
-      float runs = step(0.6, h2.y);
-      center.y -= runs * life * life * 3.0; // heavy beads run down and away
-      vec2 d = p - center;
-      d.y *= mix(1.0, 0.6, runs * smoothstep(0.2, 0.6, life)); // elongate as they run
-      float rr = length(d) / max(r, 1e-3);
-      float m = (1.0 - smoothstep(0.05, 1.0, rr)) * present * (1.0 - smoothstep(0.8, 1.0, life));
-      // a bead is a tiny fisheye: it shows the world around it upside down
-      if (m > acc.z) acc.xyz = vec3(-d / sc / aspect * 1.4, m);
+  gBest = vec4(0.0); if (uWetLens < 0.004) return gBest;
+  vec2 p = vec2(uv.x * uAspect, uv.y); float dry = 0.0, much = min(1.0, uWetLens * 2.4);
+  for (int k = 0; k < 2; k++) {
+    // runners: each has a lane; they hang, let go, catch again, and leave a wet way of small beads behind them
+    float fk = float(k), W = k == 0 ? 0.094 : 0.063, lane = floor(p.x / W + fk * 0.37), x0 = (lane + 0.5 - fk * 0.37) * W;
+    vec2 h = fv_hash22(vec2(lane + 3.0, 7.0 + fk * 13.0)); float c = t * mix(0.065, 0.13, h.x) + h.y * 9.0, gen = floor(c), f = c - gen;
+    vec2 g = fv_hash22(vec2(lane * 1.7 + fk * 5.0, gen)), e = fv_hash22(vec2(gen * 3.1, lane + 11.0)); if (g.x > much * 0.8) continue;
+    float s = min(1.0, f * 1.2), go = s + 0.052 * (sin(12.566 * s + g.y * 6.283) - sin(g.y * 6.283)) + 0.011 * (sin(31.416 * s + e.x * 6.283) - sin(e.x * 6.283));
+    float y0 = mix(0.5, 1.08, g.y), y = y0 - go * (y0 + 0.12), r = mix(0.0088, 0.0150, e.y) * (k == 0 ? 1.0 : 0.74), gone = 1.0 - smoothstep(0.84, 1.0, f);
+    float up = p.y - y, side = p.x - x0 - wayAt(p.y, W, e);
+    if (up > 0.0 && p.y < y0) {
+      float age = up / (y0 - y + 0.05), q = 0.0165, j = floor(p.y / q); vec2 b = fv_hash22(vec2(j, lane * 3.7 + gen + fk * 19.0));
+      dry = max(dry, smoothstep(r * 1.25, r * 0.7, abs(side)) * (1.0 - 0.8 * age) * gone);
+      float yb = (j + 0.5 + (b.y - 0.5) * 0.3) * q;
+      if (yb > y + r * 1.2 && b.x > 0.28) bead(vec2(p.x - x0 - wayAt(yb, W, e) - (b.y - 0.5) * r * 0.7, p.y - yb), q * (0.15 + 0.26 * b.x) * (1.0 - 0.55 * age) * sqrt(gone), 1.0);
     }
+    vec2 d = vec2(p.x - x0 - wayAt(y, W, e), up); float tall = clamp(d.y / r, 0.0, 1.7); d.x *= 1.0 + 0.42 * tall; if (d.y > 0.0) d.y *= 0.60; else d.y *= 1.08;
+    bead(d, r * smoothstep(0.0, 0.03, f), 1.0);
   }
-  // runs: thin wandering trails left by beads that slid down
-  float lane = floor(uv.x * 9.0);
-  float lh = fv_hash12(vec2(lane, floor(t * 0.07 + fv_hash12(vec2(lane, 3.0)))));
-  float xr = (lane + 0.5 + (lh - 0.5) * 0.6) / 9.0 + sin(uv.y * 14.0 + lh * 20.0) * 0.004;
-  float run = (1.0 - smoothstep(0.0, 0.006, abs(uv.x - xr))) * step(0.72, lh) * smoothstep(1.0, 0.3, uv.y + lh * 0.5);
-  acc.w = run;
-  acc.xyz *= uWetLens;
-  acc.w *= uWetLens;
-  return acc;
+  for (int k = 0; k < 2; k++) {
+    // and those that only sit there: they land with a small jump, and dry off
+    float q = k == 0 ? 0.060 : 0.028; vec2 cell = floor(p / q), h = fv_hash22(cell + float(k) * 31.0); float c = t * (0.045 + 0.06 * h.x) + h.y * 7.0, gen = floor(c), f = c - gen;
+    vec2 g = fv_hash22(cell * 1.37 + gen * 7.1), e = fv_hash22(cell + gen * 3.3 + 57.0); if (g.x > much * (k == 0 ? 0.42 : 0.44)) continue;
+    float r = q * (0.07 + 0.17 * e.x * e.x) * (1.0 + 0.45 * exp(-f * 60.0)) * (1.0 - smoothstep(0.7, 1.0, f)) * smoothstep(0.0, 0.004, f);
+    vec2 d = p - (cell + 0.3 + 0.4 * vec2(e.y, g.y)) * q; d.y *= d.y > 0.0 ? 0.82 : 1.0; d.x *= 1.0 + 0.2 * (h.x - 0.5); bead(d, r, 1.0 - dry);
+  }
+  gBest.xy = gBest.xy * gBest.z / vec2(uAspect, 1.0);
+  return gBest;
 }
 void main() {
   gl_FragColor = fv_lensWater(vUv, uTime);
@@ -1367,8 +1368,8 @@ void main() {
   float film = uWetLens * smoothstep(0.45, 0.8, fv_noise(vUv * vec2(3.0, 2.0) + vec2(0.0, uTime * 0.05)));
   // the bend only shows where the blur already hides the detail, so a bead
   // never draws a sharp warped copy of what's behind it
-  vec2 bend = w.xy * w.z * w.z + (vec2(fv_noise(vUv * 5.0 + uTime * 0.3), fv_noise(vUv * 5.0 + 5.0 - uTime * 0.3)) - 0.5) * 0.0018 * film;
-${snowDome ? '' : '  bend.x += sin(vUv.y * 80.0 + uTime) * 0.0015 * w.w;\n'}  // hot air over the fire: what lies behind it swims (uHeat: where on the
+  vec2 bend = ${snowDome ? "w.xy * w.z * w.z" : "w.xy"} + (vec2(fv_noise(vUv * 5.0 + uTime * 0.3), fv_noise(vUv * 5.0 + 5.0 - uTime * 0.3)) - 0.5) * 0.0018 * film;
+  // hot air over the fire: what lies behind it swims (uHeat: where on the
   // picture the flames end, how long a metre is there, how hot; uHeatD: how deep)
   if (uHeat.w > 0.0) {
     vec2 hp = (base - uHeat.xy) * aspect / uHeat.z;
@@ -1423,7 +1424,7 @@ ${
   // inside beads the picture is a soft, bent blur; runs smear it sideways
   // the dome is a centimetre from the lens: beads are far out of focus
   // inside a bead the picture is a soft, bent blur, with no hard rim
-  col = mix(col, softer * 1.05, sqrt(w.z) * 0.9);
+  ${snowDome ? "col = mix(col, softer * 1.05, sqrt(w.z) * 0.9);" : "col = mix(col, soft, w.z * 0.30);"}
 ${
   snowDome
     ? `  col = mix(col, soft, film * 0.12);
@@ -1435,7 +1436,8 @@ ${
   fvFrost *= mix(1.0, 0.84, smoothstep(0.93, 1.0, w.w));
   col = mix(col, fvFrost, w.w);
 `
-    : `  col = mix(col, soft, w.w * 0.6 + film * 0.12);
+    : `  col = mix(col, soft, film * 0.12);
+  col *= 1.0 + min(w.w, 0.0) * w.z; col += (texture2D(tBloomWide, base).rgb * 1.6 + softer * 0.8 + vec3(0.004, 0.005, 0.006)) * max(w.w, 0.0) * w.z;
 `
 }  // bloom, plus veiling glare from the water film that streaks lights down
   vec3 glare = texture2D(tBloomWide, base).rgb;
@@ -1930,8 +1932,8 @@ ${
         // same share of the picture whatever its size, but never so little
         // that the patch falls between pixels (lookdev: ?core= scales it)
         uniforms.uCore.value.x = (Number(params.get("core")) || 1) * Math.max(0.45, DH / 1900);
-        const qw = Math.max(1, Math.round(DW / 4)), qh = Math.max(1, Math.round(DH / 4));
-        lensRT.setSize(qw, qh);
+        const cut = snowDome ? 4 : 2, qw = Math.max(1, Math.round(DW / cut)), qh = Math.max(1, Math.round(DH / cut));
+        lensRT.setSize(qw, qh); lens.userData_ = 1;
         lens.uniforms.uAspect.value = w / h;
         uniforms.uLensA.value = w / h;
         haveHist = false;
@@ -2068,8 +2070,9 @@ ${
       }
       streak.uniforms.tBloomMid.value = bloom[1].up.texture;
       draw(streak, streakRT);
-      lens.uniforms.uWetLens.value = final.uniforms.uWetLens.value;
-      draw(lens, lensRT);
+      // (dry, it is wiped once and left)
+      const wetNow = final.uniforms.uWetLens.value;
+      if (snowDome || wetNow > 0.004 || lens.userData_ !== 0) { lens.uniforms.uWetLens.value = wetNow; draw(lens, lensRT); lens.userData_ = wetNow > 0.004 || snowDome ? 1 : 0; }
       // the camera body
       final.uniforms.tBloom.value = bloom[0].up.texture;
       final.uniforms.tBloomMid.value = bloom[1].up.texture;

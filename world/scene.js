@@ -120,10 +120,10 @@ export const PLAN = [
  *  train's headlight, a lamp that moves, comes with the models. */
 export const LAMPS = [
   // the porch bulb over the door: a bare warm bulb, down onto the step
-  { pos: [0, 2.2, -1.9], aim: [0, 0, 0.6], color: BULB, cd: candelaFor(20, 2.2), angle: 1.5, penumbra: 0.7, head: 0.08, sway: 0.09 },
+  { pos: [0, 2.2, -1.9], aim: [0, 0, 0.6], color: BULB, cd: candelaFor(20, 2.2), angle: 1.5, penumbra: 0.7, head: 0.08, sway: 0.09, dim: () => TOUCH.uPorch.value },
   // the two front windows, lit from inside: light falls out onto the ground in front
-  { pos: [-2.4, 1.55, -2.08], aim: [-2.4, 0, 1.2], color: WINDOW, cd: candelaFor(2.2, 1.55), angle: 0.9, penumbra: 0.9, head: 0.3, glare: false },
-  { pos: [2.4, 1.55, -2.08], aim: [2.4, 0, 1.2], color: WINDOW, cd: candelaFor(2.2, 1.55), angle: 0.9, penumbra: 0.9, head: 0.3, glare: false },
+  { pos: [-2.4, 1.55, -2.08], aim: [-2.4, 0, 1.2], color: WINDOW, cd: candelaFor(2.2, 1.55), angle: 0.9, penumbra: 0.9, head: 0.3, glare: false, dim: () => TOUCH.uOutside.value.y },
+  { pos: [2.4, 1.55, -2.08], aim: [2.4, 0, 1.2], color: WINDOW, cd: candelaFor(2.2, 1.55), angle: 0.9, penumbra: 0.9, head: 0.3, glare: false, dim: () => TOUCH.uOutside.value.y },
   // the campfire: low, wide, flickering
   { pos: [FIRE_AT.x, 0.55, FIRE_AT.z], aim: [FIRE_AT.x, 0, FIRE_AT.z], color: FIRE, cd: 180, angle: 1.5, penumbra: 0.9, head: 0.3, flicker: 0.8, glare: false, air: 0, fire: true },
   // the freight's headlight, which moves (train.js): one comes through every four minutes
@@ -1493,13 +1493,14 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     update({ time, camera, sound, steady }) {
       setWind(time);
       setNight();
-      insects?.update(time, camera.position, NIGHT.uSkyM.value.w);
+      insects?.update(time, camera.position, NIGHT.uSkyM.value.w, TOUCH.uPorch.value);
       // the porch bulb on its cord (its lamp goes with it: lights.js)
-      if (meshes.bulb) { const [sx, sz] = swayAt(time); meshes.bulb.position.set(sx * 0.09, 0, sz * 0.09); }
+      if (meshes.bulb) { const [sx, sz] = swayAt(time); meshes.bulb.position.set(sx * 0.09, 0, sz * 0.09); meshes.bulb.material.uniforms.uColor.value.setRGB(...BULB).multiplyScalar(4000 * Math.max(TOUCH.uPorch.value, 0.0002)); }
+      if (gl) house.refresh(gl);
       shutter(time, sound, steady); rocks?.(time, steady);
       // the storm's own sounds: rain on the coals, off the eaves, and the last of it dripping
       { const m = MOOD.now, wet = WIND.uDrench.value = uniforms.uWet.value;
-        if (sound?.started) { sound.bed("eaves", Math.min(1, m.rain * 1.2)); sound.bed("drips", Math.min(1, wet * 2.5) * (1 - Math.min(1, m.rain * 2))); }
+        if (sound?.started) { sound.bed("eaves", Math.min(1, m.rain * 1.2)); sound.bed("hearth", Math.min(1.3, TOUCH.uHearth.value)); sound.bed("drips", Math.min(1, wet * 2.5) * (1 - Math.min(1, m.rain * 2))); }
         if (m.rain > 0.25 && time > nextHiss) { if (nextHiss > 0) sound?.callAt?.("hiss", [FIRE_AT.x, 0.4, FIRE_AT.z]); nextHiss = time + 2.5 + 7 * Math.abs(Math.sin(time * 12.9)); } }
       moon.intensity = MOONLIGHT * NIGHT.uDirect.value;
       // (the far range by that moon too: almost gone when the sky shuts, but for the lightning)
@@ -1537,7 +1538,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
       if (loose.logs) loose.logs.visible = !(inside && camera.position.z < -2.55) || moon.shadow.needsUpdate; // (from the room none of their faces are seen, but they stand into the windows' linings)
       FLORA?.update(camera, inside);
       TUFTS?.update(camera, inside, FLORA?.each);
-      if (shows && !inside && TUFTS) { NIGHT.uDisc.value = 0; shows(camera, NIGHT.uSkyM.value.x + NIGHT.uMoonGain.value + SNOW.uSnow.value.x); NIGHT.uDisc.value = 1; } // (without the moon's own disc: its light does that)
+      if (shows && !inside && TUFTS) { NIGHT.uDisc.value = 0; shows(camera, NIGHT.uSkyM.value.x + NIGHT.uMoonGain.value + SNOW.uSnow.value.x + TOUCH.uOutside.value.x + TOUCH.uOutside.value.y); NIGHT.uDisc.value = 1; } // (without the moon's own disc: its light does that)
       meadow?.update(time, camera, inside);
       prints(time, camera);
       train.update(time); signals(time);

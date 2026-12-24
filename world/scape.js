@@ -630,6 +630,11 @@ export const VOICES = {
   },
   // open as far as it goes: a soft knock
   thud(rate, rand) { return peakTo(mix([tone(rate, 0.2, (t) => 120 - 80 * t, (t) => Math.exp(-t / 0.03) * Math.min(1, t / 0.002), 2, 1), 1], [biquad(noise(Math.floor(rate * 0.04), rand), "low", 700, 0.7, rate).map((v, i) => v * Math.exp(-i / rate / 0.008)), 0.5]), 0.5); },
+  // a lamp's switch: a small spring snapping over, brass on bakelite
+  click(rate, rand) {
+    const tick = (f0, g) => mix([tone(rate, 0.04, () => f0, (t) => Math.exp(-t / 0.0045), 2, 1.7), g], [biquad(noise(Math.floor(rate * 0.012), rand), "band", 3100, 0.7, rate).map((v, i) => v * Math.exp(-i / rate / 0.0016)), g]);
+    return peakTo(mix([tick(2300, 0.45), 1], [tick(1450, 1), 1, Math.floor(rate * 0.021)], [tone(rate, 0.05, (t) => 260 - 500 * t, (t) => Math.exp(-t / 0.012)), 0.35, Math.floor(rate * 0.021)]), 0.5);
+  },
   // a candle blown out, and a match struck
   puff(rate, rand) { const L = 0.34; return peakTo(biquad(biquad(noise(Math.floor(rate * L), rand), "band", 900, 0.6, rate), "low", 2600, 0.7, rate).map((v, i) => { const t = i / rate; return v * bell(t, 0, L) ** 0.7 * (t < 0.12 ? 1 : Math.exp(-(t - 0.12) / 0.07)); }), 0.5); },
   match(rate, rand) {
