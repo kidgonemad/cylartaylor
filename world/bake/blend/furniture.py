@@ -111,8 +111,8 @@ def oak(x, z):
     a, b, bh = tex(A["c"], .7), tex(B["c"], .75), tex(B["h"], .75); aw, bw = g.n("RGBToBW", {0: a}).outputs[0], g.n("RGBToBW", {0: b}).outputs[0]; big, mid, fine = g.noise(.4), g.noise(.05, seed=1), g.noise(.005, 3, seed=2)
     bev = g.n("Bevel", {"Radius": .004}, samples=6).outputs[0]; near = g.ramp(g.math("SUBTRACT", 1.0, g.n("VectorMath", {0: N.outputs["Normal"], 1: bev}, operation="DOT_PRODUCT").outputs["Value"]), .01, .16); shut = g.math("SUBTRACT", 1.0, g.n("AmbientOcclusion", {"Distance": .06}, samples=10).outputs["AO"])
     k = lambda v: g.n("CombineColor", {i: v for i in range(3)}).outputs[0]; up = g.ramp(g.n("SeparateXYZ", {0: N.outputs["Normal"]}).outputs[2], .5, .95); S = g.n("SeparateXYZ", {0: g.pos}).outputs
-    c = g.mix(g.ramp(aw, .1, .5), (.145, .074, .031, 1), (.43, .25, .115, 1)); c = g.mix(1.0, c, k(g.math("ADD", .5, g.math("MULTIPLY", g.ramp(bw, .02, .3), .62))), "MULTIPLY"); c = g.mix(1.0, c, k(g.math("ADD", .72, g.math("MULTIPLY", one, .5))), "MULTIPLY")
-    c = g.mix(g.math("MULTIPLY", g.math("MULTIPLY", up, g.ramp(big, .4, .65)), .45), c, (.46, .3, .16, 1)); c = g.mix(g.math("MULTIPLY", near, .5), c, (.5, .33, .18, 1)); ro = g.math("ADD", .42, g.math("MULTIPLY", mid, .3)); cup = 0.0
+    c = g.mix(g.ramp(aw, .1, .5), (.15, .068, .024, 1), (.46, .235, .088, 1)); c = g.mix(1.0, c, k(g.math("ADD", .5, g.math("MULTIPLY", g.ramp(bw, .02, .3), .62))), "MULTIPLY"); c = g.mix(1.0, c, k(g.math("ADD", .72, g.math("MULTIPLY", one, .5))), "MULTIPLY")
+    c = g.mix(g.math("MULTIPLY", g.math("MULTIPLY", up, g.ramp(big, .4, .65)), .4), c, (.48, .27, .12, 1)); c = g.mix(g.math("MULTIPLY", near, .5), c, (.5, .33, .18, 1)); ro = g.math("ADD", .42, g.math("MULTIPLY", mid, .3)); cup = 0.0
     for px, pz, r in ((.09, -.36, .036), (.13, .12, .034), (-.12, .3, .041), (.02, -.06, .037), (-.05, .52, .036), (.06, .56, .036)): # (page: beside the pot, where a cup is put down)
         d = g.n("VectorMath", {0: g.pos, 1: (x + px, -(z + pz), .481)}, operation="DISTANCE").outputs["Value"]; cup = g.math("MAXIMUM", cup, g.math("MULTIPLY", g.ramp(g.math("ABSOLUTE", g.math("SUBTRACT", d, r)), .0035, .001), g.ramp(g.noise(.045, 2, seed=px * 9), .4, .6)))
     c = g.mix(g.math("MULTIPLY", cup, .55), c, (.06, .03, .014, 1)); foot = g.ramp(S[2], .2, .07); c = g.mix(g.math("MULTIPLY", foot, g.math("MULTIPLY", mid, .8)), c, (.1, .075, .05, 1)); c = g.mix(g.ramp(g.math("ADD", shut, g.math("MULTIPLY", mid, .25)), .3, .95), c, (.035, .02, .011, 1))
@@ -124,12 +124,12 @@ def ceiling():
     m = K.worn("lantern-iron", coat=(.075, .068, .062), under="rust_coarse_01", size=.3, wear=.45, dirt=.3, runs=.2, edge=.0025, rough=.5, relief=.5); y = 5.3; out = []; put = lambda o: (out.append(o), o)[1]
     L = lambda prof, sides: K.lathe("l", prof, m, sides, "z", (0, y, 0))
     put(L([(.136, 2.52), (.172, 2.52), (.1745, 2.5225), (.1745, 2.5425), (.172, 2.545), (.136, 2.545), (.134, 2.5425), (.134, 2.5225), (.136, 2.52)], 40)) # the floor's ring
-    put(L([(.186, 2.862), (.194, 2.862), (.196, 2.866), (.193, 2.871), (.15, 2.892), (.1, 2.93), (.062, 2.958), (.05, 2.962), (.05, 2.99), (.056, 2.993), (.056, 2.999), (.03, 3.008), (.012, 3.012), (0, 3.012)], 40)) # the hood and its chimney
-    put(L([(.186, 2.862), (.146, 2.886), (.096, 2.924), (.05, 2.95), (0, 2.95)], 32)); put(L([(.155, 2.855), (.176, 2.855), (.178, 2.858), (.178, 2.872), (.155, 2.872), (.153, 2.868), (.153, 2.858), (.155, 2.855)], 40))
+    put(L([(.186, 2.862), (.194, 2.862), (.196, 2.866), (.193, 2.871), (.15, 2.892), (.1, 2.93), (.062, 2.958), (.05, 2.962), (.05, 2.99), (.056, 2.993), (.056, 2.999), (.03, 3.008), (.012, 3.012), (0, 3.012)][::-1] + [(.184, 2.863), (.146, 2.885), (.096, 2.923), (.05, 2.95), (0, 2.95)], 40)) # the hood and its chimney
+    put(L([(.155, 2.855), (.176, 2.855), (.178, 2.858), (.178, 2.872), (.155, 2.872), (.153, 2.868), (.153, 2.858), (.155, 2.855)], 40))
     for i in range(6):
         a = i * PI / 3; o = K.box("s", .168, .1725, -.0075, .0075, 2.522, 2.872, m, .0014, 1); o = K.real(o); R = Matrix.Translation((0, y, 0)) @ Matrix.Rotation(a, 4, "Z"); o.data.transform(R); put(o)
         for z in (2.5325, 2.8635): r = K.lathe("r", [(0, .1772), (.003, .1768), (.0046, .1745), (.0048, .172)], m, 8, "x", (0, 0, z)); r.data.transform(R); put(r)
-    put(L([(.1705, 2.694), (.1755, 2.694), (.1765, 2.696), (.1765, 2.706), (.1755, 2.708), (.1705, 2.708)], 40)) # a hoop round the bars
+    put(L([(.1705, 2.694), (.1755, 2.694), (.1765, 2.696), (.1765, 2.706), (.1755, 2.708), (.1705, 2.708), (.1695, 2.706), (.1695, 2.696), (.1705, 2.694)], 40)) # a hoop round the bars
     ring = lambda z, r, l, t, a: K.tube("c", [Vector((math.cos(a) * r * math.cos(q), y + math.sin(a) * r * math.cos(q), z + l * math.sin(q) + (0))) for q in [2 * PI * k / 12 for k in range(13)]], t, m, 4)
     put(ring(3.026, .014, .02, .0032, 0)); z = 3.062
     while z < 5.1: put(ring(z, .0085, .0195, .0026, H * (1 + int(round((z - 3.062) / .0325)) % 2) + .2)); z += .0325
@@ -139,7 +139,7 @@ def ceiling():
 # ---- together ---------------------------------------------------------------
 BIN = dict(sofa=scan("sofa", "sofa_03", ".", .88, (3.42, .06, -6.75), -H),
   seats=scan("rocker", "Rockingchair_01", ".", 1.05, (-1.55, .06, -6.95), 2.45) + scan("armchair", "modern_arm_chair_01", ".", .95, (-3.28, .06, -7.2), 1.95, weight=1.15) + scan("stool", "wooden_stool_01", ".", 1.05, (-3.0, .06, -4.45), .5, weight=1.2) + table(2.12, -6.75, oak(2.12, -6.75)),
-  things=scan("clock", "mantel_clock_01", ".", .95, (0, 1.565, -8.44), 0, weight=2.2, cut=.38) + scan("lantern", "wooden_lantern_01", ".", .8, (-.92, .3, -8.24), .4, weight=1.3) + scan("cases", "vintage_suitcase", ".", .95, (-2.35, .06, -2.72), PI + .08, weight=.95, cut=.7)
+  things=scan("clock", "mantel_clock_01", ".", .95, (0, 1.565, -8.44), 0, weight=2.2, cut=.38) + scan("lantern", "wooden_lantern_01", ".", .8, (-.92, .3, -8.24), .4, weight=1.3) + scan("cases", "vintage_suitcase", ".", .95, (-2.35, .06, -2.72), PI + .08, weight=1.35, cut=.7)
     + scan("teapot", "tea_set_01", "teapot", 1, (2.06, .482, -6.42), .7, weight=2.4, cut=.6) + scan("saucer", "tea_set_01", "saucer_circular_03$", 1, (2.27, .482, -6.86), 0, weight=2) + scan("cup", "tea_set_01", "cup_small_01$", 1, (2.27, .49, -6.86), 2.2, weight=2.4, cut=.7)
     + scan("book", "book_encyclopedia_set_01", "book03$", 1, (2.02, .482, -7.08), .35, roll=H, weight=2, cut=.35) + scan("book", "book_encyclopedia_set_01", "book07$", .97, (2.03, .52, -7.07), .62, roll=H, weight=2, cut=.35) + scan("books", "book_encyclopedia_set_01", "book(0[1-9]|10)$", 1, (-2.42, .878, -8.86), 0, weight=1.4, cut=.22)
     + scan("basket", "wicker_basket_01", ".", 1.15, (1.42, .06, -8.5), .3, weight=1.1, cut=.62) + scan("binocular", "vintage_binocular", ".", 1, (-3.56, .786, -3.82), .9, weight=2.4, cut=.45) + ceiling(),
@@ -176,10 +176,10 @@ if __name__ == "__main__":
         for q in [q.name for q in o.data.uv_layers if q.name != "uv"]: o.data.uv_layers.remove(o.data.uv_layers[q])
         for q in ("weight", "own", "one"):
             if o.data.attributes.get(q): o.data.attributes.remove(o.data.attributes[q])
-    K.packs({NAME[k]: {"sofa": (4096, 2048), "seats": (SIZE, min(2048, SIZE)), "things": (SIZE, min(1024, SIZE)), "brass": (SIZE // 2, 256)}[k] for k in OUT if k in WHICH}, (130, 130), (110, 110))
+    K.packs({NAME[k]: {"sofa": (4096, 2048), "seats": (SIZE, min(2048, SIZE)), "things": (SIZE, min(2048, SIZE)), "brass": (SIZE // 2, 256)}[k] for k in OUT if k in WHICH}, (130, 130), (135, 110))
     for k in OUT: # (the phone's relief at half the size of its colour)
         if k in WHICH:
-            import subprocess; n = f"{K.OUT}/{NAME[k]}-n"; z = {"sofa": 1024, "seats": 1024, "things": 512, "brass": 128}[k]; Image.merge("RGB", [c.resize((z, z), Image.LANCZOS) for c in Image.open(n + ".png").split()]).save(n + "p.png")
+            import subprocess; n = f"{K.OUT}/{NAME[k]}-n"; z = {"sofa": 1024, "seats": 1024, "things": 1024, "brass": 128}[k]; Image.merge("RGB", [c.resize((z, z), Image.LANCZOS) for c in Image.open(n + ".png").split()]).save(n + "p.png")
             subprocess.run([os.environ.get("NODE_DIR", "/tmp/blend-node") + "/node_modules/basisu/bin/linux/x64/basisu", "-ktx2", "-mipmap", "-comp_level", "1", "-q", "170", "-output_file", f"{K.WORLD}/textures/built/{NAME[k]}-n1.ktx2", "-linear", "-separate_rg_to_color_alpha", "-file", n + "p.png"], capture_output=True, check=True)
     import subprocess; bpy.ops.object.select_all(action="DESELECT"); [o.select_set(True) for o in OUT.values()]; f = K.OUT + "/furniture.glb"
     bpy.ops.export_scene.gltf(filepath=f, export_format="GLB", use_selection=True, export_apply=True, export_yup=True, export_tangents=False, export_materials="EXPORT", export_image_format="NONE")
