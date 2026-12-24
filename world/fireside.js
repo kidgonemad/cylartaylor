@@ -17,12 +17,12 @@ const PATCH = {
   logs: (m) => { m.onBeforeCompile = HOLD("7.0"); m.customProgramCacheKey = () => "seat"; },
   stones: (m) => { m.onBeforeCompile = HOLD("13.0"); m.customProgramCacheKey = () => "ring"; },
   // (its lacquer also mirrors the lamp: that image is held down apart)
-  guitar: (m) => { m.onBeforeCompile = (s) => { HOLD("0.7")(s); s.fragmentShader = s.fragmentShader.replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.directSpecular /= 1.0 + 2.5 * max(reflectedLight.directSpecular.r, reflectedLight.directSpecular.b);"); }; m.customProgramCacheKey = () => "lacquer"; },
+  guitar: (m) => { m.onBeforeCompile = (s) => { HOLD("7.0")(s); s.fragmentShader = s.fragmentShader.replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.directSpecular /= 1.0 + 2.5 * max(reflectedLight.directSpecular.r, reflectedLight.directSpecular.b);"); }; m.customProgramCacheKey = () => "lacquer"; },
 };
 export async function buildFireside(scene) {
   await Promise.all(["logs", "stones", "guitar"].map(async (name) => {
     const [f, m] = await Promise.all([built("fire-" + name), wear("fire-" + name, { patch: PATCH[name], env: name === "guitar" ? 0.12 : 0.025 })]), o = new THREE.Mesh(f[name].geo, m);
-    if (name === "guitar") for (const t of [m.map, m.normalMap]) t.anisotropy = FINE ? 16 : 8; // (strings and grain, seen aslant)
+    if (name === "guitar") { m.color.setScalar(0.72); for (const t of [m.map, m.normalMap]) t.anisotropy = FINE ? 16 : 8; } // (strings and grain, seen aslant)
     o.name = "fireside " + name; o.castShadow = o.receiveShadow = true; o.position.set(...AT); o.updateMatrixWorld(); o.matrixAutoUpdate = false;
     scene.add(o);
   }));

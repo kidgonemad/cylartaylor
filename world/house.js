@@ -371,7 +371,7 @@ const RELIEF = `vec2 relief(vec3 n, vec3 b){ float p = 0.0, q = 0.0;
 // lookup (six cosine lobes side by side in one volume) are adapted from
 // tokyo-platform, https://github.com/norio/tokyo-platform (MIT, bake/LICENSE).
 export const PROBES = { n: [43, 30, 36], at: [-4.2, 0.12, -9.2], pitch: 0.2 };
-const GAIN = DAY ? 60 : 27; // (by day the lamps are drawn brighter: the camera stops down for the sun)
+const GAIN = DAY ? 60 : 22; // (by day the lamps are drawn brighter: the camera stops down for the sun)
 const FILL = DAY ? 2.8 : 1.4; // the room against the view: a camera could not hold both, so the room is lifted as a film crew would light it
 const glv = (a) => `vec3(${[...a].map((v) => Number(v).toFixed(5)).join(",")})`;
 // what shines in from over the lake: by night the moon that stands in the sky there (scene.js PLACE.sky.moon)
@@ -688,7 +688,7 @@ void main(){
   // drawn glass: long ripples across the draw, a slow belly, more of both by the edges
   vec2 g = vec2(at.x*9. + .5*pn(at*4. + sd), at.y*2.2) + sd; const float E = .02; float w0 = pn(g) + .3*pn(g*3.1);
   vec2 rip = vec2(pn(g + vec2(E*9.,0.)) + .3*pn((g + vec2(E*9.,0.))*3.1) - w0, pn(g + vec2(0.,E*2.2)) + .3*pn((g + vec2(0.,E*2.2))*3.1) - w0);
-  vec3 wob = vec3(rip*(.075 + .12*exp(-edge*28.))*(inside ? .3 : 1.) + vec2(sin(pane.x*7.1+pane.y*3.3+sd.x), sin(pane.y*5.7+pane.x+sd.x))*.008, 0.0);
+  vec3 wob = vec3(rip*(.075 + .12*exp(-edge*28.))*(inside ? .1 : 1.) + vec2(sin(pane.x*7.1+pane.y*3.3+sd.x), sin(pane.y*5.7+pane.x+sd.x))*.008, 0.0);
   n = normalize(n + (abs(n.z) > .5 ? wob.xyz : wob.zyx));
   float fr = .08 + .92*pow(1.0 - max(dot(n, v), 0.0), 5.0); vec3 r = reflect(-v, n), c;
   if (inside) { c = uRoom > .5 ? fvRoom(vW, r, .4) : vec3(.012,.009,.007)*(.8+.5*r.y); // the room, on dark glass
@@ -702,8 +702,8 @@ void main(){
   vec2 q = min(lo, hi); float n1 = pn(at*38. + sd), n2 = pn(at*170. + sd), cor = exp(-length(vec2(q.x, lo.y))*(17. + 14.*n1)) + .5*exp(-length(q)*(26. + 14.*n1)) + .45*exp(-lo.y*(70. + 50.*n1)) + .22*exp(-edge*110.);
   float dust = clamp(cor*(.55 + .7*n2) + .035*(.4 + pn(vec2(at.x*3. + at.y*2., at.y*21. - at.x*9.) + sd)), 0., .8); vec3 lit = vec3(0.);
   for (int i=0;i<${NL};i++){ vec3 d = LP[i]-vW; float l2 = dot(d,d); lit += LC[i]*(.25 + .75*abs(dot(n, d/sqrt(l2))))/(l2+.3); }
-  ${SUN ? `lit += ${SUNGL.sky}*.5;` : ""} vec3 du = vec3(.36,.32,.26)*dust*lit*.32*uGain*(inside ? 1. : .6);
-  gl_FragColor = vec4(c*fr*(inside ? 2.5 : 1.4)*(1. - .7*dust) + du, dust*.5); // (two faces to a pane, and a dark night behind it)
+  ${SUN ? `lit += ${SUNGL.sky}*.5;` : ""} vec3 du = vec3(.36,.32,.26)*dust*lit*.32*uGain*.6;
+  gl_FragColor = vec4(c*fr*(inside ? 1.5 : 1.4)*(1. - .7*dust) + du, dust*.5); // (two faces to a pane, and a dark night behind it)
   #include <colorspace_fragment>
 }`;
 

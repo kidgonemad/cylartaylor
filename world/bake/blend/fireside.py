@@ -56,10 +56,10 @@ class G(K.G):
         nn = s.n("Bevel", {"Radius": bev}, samples=6).outputs[0] if bev else s.nrm
         if h is not None: nn = s.n("Bump", {"Strength": 1.0, "Distance": dist, "Height": h, "Normal": nn}).outputs[0]
         b = s.n("BsdfPrincipled", {"Base Color": c, "Roughness": r, "Metallic": 0.0, "Normal": nn}); s.n("OutputMaterial", {"Surface": b}); return s.m
-def bark(name, scan, deep=.02, grey=.35, moss=.5, seatat=None, val=1.35):
+def bark(name, scan, deep=.02, grey=.35, moss=.5, seatat=None, val=1.35, sat=None):
     g = G(name); u = K.scan(scan, "4k"); m = g.n("Attribute", attribute_name="m").outputs["Vector"]; q = g.sep(m); at = g.n("CombineXYZ", {0: g.math("ADD", q[0], g.math("MULTIPLY", q[2], .37)), 1: g.math("MULTIPLY", g.math("ADD", q[1], q[2]), 1.12)})
     big, mid, fine = g.noise(.5), g.noise(.07, seed=3), g.noise(.006, 3, seed=5); up = g.sep(g.nrm)[2]; z = g.sep(g.pos)[2]
-    c = g.img(u["c"], at); H = g.img(u["h"], at); hs = g.n("HueSaturation", {"Saturation": .8 if val > 1 else 1.0, "Value": val, "Color": c}).outputs[0]
+    c = g.img(u["c"], at); H = g.img(u["h"], at); hs = g.n("HueSaturation", {"Saturation": sat or (.8 if val > 1 else 1.0), "Value": val, "Color": c}).outputs[0]
     c = g.mix(g.math("MULTIPLY", g.ramp(big, .4, .7), grey), hs, g.mix(1.0, g.grey(g.math("ADD", .25, g.math("MULTIPLY", H, .9))), (.42, .41, .385, 1), "MULTIPLY"))
     h = g.math("MULTIPLY", H, deep)
     # bark gone in patches: pale silvered wood with grain along the log, beetle galleries gone grey
@@ -284,13 +284,13 @@ def finish(o, name, sizes, mats_angle=50, margin=.0008, share=1.0, q=None):
     else: shutil.copy(f"{K.WORLD}/models/fire-{name}.glb", f"{K.WORLD}/models/fire-{name}1.glb")
     K.packs({"fire-" + name: sizes}, *(q or ((190, 220), (150, 190))))
 if WHAT in ("logs", "guitar"):
-    if WHAT == "logs": sw = sawn(); A = bark("bark", "bark_brown_02", .022, seatat=(SEAT[0], SEAT[1], .355 + SEAT[2] - .004)); B = bark("bark2", "bark_brown_02", .022, moss=.95); E_ = bark("bark3", "pine_bark", .022, grey=.3, moss=.45, val=.62); mats = [(B, sw), (E_, sw), (A, sw), (A, sw), (A, sw)]
+    if WHAT == "logs": sw = sawn(); A = bark("bark", "bark_brown_02", .022, seatat=(SEAT[0], SEAT[1], .355 + SEAT[2] - .004)); B = bark("bark2", "bark_brown_02", .022, moss=.95); E_ = bark("bark3", "bark_brown_02", .026, grey=.5, moss=.62, val=1.1, sat=.65); mats = [(B, sw), (E_, sw), (A, sw), (A, sw), (A, sw)]
     if WHAT == "logs": logs, pm = pile(mats)
     else: logs, pm = [], None
     two = log("two", LOG2["w"], LOG2["r"], 9.4, (E_, sw) if WHAT == "logs" else (), 52, flat=(-.5, .45, .185)); two.data.transform(Matrix.Translation((LOG2["x"], LOG2["y"], LOG2["r"] - .012)) @ Matrix.Rotation(LOG2["ry"], 4, "Z")); logs.append(two)
 if WHAT == "logs":
     m = Matrix.Translation((LOG2["x"], LOG2["y"], LOG2["r"])) @ Matrix.Rotation(LOG2["ry"], 4, "Z"); st = log("stub", .16, .032, 5.5, (E_, sw), 14, .04, bend=0); st.data.transform(m @ Matrix.Translation((.62, -.07, .24)) @ Matrix.Rotation(-1.15, 4, "Y") @ Matrix.Rotation(.3, 4, "Z")); logs.append(st)
-    if SIZE == 0: looks([((-1.1, -1.35, 1.0), (.1, .7, .25), 38), ((-1.75, .2, .5), (-1.1, .8, .25), 45), ((.5, -.2, .9), (.35, .8, .4), 45)], "logs")
+    if SIZE == 0: looks([((-1.1, -1.35, 1.0), (.1, .7, .25), 38), ((-1.75, .2, .5), (-1.1, .8, .25), 45), ((.5, -.2, .9), (.35, .8, .4), 45), ((1.0, -.7, .8), (2.05, -1.4, .2), 45)], "logs")
     finish(K.join("logs", logs, 60), "logs", (SIZE, min(SIZE, 1536)), share=.8, q=((170, 190), (130, 110)))
 if WHAT == "guitar":
     # against the second log, its face to the fire and a little to whoever comes down from the house
