@@ -49,6 +49,7 @@ const SILENT = ASKED?.sound?.by === "none";
 const shotParam = params.has("shot") ? Math.max(1, Math.min(SHOTS.length, Number(params.get("shot")) || 1)) - 1 : null;
 const stillShot = params.get("still") === "1";
 const clockShift = params.has("t0") ? Number(params.get("t0")) || 0 : null;
+const clockHeld = Number(params.get("clock")) || 0; // (lookdev: the place's clock stands at this second)
 // lookdev only: ?weather=rain:0,wet:0.3,air:0.0012,lensWater:0 tries another
 // night on the same place without editing config.js
 for (const pair of (params.get("weather") ?? "").split(",")) {
@@ -1001,7 +1002,7 @@ function render(t, dt, draws) {
   // (lookdev: ?t0=N, the place's clock as it reads N seconds after the page
   // opened, and running in a lookdev frame, so what moves by the clock can be
   // watched from a fixed camera at any age of the page)
-  const T = (captureMode || shotParam !== null ? time : performance.now() / 1000) + (clockShift === null ? 0 : clockShift + (shotParam !== null ? t : 0));
+  const T = clockHeld || (captureMode || shotParam !== null ? time : performance.now() / 1000) + (clockShift === null ? 0 : clockShift + (shotParam !== null ? t : 0));
   uniforms.uTime.value = T;
   world.player.update(dt, time, DURATION);
   camera.updateMatrixWorld();
@@ -1108,7 +1109,7 @@ function render(t, dt, draws) {
     uniforms.uBias.value = 0;
     const hide = lake
       ? (lakeHide ??= scene.children.filter((o) => !o.isLight && !/^(sky|range|farTrees)$/.test(o.name)))
-      : (mirrorHide ??= [world.ground, ...scene.children.filter((o) => o.userData.passable || o.userData.indoor || /^(stone|pebble|wetstone|rosette|clover|thatch|stalk|yarrow|mullein|dryleaf|twig|cone|chrome|dark|binding|fret|string|gtop|gback|guard|board|neck|split|endgrain|chink|planks|sleeper|tyre|truck)/.test(o.name))]);
+      : (mirrorHide ??= [world.ground, ...scene.children.filter((o) => o.userData.passable || o.userData.indoor || /^(track ties|track iron|track stones .|stone|pebble|wetstone|rosette|clover|thatch|stalk|yarrow|mullein|dryleaf|twig|cone|chrome|dark|binding|fret|string|gtop|gback|guard|board|neck|split|endgrain|chink|planks|sleeper|tyre|truck)/.test(o.name))]);
     NIGHT.uDisc.value = lake ? 0 : 1;
     world.mirror.render(scene, camera, hide);
     NIGHT.uDisc.value = 1;

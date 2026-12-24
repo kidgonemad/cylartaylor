@@ -8,6 +8,7 @@
 import * as THREE from "three";
 import { box, rbox, cyl, rod, at, lathe, extrude, beam, tube, flat, Parts } from "./kit.js";
 import { surface, FINE } from "./surface.js";
+import { cars } from "./cars.js";
 import { paintMaterial, lampMaterial, emit, KIND } from "./materials.js";
 
 const V = (a, b, c) => new THREE.Vector3(a, b, c);
@@ -33,7 +34,7 @@ export function noseAt(t) {
   const p = (((t - TRAIN.pass + lead) % TRAIN.period) + TRAIN.period) % TRAIN.period;
   return TRAIN.start - TRAIN.speed * p;
 }
-const CAR_L = TRAIN.car - 0.9, BAY = 1.38, BAY0 = (CAR_L - 10 * BAY) / 2; // a hopper's own length, and where its posts stand
+const CAR_L = TRAIN.car - 0.9; // a car's own length
 export const trainLength = () => TRAIN.loco + TRAIN.cars * TRAIN.car;
 
 /** The headlight, as a LAMPS entry with `move`. */
@@ -154,109 +155,34 @@ function buildLoco(P) {
   truck(P, L - 4.8, 0.52, [-1.7, 0, 1.7], g);
   // the headlight pair on the nose of the short hood, two ditch lights low
   P.add("loco", box(0.1, 0.5, 0.9, 0.28, deckY + 1.55, 0));
-  for (const s of [-1, 1]) P.add("head", at(cyl(0.11, 0.11, 0.04, 0, 0, 0, 16), 0.24, deckY + 1.55, s * 0.22, 0, 0, H));
+  for (const s of [-1, 1]) P.add("head", at(cyl(0.098, 0.098, 0.012, 0, 0, 0, 24), -0.112, TRAIN.top + 3.07, s * 0.15, 0, 0, H)); // (in the housings of the engine that comes from its file)
   for (const s of [-1, 1]) {
     P.add("under", box(0.16, 0.3, 0.3, 0.0, deckY - 0.5, s * 1.25));
-    P.add("head", at(cyl(0.09, 0.09, 0.03, 0, 0, 0, 14), -0.09, deckY - 0.5, s * 1.25, 0, 0, H));
+    P.add("head", at(cyl(0.09, 0.09, 0.012, 0, 0, 0, 20), -0.503, TRAIN.top + 1.78, s * 1.14, 0, 0, H));
   }
   // the coupler at the back
   P.add("under", box(0.9, 0.25, 0.3, L + 0.2, deckY - 0.6, 0));
 }
 
-// A covered hopper, as they are welded: thin side sheets set back behind
-// posts of bent plate, ends that slope in over the trucks and leave a cage
-// one can look through, three chutes with their gates, a walk of grating
-// along the roof past the hatches.
-function buildHopper(P, x0) {
-  const L = CAR_L, y0 = TRAIN.top, g = 1.435, by = y0 + 1.25, W = 1.44, top = 3.36, lap = 0.02;
-  const X = (x) => x0 + x, S0 = 0.45, S1 = 2.75, low = 0.2, high = 2.75, slope = (x) => Math.max(low, high - ((Math.min(x, L - x) - S0) / (S1 - S0)) * (high - low)); // (the end sheet's height over x)
-  for (const s of [-1, 1]) {
-    // the side sheet, cut along the slope of the ends
-    P.add("car", at(extrude([[S0, top], [S0, high], [S1, low], [L - S1, low], [L - S0, high], [L - S0, top]].map(([a, b]) => [a - L / 2, b]), lap), X(L / 2), by, s * W));
-    // sill and top chord: bent channels, their edges rolled
-    P.add("car", soft(L, 0.3, 0.15, 0.02, X(L / 2), by + 0.12, s * (W + 0.06)), soft(L, 0.035, 0.24, 0.012, X(L / 2), by - 0.03, s * (W + 0.02)));
-    P.add("car", soft(L - 0.3, 0.17, 0.15, 0.03, X(L / 2), by + top, s * (W + 0.045)));
-    // the posts: bent plate with a flange down both sides; short ones stand on the slope
-    for (let k = 0; k <= 10; k++) {
-      const x = BAY0 + k * BAY, foot = Math.max(0.27, slope(x) - 0.12), h = top - 0.08 - foot;
-      P.add("car", at(extrude([[-0.085, 0], [-0.045, 0.1], [0.045, 0.1], [0.085, 0]], h), X(x), by + foot + h / 2, s * (W + 0.01), 0, s * H, 0));
-      P.add("car", at(new THREE.PlaneGeometry(0.25, h), X(x), by + foot + h / 2, s * (W + 0.018), s > 0 ? 0 : Math.PI)); // (no sides to it: the moon found them through the sheet)
-      if (foot > 0.4) P.add("car", box(0.1, foot - 0.26, 0.012, X(x), by + 0.26 + (foot - 0.26) / 2, s * (W + 0.03)), box(0.012, foot - 0.26, 0.09, X(x), by + 0.26 + (foot - 0.26) / 2, s * (W - 0.01))); // the leg under it
-    }
-    // corner posts, and the plate that ties them to the slope
-    for (const e of [0.09, L - 0.09]) P.add("car", box(0.16, top, 0.03, X(e), by + top / 2, s * (W + 0.02)), box(0.03, top, 0.13, X(e + (e < 1 ? -0.07 : 0.07)), by + top / 2, s * (W - 0.03)));
-    for (const e of [0, 1]) P.add("car", at(extrude([[0, 0], [0.62, 0], [0, -0.75]].map(([a, b]) => [e ? -a : a, b]), 0.014), X(e ? L - 0.17 : 0.17), by + top - 0.05, s * (W + 0.02)));
-  }
-  // the sloped ends, with their stiffeners, and the end's top and foot
-  for (const e of [0, 1]) {
-    const a = V(X(e ? L - S0 : S0), by + high, 0), b = V(X(e ? L - S1 - 0.5 : S1 + 0.5), by + low - 0.555, 0), len = a.distanceTo(b), turn = Math.atan2(b.y - a.y, b.x - a.x), c = a.clone().add(b).multiplyScalar(0.5);
-    P.add("car", at(box(len, 0.02, 2 * W, 0, 0, 0), c.x, c.y, 0, 0, 0, turn));
-    for (const z of [-0.72, 0, 0.72]) P.add("car", at(box(len * 0.86, 0.09, 0.05, 0, 0, 0), c.x + (e ? 0.04 : -0.04), c.y - 0.04, z, 0, 0, turn));
-    P.add("car", box(0.03, top - high + 0.02, 2 * W, X(e ? L - S0 : S0), by + (top + high) / 2, 0), soft(0.14, 0.17, 2 * W + 0.2, 0.03, X(e ? L - 0.1 : 0.1), by + top, 0), soft(0.2, 0.3, 2 * W + 0.24, 0.02, X(e ? L - 0.1 : 0.1), by + 0.12, 0));
-    for (const z of [-0.55, 0.55]) P.add("car", beam(V(X(e ? L - 0.12 : 0.12), by + 0.2, z), V(X(e ? L - 0.12 : 0.12), by + top, z), 0.07, 0.1), beam(V(X(e ? L - 0.2 : 0.2), by + 0.25, z), V(X(e ? L - 1.35 : 1.35), by + 1.72, z), 0.06, 0.06));
-  }
-  // three chutes down to their gates, ribbed, the sill running through them
-  for (let k = 0; k < 3; k++) {
-    const x = X(L / 2 + (k - 1) * 3.72);
-    const chute = new THREE.CylinderGeometry(1 / Math.SQRT2, 0.27 / Math.SQRT2, 1, 4, 1).rotateY(Math.PI / 4).scale(3.6, 0.82, 2 * W - 0.08);
-    P.add("car", flat(chute.translate(x, by - 0.4 + 0.18, 0)));
-    for (const s of [-1, 1]) for (const q of [-0.45, 0.45]) P.add("car", beam(V(x + q * 1.9, by - 0.02, s * (W - 0.03)), V(x + q * 0.75, by - 0.6, s * 0.42), 0.05, 0.06));
-    P.add("under", soft(1.12, 0.14, 0.92, 0.02, x, by - 0.68, 0)); P.add("rail", rod(V(x + 0.2, by - 0.68, -0.8), V(x + 0.2, by - 0.68, 0.8), 0.028, 8));
-    for (const s of [-1, 1]) P.add("under", at(cyl(0.085, 0.085, 0.05, 0, 0, 0, 10), x + 0.2, by - 0.68, s * 0.8, 0, s * H));
-  }
-  P.add("under", soft(L - 0.6, 0.32, 0.34, 0.03, X(L / 2), y0 + 1.02, 0)); // the centre sill
-  // the roof: three folds, a trough of hatches, the walk beside it on its brackets
-  P.add("roof", at(extrude([[-W - 0.05, 0], [-0.75, 0.13], [0.75, 0.13], [W + 0.05, 0], [W + 0.05, -0.03], [-W - 0.05, -0.03]], L - 0.3), X(L / 2), by + top + 0.08, 0, H));
-  for (let k = 0; k < 10; k++) P.add("roof", at(cyl(0.3, 0.29, 0.08, 0, 0, 0, FINE ? 18 : 10), X(1.5 + (k * (L - 3)) / 9), by + top + 0.2, 0));
-  P.add("roof", box(L - 1, 0.03, 0.04, X(L / 2), by + top + 0.3, 0));
-  for (const s of [-1, 1]) for (const q of [-0.11, 0.0, 0.11]) P.add("roof", box(L + 0.2, 0.035, 0.05, X(L / 2), by + top + 0.27, s * 0.78 + q));
-  // the ends: ladder and grab irons, platform, brake wheel, coupler and hose
-  const bar = (a, b, r = 0.011) => P.add("rail", rod(a, b, r, FINE ? 5 : 3));
-  for (const e of [0, 1]) {
-    const o = e ? 1 : -1, q = X(e ? L + 0.02 : -0.02), side = e ? 1 : -1;
-    for (const s of [-1, 1]) {
-      for (let y = 0.35; y < 3.3; y += 0.38) bar(V(X(e ? L - 0.56 : 0.12), by + y, s * (W + 0.13)), V(X(e ? L - 0.12 : 0.56), by + y, s * (W + 0.13)));
-      for (const x of [0.13, 0.55]) bar(V(X(e ? L - x : x), by + 0.3, s * (W + 0.13)), V(X(e ? L - x : x), by + 3.35, s * (W + 0.13)), 0.013);
-      P.add("rail", tube([[X(e ? L - 0.62 : 0.12), by - 0.02, s * (W + 0.1)], [X(e ? L - 0.6 : 0.14), by - 0.42, s * (W + 0.1)], [X(e ? L - 0.14 : 0.6), by - 0.42, s * (W + 0.1)], [X(e ? L - 0.12 : 0.62), by - 0.02, s * (W + 0.1)]], 0.014, 5, 14)); // the stirrup
-    }
-    for (let y = 0.35; y < 3.3; y += 0.38) bar(V(q, by + y, side * 0.85), V(q, by + y, side * 1.3));
-    P.add("under", soft(0.75, 0.3, 0.3, 0.04, X(e ? L + 0.32 : -0.32), y0 + 0.87, 0), rbox(0.2, 0.34, 0.24, 0.05, X(e ? L + 0.62 : -0.62), y0 + 0.87, 0.05, 0.3 * o, 0, 0, 1));
-    for (const z of [-0.7, -0.5, -0.3, 0.3, 0.5, 0.7]) P.add("roof", box(0.04, 0.03, 0.17, X(e ? L + 0.16 : -0.16), by + 0.24, z));
-    P.add("roof", box(0.24, 0.03, 1.9, X(e ? L + 0.12 : -0.12), by + 0.215, 0));
-    P.add("wheel", tube([[X(e ? L + 0.1 : -0.1), y0 + 0.95, -0.42], [X(e ? L + 0.4 : -0.4), y0 + 0.9, -0.44], [X(e ? L + 0.55 : -0.55), y0 + 0.5, -0.3], [X(e ? L + 0.66 : -0.66), y0 + 0.42, -0.05]], 0.028, 7, 14));
-    if (e) {
-      P.add("rail", at(new THREE.TorusGeometry(0.28, 0.016, 6, FINE ? 26 : 14), q + 0.13, by + 1.85, 0.2, H));
-      for (let k = 0; k < 3; k++) P.add("rail", at(box(0.54, 0.024, 0.012, 0, 0, 0), q + 0.13, by + 1.85, 0.2, H, 0, k * 1.047));
-      P.add("under", box(0.13, 0.3, 0.24, q + 0.06, by + 1.8, 0.2), box(0.02, 1.5, 0.02, q + 0.05, by + 0.95, 0.2));
+// What the cars run on and are tied together by, until loco.js brings its own.
+function running(P, list) {
+  const y0 = TRAIN.top;
+  for (const { x, kind, way } of list) {
+    if (kind === "truck") truck(P, x, 0.42, [-0.89, 0.89], 1.435);
+    else {
+      P.add("under", soft(0.75, 0.3, 0.3, 0.04, x + way * 0.32, y0 + 0.87, 0), rbox(0.2, 0.34, 0.24, 0.05, x + way * 0.62, y0 + 0.87, 0.05, way * 0.3, 0, 0, 1));
+      P.add("wheel", tube([[x + way * 0.1, y0 + 0.95, -0.42], [x + way * 0.4, y0 + 0.9, -0.44], [x + way * 0.55, y0 + 0.5, -0.3], [x + way * 0.66, y0 + 0.42, -0.05]], 0.028, 7, 14));
     }
   }
-  truck(P, X(1.95), 0.42, [-0.89, 0.89], g);
-  truck(P, X(L - 1.95), 0.42, [-0.89, 0.89], g);
 }
-
-/** What is stencilled on the nine cars, three by three on one sheet (white
- *  where there is paint): a number, and what each weighs and holds. */
-let sheet = null;
-function stencils() {
-  if (sheet) return sheet;
-  const N = FINE ? 1536 : 768, c = document.createElement("canvas"), k = N / 3, g = ((c.width = c.height = N), c.getContext("2d"));
-  g.fillStyle = "#000"; g.fillRect(0, 0, N, N); g.fillStyle = "#fff"; g.textBaseline = "alphabetic";
-  const put = (s, x, y, h, w) => { g.font = `700 ${h}px "Arial Narrow", "Liberation Sans Narrow", "Roboto Condensed", Arial, sans-serif`; g.save(); g.translate(x, y); g.scale(w / g.measureText(s).width, 1); g.fillText(s, 0, 0); g.restore(); };
-  for (let i = 0; i < 9; i++) {
-    const x = (i % 3) * k, y = (2 - Math.floor(i / 3)) * k, r = (a, m) => a + ((i * 7919 + 13) % m), u = k / 100;
-    put(String(r(44100, 879) + i), x + 5 * u, y + 32 * u, 32 * u, 82 * u);
-    const L = [["CAPY", `${r(198, 5)}000`], ["LD LMT", `${r(197, 6)}400`], ["LT WT", `${r(61, 6)}700`], ["CU FT", "4750"]];
-    L.forEach(([a, b], n) => { put(a, x + 5 * u, y + (52 + n * 13) * u, 10 * u, 28 * u); put(b, x + 38 * u, y + (52 + n * 13) * u, 10 * u, (b.length * 5.2) * u); });
-  }
-  sheet = new THREE.CanvasTexture(c); sheet.anisotropy = 8;
-  return sheet;
-}
+/** Where the cars' trucks (their middles) and couplers (a car's end, and the way out of it) are, in the train's frame. */
+const RUNNING = Array.from({ length: TRAIN.cars }, (_, k) => TRAIN.loco + 0.9 + k * TRAIN.car).flatMap((x) => [{ x: x + 1.9, kind: "truck", way: -1 }, { x: x + 15, kind: "truck", way: 1 }, { x, kind: "coupler", way: -1 }, { x: x + CAR_L, kind: "coupler", way: 1 }]);
 
 /** The train's meshes in one group, and update(time) that runs it. */
 export function buildTrain({ scene, env, uniforms }) {
   const P = new Parts();
   buildLoco(P);
-  for (let k = 0; k < TRAIN.cars; k++) buildHopper(P, TRAIN.loco + 0.9 + k * TRAIN.car);
+  running(P, RUNNING);
   // on the last coupler, the box that blinks red behind a freight
   const tail = trainLength() + 0.55;
   P.add("under", box(0.18, 0.42, 0.3, tail - 0.12, TRAIN.top + 1.2, 0)); P.add("tail", at(cyl(0.075, 0.075, 0.03, 0, 0, 0, 14), tail - 0.02, TRAIN.top + 1.3, 0, 0, 0, H));
@@ -319,31 +245,10 @@ void fvAge(inout vec3 coat, inout float rough, float y, float edge, float seed, 
     const ob = m.onBeforeCompile;
     m.onBeforeCompile = (sh, r) => {
       ob(sh, r);
-      if (name === "car") sh.uniforms.tStencil = { value: stencils() };
-      sh.fragmentShader = sh.fragmentShader.replace("fv_r = fvSr;", "fv_r = fvAged;").replace("void main() {", `${AGE}\nfloat fvAged = 0.6;${name === "car" ? " uniform sampler2D tStencil;" : ""}\nvoid main() {`);
+      sh.fragmentShader = sh.fragmentShader.replace("fv_r = fvSr;", "fv_r = fvAged;").replace("void main() {", `${AGE}\nfloat fvAged = 0.6;\nvoid main() {`);
     };
     return m;
   };
-  // a hopper's: each car its own coat, sheets a little dished between the
-  // posts, its number and its weights stencilled on
-  const CAR = /* glsl */ `{
-  float x = vWp2.x - ${(TRAIN.loco + 0.9).toFixed(2)}, car = floor((x + 0.8) / ${TRAIN.car.toFixed(2)}), at = x - car * ${TRAIN.car.toFixed(2)}, y = vWp2.y - ${(TRAIN.top + 1.25).toFixed(3)}, pick = fract(sin(car * 12.9898 + 4.1) * 43758.5453);
-  vec3 n0 = normalize(vNw); float flat_ = step(0.8, abs(n0.z)), sheet = flat_ * step(abs(vWp2.z), 1.46) * step(0.2, y);
-  vec3 coat = pick < 0.34 ? vec3(0.27, 0.25, 0.215) : pick < 0.56 ? vec3(0.13, 0.042, 0.027) : pick < 0.8 ? vec3(0.07, 0.1, 0.108) : vec3(0.24, 0.175, 0.08);
-  float bay = (at - ${BAY0.toFixed(3)}) / ${BAY.toFixed(2)}, seam = abs(fract(bay + 0.5) - 0.5) * ${BAY.toFixed(2)};
-  float edge = max(exp(-max(seam - 0.09, 0.0) * 9.0) * sheet, max(smoothstep(2.5, 3.3, y) * 0.8, smoothstep(0.55, 0.22, y) * 0.9 * flat_));
-  // a weld across the sheets, and the number cut by no post
-  float weld = abs(y - 1.86 - 0.004 * sin(at * 40.0)); coat *= 1.0 - 0.18 * sheet * smoothstep(0.02, 0.006, weld);
-  if (sheet > 0.5) {
-    float way = sign(n0.z), from = way > 0.0 ? at - ${(BAY0 + 2 * BAY).toFixed(3)} : ${(CAR_L - BAY0 - 2 * BAY).toFixed(3)} - at; vec2 q = vec2((from - 0.1) / ${(BAY - 0.2).toFixed(2)}, (y - 1.98) / ${(BAY - 0.2).toFixed(2)});
-    if (q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) { float cell = mod(car, 9.0); vec2 c = (vec2(mod(cell, 3.0), floor(cell / 3.0)) + q) / 3.0; coat = mix(coat, pick < 0.34 || pick >= 0.8 ? vec3(0.035) : vec3(0.42, 0.41, 0.38), textureGrad(tStencil, c, dFdx(vec2(from, y)) / ${((BAY - 0.2) * 3).toFixed(2)}, dFdy(vec2(from, y)) / ${((BAY - 0.2) * 3).toFixed(2)}).r * 0.85); }
-  }
-  fvAge(coat, fvAged, y, edge, car + 1.0, 0.03 * pick + (y < 0.0 ? 0.05 : 0.0));
-  // the sheets are dished between the posts, as thin plate is; and it is darker in the corner by each post and under the chord
-  if (sheet > 0.5) { float b = fract(bay + 0.0) - 0.5; fvSn = normalize(fvSn + vec3(0.07 * b * (0.4 + fract(sin(floor(bay) * 7.7 + car) * 91.7)), 0.03 * sin(y * 2.4 + floor(bay) * 2.0), 0.0)); coat *= (1.0 - 0.42 * exp(-max(seam - 0.085, 0.0) * 16.0)) * (1.0 - 0.4 * smoothstep(2.95, 3.26, y)) * (1.0 - 0.3 * smoothstep(0.55, 0.28, y)); }
-  coat *= 1.0 - 0.5 * smoothstep(0.1, -0.5, y);
-  diffuseColor.rgb = coat;
-}`;
   const PLAIN = /* glsl */ `{ vec3 coat = diffuseColor.rgb; float y = vWp2.y - ${(TRAIN.top + 1.25).toFixed(3)}; fvAge(coat, fvAged, y, 0.35 * smoothstep(0.6, 0.2, y), 3.7, -0.03); diffuseColor.rgb = coat; }`;
   const GRIME = /* glsl */ `{ vec3 c = mix(diffuseColor.rgb, vec3(0.1, 0.045, 0.02) * fvSc, smoothstep(0.42, 0.66, fv_fbm(vWp2.xy * 3.1 + vWp2.z * 2.0))); diffuseColor.rgb = mix(c, vec3(0.05, 0.043, 0.034), 0.45 * fv_noise(vWp2.xy * 5.0)); fvAged = 0.86; }`;
   const holder = new THREE.Scene();
@@ -352,7 +257,6 @@ void fvAge(inout vec3 coat, inout float rough, float y, float edge, float seed, 
     loco: aged(paint(0x35443f, 0.5), "loco", PLAIN), // faded black-grey, grimy
     stripe: aged(paint(0xb08a1c, 0.6), "loco", PLAIN),
     roof: aged(paint(0x46484a, 0.7), "loco", PLAIN),
-    car: aged(paint(0xffffff, 0.6), "car", CAR), // weathered hoppers
     under: aged(paint(0x2a2420, 0.95), "under", GRIME),
     wheel: aged(paint(0x3a2d25, 0.85), "under", GRIME),
     tread: paint(0xa39e96, 0.34, 0.85, 0.3, KIND.metal), // ground bright by the rails
@@ -372,8 +276,22 @@ void fvAge(inout vec3 coat, inout float rough, float y, float edge, float seed, 
   }
   group.position.set(TRAIN.start, 0, TRAIN.z);
   scene.add(group);
+  const come = (list) => { for (const m of list) { m.userData.moves = true; group.add(m); } };
+  // The cars come from their files; so do, once loco.js is there, the engine
+  // and what the cars run on, and what stood in for them goes.
+  const ready = Promise.all([
+    cars({ env, uniforms, first: TRAIN.loco + 0.9, step: TRAIN.car, top: TRAIN.top }).then(come),
+    import("./loco.js").then(async (its) => {
+      // (a coupler there is given by the line where it meets its mate, half way between two cars)
+      come(await its.running(RUNNING.map(({ x, kind, way }) => (kind === "truck" ? { x, kind, turn: way < 0 ? 0 : Math.PI } : { x: x + way * 0.45, kind, turn: way < 0 ? 0 : Math.PI, free: x > trainLength() - 1 }))));
+      for (const n of ["under", "wheel", "tread"]) if (meshes[n]) group.remove(meshes[n]);
+      come(await its.loco());
+      for (const [name, m] of Object.entries(meshes)) if (name !== "tail" && name !== "head") group.remove(m);
+    }),
+  ]).catch((e) => console.error("train", e?.message ?? e));
   return {
     group,
+    ready, // (when all of it is there)
     update(time) {
       const x = noseAt(time);
       group.position.x = x;
