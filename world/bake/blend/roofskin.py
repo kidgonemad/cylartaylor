@@ -125,4 +125,12 @@ if __name__ == "__main__":
             c, r, s = cut(scan(nm, size, h), h, h, 700 + i); c = c * (.27 / c.mean()); c = c * (1 - k) + (c.mean(2, keepdims=True) / c.mean()) * np.array(t) * k; f, q = noise(h, h, 9, 9, 5, 710 + i), noise(h, h, 90, 90, 3, 730 + i); lich = sm(noise(h, h, 12, 12, 5, 720 + i), .6, .7)[..., None] * .5 * (i < 3); c = c * (.72 + .56 * f)[..., None]; c = c * (1 - lich) + np.array([.27, .28, .2]) * lich
             S.put(i // 2 * h, i % 2 * h, c, np.clip(.72 + .25 * r, 0, 1), s * g + slopes(.004 * f + .0016 * q, h))
         S.save("roof-stone")
-    for w in sys.argv[1:] or ["timber", "steel", "stone"]: {"timber": timber, "steel": steel, "stone": stone}[w]()
+    for w in sys.argv[1:] or ["timber", "steel", "stone"] if "again" not in sys.argv else []: {"timber": timber, "steel": steel, "stone": stone}[w]()
+    # -> textures/built: colour and relief each at its own size, the phone's with a 1
+    import subprocess
+    from concurrent.futures import ThreadPoolExecutor
+    def pack(name, tail, tag, z, q):
+        im = Image.open(f"{OUT}/{name}{tail}.png"); f = f"{OUT}/{name}{tail}{tag}-{z}.png"; Image.merge(im.mode, [c.resize((z, z), Image.LANCZOS) for c in im.split()]).save(f, compress_level=1); o = f"{K.WORLD}/textures/built/{name}{tail}{tag}.ktx2"; B = os.environ.get("NODE_DIR", "/tmp/blend-node") + "/node_modules/basisu/bin/linux/x64/basisu"
+        p = subprocess.run([B, "-ktx2", "-mipmap", "-comp_level", "2", "-q", str(q), "-output_file", o, *(["-linear", "-separate_rg_to_color_alpha"] if tail else ["-mip_srgb"]), "-file", f], capture_output=True, text=True); print(os.path.basename(o), os.path.getsize(o) >> 10 if p.returncode == 0 else "FAILED " + p.stdout[-300:], "KB", flush=True)
+    J = {"timber": ((4096, 50), (2048, 180), (2048, 100), (1536, 70)), "steel": ((2048, 80), (1024, 180), (1024, 130), (1024, 80)), "stone": ((2048, 80), (1024, 160), (1024, 130), (512, 200))}
+    with ThreadPoolExecutor(4) as T: list(T.map(lambda a: pack(*a), [(f"roof-{w}", tail, tag, *J[w][i]) for w in J if w in sys.argv or not {*J} & {*sys.argv} for i, (tail, tag) in enumerate((("", ""), ("-n", ""), ("", "1"), ("-n", "1")))]))

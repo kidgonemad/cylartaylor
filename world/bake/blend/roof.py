@@ -232,7 +232,7 @@ def roof():
             for sx in (-1, 1): board(A(sx * 4.62, main(-1.66) - .10, -1.665), A(sx * .33, 0, 0), A(0, .13, 0), A(0, 0, .03), SIDING[3], rows=2, t=(.1, .3))
         for sx in (-1, 1): # barge boards, a second one lapped over the first, and the steel folded over them
             a, m, b = 0.0, 2.6 + .3 * sx * s, LEN + .02
-            for (p, q, st, o) in ((m - .12, b, BIG, .036), (a, m, BIG, 0)): board(A(sx * (W2 + .018 + o * .75), main(CZ), CZ) + D * p - N * .115, D * (q - p), N * .19 * U(.96, 1.03), A(sx * .032, 0, 0), BOARD[int(U(0, 5.99))], tone(.1, 1.05), rows=8, warp=.007)
+            for (p, q, st, o) in ((m - .12, b, BIG, .036), (a, m, BIG, 0)): board(A(sx * (W2 + .018 + o * .75), main(CZ), CZ) + D * p - N * .115, D * (q - p), N * .19 * U(.96, 1.03), A(sx * .032, 0, 0), SIDING[int(U(0, 11))], tone(.08, 1.0) * A(.92, .94, .97), rows=8, warp=.007)
             n = 12; k = np.linspace(-.02, LEN + .015, n); wv = .003 * smoothnoise(n, 31 + sx + s); c = A(0, main(CZ), CZ) + D * k[:, None]; prof = [(W2 - .12, .003), (W2 - .115, .014), (W2 + .03, .016), (W2 + .072, .014), (W2 + .078, .006), (W2 + .078, -.06), (W2 + .086, -.07), (W2 + .078, -.071)]; strip(np.stack([c + A(sx, 0, 0) * (p + (wv[:, None] if p > W2 else 0)) + N * h for p, h in prof], 1), CAP, tone(.06), ("to", A(sx, .6, 0)))
             for i in np.arange(.3, LEN, .55): screw(A(sx * (W2 + .0785), main(CZ), CZ) + D * i - N * .03, A(sx, 0, 0))
             for z in ([CZ] if s > 0 else []) + [CZ + s * 1.75, CZ + s * 3.42]: # purlin ends out under them, axed to a point below
@@ -254,9 +254,10 @@ def dormer():
         for j in range(9):
             y = 4.24 + j * .108; zb = CZ + (HH + .13 - y) / TAN - .12
             if zb < zf - .06: board(A(s * (hw - .004), y + .052, zf - .02), A(0, 0, zb - zf + .02), A(0, .122, 0) + A(s * -.014, 0, 0), A(s * .022, .003, 0), SIDING[(j * 3 + s) % 11], tone(.12), rows=3, t=(lambda a: (a, a + .5))(U(0, .4)), thin=True)
-        z = np.linspace(-4.62, zf + .05, 6); strip(np.array([[(s * (hw + .13), main(q) + .005, q), (s * (hw + .03), main(q) + .010, q), (s * (hw + .015), main(q) + .022, q), (s * (hw + .014), main(q) + .11, q)] for q in z]), LEAD, tone(.06, .9), ("to", A(s, 1, 0)))
+        z = np.linspace(-4.31, zf + .05, 6); strip(np.array([[(s * (hw + .13), main(q) + .005, q), (s * (hw + .03), main(q) + .010, q), (s * (hw + .015), main(q) + .022, q), (s * (hw + .014), main(q) + .11, q)] for q in z]), LEAD, tone(.06, .9), ("to", A(s, 1, 0)))
         board(A(s * (hw - .045), 4.19, zf + .005), A(0, 1.02, 0), A(.11, 0, 0), A(0, 0, .10), SIDING[6 + s], tone(.08), rows=4, t=(0, .55))
-    cap((0, DP, -5.06), (0, DP, -3.0), (1, -DT, 0), (-1, -DT, 0), 44, w=.10); X = np.linspace(-hw - .13, hw + .13, 5); strip(np.array([[(x, main(-3.02) + .006, -3.02), (x, main(-3.17) + .010, -3.17), (x, main(-3.19) + .03, -3.192), (x, main(-3.19) + .16, -3.195)] for x in X]), LEAD, tone(.05, .9), ("to", A(0, 1, 1)))
+    for s in (-1, 1): z = np.linspace(-4.97, -3.03, 9); xb = cl(np.array([(q + 4.984) / .96 if q < -4.216 else .79 for q in z]), .01, .79); grid(WOOD, np.array([[(0, DP - .015, q), (s * x, dorm(x) - .015, q)] for q, x in zip(z, xb)]), timberuv(BOARD[0], np.array([[.1, .9]] * 9), np.array([[.1, .1]] * 9)), brown * .6, ("to", A(0, -1, 0))); xs = np.linspace(0, .80, 6); strip(np.array([[(s * max(0, x - .06), dorm(max(0, x - .06)) + .007, back(x)), (s * x, dorm(x) + .010, back(x) - .01), (s * (x + .02), main(back(x) - .10) + .010, back(x) - .11)] for x in xs]), LEAD, tone(.05, .95), ("to", A(0, 1, 0)))
+    cap((0, DP, -5.02), (0, DP, -3.0), (1, -DT, 0), (-1, -DT, 0), 44, w=.10); X = np.linspace(-hw - .13, hw + .13, 5); strip(np.array([[(x, main(-3.02) + .006, -3.02), (x, main(-3.17) + .010, -3.17), (x, main(-3.19) + .03, -3.192), (x, main(-3.19) + .16, -3.195)] for x in X]), LEAD, tone(.05, .9), ("to", A(0, 1, 1)))
     # front: boards round the window, a gable of upright ones over it
     for y, h in ((4.29, .13),): board(A(-.57, y + .02, zf), A(1.14, 0, 0), A(0, h, 0), A(0, 0, .028), SIDING[1], rows=3, t=(0, .6))
     for s in (-1, 1): board(A(s * .455, 4.33, zf), A(0, .72, 0), A(.17, 0, 0), A(0, 0, .026), SIDING[8 + s], rows=3, t=(.1, .5))
@@ -277,7 +278,7 @@ def porch():
     walked = lambda P: 1 - .0 * P[..., :1]
     for i in range(51):
         x = -4.6 + i * .184; z1 = -.66 if abs(x) < 1.40 else -.165 + U(-.006, .006); board(A(x, lean(-2.24) - .036 / LC, -2.24), A(0, -LT, 1) * (z1 + 2.24), A(.180, 0, 0), N * .022, BOARD[int(R.integers(6))], tone(.17, 1.05) * brown, rows=3, t=(lambda a: (a, a + .58))(U(0, .4)), thin=True)
-    grid(WOOD, np.array([[(x, lean(z) - .02, z) for z in (-2.24, -.67)] for x in (-4.66, 4.66)]), timberuv(BOARD[1], np.array([[.1, .9]] * 2), np.array([[0, 0], [1, 1.]])), brown, ("to", A(0, 1, 0)))
+    grid(WOOD, np.array([[(x, lean(z) - .02, z) for z in (-2.24, -.67)] for x in (-4.66, 4.66)]), timberuv(BOARD[1], np.array([[.1, .9]] * 2), np.array([[0, 0], [1, 1.]])), brown, ("to", A(0, -1, 0)))
     for sx in (-1, 1):
         for x in (1.62, 2.28, 2.95, 3.6, 4.18): log((sx * (x + U(-.02, .02)), lean(-2.22) - .098, -2.22), (sx * (x + U(-.02, .02)), lean(-.24) - .098, -.24 + U(-.02, .02)), .047, .043, sides=12, step=.2, wob=.008, face=(0, 1), tint=tone(.12) * brown)
         log((sx * 1.22, 2.355, zp), (sx * 4.52, 2.345, zp), .118, .108, sides=18, step=.12, wob=.012, face=(0, 1))
@@ -292,12 +293,12 @@ def porch():
     for h in (.6, 1.7): pipe([(-4.46, h, -.50), (-4.46, h + .035, -.50)], .040, IRON, tint=A(1.2, 1.2, 1.2)); pipe([(-4.43, h + .017, -.505), (-4.33, h + .017, -.515)], .007, IRON, sides=5)
     # posts on stones; the middle ones carry the truss
     for i, x in enumerate(posts):
-        mid = abs(x) < 2; r = .108 if mid else .104; log((x, .115, zp), (x + U(-.01, .01), 2.40 if mid else 2.27, zp), r, r * .93, sides=20, step=.10, wob=.010, butt=.42, face=(0, 0), grade=lambda P: 1 - .45 * np.exp(-cl(P[..., 1:2] - .1, 0, 9) / .13) * A(.8, .72, 1)); lump((x, .035, zp), (.215 + U(-.015, .02), .10, .205 + U(-.015, .02)), 70 + i, n=8, power=3.4, rough=.055, q=[0, 2, 0, 1][i], ry=U(-.5, .5), flat=.088, grade=damp)
+        mid = abs(x) < 2; r = .108 if mid else .104; log((x, .115, zp), (x + U(-.01, .01), 2.385 if mid else 2.265, zp), r, r * .90, sides=20, step=.10, wob=.010, butt=.42, face=(0, 1), grade=lambda P: 1 - .45 * np.exp(-cl(P[..., 1:2] - .1, 0, 9) / .13) * A(.8, .72, 1)); lump((x, .035, zp), (.215 + U(-.015, .02), .10, .205 + U(-.015, .02)), 70 + i, n=8, power=3.4, rough=.055, q=[0, 2, 0, 1][i], ry=U(-.5, .5), flat=.088, grade=damp)
         for s in (-1, 1): # braces, grown crooked, let into post and plate
-            if abs(x + s * .5) < 4.4: log((x + s * .07, 1.80, zp), (x + s * .50, 2.32, zp), .047, .043, sides=12, step=.1, bow=(s * .03, -.035, 0), wob=.004, face=(0, 0)); 
+            if abs(x + s * .5) < 4.4: log((x + s * .05, 1.74, zp), (x + s * .53, 2.40 if mid and x * s < 0 else 2.31, zp), .056, .050, sides=12, step=.1, bow=(s * .022, -.026, 0), wob=.004, face=(0, 0)); 
             if abs(x + s * .5) < 4.4:
-                for (px, py, d) in ((x + s * .115, 1.865, 1), (x + s * .44, 2.255, 1)): # the pegs' heads
-                    a = np.linspace(0, 6.283, 7)[:-1]; c = A(px, py, zp + .052); V = np.concatenate([c + .011 * np.stack([np.cos(a), np.sin(a), 0 * a - 1.4], 1), c + .010 * np.stack([np.cos(a), np.sin(a), 0 * a + .3], 1), [c + A(0, 0, .006)]]); F = [f for j in range(6) for f in ((j, (j + 1) % 6, 6 + (j + 1) % 6), (j, 6 + (j + 1) % 6, 6 + j), (6 + j, 6 + (j + 1) % 6, 12))]; e = ENDS[3]; WOOD.add(V, F, np.stack([(e[0] + .17 + (V[:, 0] - px) * 5) / TS, 1 - (e[1] + .17 + (V[:, 1] - py) * 5) / TS], 1), A(.75, .72, .7))
+                for (px, py, d) in ((x + s * .135, 1.835, 1), (x + s * .47, 2.262, 1)): # the pegs' heads
+                    a = np.linspace(0, 6.283, 7)[:-1]; c = A(px, py, zp + .054); V = np.concatenate([c + .011 * np.stack([np.cos(a), np.sin(a), 0 * a - 1.4], 1), c + .010 * np.stack([np.cos(a), np.sin(a), 0 * a + .3], 1), [c + A(0, 0, .006)]]); F = [f for j in range(6) for f in ((j, (j + 1) % 6, 6 + (j + 1) % 6), (j, 6 + (j + 1) % 6, 6 + j), (6 + j, 6 + (j + 1) % 6, 12))]; e = ENDS[3]; WOOD.add(V, F, np.stack([(e[0] + .17 + (V[:, 0] - px) * 5) / TS, 1 - (e[1] + .17 + (V[:, 1] - py) * 5) / TS], 1), A(.75, .72, .7))
     # rails and spindles, no two alike
     for s in (-1, 1):
         log((s * 1.20, .235, zp), (s * 4.30, .225, zp), .046, .041, sides=12, step=.16, wob=.010, face=(0, 0)); log((s * 1.20, .900, zp), (s * 4.30, .89, zp), .050, .045, sides=14, step=.13, wob=.013, face=(0, 0), tint=tone(.05, 1.12)); x = 1.46
@@ -309,6 +310,7 @@ def porch():
     log((0, 2.50, zp + .004), (0, GP - .19, zp + .004), .082, .074, sides=16, step=.1, wob=.004, face=(0, 0))
     log((0, GP - .055 / GC - .083, -.70), (0, GP - .055 / GC - .083, -.055), .074, .070, sides=14, step=.12, wob=.003, face=(0, 1))
     for i in range(20): x = -1.375 + i * .1447; t = gab(abs(x) + .07) - .075; board(A(x, 2.50, -.655), A(0, max(.02, t - 2.50), 0), A(.139, 0, 0), A(0, 0, .024), SIDING[int(R.integers(11))], tone(.15, .95) * A(.95, .9, .86), rows=3, t=(lambda a: (a, a + .5))(U(0, .45)), thin=True)
+    for sg in (-1, 1): grid(WOOD, np.array([[(x, 2.51, -.672 + .002 * sg), (x, gab(x) - .03, -.672 + .002 * sg)] for x in (-1.45, 0, 1.45)]), timberuv(SIDING[0], np.array([[.1, .1], [.5, .5], [.9, .9]]), np.array([[.1, .5]] * 3)), brown * .5, ("to", A(0, 0, sg)))
     # its little roof
     L = 1.60 / GC
     for s in (-1, 1):
@@ -316,10 +318,11 @@ def porch():
         def ft(z): x = 1.60 if z > -.15 else (GP - lean(z)) / GT if z > -1.63 else (GP - main(z)) / GT; return cl(x, 0, 1.6) / GC + .006
         roofing(A(0, GP, 0), A(0, 0, 1), A(s, -GT, 0), -2.44, .0, lambda z: .02, ft, L, 80 + s, start=-2.44 + .14, rowlen=.33); nb = 11
         for i in range(nb): b = (L - .02) / nb; board(A(0, GP, -.74) + D * b * (i + .5) - N * .036, A(0, 0, .735), D * (b - .005), N * .024, BOARD[(i * 5 + s) % 6], tone(.15, 1.05) * brown, rows=2, t=(lambda a: (a, a + .21))(U(0, .75)), thin=True)
-        board(A(0, GP, .014) - N * .10, D * (L + .02), N * .165, A(0, 0, .03), BOARD[3 + s], tone(.08, 1.08), rows=6, warp=.006, t=(.2, .75)); k = np.linspace(-.02, L + .012, 6); c = A(0, GP, 0) + D * k[:, None]; strip(np.stack([c + A(0, 0, z) + N * h for z, h in ((-.10, .003), (-.095, .013), (.03, .015), (.04, .006), (.04, -.055), (.048, -.063))], 1), CAP, tone(.06), ("to", A(0, .6, 1)))
+        board(A(0, GP, .014) - N * .10, D * (L + .02), N * .165, A(0, 0, .03), SIDING[5 + s], tone(.06, 1.02) * A(.92, .94, .97), rows=6, warp=.006); k = np.linspace(-.02, L + .012, 6); c = A(0, GP, 0) + D * k[:, None]; strip(np.stack([c + A(0, 0, z) + N * h for z, h in ((-.10, .003), (-.095, .013), (.03, .015), (.04, .006), (.04, -.055), (.048, -.063))], 1), CAP, tone(.06), ("to", A(0, .6, 1)))
         for i in np.arange(.25, L, .45): screw(c[0] + D * i + A(0, 0, .0405) - N * .025, A(0, 0, 1))
         zz = np.array([-2.42, -2.1, -1.8, -1.63, -1.3, -.95, -.6, -.3, -.15]); xx = np.array([(GP - (lean(z) if z > -1.63 else main(z))) / GT for z in zz]); xx = np.maximum(xx, .0); low = lambda x, z: max(lean(z), main(z) if z <= -1.60 else -9)
         strip(np.array([[(s * max(0, x - .10), gab(x - .10) + .008, z), (s * x, gab(x) + .009, z), (s * (x + .10), low(x + .1, z) + .009, z)] for x, z in zip(xx, zz)]), LEAD, tone(.05, .95), ("to", A(0, 1, 0)))
+    for s in (-1, 1): z = np.array([-2.43, -2.1, -1.8, -1.63, -1.3, -1.0, -.66, -.5, -.3, -.155, -.02]); vx = [min(1.585, max(.01, (GP - (main(q) if q <= -1.63 else lean(q)) - .03) / GT)) if q < -.15 else 1.585 for q in z]; grid(WOOD, np.array([[(0, GP - .018, q), (s * x, gab(x) - .018, q)] for q, x in zip(z, vx)]), timberuv(BOARD[0], np.array([[.1, .9]] * 11), np.array([[.1, .1]] * 11)), brown * .6, ("to", A(0, -1, 0)))
     cap((0, GP, -2.46), (0, GP, .035), (1, -GT, 0), (-1, -GT, 0), 90, w=.105)
     # the deck: worn planks, darker and polished on the way to the door, on a sill and joists
     path = lambda P: np.where(True, 1 - .34 * np.exp(-(P[..., 0:1] / .52) ** 4) - .10 * np.exp(-((P[..., 2:3] + .42) / .1) ** 2), 1) * A(.98, .98, 1.0)
@@ -331,7 +334,7 @@ def porch():
     lump((0, -.055, -.055 + .10), (.71, .125, .27), 99, n=15, power=5.5, rough=.018, q=0, tint=A(.95, .95, .93), flat=.103, grade=lambda P: 1 - .4 * np.exp(-cl(P[..., 1:2] - 0, 0, 1) / .02) * A(.8, .7, 1))
 
 def chimney():
-    soot = lambda P: 1 - .62 * cl((P[..., 1:2] - 7.5 + .25 * np.sin(P[..., 0:1] * 9 + P[..., 2:3] * 7)) / 1.0, 0, 1) ** 1.5 * A(1, 1.03, 1.06)
+    soot = lambda P: 1 - .74 * cl((P[..., 1:2] - 7.25 + .25 * np.sin(P[..., 0:1] * 9 + P[..., 2:3] * 7)) / 1.0, 0, 1) ** 1.5 * A(1, 1.03, 1.06)
     masonry(-.55, .55, -9.25, -8.55, 3.3, 8.40, .235, 5, soot, hide=lambda p: p[1] < main(p[2]) - .22)
     lump((.02, 8.485, -8.9), (.70, .062, .52), 110, n=12, power=9, rough=.012, q=2, tint=A(.62, .60, .57)); lump((.36, 8.44, -8.62), (.10, .02, .06), 111, n=4, q=3, tint=A(.4, .4, .4)) 
     lump((0, 8.555, -8.9), (.47, .05, .27), 112, n=9, power=4, rough=.03, q=3, tint=A(.5, .48, .45)) # the mortar the pots stand in
@@ -372,4 +375,4 @@ if __name__ == "__main__":
     O = [finish(b, k, occ if k != "glow" else None) for b, k in ((WOOD, "timber"), (STEEL, "steel"), (STONE, "stone"), (GLOW, "glow"))]; print("shade", round(time.time() - t), "s", flush=True)
     # (tones are kept in bytes, 160 for one)
     for o in O: a = o.data.color_attributes["Col"]; c = np.empty(len(a.data) * 4, np.float32); a.data.foreach_get("color", c); c = c.reshape(-1, 4); c[:, :3] = cl(c[:, :3] * (.6275 if o.name != "glow" else 1), 0, 1); a.data.foreach_set("color", c.ravel()); o.data.color_attributes.active_color = a
-    K.savetoned("roof", O, float(os.environ.get("PHONE", ".8")))
+    K.savetoned("roof", O, "roofpack.mjs")
