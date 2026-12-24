@@ -295,7 +295,7 @@ if WHAT == "logs":
     two = log("two", LOG2["w"], LOG2["r"], 9.4, (E_, sw), 52, flat=(-.5, .45, .185)); two.data.transform(Matrix.Translation((LOG2["x"], LOG2["y"], LOG2["r"] - .012)) @ Matrix.Rotation(LOG2["ry"], 4, "Z")); logs.append(two)
     m = Matrix.Translation((LOG2["x"], LOG2["y"], LOG2["r"])) @ Matrix.Rotation(LOG2["ry"], 4, "Z"); st = log("stub", .16, .032, 5.5, (E_, sw), 14, .04, bend=0); st.data.transform(m @ Matrix.Translation((.62, -.07, .24)) @ Matrix.Rotation(-1.15, 4, "Y") @ Matrix.Rotation(.3, 4, "Z")); logs.append(st)
     if SIZE == 0: looks([((-1.1, -1.35, 1.0), (.1, .7, .25), 38), ((-1.75, .2, .5), (-1.1, .8, .25), 45), ((.5, -.2, .9), (.35, .8, .4), 45)], "logs")
-    finish(K.join("logs", logs, 60), "logs", (SIZE, min(SIZE, 1792)), share=.8, q=((170, 190), (90, 75)))
+    finish(K.join("logs", logs, 60), "logs", (SIZE, min(SIZE, 1536)), share=.8, q=((170, 190), (130, 110)))
 if WHAT == "guitar":
     m, tree = lean(logs, pm); L = guitar(); g_ = K.join("guitar", L, 50); inv = m.inverted()
     # the strap, laid in the place and brought back into the guitar's frame

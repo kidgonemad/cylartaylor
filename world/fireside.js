@@ -11,11 +11,11 @@ const PLACE = (s) => { s.vertexShader = s.vertexShader.replace("#include <common
 // The fire's lamp is a point, and burns what lies near it white; a real fire is
 // a yard of flame. What looks at it is held down by nearness (c, in square
 // metres), evenly, so that bark and stone keep their grain.
-const HOLD = (c) => (s) => { PLACE(s); s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", `{ vec3 q = vec3(0.0, 0.4, 0.8) - vFs; float d = length(q); outgoingLight *= mix(1.0, 1.0 / (1.0 + ${c} / (d * d)), smoothstep(-0.3, 0.3, dot(normalize(vFsN), q / max(d, 0.1)))); }
+const HOLD = (c) => (s) => { PLACE(s); s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", `{ vec3 q = vec3(0.0, 0.4, 0.8) - vFs; float d = length(q); outgoingLight *= mix(1.0, 1.0 / (1.0 + ${c} / (d * d)), smoothstep(-0.75, 0.05, dot(normalize(vFsN), q / max(d, 0.1)))); }
 #include <opaque_fragment>`); };
 const PATCH = {
-  logs: (m) => { m.onBeforeCompile = HOLD("4.5"); m.customProgramCacheKey = () => "seat"; },
-  stones: (m) => { m.onBeforeCompile = HOLD("4.5"); m.customProgramCacheKey = () => "ring"; },
+  logs: (m) => { m.onBeforeCompile = HOLD("7.0"); m.customProgramCacheKey = () => "seat"; },
+  stones: (m) => { m.onBeforeCompile = HOLD("13.0"); m.customProgramCacheKey = () => "ring"; },
   // (its lacquer also mirrors the lamp: that image is held down apart)
   guitar: (m) => { m.onBeforeCompile = (s) => { HOLD("0.7")(s); s.fragmentShader = s.fragmentShader.replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.directSpecular /= 1.0 + 2.5 * max(reflectedLight.directSpecular.r, reflectedLight.directSpecular.b);"); }; m.customProgramCacheKey = () => "lacquer"; },
 };
