@@ -275,10 +275,11 @@ function furnish(art) {
  *  frame. made: it stands there out of models/furniture.glb now (bake/blend/furniture.py), but for
  *  the part named; its boxes stay. */
 const SCANS = [
-  { f: "sofa", made: "fringe", lift: [0.78, 1.75], s: 0.88, at: [3.42, 0.06, -6.75], ry: -H, box: [[-1.32, 1.32, 0.1, 0.46, -0.45, 0.45], [-1.32, 1.32, 0.46, 0.95, -0.45, -0.18]], stop: [-1.2, 1.2, -0.41, 0.41] },
+  { f: "sofa", made: 1, s: 0.88, at: [3.42, 0.06, -6.75], ry: -H, box: [[-1.32, 1.32, 0.1, 0.46, -0.45, 0.45], [-1.32, 1.32, 0.46, 0.95, -0.45, -0.18]], stop: [-1.2, 1.2, -0.41, 0.41] },
   { f: "table", made: 1, s: 0.74, at: [2.12, 0.075, -6.75], ry: H, box: [[-0.88, 0.88, 0.46, 0.54, -0.31, 0.31]], stop: [-0.67, 0.67, -0.25, 0.25] },
   { f: "armchair", made: 1, s: 0.95, at: [-3.28, 0.06, -7.2], ry: 1.95, box: [[-0.34, 0.34, 0.32, 0.46, -0.32, 0.36], [-0.32, 0.32, 0.46, 0.98, -0.42, -0.26]], stop: [-0.4, 0.4, -0.45, 0.45] },
   { f: "stool", made: 1, s: 1.05, at: [-3.0, 0.06, -4.45], ry: 0.5, box: [[-0.15, 0.15, 0.4, 0.44, -0.15, 0.15]], stop: [-0.18, 0.18, -0.18, 0.18] },
+  { f: "stool", made: 1, s: 1, at: [-1.98, 0.06, -7.72], ry: 0, box: [[-0.15, 0.15, 0.33, 0.37, -0.15, 0.15]], stop: [-0.17, 0.17, -0.17, 0.17] }, // (the milking stool by the hearth: bake/blend/made.py)
   { f: "clock", made: 1, s: 0.95, at: [0, 1.565, -8.44], ry: 0 },
   { f: "lantern", made: 1, s: 0.8, at: [-0.92, 0.3, -8.24], ry: 0.4 },
   { f: "cases", made: 1, s: 0.95, at: [-2.35, 0.06, -2.72], ry: Math.PI + 0.08, box: [[-0.8, 0.8, 0, 0.5, -0.1, 0.1]], stop: [-0.8, 0.8, -0.14, 0.14] },
@@ -470,9 +471,15 @@ void main(){
     float run = .16 + .82*fract(uTime*.013); if (p.y < .9 && p.y > .1) scr = mix(scr, vec3(.9), 1. - smoothstep(.001, .001 + px*1.4, abs(p.x - run)));
     scr *= .42*pow(max(dot(n, v), 0.), .5); }
   // a lampshade: linen over wire, the bulb behind it, a bound edge top and bottom
-  float lit = 1.; if (id == 9.0) { float near = 1. - smoothstep(.0008, .004, fwidth(vW.y)), t = max(dot(n, v), 0.), h = vU.y - .42;
-    lit = (.42 + 1.05*exp(-h*h*9.)*pow(t, 1.6) + .3*exp(-h*h*40.)*pow(t, 6.))*(1. + near*(.07*sin(vU.y*520. + sin(vU.x*60.)) + .06*sin(vU.x*900.)))*(.94 + .12*texture2D(tRock, vU*vec2(3., 1.)).g);
-    lit *= mix(.5, 1., smoothstep(.035, .05, vU.y)*(1. - smoothstep(.95, .965, vU.y)))*(1. - .35*(1. - smoothstep(.002, .006, abs(fract(vU.x + .1) - .5)))); alb *= .8; }
+  // a linen shade: slubbed threads both ways, eight wires standing dark against the light, the seam lapped and sewn at one of them,
+  // the cloth sagged and browned between them over the bulb, a tide mark where it once got wet, flies and dust along its foot
+  float lit = 1.; if (id == 9.0) { float near = 1. - smoothstep(.0006, .0035, fwidth(vW.y)), t = max(dot(n, v), 0.), h = vU.y - .42, turn = vU.x*8. + vW.x*.7, w = abs(fract(turn) - .5), sl = texture2D(tRock, vU*vec2(2.1, .35)).g, sl2 = texture2D(tRock, vU.yx*vec2(1.7, .3) + .37).g, blot = texture2D(tRock, vU*vec2(.55, .4) + .13).g;
+    lit = (.40 + 1.00*exp(-h*h*9.)*pow(t, 1.5) + .34*exp(-h*h*34.)*pow(t, 6.))*(1. + near*(.13*sin(vU.y*430. + 5.*sl)*(.4 + sl) + .11*sin(vU.x*1500. + 5.*sl2)*(.4 + sl2)))*(.80 + .40*sl)*(.84 + .32*sl2);
+    lit *= 1. - .30*smoothstep(.470, .492, w) + .05*smoothstep(.30, .47, w); // (the wires' shadow, a paler strip beside each)
+    float seam = abs(fract(vU.x + .1) - .5); lit *= 1. - .34*(1. - smoothstep(.007, .009, seam)); lit *= 1. + near*.5*(1. - smoothstep(.0006, .0014, abs(seam - .0062)))*step(.0, sin(vU.y*230.));
+    lit *= mix(.42, 1., smoothstep(.030, .044, vU.y)*(1. - smoothstep(.945, .960, vU.y)));
+    float tide = .22 + .10*blot + .05*sin(vU.x*9. + 1.), wet = smoothstep(.25, .32, vU.x)*(1. - smoothstep(.58, .66, vU.x)); vec3 old = mix(vec3(1.), vec3(1., .80, .54), .30 + .55*exp(-h*h*14.)*smoothstep(.35, .7, blot));
+    old *= 1. - wet*(.22*(1. - smoothstep(.0, .016, abs(vU.y - tide))) + .06*step(vU.y, tide)); old *= 1. - .38*(1. - smoothstep(.0, .16, vU.y))*smoothstep(.42, .62, blot); alb *= .8*old; }
   // what years of living leave: dust on what is high and flat, dirt where the
   // room closes in, and the boards worn pale and smooth where he walks
   { float shut = 1. - vB.z, speck = fract(sin(dot(floor(vW.xz*90.), vec2(12.9898,78.233)))*43758.5453);

@@ -258,3 +258,9 @@ def layout(o, share, margin=.0006, angle=60, at=2048):
     uv *= np.repeat(big, per)[:, None]; m.uv_layers[0].data.foreach_set("uv", uv.ravel()); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.pack_islands(rotate=True, margin=margin); bpy.ops.object.mode_set(mode="OBJECT")
     q = np.empty(len(m.loops) * 2, np.float32); m.uv_layers[0].data.foreach_get("uv", q); q = q.reshape(-1, 2); ua = np.array([abs(sum(q[s + i][0] * q[s + (i + 1) % c][1] - q[s + (i + 1) % c][0] * q[s + i][1] for i in range(c))) / 2 for s, c in zip(first, per)]); d = np.sqrt(ua / np.maximum(area, 1e-12)) * at; s = big >= 1
     print("layout", o.name, "texels per metre at", at, "where it is seen:", int(np.average(d[s], weights=area[s])), "filled", round(float(ua.sum()), 2), flush=True)
+def save_shares(file, objs, *shares):
+    """As save(), the phone's share of the triangles told sheet by sheet: "cloth-rug=.3" (shares.mjs)."""
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs: o.select_set(True)
+    f = f"{OUT}/{file}.glb"; bpy.ops.export_scene.gltf(filepath=f, export_format="GLB", use_selection=True, export_apply=True, export_yup=True, export_tangents=False, export_materials="EXPORT", export_image_format="NONE")
+    q = subprocess.run(["node", f"{HERE}/shares.mjs", f, f"{WORLD}/models/{file}", *shares], capture_output=True, text=True); print(q.stdout, q.stderr[-800:], flush=True)
