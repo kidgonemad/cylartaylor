@@ -562,5 +562,5 @@ if __name__ == "__main__":
         for q in [q.name for q in o.data.uv_layers if q.name != "uv"]: o.data.uv_layers.remove(o.data.uv_layers[q])
         for a in ("loc", "slash"):
             if o.data.attributes.get(a): o.data.attributes.remove(o.data.attributes[a])
-    K.packs({NAME[k]: (9999, 512 if k == "brass" else 1536 if k == "wood" else 1024) for k in OBJ if WHICH is None or k in WHICH}, (170, 160), (125, 90))
+    K.packs({NAME[k]: (9999, 512 if k == "brass" else 1280 if k == "wood" else 1024) for k in OBJ if WHICH is None or k in WHICH}, (170, 160), (115, 80))
     K.savetoned("kitchen", list(OBJ.values()), "pack.mjs", .5, .0005)
