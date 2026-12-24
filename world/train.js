@@ -278,8 +278,9 @@ void fvAge(inout vec3 coat, inout float rough, float y, float edge, float seed, 
   scene.add(group);
   const come = (list) => { for (const m of list) { m.userData.moves = true; group.add(m); } };
   // The cars come from their files; so do, once loco.js is there, the engine
-  // and what the cars run on, and what stood in for them goes.
-  const ready = Promise.all([
+  // and what the cars run on, and what stood in for them goes. (Sent for when
+  // the visitor is in: it goes by much later.)
+  const bring = () => Promise.all([
     cars({ env, uniforms, first: TRAIN.loco + 0.9, step: TRAIN.car, top: TRAIN.top }).then(come),
     import("./loco.js").then(async (its) => {
       // (a coupler there is given by the line where it meets its mate, half way between two cars)
@@ -291,7 +292,7 @@ void fvAge(inout vec3 coat, inout float rough, float y, float edge, float seed, 
   ]).catch((e) => console.error("train", e?.message ?? e));
   return {
     group,
-    ready, // (when all of it is there)
+    bring, // (kept when all of it is there)
     update(time) {
       const x = noseAt(time);
       group.position.x = x;
