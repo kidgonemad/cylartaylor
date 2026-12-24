@@ -11,7 +11,7 @@ import { playerShape } from "./deck.js";
 import { doorShapes } from "./touch.js";
 
 /** Files that stand in the room: models/<file>.glb. */
-export const ROOM = ["hearth", "kitchen", "desk", "room", "furniture", "cloth", "mantel", "player", "laptop", "monitors"];
+export const ROOM = ["hearth", "kitchen", "desk", "room", "furniture", "cloth", "mantel", "player", "laptop", "monitors", "lived"];
 
 /** Stuff with threads to be seen close up: how wide its sheet is in metres, which weave lies over it (house.js, fvYarn) and how often in a metre. */
 export const WEAVE = { "cloth-curtain": [3.456, 1, 4.5], "cloth-rug": [2.771, 0, 2.4], "cloth-soft": [2.093, 1, 4.5] };
