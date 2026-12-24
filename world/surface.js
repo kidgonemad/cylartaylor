@@ -11,8 +11,6 @@ import { FINISH } from "./materials.js";
 import { photo, FINE } from "./tex.js";
 
 export { FINE };
-// what a visitor stands right in front of: the full size on a phone as well, whose screen shows as much of it as a computer's
-const NEAR = new Set(["log", "floor", "stone"]);
 
 const cache = {}, coming = [];
 /** When every photograph asked for so far is here (or is not coming). */
@@ -20,7 +18,7 @@ export const scansReady = () => Promise.all(coming);
 /** One photograph of a set, as a uniform that holds it once it is here: part
  *  "c" colour and roughness, "n" relief, "h" height. */
 export function scan(name, part) {
-  const f = `${name}-${part}${part === "h" || FINE || NEAR.has(name) ? "" : "1"}`;
+  const f = `${name}-${part}${part === "h" || FINE ? "" : "1"}`;
   return (cache[f] ??= (() => {
     const u = { value: null };
     coming.push(photo("pbr/" + f, { wrap: true, anisotropy: FINE ? 16 : 4 }).then((t) => (u.value = t), (e) => console.warn(f, e?.message ?? e)));

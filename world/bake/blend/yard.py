@@ -219,18 +219,18 @@ def pile(G):
 def block(G, x, z, r, h):
     s = 3.3; V = []; f = lambda a, t: 1 + .035 * math.sin(a * 3 + 1) + .022 * math.sin(a * 5 + 2.2) + .10 * (1 - t) ** 3 * (.6 + .5 * math.sin(a * 4 + .7)) + .05 * fbm((math.cos(a) * 1.4, math.sin(a) * 1.4, t * 1.3 + s), .35, 4)
     m = 14; n = 66; bare = {}; # (columns of corners: either edge of a bare place is two, one on the bark, one at its foot)
-    for c0, c1, t0, t1 in ((9, 16, -.1, .78), (38, 42, .35, 1.1)):
+    for c0, c1, t0, t1 in ((10, 13, .62, 1.1), (38, 42, .45, 1.1)): # (knocked off at the rim, where the axe went wide)
         for j in range(c0, c1 + 1): bare[j] = (c0, c1, t0, t1)
     ang = lambda j, t: 2 * pi * j / n + (.05 * fbm((j // 5, t * 3.1, s), .22, 3) if j in bare else 0)
     deep = lambda j, t: 0 if j not in bare else (1 if bare[j][0] < j < bare[j][1] else 0) * max(0, min(1, (t - bare[j][2] + .04 * math.sin(j * 9.1)) * 14, (bare[j][3] + .05 * math.sin(j * 7.3) - t) * 14))
     for i in range(m + 1):
         t = i / m
         for j in range(n): a = ang(j, t); q = r * f(a, t) - .013 * deep(j, t); V.append(P(x + math.cos(a) * q, -.03 + (h + .03) * t + (.008 * fbm((math.cos(a) * 3, math.sin(a) * 3, 5), .5) if i == m else 0), z + math.sin(a) * q))
-    F, U, T = [], [], []; per = 5; W = 2 * pi * r / per * 1.05; O = [spot("bark", W, h) for _ in range(per)]
+    F, U, T = [], [], []; per = 6; W = 2 * pi * r / per * 1.05; O = [spot("bark", W, h)] * per # (one piece, turned over every other time: no seam)
     G2 = [spot("split", W, h) for _ in range(per)]
     for i in range(m):
         for j in range(n):
-            p = j * per // n; off = deep(j, (i + .5) / m) + deep(j + 1, (i + .5) / m) > .5; ux, uy, k = (G2 if off else O)[p]; F.append((i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j)); U.append([((ux + (a / n * per - p) * W * k) / M, (uy + b / m * h * k) / M) for a, b in ((j, i), (j + 1, i), (j + 1, i + 1), (j, i + 1))]); T.append([(.62, .58, .52) if off else (1.1, 1.05, 1.0)] * 4)
+            p = j * per // n; off = deep(j, (i + .5) / m) + deep(j + 1, (i + .5) / m) > .5; ux, uy, k = (G2 if off else O)[p]; F.append((i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j)); U.append([((ux + ((a / n * per - p) if p % 2 == 0 else 1 - (a / n * per - p)) * W * k) / M, (uy + b / m * h * k) / M) for a, b in ((j, i), (j + 1, i), (j + 1, i + 1), (j, i + 1))]); T.append([(.62, .58, .52) if off else (1.1, 1.05, 1.0)] * 4)
     # the top: rings, the axe's cuts across it, one side lower where it splits what it is given
     ex, ey, ed = ENDS[0]; K_ = 9; rng_ = [(rr(0, pi), rr(-.6, .6) * r, rr(.05, .13), rr(-.5, .5) * r) for _ in range(16)]; base = len(V); top = lambda px, pz: h + .006 * fbm((px * 4, pz * 4, 2), .5) - .018 * math.exp(-(((px - .05) / .12) ** 2 + ((pz + .04) / .14) ** 2)) - sum(.012 * math.exp(-((px * math.cos(a) + pz * math.sin(a) - o) / .006) ** 2) * (abs(-px * math.sin(a) + pz * math.cos(a) - q) < l) for a, o, l, q in rng_)
     for i in range(K_ + 1):

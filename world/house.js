@@ -3,7 +3,7 @@
 // worked out once, corner by corner, when the page loads: soft shadows from
 // the furniture and the dimness of corners, so drawing it costs next to
 // nothing. The hearth's share is kept apart, so it can flicker.
-import { FINE, SCAN_GLSL, scan } from "./surface.js";
+import { FINE } from "./surface.js";
 import { pack, finish } from "./pack.js";
 import { indoors, WEAVE } from "./indoors.js";
 import { GRAIN, GRAIN_GLSL } from "./grain.js";
@@ -442,10 +442,9 @@ const CLOTH = { value: null };
 const YARN = `float fvYarn(int k, vec2 u, vec3 s, vec3 t, float sl, inout vec3 n){
   vec2 dx = dFdx(u), dy = dFdy(u), e = textureGrad(tCl, vec3(u, k), dx, dy).ra - .502, l = textureGrad(tCl, vec3(u, 2.), dx, dy).ra / max(textureLod(tCl, vec3(.5, .5, 2.), 12.0).ra, vec2(.02));
   n = normalize(n + 2.*sl*(s*e.x + t*e.y)); return k == 0 ? l.x : l.y; }`;
-const FRAG = `uniform highp sampler2DArray tCl; uniform sampler2D tWc, tWn, tBc, tBn, tKc, tKn, tRock, tArt${FINE ? ", tWh, tKh" : ""}; uniform float uTime, uGain, uSpin, uSong[5]; uniform bool uMapped;
+const FRAG = `uniform sampler2D tRock, tArt; uniform float uTime, uGain, uSpin, uSong[5]; uniform bool uMapped;
 ${MIRROR}
 varying vec3 vW, vN, vC; varying vec4 vM; varying vec2 vU; varying vec3 vB; varying float vS;
-const float FLOOR0 = ${(HOUSE.x0 + 0.2).toFixed(3)};
 const vec3 CN[3] = vec3[3](${CANDLES.map((c) => `vec3(${c.x.toFixed(3)}, ${(c.y + 0.022).toFixed(3)}, ${c.z.toFixed(3)})`)});
 const vec3 LP[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.p.map((v) => v.toFixed(3))})`)});
 const vec3 LC[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.c.map((v) => (v * L.k).toFixed(3))})`)});
@@ -453,53 +452,12 @@ ${RELIEF}
 ${SIGHT}
 ${LIGHT}
 ${NEAR_GLSL}
-${SCAN_GLSL}
-// a scanned cloth (0 the carpet's pile, 1 a plain weave) laid on along s and
-// t: its light and dark comes back, and n leans with its yarn
-${YARN}
-// the tartan's threads in their order, from the middle of a square (0) to its
-// edge (1): near black, red, a gold line, red, a green band, red, cream
-vec3 fvSett(float u, float e, vec3 red){
-  #define FV_BAND(a, b) (smoothstep((a) - e, (a) + e, u)*(1. - smoothstep((b) - e, (b) + e, u)))
-  vec3 c = red; c = mix(c, vec3(.03,.022,.02), 1. - smoothstep(.27 - e, .27 + e, u)); c = mix(c, vec3(.46,.27,.075), FV_BAND(.36, .4)); c = mix(c, vec3(.035,.06,.04), FV_BAND(.6, .78)); return mix(c, vec3(.52,.42,.27), smoothstep(.95 - e, .95 + e, u)); }
-vec3 tri(sampler2D t, vec3 p, vec3 w, int g){
-  vec2 a = g == 2 ? p.yz : p.zy, b = g == 0 ? p.zx : p.xz, c = g == 0 ? p.yx : p.xy;
-  vec3 s = texture2D(t,a).rgb*w.x + texture2D(t,b+.37).rgb*w.y + texture2D(t,c+.71).rgb*w.z;
-  return s / max(textureLod(t, vec2(.5), 12.0).rgb, vec3(.02)); }
 void main(){
   vec3 n = normalize(vN), v = normalize(cameraPosition - vW), alb = vC; if (dot(n,v) < 0.0 && uMapped) n = -n;
-  float id = floor(vM.x + .01); int ax = int((vM.x - id) * 4.0 + .2); float gloss = vM.y;
-  vec3 nb = vec3(0.); float near = 1. - smoothstep(1.6, 3.4, length(cameraPosition - vW)); vec3 w = pow(abs(n), vec3(5.0)); w /= dot(w, vec3(1.0)); vec3 q = vW + vec3(vM.w, vM.w*.7, vM.w*1.3); float lum = 1.0;
+  float id = floor(vM.x + .01); float gloss = vM.y;
+  vec3 nb = vec3(0.); float lum = 1.0;
   if (uMapped) alb = texture2D(tArt, vU).rgb * vC;
-  // (a floorboard is one board of the photograph, cut where no other is)
-  else if (id == 2.0 && ax == 2 && n.y > .9 && vW.y < .075) { float r = fract(vM.w*7.31), u = fract((vW.x - FLOOR0)/.17), j = floor(r*13.); vec2 k = vec2(.034 + .0772*(j + .05 + .9*u), vW.z*.5 + r*17.), kx = dFdx(vW.xz)*vec2(.409, .5), ky = dFdy(vW.xz)*vec2(.409, .5);
-    vec4 tb = textureGrad(tBc, k, kx, ky); vec3 t = tb.rgb/max(textureLod(tBc, vec2(.5), 12.0).rgb, vec3(.02)), m = vec3(textureGrad(tBn, k, kx, ky).ra, tb.a); alb *= mix(vec3(dot(t, vec3(.33))), t, .8); lum = t.g; nb = normalize(vec3((m.x - .502)*3., 1., (m.y - .502)*3.)); gloss = clamp(gloss*mix(1.5, .35, smoothstep(.25, .75, m.z)), 0., 1.); }
-  else if (id == 1.0 || id == 2.0) { FvScan t = fvScan(tWc, tWn, ${FINE ? "tWh" : "tWn"}, q*1.7, n, ax, v, near*.009, 1.25); vec3 c = t.col/max(textureLod(tWc, vec2(.5), 12.0).rgb, vec3(.02)); alb *= pow(c, vec3(.92))*(1. - .4*t.deep); lum = c.g; nb = t.n; gloss *= mix(1.7, .4, t.rough);
-    // (every log its own: one redder, one greyed; and paint fills the grain of what it covers)
-    if (id == 1.0) { float o1 = fract(vM.w*3.37), o2 = fract(vM.w*7.91); alb *= mix(vec3(.66,.63,.6), vec3(1.2,1.17,1.12), o1)*mix(vec3(1.05,.97,.88), vec3(.95,1.,1.06), o2); }
-    else if (vC.g > vC.r*1.02) { alb = vC*pow(c, vec3(.34))*(.86 + .22*fract(vM.w*5.3)); lum = mix(1., lum, .4); nb = normalize(mix(n, t.n, .4)); float bare = smoothstep(1.55, 1.9, c.g + .5*t.rough); alb = mix(alb, vec3(.2,.13,.075)*c.g, bare*.7); gloss = max(gloss, .3); } }
-  // (chinking is lime mortar, drawn along with a trowel: hardly any grit in it, hair cracks, smoke in its lower edge)
-  else if (id == 3.0 && gloss < .001 && vC.b > .12) { vec3 t = tri(tRock, q*vec3(.5, 1.6, .5), w, 1); float s = tri(tRock, q*4.3, w, 1).g; alb *= mix(vec3(1.), t, .5)*(.8 + .26*min(s, 1.6)); lum = .7 + .24*min(s, 1.6);
-    // (pressed in hollow between two logs: it faces down at its top, up at its foot, and is dark where the logs close on it)
-    if (abs(n.y) < .5) { float dy = (fract((vW.y - ${(LOG_R).toFixed(3)})/${COURSE.toFixed(3)} + (abs(n.x) > .5 ? .5 : 0.)) - .5)*${COURSE.toFixed(3)} + .004*sin(q.x*7. + q.z*7.)*sin(q.x*2.3 + q.z*3.1), e = .0305 - abs(dy); alb *= mix(.34, 1., smoothstep(-.002, .017, e)); nb = normalize(n + vec3(0., -.7*clamp(dy/.03, -1., 1.), 0.)); } }
-  else if (id == 3.0) { FvScan t = fvScan(tKc, tKn, ${FINE ? "tKh" : "tKn"}, q*.95, n, 1, v, near*.012, 1.5); vec3 c = t.col/max(textureLod(tKc, vec2(.5), 12.0).rgb, vec3(.02)); alb *= pow(c, vec3(gloss < .001 ? .8 : 1.25))*(1. - .4*t.deep); lum = c.g; nb = t.n; }
-  // (the mat at the door: coir, in short stiff tufts, two dark bands, trodden pale in the middle)
-  else if (id == 4.0 && abs(vW.x - .05) < .455 && vW.z > -3.205 && vW.z < -2.695 && vW.y < .09) { vec2 p = vW.xz - vec2(.05, -2.95), e = vec2(.45, .25) - abs(p); float r = min(e.x, e.y), near = 1. - smoothstep(.006, .016, fwidth(p.x) + fwidth(p.y));
-    vec2 c = p*vec2(95., 110.), i = floor(c), f = fract(c) - .5; float h = fract(sin(dot(i, vec2(12.9898, 78.233)))*43758.5453); lum = mix(1., (.45 + .9*h)*(1.15 - 1.5*dot(f, f)), near);
-    float grit = texture2D(tRock, p*2.3).g; lum *= .72 + .7*grit; alb = mix(vec3(.13, .07, .024), vec3(.17, .1, .045), smoothstep(.26, .04, length(p*vec2(.7, 1.)) + .2*grit))*lum; alb *= mix(1., .28, step(.035, r)*step(r, .05) + step(.062, r)*step(r, .07)); }
-  else if (id == 4.0) { vec3 an = abs(n), s = an.y > .7 ? vec3(1., 0., 0.) : normalize(cross(vec3(0., 1., 0.), n)), k = cross(n, s); nb = n; lum = fvYarn(1, vec2(dot(q, s), dot(q, k))*4.5, s, k, .8, nb); alb *= mix(1., lum, .8); }
   else if (id == 5.0) alb = texture2D(tArt, vU).rgb;
-  // (plaid wool: every yarn is one colour, so the squares are cut along the yarn)
-  else if (id == 6.0) { vec3 rugK = texture2D(tRock, vW.xz*.55).rgb*1.9; bool rug = ax == 1; vec2 at = rug ? vW.xz : vec2(vU.x, vW.y); float cell = rug ? .0065 : .0015, near = 1. - smoothstep(.15*cell, .6*cell, max(fwidth(at.x), fwidth(at.y)));
-    vec2 y = mix(at, (floor(at/cell) + .5)*cell, near), c = rug ? y*2.6 + (texture2D(tRock, y*4.1).rg - .5)*.05 : y*5.0, k = abs(fract(c)-.5)*2., e = max(fwidth(y), vec2(cell))*(rug ? 2.6 : 5.)*1.4;
-    // (twill: where the two colours cross, one yarn over, one under)
-    float over = mix(.5, step(.5, fract((floor(at.x/cell) + floor(at.y/cell))*.25 + .1)), near*(rug ? .35 : .8));
-    alb = mix(fvSett(k.x, e.x, alb), fvSett(k.y, e.y, alb), over);
-    nb = n;
-    if (rug) { lum = fvYarn(0, vW.xz*2.4, vec3(1., 0., 0.), vec3(0., 0., 1.), 1.1, nb); alb *= mix(1., lum, .85)*(.62 + .5*rugK.g + .25*rugK.r); alb = mix(alb, vec3(dot(alb, vec3(.35,.5,.15))), .16); }
-    else { vec3 s = normalize(cross(vec3(0., 1., 0.), n)); lum = fvYarn(1, at*4.5, s, vec3(0., 1., 0.), .8, nb); alb *= mix(.3, 1.12, smoothstep(0., .8, vU.y))*mix(.85, 1.1, rugK.g)*mix(1., lum, .8); }
-    // (the nap of wool catches light at a slant)
-    alb *= 1. + .55*pow(1. - max(dot(n, v), 0.), 3.); }
   else if (id == 7.0) { vec2 d = vW.xz - vec2(-3.15, -8.86); float r = length(d), a = atan(d.y, d.x) + (vU.y > .5 ? 0. : uSpin);
     // (its label is the song's own cover, cut round)
     if (n.y > .5 && r < .051) { vec2 k = vec2(cos(a), sin(a))*r/.051*.47; k = vec2(.5 + k.x, .5 - k.y); alb = texture2D(tArt, vec2((uSong[int(vU.x + .5)] + .003 + k.x*.994)/5., .004 + k.y*.992)).rgb*(1. - .5*smoothstep(.0485, .0505, r))*step(.0036, r); gloss = .25; }
@@ -529,17 +487,9 @@ void main(){
     if (!uMapped && id != 5.0) { alb *= 1. - .5*smoothstep(.25, .8, shut); if (n.y > .75 && vW.y > 1.9) alb = mix(alb, vec3(.2,.17,.135), .3 + .12*speck); }
     // soot: the firebox black, a tongue of it up the stones over the opening
     if (abs(vW.x) < .6 && vW.y > .3 && vW.y < 1.16 && vW.z < -8.58) alb *= vec3(.1,.085,.075)*(.6 + .8*(1. - smoothstep(.3, 1.1, vW.y)));
-    else if (id == 3.0 && vW.z < -8.3) alb *= 1. - .7*(1. - smoothstep(.15, .62, abs(vW.x) + .1*sin(vW.y*9.)))*smoothstep(1.08, 1.16, vW.y)*(1. - smoothstep(1.2, 1.75, vW.y));
-    if (id == 2.0 && n.y > .9 && vW.y < .075) { vec2 p = vW.xz; float d = 9.;
-${[[[0, -2.3], [0.15, -4.4]], [[0.15, -4.4], [-0.3, -7.9]], [[-0.3, -7.9], [-2.9, -8.4]], [[0.15, -4.4], [2.9, -3.9]]].map(([a, b]) => `      { vec2 a = vec2(${a.map((v) => v.toFixed(2))}), b = vec2(${b.map((v) => v.toFixed(2))}) - a; d = min(d, length(p - a - b*clamp(dot(p - a, b)/dot(b, b), 0., 1.))); }`).join("\n")}
-      float worn = 1. - smoothstep(.12, .62, d + .12*sin(p.x*7. + sin(p.y*5.)));
-      alb = mix(alb*mix(.78, 1., smoothstep(0., .5, min(4.1 - abs(p.x), min(-2.45 - p.y, p.y + 9.1)))), alb*vec3(1.5,1.42,1.3) + vec3(.012,.009,.006), worn*.75); gloss = mix(gloss, .55, worn); } }
-  // the grain and the grit stand up a little
+  }
   vec3 n0 = n; float air = vB.z*fvShut(vW, normalize(vN));
   if (dot(nb, nb) > .5) n = nb;
-  else if (id == 3.0) { float h = min(lum, 2.0)*.012;
-    vec3 px = dFdx(vW), py = dFdy(vW), r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1); vec3 gr = sign(det)*(dFdx(h)*r1 + dFdy(h)*r2);
-    float far = 1.0 - smoothstep(.002, .009, max(length(px), length(py))); n = normalize(mix(n, normalize(abs(det)*n - gr + n*1e-9), far*.8)); }
   float fl = .82 + .1*sin(uTime*7.3) + .07*sin(uTime*12.9+1.7) + .05*sin(uTime*23.1), fs = .84 + .085*sin(uTime*7.3 - .9) + .04*sin(uTime*12.9 + .5) + .05*sin(uTime*1.9);
   vec3 red = mix(vec3(1.12,.86,.7), vec3(.97,1.03,1.08), smoothstep(.68, 1., fs));
   vec3 warm = vec3(1.,.765,.63), fire = vec3(1.,.56,.27)*fl*red;
@@ -786,7 +736,7 @@ export async function buildHouse({ scene, uniforms }) {
   const scans = await furniture(); // (first: what it shades is baked into the room)
   await cloth;
   const g = mergeGeometries(parts); bake(g);
-  const mat = (map) => new THREE.ShaderMaterial({ uniforms: { ...Object.fromEntries([["tW", "log"], ["tB", "floor"], ["tK", "stone"]].flatMap(([u, s]) => [..."cn", ...(FINE && s !== "floor" ? "h" : "")].map((k) => [u + k, scan(s, k)]))), tRock: { value: tRock }, tCl: CLOTH, tArt: { value: map ?? tArt }, ...(LAMPLIGHT ? ROOMLIGHT : {}), uTime: uniforms.uTime, uSpin: SPIN, uArm: TURN.uArm, uDrop: TURN.uDrop, uSong: TURN.uSong, uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, ...vol, ...NEAR, uGain: { value: GAIN * FILL }, uMapped: { value: !!map } }, vertexShader: VERT, fragmentShader: FRAG, side: map ? THREE.DoubleSide : THREE.FrontSide });
+  const mat = (map) => new THREE.ShaderMaterial({ uniforms: { tRock: { value: tRock }, tArt: { value: map ?? tArt }, ...(LAMPLIGHT ? ROOMLIGHT : {}), uTime: uniforms.uTime, uSpin: SPIN, uArm: TURN.uArm, uDrop: TURN.uDrop, uSong: TURN.uSong, uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, ...vol, ...NEAR, uGain: { value: GAIN * FILL }, uMapped: { value: !!map } }, vertexShader: VERT, fragmentShader: FRAG, side: map ? THREE.DoubleSide : THREE.FrontSide });
   const add = (geo, m, name) => { const o = new THREE.Mesh(geo, m); o.name = name; o.userData.indoor = true; scene.add(o); return o; };
   band(add(g, mat(), "house inside"), { step: 0.9 });
   const coats = {};
