@@ -9,7 +9,7 @@ import { built } from "./built.js";
 import { FINE, photo } from "./tex.js";
 
 /** Files that stand in the room: models/<file>.glb. */
-export const ROOM = ["hearth", "kitchen", "desk", "room", "furniture", "cloth"];
+export const ROOM = ["hearth", "kitchen", "desk", "room", "furniture", "cloth", "mantel"];
 
 /** Stuff with threads to be seen close up: how wide its sheet is in metres, which weave lies over it (house.js, fvYarn) and how often in a metre. */
 export const WEAVE = { "cloth-curtain": [3.62, 1, 4.5], "cloth-rug": [2.84, 0, 2.4], "cloth-soft": [2.4, 1, 4.5] };
@@ -44,5 +44,7 @@ export async function indoors() {
   // (a fifth cup, one of the potter's four from the window, left on the mantel)
   { const k = files[ROOM.indexOf("kitchen")] ?? {}, w = Object.entries(k).find(([n]) => /^(kitchen)?ware/.test(n))?.[1]; if (w) files.push({ "mantel-cup": { ...w, geo: another(w.geo, [3.77, 0.9258, -2.835], 0.075, [0.86, 1.567, -8.42], 3.75) } }); }
   files.push({ "map-paper": { geo: chart(), sheet: "map" } });
-  return Promise.all(files.flatMap((shapes) => Object.entries(shapes)).map(async ([name, { geo, sheet: s }]) => { const [map, nor] = await sheet(s); return { name, geo, sheet: s, metal: /^metal/.test(name), map, nor }; }));
+  // (the frames round the covers and the map: bake/blend/mantel.py now; what the desk's file still holds of them is left out)
+  for (const { geo } of Object.values(files[ROOM.indexOf("desk")] ?? {})) { const p = geo.attributes.position, I = geo.index.array, on = (i) => { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); return (y > 1.44 && y < 2.06 && ((x < -1.66 && x > -3.64 && z < -8.955) || (x > 3.945 && z > -7.48 && z < -6.22))) || (x < -3.965 && y > 1.16 && y < 2.28 && z > -7.87 && z < -6.23); }; const keep = []; for (let k = 0; k < I.length; k += 3) if (!(on(I[k]) && on(I[k + 1]) && on(I[k + 2]))) keep.push(I[k], I[k + 1], I[k + 2]); if (keep.length < I.length) geo.setIndex(keep); }
+  return Promise.all(files.flatMap((shapes) => Object.entries(shapes)).map(async ([name, { geo, sheet: s }]) => { if (/^glass/.test(name)) return { name, geo, glass: true }; const [map, nor] = await sheet(s); return { name, geo, sheet: s, metal: /^metal/.test(name), map, nor }; }));
 }

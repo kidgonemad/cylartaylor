@@ -160,17 +160,18 @@ def timber(name, tint, dark, rough=.5, rel=1.0, wear=.5, fresh=False, more=None,
 def butt(name, tint, dark):
     """A sawn end: rings round the heart, checks out from it, the saw's marks."""
     g = head(name); edges(g, .004); u = g.n("UVMap", uv_map="w").outputs[0]; q = g.n("SeparateXYZ", {0: u}); w = g.n("TexNoise", {"Vector": u, "Scale": 14.0, "Detail": 4}).outputs[0]
-    l = g.n("VectorMath", {0: u}, operation="LENGTH").outputs["Value"]; k = g.math("ADD", g.math("MULTIPLY", g.math("SINE", g.math("MULTIPLY", g.math("ADD", l, g.math("MULTIPLY", w, .03)), 1150.0)), .33), g.math("MULTIPLY", w, .8)); c = g.mix(k, (*tint, 1), (*dark, 1))
+    l = g.n("VectorMath", {0: u}, operation="LENGTH").outputs["Value"]; yr = g.math("ADD", l, g.math("MULTIPLY", w, .022)); sw = g.math("SINE", g.math("MULTIPLY", g.math("ADD", yr, g.math("MULTIPLY", g.noise(.07, 2, seed=21), .012)), 1500.0)); k = g.math("ADD", g.math("MULTIPLY", g.math("POWER", g.math("MULTIPLY", g.math("ADD", sw, 1.0), .5), 2.4), .62), g.math("MULTIPLY", w, .45)); c = g.mix(k, (*tint, 1), (*dark, 1))
+    saw = g.math("SINE", g.math("MULTIPLY", g.math("ADD", q.outputs[0], g.math("ADD", g.math("MULTIPLY", q.outputs[1], .35), g.math("MULTIPLY", w, .006))), 2300.0)); c = g.mix(g.math("MULTIPLY", g.ramp(saw, .1, 1.0), .16), c, (*dark, 1)); c = g.mix(g.math("MULTIPLY", g.ramp(l, .055, .13), .42), c, tuple(.62 * x for x in dark) + (1,)); c = g.mix(g.math("MULTIPLY", g.ramp(l, .012, .002), .7), c, tuple(.5 * x for x in dark) + (1,))
     an = g.math("ARCTAN2", q.outputs[1], q.outputs[0]); v = g.n("CombineXYZ", {0: g.math("MULTIPLY", an, 1.5), 1: g.math("MULTIPLY", l, 3.0), 2: g.math("MULTIPLY", dice(g, 2), 40.0)}).outputs[0]
-    n = g.n("TexNoise", {"Vector": v, "Scale": 2.2, "Detail": 3}).outputs[0]; ck = g.ramp(g.math("ABSOLUTE", g.math("SUBTRACT", n, .5)), .012, .003); c = g.mix(g.math("MULTIPLY", ck, .8), c, (.03, .018, .01, 1)); m = g.noise(.02, 6); c = g.mix(1.0, c, grey(g, g.math("ADD", .5, g.math("MULTIPLY", m, .95))), "MULTIPLY")
+    n = g.n("TexNoise", {"Vector": v, "Scale": 2.2, "Detail": 3}).outputs[0]; ck = g.math("MULTIPLY", g.ramp(g.math("ABSOLUTE", g.math("SUBTRACT", n, .5)), .02, .005), g.ramp(l, .008, .03)); c = g.mix(g.math("MULTIPLY", ck, .8), c, (.03, .018, .01, 1)); m = g.noise(.02, 6); c = g.mix(1.0, c, grey(g, g.math("ADD", .5, g.math("MULTIPLY", m, .95))), "MULTIPLY")
     return end(g, c, .85, g.math("SUBTRACT", g.math("MULTIPLY", m, .0025), g.math("MULTIPLY", ck, .004)), .8, .4)
 def barky():
     g = head("bark"); edges(g, .003); s = K.scan("pine_bark"); c = g.mix(1.0, wmap(g, s["c"], .5, .55), (.82, .78, .70, 1), "MULTIPLY"); m = g.noise(.05, 6); h = wmap(g, s["h"], .5, .55); c = g.mix(1.0, c, grey(g, g.math("ADD", .55, g.math("MULTIPLY", m, .9))), "MULTIPLY"); c = g.mix(.4, c, g.mix(m, (.10, .062, .038, 1), (.22, .15, .10, 1))); c = g.mix(g.ramp(h, .45, .1), c, (.035, .02, .012, 1))
     return end(g, c, .93, g.math("ADD", g.math("MULTIPLY", h, .009), g.math("MULTIPLY", m, .002)), .9, .45)
-def iron(name="forged", c0=(.17, .16, .155), hi=(.46, .43, .40), rust=.45):
+def iron(name="forged", c0=(.17, .16, .155), hi=(.46, .43, .40), rust=.45, dull=0.0):
     g = head(name); edges(g, .003); b, m, f = g.noise(.16, seed=1), g.noise(.025, 5, seed=2), g.noise(.006, 3, seed=3); c = g.mix(m, tuple(.6 * q for q in c0) + (1,), tuple(1.35 * q for q in c0) + (1,))
     k = g.math("MULTIPLY", g.ramp(g.math("ADD", g.math("MULTIPLY", b, .6), g.math("MULTIPLY", m, .5)), .56, .72), rust); c = g.mix(k, c, (.24, .10, .045, 1)); e = g.math("MULTIPLY", g.near, g.ramp(m, .3, .6)); c = g.mix(g.math("MULTIPLY", e, .75), c, (*hi, 1)); d = g.math("MULTIPLY", g.ramp(g.math("ADD", g.shut, g.math("MULTIPLY", m, .3)), .45, .95), .65); c = g.mix(d, c, (.05, .038, .03, 1))
-    r = g.math("SUBTRACT", g.math("ADD", g.math("ADD", .44, g.math("MULTIPLY", k, .4)), g.math("MULTIPLY", m, .2)), g.math("MULTIPLY", e, .16)); return end(g, c, r, g.math("ADD", g.math("MULTIPLY", g.noise(.022, 2, seed=5), .0022), g.math("MULTIPLY", f, .0005)), .8, .45)
+    r = g.math("SUBTRACT", g.math("ADD", g.math("ADD", .44 + dull, g.math("MULTIPLY", k, .4)), g.math("MULTIPLY", m, .2)), g.math("MULTIPLY", e, .16)); return end(g, c, r, g.math("ADD", g.math("MULTIPLY", g.noise(.022, 2, seed=5), .0022), g.math("MULTIPLY", f, .0005)), .8, .45)
 
 # ---- stones laid in mortar ------------------------------------------------------
 def rubble(region, radii, sy=1.38, gap=(.009, .021)):
@@ -321,14 +322,6 @@ if PART == "wood":
     a, b = Vector((0, 2.75, .505)), Vector((0, 3.70, 1.795)); l = (b - a).length; o = bd(-.699, -.664, -.055, .055, 0, l, "z", OM, .009, .004, .14, hide=[(-1, 0, 0)]); t = math.atan2(b.y - a.y, b.z - a.z); o.data.transform(Matrix.Translation((0, a.y, a.z)) @ Matrix.Rotation(-t, 4, "X"))
     for v in o.data.vertices: v.co.z = max(.505, min(1.795, v.co.z)) # (cut to lie against the ledges)
     door.append(o)
-    # the shelf over the fire: half a split log, its bark still on along the front
-    def sec(x, i, n):
-        e = 1 - .035 * (i in (0, n)); f = .014 * fbm((x, 0, 0), .5) + .004 * fbm((x, 3, 0), .08); P = []
-        for k in range(9): y = lerp(8.60, 8.272 + f, k / 8); P.append((y, 1.5648 - .003 * abs(fbm((x * .35, y, 5), .07)) - (.004 if k == 8 else 0)))
-        for k in range(12):
-            a = lerp(.12, 1.42, k / 11); q = 1 + .035 * fbm((x * 1.3, a * 2, 1), .16) + .02 * fbm((x, a * 3, 4), .045); P.append((8.42 + f - math.cos(a) * .158 * q, 1.55 - math.sin(a) * .152 * q))
-        P += [(8.46, 1.397), (8.53, 1.397), (8.60, 1.397)]; return [(x + (.012 * fbm((y * 3, z * 3, i), .1) if i in (0, n) else 0), 8.6 + (y - 8.6) * e, 1.565 + (z - 1.565) * e) for y, z in P]
-    n = 72; o = loft("mantel", [sec(lerp(-1.15, 1.15, i / n), i, n) for i in range(n + 1)]); grain(o, "x", shelf, cut, Vector((0, 8.50, 1.56))); mantel.append(o)
     # firewood: split billets, let fall into the cradle
     def billet(r, a, l):
         s = rr(0, 99); L = []; n = 13; na, ns = max(5, int(a / .2)), 6; cr = rr(-.02, .02)
@@ -414,7 +407,7 @@ if PART == "sash":
     keep([o] if PART in ("stone", "wood", "sash") else G_)
 
 if PART == "iron":
-    I = iron(); used = iron("used", (.22, .205, .195), (.62, .58, .53), .3); burnt = iron("burnt", (.13, .115, .105), (.30, .26, .23), .7); brass = iron("brass", (.50, .33, .13), (.80, .60, .30), .1); A, S_ = [], []; rod = lambda P, r, m=I, s=12, L=A: L.append(K.tube("rod", P, r, m, s))
+    I = iron(); used = iron("used", (.22, .205, .195), (.62, .58, .53), .3); burnt = iron("burnt", (.062, .052, .046), (.13, .105, .088), .85, .30); brass = iron("brass", (.50, .33, .13), (.80, .60, .30), .1); A, S_ = [], []; rod = lambda P, r, m=I, s=12, L=A: L.append(K.tube("rod", P, r, m, s))
     def bez(P, n=8): return [tuple(sum((Vector(p) * math.comb(len(P) - 1, i) * (1 - t) ** (len(P) - 1 - i) * t ** i for i, p in enumerate(P)), Vector())) for t in [k / n for k in range(n + 1)]]
     def flatbar(P, w, t, m=I, up=(0, 1, 0), L=A):
         """Bar iron bent along points: w wide along up, t thick."""
@@ -424,10 +417,10 @@ if PART == "iron":
     nail = lambda p, r, s, m=used, L=S_: L.append(ball(p, r, m, s, 7))
     # fire dogs, the grate, the bar the arch rests on
     for s in (-1, 1):
-        x = s * .33; flatbar([(x, 8.60, .352), (x, 8.605, .45), (x, 8.60, .56), (x, 8.60, .625)], [.026, .021, .018, .015], .017, burnt, (1, 0, 0)); A.append(K.lathe("knob", [(0, .62), (.013, .622), (.015, .63), (.010, .638), (.021, .652), (.026, .668), (.021, .684), (.008, .693), (0, .697)], used, 14, "z", (x, 8.60, 0)))
-        flatbar(bez([(x - .115, 8.575, .303), (x - .09, 8.585, .30), (x - .06, 8.60, .375), (x, 8.60, .365), (x + .06, 8.60, .375), (x + .09, 8.585, .30), (x + .115, 8.575, .303)], 14), .022, .013, burnt, (0, 1, 0)); flatbar([(x, 8.60, .362), (x, 8.75, .36), (x, 8.95, .357), (x, 8.985, .345), (x, 8.99, .318)], .02, .016, burnt, (1, 0, 0)); A.append(ring((x, 8.578, .53), .017, .0032, used, (0, 1, 0)))
-    for z in (.395, .445): rod([(-.33, 8.60, z), (0, 8.598, z - .004), (.33, 8.60, z)], .0075, burnt)
-    for i in range(7): x = lerp(-.27, .27, i / 6); rod([(x, 8.60, .447), (x, 8.602, .35), (x * 1.02, 8.64, .338), (x * 1.02, 8.96, .336)], .0065, burnt, 6)
+        x = s * .33; flatbar([(x, 8.60, .352), (x + s * .002, 8.606, .42), (x + s * .003, 8.604, .50), (x + s * .001, 8.601, .57), (x, 8.60, .628)], [.036, .030, .027, .025, .022], .024, burnt, (1, 0, 0)); A.append(K.lathe("knob", [(0, .62), (.020, .622), (.0215, .630), (.016, .640), (.024, .650), (.033, .664), (.035, .676), (.030, .692), (.018, .704), (.008, .709), (0, .711)], burnt, 18, "z", (x, 8.60, 0))); A.append(K.lathe("collar", [(.012, .470), (.0225, .471), (.0245, .478), (.0225, .485), (.012, .486)], burnt, 12, "z", (x, 8.604, 0)))
+        flatbar(bez([(x - .115, 8.575, .303), (x - .09, 8.585, .30), (x - .06, 8.60, .375), (x, 8.60, .365), (x + .06, 8.60, .375), (x + .09, 8.585, .30), (x + .115, 8.575, .303)], 14), .030, .017, burnt, (0, 1, 0)); flatbar([(x, 8.60, .362), (x, 8.75, .36), (x, 8.95, .357), (x, 8.985, .345), (x, 8.99, .318)], .02, .016, burnt, (1, 0, 0)); A.append(ring((x, 8.578, .53), .017, .0032, used, (0, 1, 0)))
+    for z in (.395, .445): rod([(-.33, 8.60, z), (-.17, 8.599, z - .003), (.03, 8.597, z - .0085), (.2, 8.599, z - .004), (.33, 8.60, z)], .0098, burnt)
+    for i in range(7): x = lerp(-.27, .27, i / 6); rod([(x, 8.60, .447), (x, 8.602, .35), (x * 1.02, 8.64, .338), (x * 1.02, 8.80, .331 - .004 * rr(0, 1)), (x * 1.02, 8.96, .336)], .0088 * rr(.88, 1.08), burnt, 8)
     A.append(K.box("lintel", -.62, .62, 8.545, 8.66, 1.108, 1.124, burnt, .003))
     # the cradle the wood lies in
     for y in (8.70, 8.96): flatbar([(1.205, y, .54), (1.206, y, .3), (1.21, y, .115), (1.222, y, .09), (1.245, y, .081), (1.5, y, .078), (1.755, y, .081), (1.778, y, .09), (1.79, y, .115), (1.794, y, .3), (1.795, y, .54)], .024, .007, I, (0, 1, 0))
@@ -556,7 +549,7 @@ def tones(o):
         up = z - 1.1; dx = np.maximum(ax - (.5 - .3 * np.clip(up, 0, 1)), 0); dz = np.maximum(up, 0) * .7; s = smooth(-(np.hypot(dx, dz) + f1 * .10 + f2 * .07), -.46, -.02) * smooth(z, .36, .85) * (y < 8.66) * .8
         box = (ax < .60) & (y > 8.585) & (y < 9.12) & (z > .29) & (z < 1.21); burnt = smooth(-(np.hypot(x * .9, (z - .56) * 1.3) + f1 * .16 + f2 * .1), -.40, -.10); s = np.where(box, .985 - .10 * burnt - .05 * np.clip(f1, 0, 1), s)
         T *= 1 + s[:, None] * (np.array((.05, .040, .033)) - 1)
-        flat = (no[:, 2] > .7) & (z > .25) & (z < .32) & (y < 8.68); near = smooth(-(ax * .6 + (8.6 - y) + f1 * .22), -.55, -.05) * flat; T *= 1 + (near * .5)[:, None] * (np.array((.50, .47, .44)) - 1) # (black dust trodden out of the fire)
+        flat = (no[:, 2] > .7) & (z > .25) & (z < .32) & (y < 8.68); near = smooth(-(ax * .6 + (8.6 - y) + f1 * .22), -.55, -.05) * flat; T *= 1 + (near * .55)[:, None] * (np.array((.50, .47, .44)) - 1); T *= np.where(flat, .56, 1)[:, None] # (black dust trodden out of the fire)
     else:
         hand = np.exp(-(((x + .7) / .2) ** 2 + ((y - 3.74) / .13) ** 2 + ((z - 1.06) / .2) ** 2)) + .8 * np.exp(-(((y - 3.86) / .05) ** 2 + ((z - 1.1) / .5) ** 2 + ((x + .72) / .1) ** 2)); T *= 1 - (.45 * np.clip(hand + .3 * hand * f1, 0, 1))[:, None]
         T *= (1 + .30 * f2 * .5 + .22 * f1 * .5)[:, None]; low = smooth(-(z + f1 * .06), -.24, -.07) * ((y < 4) & (ax < .8)); T *= 1 - (.4 * low)[:, None] # (boots)
