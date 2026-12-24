@@ -13,6 +13,7 @@ import { AURORA } from "./aurora.js";
 import { WIND } from "./wind.js";
 
 const N = FINE ? 1280 : 768, CELLS = 96, RIM = 1.04; // the picture's side, the billows' tile, how far past the skyline it goes
+const MOST = N / 32; // rows of it to one frame, at the very most
 const SPEED = 0.02, BASE = 1.5, TOP = 3.0; // kilometres: how fast the clouds go, their undersides and their highest tops
 const M = new THREE.Vector3(...MOON_DIR).normalize(), W = WIND.uWindG.value, f5 = (v) => v.toFixed(5);
 const none = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1), flat = new THREE.DataTexture(new Uint8Array(4), 1, 1); none.needsUpdate = flat.needsUpdate = true;
@@ -161,7 +162,7 @@ export function drawClouds(renderer, time, still) {
     const [, , next] = kit.pics;
     if (kit.row === 0) { set(next, beat * 1.0); kit.how = u.uHow.value.clone(); kit.at = u.uRun.value; }
     u.uRun.value = kit.at; u.uHow.value.copy(kit.how);
-    const f = Math.min(1, (time - kit.t0) / beat), to = Math.min(N, Math.max(kit.row + 4, Math.ceil((f * N) / 4) * 4)); rows(next, kit.row, to); kit.row = to;
+    const f = Math.min(1, (time - kit.t0) / beat), to = Math.min(N, kit.row + MOST, Math.max(kit.row + 4, Math.ceil((f * N) / 4) * 4)); rows(next, kit.row, to); kit.row = to; // (a machine that falls behind is not given more to do for it)
     if (f >= 1 && kit.row >= N) { const [a, b, c] = kit.pics; kit.pics = kit.whole ? [a, c, b] : [b, c, a]; kit.whole = false; kit.row = 0; kit.t0 = time; }
   }
   const [a, b] = kit.pics, k = kit.whole ? 0 : Math.min(1, (time - kit.t0) / beat), go = (p) => SPEED * (run - p.run);
