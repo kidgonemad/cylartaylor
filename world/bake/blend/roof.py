@@ -110,7 +110,7 @@ def pipe(pts, r, kind=TRIM, sides=None, tint=None, rnd=None):
 def gutter(x0, x1, y, z, side, seed, r=.062): # (bent under the ice of many winters)
     """A half-round gutter, open to the sky, hung on straps; side: which way the eave looks (z)."""
     n = max(2, int((x1 - x0) / .34) + 1); X = np.linspace(x0, x1, n); sag_ = .009 * smoothnoise(n, seed) - .035 * np.exp(-((X - x0 - (x1 - x0) * .62) / .5) ** 2); a = np.linspace(-.05, math.pi + .05, 9); tint = tone(.05, 1.02); rs = cl(.35 + .75 * np.sin(X * 3.1 + seed) * np.sin(X * 1.3 + 1) + .35 * np.sin(X * 11.7 + seed), 0, 1); rs2 = .5 + .5 * np.sin(X * 6.3 + seed * 2) # (it has rusted from its joints)
-    for rr, inn in ((r, 0), (r - .004, 1)): P = np.stack([np.stack([X, y + sag_ - rr * np.sin(q), z + side * rr * np.cos(q) * np.ones(n)], 1) for q in a], 1); strip(P, TRIM, np.broadcast_to(tint * (1 - .55 * rs[:, None, None] * A(.12, .62, .88)) * (.8 + .3 * rs2[:, None, None]), P.shape) * (.55 if inn else 1), (("to", A(0, 1, 0)) if inn else ("to", A(0, -1, 0))))
+    for rr, inn in ((r, 0), (r - .004, 1)): P = np.stack([np.stack([X, y + sag_ - rr * np.sin(q), z + side * rr * np.cos(q) * np.ones(n)], 1) for q in a], 1); strip(P, TRIM, np.broadcast_to(tint * (1 + rs[:, None, None] * A(.35, -.50, -.80)) * (.8 + .3 * rs2[:, None, None]), P.shape) * (.55 if inn else 1), (("to", A(0, 1, 0)) if inn else ("to", A(0, -1, 0))))
     strip(np.stack([np.stack([X, y + .002 + sag_ + .0065 * np.sin(q), z + side * (r + .003) + .0065 * np.cos(q) + 0 * X], 1) for q in np.linspace(-.7, math.pi + .7, 6)], 1), TRIM, tint, ("to", A(0, 1, side))) # its rolled bead
     for x, sg in ((x0, -1), (x1, 1)): V = np.concatenate([[[x, y, z]], np.stack([np.full(9, x), y - r * np.sin(a), z + side * r * np.cos(a)], 1)]); F = [(0, j, j + 1) for j in range(1, 9)]; q = np.cross(V[3] - V[0], V[5] - V[0])[0] * sg; STEEL.add(V, F if q > 0 else [f[::-1] for f in F], steeluv(TRIM[0] + 20 + V[:, 1] * 0 + np.arange(10), np.full(10, .6)), tint)
     g = np.random.default_rng(seed)
@@ -361,7 +361,7 @@ def porch():
     g = np.random.default_rng(63); N = unit(A(0, 1, LT))
     for i in range(18): x, s = g.choice([-1, 1]) * g.uniform(1.9, 4.5), g.uniform(.12, 1.4); cushion(o, X_, F_, x, s, g.uniform(.05, .17), g.uniform(.025, .05), .012, 970 + i, A(1, 1, 1) * g.uniform(.7, 1.2), sit=.034, what=LITTER, n=9)
     for i in range(7): twig(o + unit(F_) * g.uniform(.2, 1.3) + X_ * g.choice([-1, 1]) * g.uniform(2, 4.4) + N * .06, X_ * g.normal() + unit(F_) * g.normal(0, .5), g.uniform(.1, .28), .004, 330 + i, side=1)
-    leak = lambda P: 1 - cl(.62 * np.exp(-((P[..., 0:1] + 3.05) / .30) ** 2 - ((P[..., 2:3] + .9) / .75) ** 2) + .55 * np.exp(-((P[..., 0:1] - 3.35) / .22) ** 2 - ((P[..., 2:3] + .5) / .6) ** 2) + .3 * np.exp(-((P[..., 0:1] + 2.2) / .2) ** 2), 0, .7) * A(.8, .92, 1.0)
+    leak = lambda P: 1 - cl(.95 * np.exp(-((P[..., 0:1] + 3.05) / .34) ** 2 - ((P[..., 2:3] + .9) / .75) ** 2) + .9 * np.exp(-((P[..., 0:1] - 3.35) / .22) ** 2 - ((P[..., 2:3] + .5) / .6) ** 2) + .3 * np.exp(-((P[..., 0:1] + 2.2) / .2) ** 2), 0, .82) * A(.86, .94, 1.0)
     N = unit(A(0, 1, LT)); D = unit(A(0, -LT, 1))
     walked = lambda P: 1 - .0 * P[..., :1]
     for i in range(51):
