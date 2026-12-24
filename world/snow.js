@@ -62,7 +62,7 @@ if (uSnow.x > 0.002) {
   vec3 snP = (-vViewPosition - viewMatrix[3].xyz) * mat3(viewMatrix), snF = normalize(nonPerturbedNormal * mat3(viewMatrix)), snM = normalize(normal * mat3(viewMatrix)), snE = cameraPosition - snP;
   float snD = length(snE); snE /= snD;
   float snO = ${leaf ? "vSnO" : "snOpen(snP, fvSky_(snP, snF))"} * snWarm(snP);
-  ${moves ? "snP.x -= uSnow.z;" : ""}
+  ${moves ? "snP.x -= uSnow.z; snO *= smoothstep(1.5, 1.9, snP.y);" : ""} // (under a car in motion nothing settles)
   float lie = pow(uSnow.x, 0.62);
   if (snO > 0.01) {
 ${leaf ? `

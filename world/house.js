@@ -567,7 +567,7 @@ ${YARN}
 #ifdef FV_GRAIN
 ${GRAIN_GLSL}
 #endif
-#if defined(FV_SOOT) || defined(FV_HEARTH)
+#if defined(FV_SOOT) || defined(FV_HEARTH) || defined(FV_FLOOR)
 float fvStH(vec3 p){ p = fract(p*.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y)*p.z); }
 float fvStO(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); vec2 e = vec2(0., 1.); return mix(mix(mix(fvStH(i), fvStH(i + e.yxx), f.x), mix(fvStH(i + e.xyx), fvStH(i + e.yyx), f.x), f.y), mix(mix(fvStH(i + e.xxy), fvStH(i + e.yxy), f.x), mix(fvStH(i + e.xyy), fvStH(i + e.yyy), f.x), f.y), f.z); }
 float fvSt(vec3 p){ return .55*fvStO(p) + .3*fvStO(p*2.1 + 3.) + .15*fvStO(p*4.3 + 7.); }
@@ -601,6 +601,15 @@ void main(){
     if (vW.y > 1.0) { float up = vW.y - 1.1, w = abs(vW.x)/(.60 - .16*min(up, 1.6)), s = (1. - smoothstep(.55, 1.35, w + .7*(n1 - .5)))*(1. - smoothstep(.1, 1.35, up + .7*(n1 - .5)))*(.62 + .6*fvSt(vW*vec3(21., 3.2, 21.))); s = clamp(s*.92 + .3*(1. - smoothstep(0., .16, up))*step(abs(vW.x), .7), 0., .93); alb *= mix(vec3(1.), vec3(.13, .115, .105)*(.7 + .6*n2), s); cl.a = mix(cl.a, 1., s); matt = 1. - .8*s; }
     else if (n0.y > .45 && vW.y < .36) { float d = length(vec2(vW.x*.62, vW.z + 8.62)), a = smoothstep(.62, .05, d + .55*(n1 - .5)), g = smoothstep(.40, .66, n2 + .30*a - .1); alb *= mix(1., .42, a*(.55 + .6*n1)); alb = mix(alb, vec3(.20, .185, .17)*(.6 + .7*n2), a*g*.62); cl.a = mix(cl.a, 1., a*.8);
       vec2 c = vW.xz*13., k = floor(c); vec3 h = fract(sin(vec3(dot(k, vec2(12.9, 78.2)), dot(k, vec2(39.3, 11.1)), dot(k, vec2(73.1, 52.2))))*43758.5); float r = length(fract(c) - .25 - .5*h.xy); alb *= mix(1., .16, step(.62, h.z)*(1. - smoothstep(.05, .10 + .12*h.x, r + .12*(n2 - .5)))*smoothstep(1.3, .2, d)); matt = 1. - .6*a; } }
+#endif
+#ifdef FV_FLOOR
+  // boards oiled every spring: dull and pale where he walks and sits, still
+  // satin where nobody goes, dark with old dirt along the walls
+  { vec2 q = vW.xz; float n1 = fvSt(vec3(q.x, 0., q.y)*1.6 + 4.), n2 = fvSt(vec3(q.x, 0., q.y)*8.), n3 = fvSt(vec3(q.x*34., 0., q.y*3.) + 7.);
+    float way = abs(q.x + .12*sin(q.y*1.4)), sit = min(length(q - vec2(-3.05, -4.5)), length(q - vec2(2.95, -3.75))), trod = clamp(max(smoothstep(1.05, .2, way + .8*(n1 - .5)), smoothstep(.95, .25, sit + .6*(n1 - .5)))*(.75 + .5*(n2 - .5)), 0., 1.);
+    float wall = smoothstep(.55, .0, min(4. - abs(q.x), min(q.y + 9.1, -2.42 - q.y)) + .3*(n2 - .5));
+    alb *= mix(1., .62, wall*(.4 + .8*n2)); alb = mix(alb, alb*vec3(1.14, 1.1, 1.05), trod*.7); alb *= 1. - .22*(1. - trod)*smoothstep(.35, .75, n1);
+    cl.a = clamp(mix(.36 + .16*n2 + .14*(n3 - .5), .82, trod) + .3*wall, .26, .95); }
 #endif
 #ifdef FV_CUT
   if (cl.a < .35) discard;
@@ -717,7 +726,7 @@ async function probes() {
     for (let k = 0; k < 3; k++) lamps[i + k] = H16.toHalfFloat(H16.fromHalfFloat(lamps[i + k]) + (1.7 * (c[k] * 0.5 + l * [1.12, 0.97, 0.8][k] * 0.5)) / GAIN);
   }
   // by night the bounce of lamps and moon together (bake/room.py twice, the moon at .7), a little nearer white
-  else for (const [vol, gain, white] of [[lamps, 2.0, 0.2], [fire, 1.5, 0.2]]) for (let i = 0; i < count; i += 4) {
+  else for (const [vol, gain, white] of [[lamps, 1.05, 0.36], [fire, 0.9, 0.36]]) for (let i = 0; i < count; i += 4) {
     const c = [0, 1, 2].map((k) => H16.fromHalfFloat(vol[i + k])), l = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
     for (let k = 0; k < 3; k++) vol[i + k] = H16.toHalfFloat(gain * (c[k] * (1 - white) + l * [1.25, 0.95, 0.68][k] * white));
   }
@@ -781,7 +790,7 @@ export async function buildHouse({ scene, uniforms }) {
   for (const s of made) { if (s.glass) { const m = add(s.geo, new THREE.ShaderMaterial({ uniforms: { tRoom: vol.tRoom, uRoom: vol.uRoom, uGain: { value: GAIN * FILL } }, vertexShader: "varying vec3 vW, vN; void main(){ vW = position; vN = normal; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }", fragmentShader: CLEAR, transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide }), "glass " + s.name); m.renderOrder = 4; continue; }
     bake(s.geo);
     if (s.name === "player-cover") { add(s.geo, smoked({ NL, head: `${MIRROR}\nconst vec3 LP[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.p.map((v) => v.toFixed(3))})`)});\nconst vec3 LC[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.c.map((v) => (v * L.k).toFixed(3))})`)});`, uniforms: { uTime: uniforms.uTime, tRoom: vol.tRoom, uRoom: vol.uRoom, uGain: { value: GAIN * FILL } } }), "house glass cover").renderOrder = 4; continue; }
-    const o = add(s.geo, new THREE.ShaderMaterial({ defines: { ...(s.name === "player" ? { FV_PART: TURN.parts } : {}), ...(s.swung ? { FV_SWUNG: 1 } : {}), ...(s.metal ? { FV_BARE: 1 } : {}), ...(s.geo.attributes.color ? { FV_TONE: s.geo.attributes.color.itemSize } : {}), ...(s.geo.attributes.aGr ? { FV_GRAIN: 1 } : {}), ...(/^firebox/.test(s.name) ? { FV_SOOT: 1 } : {}), ...(/^stone/.test(s.name) ? { FV_HEARTH: 1 } : {}), ...(/^(stone|mantel|candle)/.test(s.name) ? { FV_CANDLE: /^candle/.test(s.name) ? "1." : "0." } : {}), ...(/^curtain/.test(s.name) ? { FV_HUNG: 1 } : {}), ...(WEAVE[s.sheet] ? { FV_YARN: WEAVE[s.sheet][1], FV_WIDE: (WEAVE[s.sheet][0] * WEAVE[s.sheet][2]).toFixed(3) } : {}) }, uniforms: { ...GRAIN, uMove: TURN.uMove, tCl: CLOTH, uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, tMap: { value: s.map }, tNor: { value: s.nor }, ...(LAMPLIGHT ? ROOMLIGHT : {}), uLift: { value: new THREE.Vector2(1, 1) }, uTime: uniforms.uTime, ...vol, ...NEAR, uGain: { value: GAIN * FILL } }, vertexShader: SVERT, fragmentShader: SFRAG, side: THREE.DoubleSide }), "made " + s.name); if (s.swung) { o.matrixAutoUpdate = false; o.matrix = TOUCH.move; o.frustumCulled = false; } }
+    const o = add(s.geo, new THREE.ShaderMaterial({ defines: { ...(s.name === "player" ? { FV_PART: TURN.parts } : {}), ...(s.swung ? { FV_SWUNG: 1 } : {}), ...(s.name === "floor" ? { FV_FLOOR: 1 } : {}), ...(s.metal ? { FV_BARE: 1 } : {}), ...(s.geo.attributes.color ? { FV_TONE: s.geo.attributes.color.itemSize } : {}), ...(s.geo.attributes.aGr ? { FV_GRAIN: 1 } : {}), ...(/^firebox/.test(s.name) ? { FV_SOOT: 1 } : {}), ...(/^stone/.test(s.name) ? { FV_HEARTH: 1 } : {}), ...(/^(stone|mantel|candle)/.test(s.name) ? { FV_CANDLE: /^candle/.test(s.name) ? "1." : "0." } : {}), ...(/^curtain/.test(s.name) ? { FV_HUNG: 1 } : {}), ...(WEAVE[s.sheet] ? { FV_YARN: WEAVE[s.sheet][1], FV_WIDE: (WEAVE[s.sheet][0] * WEAVE[s.sheet][2]).toFixed(3) } : {}) }, uniforms: { ...GRAIN, uMove: TURN.uMove, tCl: CLOTH, uWindG: WIND.uWindG, uWTime: WIND.uWTime, uWash: WIND.uWash, tMap: { value: s.map }, tNor: { value: s.nor }, ...(LAMPLIGHT ? ROOMLIGHT : {}), uLift: { value: new THREE.Vector2(1, 1) }, uTime: uniforms.uTime, ...vol, ...NEAR, uGain: { value: GAIN * FILL } }, vertexShader: SVERT, fragmentShader: SFRAG, side: THREE.DoubleSide }), "made " + s.name); if (s.swung) { o.matrixAutoUpdate = false; o.matrix = TOUCH.move; o.frustumCulled = false; } }
   // (?dump: the room as the baker wants it, bake/bake.mjs)
   if (new URLSearchParams(location.search).has("dump")) window.__room = dumpRoom([{ geo: g }, ...scans, ...made.filter((s) => !s.glass)]);
   { const e = buildEmbers({ scene, uniforms, at: { x: 0, y: 0.32, z: -8.86 }, k: 0.82, gain: 3.2 }); e.userData.indoor = true; }
