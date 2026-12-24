@@ -1,6 +1,7 @@
 // What stands about the house outside and at the railway crossing, built in
-// Blender: the barrel, the woodpile and the chopping block (bake/blend/yard.py)
-// on one sheet of scanned wood, bark, paint and rust, the candle on the barrel
+// Blender: the woodpile under its lean-to (bake/blend/yard.py); the chopping
+// block with the axe in it, the barrel, the saw, the nest box, the spade, the
+// fuel can and the tyre (bake/blend/yardnear.py), the candle on the barrel
 // shining on what is near it; and the crossbuck, the milepost, the pole fence,
 // the boards between the rails, the telegraph poles and the signals' iron
 // (bake/blend/crossing.py) on three painted ones. One draw for each shape.
@@ -11,10 +12,10 @@ import { SIGNALS } from "./signal.js";
 import { solidLocal } from "./kit.js";
 
 export async function buildThings(scene) {
-  const toned = (m) => { m.vertexColors = true; }, coats = {}, coat = (s) => (coats[s] ??= wear(s, { gain: 1.6, patch: s === "yard" ? (m) => { toned(m); glow(m, GLOW_AT); } : toned }));
-  const [yard, crossing] = await Promise.all([built("yard"), built("crossing")]);
-  await Promise.all([["yard", yard], ["crossing", crossing]].flatMap(([from, f]) => Object.entries(f).map(async ([name, { geo, sheet }]) => {
-    name = name.replace(/\W?\d+$/, ""); if (from === "yard" && name === "fence") return; // (the old fence and sign: built new, crossing.py)
+  const toned = (m) => { m.vertexColors = true; }, lit = (m) => glow(m, GLOW_AT), coats = {}, coat = (s) => (coats[s] ??= wear(s, s === "yardnear" ? { patch: lit } : { gain: 1.6, patch: s === "yard" ? (m) => { toned(m); lit(m); } : toned }));
+  const [yard, near, crossing] = await Promise.all([built("yard"), built("yardnear"), built("crossing")]);
+  await Promise.all([["yard", yard], ["yard", near], ["crossing", crossing]].flatMap(([from, f]) => Object.entries(f).map(async ([name, { geo, sheet }]) => {
+    name = name.replace(/\W?\d+$/, "");
     const o = new THREE.Mesh(geo, await coat(sheet));
     o.name = from + " " + name; o.castShadow = o.receiveShadow = true; o.matrixAutoUpdate = false;
     if (/^(wire|telegraph)/.test(name)) o.userData.passable = true;

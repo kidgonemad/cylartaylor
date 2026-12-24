@@ -29,7 +29,7 @@ def pipe(name, P, rad, mat, n=12, flat=1.0, up=(0, 0, 1)):
 # ---- what they are made of ----
 def edge(g, r, a=.02, b=.3): return g.ramp(g.inv(g.n("VectorMath", {0: g.nrm, 1: g.n("Bevel", {"Radius": r}, samples=4).outputs[0]}, operation="DOT_PRODUCT").outputs["Value"]), a, b)
 def iron(name, col=(.030, .028, .027), rust=.4, rough=.55, pit=.0004, size=1.0, runs=0.0):
-    g = G(name); fine, mid, big = g.noise(.002 * size, 3, seed=2), g.noise(.014 * size, 5, seed=3), g.noise(.08 * size, 4, seed=5); e = edge(g, .003 * size); c = g.mix(fine, tuple(k * .7 for k in col) + (1,), tuple(k * 1.5 for k in col) + (1,)); ru = g.ramp(g.add(g.mul(mid, .7), g.mul(big, .5)), .80 - .40 * rust, .95 - .35 * rust); c = g.mix(g.mul(ru, .9), c, g.mix(fine, (.085, .032, .014, 1), (.27, .115, .045, 1))); c = g.mix(g.mul(e, .5), c, (.17, .16, .15, 1)); c = g.mix(1.0, c, g.grey(g.inv(g.mul(g.shut(.03), .65))), "MULTIPLY")
+    g = G(name); fine, mid, big = g.noise(.002 * size, 3, seed=2), g.noise(.014 * size, 5, seed=3), g.noise(.08 * size, 4, seed=5); e = edge(g, .003 * size); c = g.mix(fine, tuple(k * .7 for k in col) + (1,), tuple(k * 1.5 for k in col) + (1,)); ru = g.ramp(g.add(g.mul(mid, .7), g.mul(big, .5)), .70 - .40 * rust, 1.02 - .35 * rust); c = g.mix(g.mul(ru, .9), c, g.mix(fine, (.085, .032, .014, 1), (.27, .115, .045, 1))); c = g.mix(g.mul(e, .5), c, (.17, .16, .15, 1)); c = g.mix(1.0, c, g.grey(g.inv(g.mul(g.shut(.03), .65))), "MULTIPLY")
     return g.done(c, g.add(rough, g.mul(ru, .3), g.mul(e, -.15)), g.add(g.mul(fine, pit), g.mul(mid, pit * 1.6)))
 def timber(name, scan="rough_wood", tint=(1, 1, 1), val=1.4, sat=.7, along=1.0, deep=.0022, soil=None, green=.3, old=.4, kind=None):
     """Sawn or shaped wood by its own measures m = (across, along, which) in metres."""
@@ -44,7 +44,7 @@ def timber(name, scan="rough_wood", tint=(1, 1, 1), val=1.4, sat=.7, along=1.0, 
     if soil is not None: c = g.mix(g.mul(g.ramp(g.add(z, g.mul(mid, .08)), soil + .06, soil - .02), .8), c, (.06, .048, .036, 1))
     c = g.mix(1.0, c, g.grey(g.inv(g.mul(g.shut(.035), .72))), "MULTIPLY"); return g.done(c, .88, h)
 def hickory(name="hickory"):
-    g = G(name); m = g.attr("m"); w = K.scan("ash_veneer"); P = g.n("CombineXYZ", {0: g.mul(m[1], 2.0), 1: g.mul(m[0], .6)}).outputs[0]; mid = g.noise(.04, 5, seed=3); fine = g.noise(.003, 3, seed=5); c = g.mix(1.0, g.img(w["c"], P), (.66, .50, .34, 1), "MULTIPLY"); c = g.mix(g.ramp(mid, .42, .68), c, g.mix(1.0, c, (.48, .42, .36, 1), "MULTIPLY")); c = g.mix(1.0, c, g.grey(g.inv(g.mul(g.shut(.03), .7))), "MULTIPLY"); return g.done(c, g.add(.45, g.mul(mid, .25)), g.mul(fine, .0004))
+    g = G(name); m = g.attr("m"); w = K.scan("ash_veneer"); P = g.n("CombineXYZ", {0: g.mul(m[1], 2.0), 1: g.mul(m[0], .6)}).outputs[0]; mid = g.noise(.13, 6, seed=3); fine = g.noise(.003, 3, seed=5); c = g.mix(1.0, g.img(w["c"], P), (.66, .50, .34, 1), "MULTIPLY"); c = g.mix(g.ramp(mid, .36, .86), c, g.mix(1.0, c, (.50, .44, .38, 1), "MULTIPLY")); c = g.mix(1.0, c, g.grey(g.inv(g.mul(g.shut(.03), .7))), "MULTIPLY"); return g.done(c, g.add(.45, g.mul(mid, .25)), g.mul(fine, .0004))
 def painted(name, coat, wear=.5, under=(.30, .13, .05), size=1.0, soil=None):
     """Old paint on steel or wood: faded above, let go at edges and in blisters, primer round the bare place, rust running from it."""
     g = G(name); fine, mid, big = g.noise(.002, 3, seed=2), g.noise(.012 * size, 5, seed=3), g.noise(.09 * size, 4, seed=5); e = edge(g, .004); v = g.add(g.mul(e, .5), g.mul(mid, .5), g.mul(big, .35), g.mul(fine, .08)); lim = .84 - .25 * wear; off = g.ramp(v, lim, lim + .02); pr = g.ramp(v, lim - .035, lim - .02); c = g.mix(g.mul(big, .6), (*coat, 1), tuple(k * .55 + .06 for k in coat) + (1,)); run = g.mul(g.ramp(g.noise(.012, 4, (1, 1, .06), seed=8), .56, .74), g.ramp(big, .4, .6)); c = g.mix(g.mul(run, .65), c, (.13, .055, .022, 1)); c = g.mix(pr, c, (.24, .10, .06, 1)); c = g.mix(off, c, g.mix(fine, tuple(k * .5 for k in under) + (1,), (*under, 1)))
@@ -61,7 +61,7 @@ def axehead(k=1.0):
 want = lambda k: not ONLY or k in ONLY
 # ---- the chopping block (page -5.6, -1.8), its top cut and bitten all over ----
 if want("block"):
-    BX, BY, R0 = -5.6, 1.8, .32; bark = TR.bark("bbark", "pine_bark", R0, 1.15, .65, (1, .95, .88), .25, .013, .06); top = TR.sawn("btop", .82, .02, .25); o = TR.trunk("block", .53, R0, 4.3, (bark, top), "pine_bark", Tr(BX, BY, .235) @ Ry(-PI / 2), na=132, step=.018, bend=.004, thick=.017, bare=-.12, moss=-.12, checks=3, strips=6, block=99)
+    BX, BY, R0 = -5.6, 1.8, .32; bark = TR.bark("bbark", "pine_bark", R0, 1.0, .42, (1, .95, .86), .25, .013, .06); top = TR.sawn("btop", .82, .02, .25); o = TR.trunk("block", .53, R0, 4.3, (bark, top), "pine_bark", Tr(BX, BY, .235) @ Ry(-PI / 2), na=132, step=.018, bend=.004, thick=.017, bare=-.12, moss=-.12, checks=3, strips=6, block=99)
     for v in o.data.vertices: # (it stands on the roots' flare, and is sunk a little where wood is set on it)
         x, y, z = v.co.x - BX, v.co.y - BY, v.co.z; a = math.atan2(y, x); f = 1 + .13 * max(0, 1 - z / .22) ** 2 * (.6 + .5 * math.sin(a * 4 + .7)); v.co.x, v.co.y = BX + x * f, BY + y * f
         if z > .46: v.co.z -= .016 * math.exp(-((x - .05) ** 2 + (y - .03) ** 2) / .022)
@@ -69,7 +69,7 @@ if want("block"):
     t = top.node_tree; b = t.nodes["Principled BSDF"]; g = G.__new__(G); g.m, g.t = top, t; pos = t.nodes.new("ShaderNodeNewGeometry").outputs["Position"]; p = g.sep(pos); g.pos = pos; cut = 0.0
     for i in range(26):
         a = PI * h1(i + 3) * .9 + (.4 if i % 3 else 1.6); cx, cy = BX + (h1(i + 20) - .5) * .42, BY + (h1(i + 40) - .5) * .42; l = .035 + .035 * h1(i + 60); dx, dy = g.math("SUBTRACT", p[0], cx), g.math("SUBTRACT", p[1], cy); u = g.add(g.mul(dx, math.cos(a)), g.mul(dy, math.sin(a))); v = g.math("ABSOLUTE", g.add(g.mul(dx, -math.sin(a)), g.mul(dy, math.cos(a)))); w = .0022 + .0016 * h1(i + 80); cut = g.math("MAXIMUM", cut, g.mul(g.ramp(v, w, w * .2), g.ramp(g.math("ABSOLUTE", u), l, l * .8)))
-    old = b.inputs["Base Color"].links[0].from_socket; up = g.ramp(p[2], .44, .47); cut = g.mul(cut, up); t.links.new(g.mix(g.mul(cut, .72), old, (.05, .035, .024, 1)), b.inputs["Base Color"]); bump = [n for n in t.nodes if n.type == "BUMP"][0]; hh = bump.inputs["Height"].links[0].from_socket; t.links.new(g.add(hh, g.mul(cut, -.012)), bump.inputs["Height"]); L.append(o)
+    old = b.inputs["Base Color"].links[0].from_socket; up = g.ramp(p[2], .44, .47); cut = g.mul(cut, up); t.links.new(g.mix(g.mul(cut, .45), old, (.05, .035, .024, 1)), b.inputs["Base Color"]); bump = [n for n in t.nodes if n.type == "BUMP"][0]; hh = bump.inputs["Height"].links[0].from_socket; t.links.new(g.add(hh, g.mul(cut, -.012)), bump.inputs["Height"]); L.append(o)
     at = Tr(-5.575, 1.83, .455) @ Rz(.55) @ Ry(math.radians(-36)); put(axehead(1.0), at)
     helve = arc([(-.05, 0, .127), (.05, 0, .128), (.16, 0, .126), (.32, 0, .117), (.48, 0, .114), (.62, 0, .124), (.71, 0, .142), (.745, 0, .140)], 44); o = pipe("helve", helve, lambda t: (.0135 + .0025 * math.sin(t * PI * 1.1) + .006 * max(0, t - .88) / .12) * (1 if t < .985 else .8), hk, 16, 1.7); measured(o, lambda v, p: (math.atan2(v.y, v.z - .12) / 6.28, v.x, 0)); put(o, at)
     wood = (TR.bark("sbark", "pine_bark", .085, 1.15, .6, (1, .95, .88), .2, .007, .03), TR.riven(), TR.sawn("sends", 1.0, .0, .08))
@@ -102,16 +102,16 @@ if want("barrel"):
     ta = -PI / 2 + .20; h = .135 + .05; brass = iron("brass", (.17, .115, .045), .12, .35, .0002); base = at @ Tr((rad(h) - .004) * math.cos(ta), (rad(h) - .004) * math.sin(ta), h) @ Rz(ta) # the tap: +x out of the barrel
     put(lathe("flange", [(0, -.002), (.021, -.002), (.0215, .006), (.0165, .009), (.0115, .011), (.0105, .034), (.0150, .036), (.0155, .050), (.0118, .053), (.0108, .066)], brass, 28, "x"), base); put(pipe("spout", arc([(.060, 0, 0), (.080, 0, -.001), (.092, 0, -.010), (.095, 0, -.026), (.095, 0, -.038)], 18), lambda t: .0112 - .0012 * t + .0016 * (t > .93), brass, 18), base); put(lathe("stem", [(.0085, .012), (.0085, .024), (.0055, .026), (.005, .040), (0, .041)], brass, 18, "z", (.043, 0, 0)), base); put(pipe("wing", arc([(.043, -.026, .043), (.043, -.012, .0385), (.043, 0, .037), (.043, .012, .0385), (.043, .026, .043)], 14), lambda t: .0044 + .002 * abs(t - .5), brass, 12, .7), base)
 # ---- on the wall by the woodpile and the porch: a bow saw; a nest box ----
-WX = -4.68 # (the outside of the logs on the west side)
+WX = -4.555 # (the outside of the logs on the west side)
 if want("saw"):
-    at = Tr(float(os.environ.get("SAWX", WX)), 4.55, 1.52) @ Rz(-PI / 2) @ Rx(0) # (its own frame: x along, z up, -y out of the wall)
-    red = painted("sawred", (.26, .045, .025), .75); put(pipe("bow", arc([(-.37, -.02, -.10), (-.385, -.02, -.02), (-.33, -.02, .075), (-.16, -.02, .125), (.08, -.02, .118), (.29, -.02, .055), (.375, -.02, -.03), (.375, -.02, -.10)], 56), lambda t: .0115, red, 14), at); n = 96; V = []
+    at = Tr(float(os.environ.get("SAWX", WX)), 6.72, 1.50) @ Rz(-PI / 2) @ Rx(0) # (its own frame: x along, z up, -y out of the wall)
+    red = painted("sawred", (.24, .040, .022), 1.0); put(pipe("bow", arc([(-.37, -.02, -.10), (-.385, -.02, -.02), (-.33, -.02, .075), (-.16, -.02, .125), (.08, -.02, .118), (.29, -.02, .055), (.375, -.02, -.03), (.375, -.02, -.10)], 56), lambda t: .0115, red, 14), at); n = 96; V = []
     for i in range(n): x = -.375 + .75 * i / (n - 1); V += [(x, -.0205, -.078), (x, -.0205, -.100 - (.0055 if i % 2 else 0) - (.003 if i % 8 == 1 else 0)), (x, -.0195, -.078), (x, -.0195, -.100 - (.0055 if i % 2 else 0) - (.003 if i % 8 == 1 else 0))]
     F = [f for i in range(n - 1) for f in ((i * 4, i * 4 + 1, i * 4 + 5, i * 4 + 4), (i * 4 + 2, i * 4 + 6, i * 4 + 7, i * 4 + 3), (i * 4, i * 4 + 4, i * 4 + 6, i * 4 + 2))]; o = K.mesh("blade", V, F, steel); K.fix(o); put(o, at)
     for x in (-.366, .366): put(lathe("bolt", [(0, -.036), (.006, -.035), (.007, -.030), (.007, -.010)], steel, 12, "y", (x, 0, -.087)), at)
     for x in (-.17, .19): put(pipe("nail", arc([(x, .03, .105), (x, -.02, .100), (x, -.045, .102), (x, -.052, .112)], 10), lambda t: .0032, black, 8), at)
 if want("nest"):
-    at = Tr(float(os.environ.get("NESTX", WX)), 2.95, 1.86) @ Rz(-PI / 2); bw = timber("nestwood", tint=(1, .93, .84), val=1.45, sat=.6, green=.5, deep=.002); d, w, h = .15, .075, .24
+    at = Tr(float(os.environ.get("NESTX", WX)), 2.50, 2.18) @ Rz(-PI / 2); bw = timber("nestwood", tint=(1, .93, .84), val=1.45, sat=.6, green=.5, deep=.002); d, w, h = .15, .075, .24
     def board(x0, x1, y0, y1, z0, z1, k, m4=Matrix(), al=2):
         o = K.real(box("b", x0, x1, y0, y1, z0, z1, bw, .003, 2)); measured(o, lambda v, p: ((v.x + v.y) if al == 2 else v.z + v.y, v.z if al == 2 else v.x, k)); put(o, at @ m4)
     board(-w, w, -d + .014, -d + .032, 0, h - .01, 41); board(-w - .018, -w, -d + .012, 0, 0, h + .005, 42); board(w, w + .018, -d + .012, 0, 0, h + .005, 43); board(-w, w, -.018, 0, -.07, h + .07, 44); board(-w, w, -d + .032, -.018, .006, .022, 45); board(-w - .035, w + .035, -d - .035, .012, 0, .018, 46, Tr(0, 0, h + .012) @ Rx(.20), 1)
@@ -129,29 +129,40 @@ if want("spade"):
     for z, y in ((.47, -.021), (.40, -.026)): put(lathe("rivet", [(.005, 0), (.0045, .0016), (0, .003)], steel, 10, "y"), at @ Tr(0, y, z) @ Rx(PI))
 # ---- the fuel can (page 6.42, -.62) and the tyre against the wall (5.16, -3.5) ----
 if want("can"):
-    at = Tr(6.42, .62, 0) @ Rz(.5); o = K.real(box("can", -.172, .172, -.082, .082, .006, .425, None, .030, 4)); pt = painted("olive", (.055, .070, .032), .62, soil=.0); o.data.materials.append(pt); b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.triangulate(b, faces=[f for f in b.faces if len(f.verts) > 4]); bmesh.ops.subdivide_edges(b, edges=[e for e in b.edges if e.calc_length() > .05], cuts=9, use_grid_fill=True); b.to_mesh(o.data); b.free()
-    for v in o.data.vertices: # the pressed X in its sides, a dent
-        x, y, z = v.co
-        if abs(y) > .07: u, w = x / .13, (z - .21) / .16; d = min(abs(u - w), abs(u + w)) if max(abs(u), abs(w)) < 1.05 else 9; v.co.y -= math.copysign(.006 * math.exp(-(d / .10) ** 2) + .010 * math.exp(-((x - .08) ** 2 + (z - .12) ** 2) / .0014) * (y < 0), y)
+    at = Tr(6.42, .62, 0) @ Rz(.5); pt = painted("olive", (.060, .072, .034), 1.05, soil=.0); V, F = [], []; ring = []; hx, hy, rc = .172, .082, .028 # (pressed sheet: round every way, an X in its sides, dents)
+    for cx, cy, a0 in ((hx - rc, -hy + rc, -PI / 2), (hx - rc, hy - rc, 0), (-hx + rc, hy - rc, PI / 2), (-hx + rc, -hy + rc, PI)):
+        ring += [(cx + rc * math.cos(a0 + PI / 2 * k / 6), cy + rc * math.sin(a0 + PI / 2 * k / 6)) for k in range(7)]; n1 = 26 if abs(cy) > 0 and cx * (1 if a0 in (0,) else -1 if a0 == PI else 0) else 6
+        e = ring[-1]; nxt = {(-PI / 2): (hx, hy - rc), 0: (-hx + rc, hy), PI / 2: (-hx, -hy + rc), PI: (hx - rc, -hy)}[a0]; n1 = 26 if a0 in (0, PI) else 8; ring += [(e[0] + (nxt[0] - e[0]) * k / n1, e[1] + (nxt[1] - e[1]) * k / n1) for k in range(1, n1)]
+    nr = len(ring); zs = [(.006 + .024 * (1 - math.cos(PI / 2 * k / 5)), .024 * (1 - math.sin(PI / 2 * k / 5))) for k in range(6)] + [(.03 + .37 * k / 30, 0) for k in range(1, 30)] + [(.40 + .024 * math.sin(PI / 2 * k / 5), .024 * (1 - math.cos(PI / 2 * k / 5))) for k in range(6)]
+    for z, d in zs:
+        for x, y in ring:
+            fx, fy = (hx - d) / hx, (hy - d) / hy; q = Vector((x * fx, y * fy, z))
+            if abs(y) > .078: u, w = x / .125, (z - .215) / .145; dd = min(abs(u - w), abs(u + w)) if max(abs(u), abs(w)) < 1.1 else 9; q.y -= math.copysign(.0085 * math.exp(-(dd / .13) ** 2) + (.012 * math.exp(-((x - .08) ** 2 + (z - .12) ** 2) / .0012) if y < 0 else 0), y)
+            V.append(q)
+    F = [(i * nr + k, i * nr + (k + 1) % nr, (i + 1) * nr + (k + 1) % nr, (i + 1) * nr + k) for i in range(len(zs) - 1) for k in range(nr)] + [tuple(range(nr)), tuple(range((len(zs) - 1) * nr, len(zs) * nr))]; o = K.mesh("can", V, F, pt); K.fix(o)
     o.data.shade_smooth(); put(o, at); put(K.real(box("seam", -.175, .175, -.0035, .0035, .004, .428, pt, .002, 1)), at)
     for y in (-.045, 0, .045): put(pipe("handle", arc([(-.10, y, .420), (-.085, y, .452), (-.05, y, .462), (.0, y, .464), (.035, y, .455), (.05, y, .420)], 16), lambda t: .0088, pt, 10), at)
     put(lathe("neck", [(.030, .0), (.030, .030), (.034, .032), (.035, .046), (.030, .050), (0, .051)], pt, 24, "z"), at @ Tr(.125, 0, .402) @ Ry(.5)); put(pipe("clasp", arc([(.165, -.03, .425), (.172, 0, .462), (.165, .03, .425)], 12), lambda t: .003, wire, 8), at)
 if want("tyre"):
-    R1, r1 = .325, .083; at = Tr(5.16, 3.5, R1 - .012) @ Rz(PI / 2) @ Rx(-.2); nu, nv = 144, 26; V, F = [], [] # (its axle along y)
+    at = Tr(4.90, 3.5, .322) @ Rz(PI / 2) @ Rx(-.30); nu = 180; half = [(.198, .054), (.200, .064), (.208, .068), (.214, .066), (.222, .073), (.226, .0765), (.230, .0755), (.250, .0845), (.268, .0875), (.271, .0895), (.275, .0875), (.294, .0835), (.308, .0765), (.316, .068), (.3215, .056), (.3235, .034), (.3150, .032), (.3150, .024), (.3245, .022), (.3255, .006), (.3165, .004)] # (radius, along the axle: bead, ribs, wall, shoulder, two grooves)
+    prof = half + [(r, -y) for r, y in half[::-1]] + [(.192, -.050), (.205, -.056), (.250, -.074), (.295, -.066), (.308, -.030), (.308, .030), (.295, .066), (.250, .074), (.205, .056), (.192, .050)]; nv = len(prof); V = [] # (its axle along y; hollow)
     for i in range(nu):
-        a = 2 * PI * i / nu
-        for j in range(nv):
-            b_ = 2 * PI * j / nv; c, s = math.cos(b_), math.sin(b_); rr = R1 - r1 + r1 * math.copysign(abs(c) ** .55, c) * (1.0 if c > 0 else .82); y = r1 * 1.05 * math.copysign(abs(s) ** .75, s)
-            if c > .55: rr -= .006 * (1 if (j in (0, 3, nv - 3)) else 0) + .0055 * ((i // 3 + (1 if s > 0 else 0)) % 3 == 0) * (abs(s) > .35)
-            V.append((rr * math.cos(a), y, rr * math.sin(a)))
+        a = 2 * PI * i / nu; sag = 1 - .035 * math.exp(-((a - 1.5 * PI) / .28) ** 2)
+        for j, (r, y) in enumerate(prof):
+            if j < 2 * len(half):
+                e = abs(y); left = (i + (2 if y > 0 else 0)) % 5
+                if r > .300 and e > .034: r -= .0075 * (left == 0) * min(1, (r - .300) / .012) # (blocks at the shoulder, worn round)
+                elif r > .32: r -= .0035 * (left == 2)
+                y *= 1 + .012 * math.sin(a * 2 + 1)
+            V.append((r * math.cos(a), y, r * math.sin(a) * (sag if math.sin(a) < 0 else 1)))
     F = [(i * nv + j, ((i + 1) % nu) * nv + j, ((i + 1) % nu) * nv + (j + 1) % nv, i * nv + (j + 1) % nv) for i in range(nu) for j in range(nv)]; o = K.mesh("tyre", V, F, rubber()); K.fix(o); o.data.shade_smooth(); put(o, at)
 # ---- the iron the porch bulb hangs from ----
 if want("lamp"):
     P = lambda x, y, z: Vector((x, -z, y)); a = P(0, 2.75, -2.2); e = P(0, 2.30, -1.9); pts = arc([a, a + (e - a) * .3 + Vector((0, -.03, .02)), a + (e - a) * .65 + Vector((0, -.02, .03)), e], 24); put(pipe("arm", pts, lambda t: .009, black, 12)); cord = [p + Vector((.0125 * math.cos(i * 1.1), 0, .0125 * math.sin(i * 1.1))) for i, p in enumerate(pts)]; put(pipe("cord", arc(cord, 60), lambda t: .003, G("cord").done((.05, .045, .038, 1), .9), 8)); c = P(0, 2.235, -1.9); put(lathe("rose", [(.0245, 0), (.0345, .001), (.0345, .010), (.030, .030), (.0245, .055), (.024, .070), (.018, .082), (.008, .088), (0, .089)], black, 32, "z"), Tr(*c)); put(lathe("plate", [(.045, 0), (.045, .003), (.040, .008), (.018, .012), (0, .0125)], black, 28, "y"), Tr(a.x, a.y - .0, a.z) @ Rx(PI))
 if SIZE == 0:
     from PIL import Image
-    gm = G("clay"); gm = gm.done((.13, .10, .075, 1), .95); box("ground", -10, 9, -3, 9, -.1, 0, gm); wl = G("w"); wl = wl.done((.2, .17, .13, 1), .9); box("wall", -4.66, 4.6, 2.35, 9, 0, 2.6, wl)
-    VW = dict(block=[((-4.75, .75, 1.35), (-5.55, 1.75, .35), 42), ((-5.9, 1.15, .95), (-5.58, 1.8, .48), 45)], barrel=[((2.9, .15, 1.35), (3.95, 1.65, .5), 45), ((3.75, .85, .65), (3.95, 1.45, .3), 45)], saw=[((-5.6, 4.2, 1.6), (-4.7, 4.55, 1.52), 40)], nest=[((-5.4, 2.6, 1.6), (-4.7, 2.95, 1.95), 60)], spade=[((-5.0, 4.4, 1.2), (-5.48, 5.4, .5), 40)], can=[((5.8, -.3, .9), (6.4, .6, .2), 55)], tyre=[((4.3, 3.0, .9), (5.16, 3.5, .3), 50)], lamp=[((.5, 1.0, 2.0), (0, 2.05, 2.5), 50)])
+    gm = G("clay"); gm = gm.done((.13, .10, .075, 1), .95); box("ground", -10, 9, -3, 9, -.1, 0, gm); wl = G("w"); wl = wl.done((.2, .17, .13, 1), .9); box("wall", -4.55, 4.55, 2.35, 9, 0, 2.6, wl)
+    VW = dict(block=[((-4.75, .75, 1.35), (-5.55, 1.75, .35), 42), ((-5.9, 1.15, .95), (-5.58, 1.8, .48), 45)], barrel=[((2.9, .15, 1.35), (3.95, 1.65, .5), 45), ((3.75, .85, .65), (3.95, 1.45, .3), 45)], saw=[((-5.6, 6.4, 1.6), (-4.6, 6.72, 1.52), 40)], nest=[((-5.4, 2.2, 1.8), (-4.6, 2.5, 2.25), 60)], spade=[((-5.0, 4.4, 1.2), (-5.48, 5.4, .5), 40)], can=[((5.8, -.3, .9), (6.4, .6, .2), 55)], tyre=[((6.1, 2.6, .9), (4.86, 3.5, .3), 55)], lamp=[((.5, 1.0, 2.0), (0, 2.05, 2.5), 50)])
     S = [v for k in (ONLY.split(",") if ONLY else VW) for v in VW[k]]; I = []
     for i, (e, a, l) in enumerate(S): f = f"{K.OUT}/yn{i}.png"; K.look(f, e, a, l, (560, 560), sun=(-.5, -.6, .7), samples=6); I.append(Image.open(f).convert("RGB"))
     w = Image.new("RGB", (560 * min(4, len(I)), 560 * ((len(I) + 3) // 4))); [w.paste(q, (i % 4 * 560, i // 4 * 560)) for i, q in enumerate(I)]; w.save(K.OUT + "/yardnear.jpg", quality=88); sys.exit()
@@ -159,9 +170,9 @@ o = K.join("near", L, 42); o.name = o.data.name = "near"; b = bmesh.new(); b.fro
 def share(c, n):
     if n[2] < -.6 or c[2] < .006 and n[2] < 0: return .25
     if (Vector(c) - Vector((3.95, 1.72, c[2]))).length < .4: return .45 if c[1] > 1.86 else 1.1 # (its back stands to the wall)
-    if abs(c[0] - 5.16) < .2 and abs(c[1] - 3.5) < .4: return .6
+    if abs(c[0] - 4.86) < .3 and abs(c[1] - 3.5) < .4: return .6
     return 1.0
 K.layout(o, share, .0010, 66, 2048); K.sheet(o, "yardnear", SIZE)
 for k in ("m", "f", "isle"):
     if k in o.data.attributes: o.data.attributes.remove(o.data.attributes[k])
-K.save("yardnear", [o], .42); K.packs({"yardnear": (SIZE, 2048, 1024)}, (185, 200), (112, 115))
+K.save("yardnear", [o], .32); K.packs({"yardnear": (SIZE, 2048, 1024)}, (185, 200), (95, 100))

@@ -22,9 +22,6 @@ const YARD = [
   ["crate", 0.95, 2.72, 0.1, -1.9, 0.06], ["can", 1.0, 2.62, 0.432, -1.88, 1.9],
   ["bucket", 0.9, -3.86, 0.1, -1.86, 0.5],
   ["broom", 0.95, -1.12, 0.1, -1.86, 0.1, -0.13],
-  ["axe", 1.05, -5.2, 0.81, -2.05, -1.01, 2.0], // (bitten into the chopping block)
-  ["spade", 1.05, -5.48, -0.05, -5.38, 0.1, -0.15],
-  ["jerry", 1.0, 6.42, 0, -0.62, 0.5], ["tyre", 1.05, 5.16, -0.01, -3.5, H, -0.2],
 ];
 /** The telegraph line along the track: where its poles stand (built in bake/blend/crossing.py). */
 export const POLES = [-58, -34.5, -11.2, 18, 40, 62].map((x, i) => [x, 13.1 + (i % 2) * 0.12]);
@@ -32,7 +29,7 @@ export const POLES = [-58, -34.5, -11.2, 18, 40, 62].map((x, i) => [x, 13.1 + (i
 export const LANTERN_FLAME = [3.945, 1.034, -1.724, 0.042, 9]; // (fire.js buildCandles)
 export const GLOW_AT = V3(LANTERN_FLAME[0], LANTERN_FLAME[1] + 0.03, LANTERN_FLAME[2]);
 export const carSolid = () => solidLocal(TRUCK.x, TRUCK.z, TRUCK.ry, -2.5, 2.5, -1.02, 1.02);
-export const porchSolids = () => [...POLES.slice(2, 4).map(([x, z]) => solidLocal(x, z, 0, -0.18, 0.18, -0.18, 0.18)), solidLocal(6.42, -0.62, 0.5, -0.22, 0.22, -0.13, 0.13), solidLocal(5.16, -3.5, 0, -0.16, 0.16, -0.33, 0.33), solidLocal(2.72, -1.9, 0.06, -0.42, 0.42, -0.22, 0.22), solidLocal(-3.86, -1.86, 0, -0.18, 0.18, -0.18, 0.18), solidLocal(-2.35, -1.5, 0.35, -0.36, 0.36, -0.4, 0.4), solidLocal(3.95, -1.72, 0, -0.33, 0.33, -0.33, 0.33)];
+export const porchSolids = () => [...POLES.slice(2, 4).map(([x, z]) => solidLocal(x, z, 0, -0.18, 0.18, -0.18, 0.18)), solidLocal(6.42, -0.62, 0.5, -0.22, 0.22, -0.13, 0.13), solidLocal(4.86, -3.5, 0, -0.16, 0.16, -0.33, 0.33), solidLocal(2.72, -1.9, 0.06, -0.42, 0.42, -0.22, 0.22), solidLocal(-3.86, -1.86, 0, -0.18, 0.18, -0.18, 0.18), solidLocal(-2.35, -1.5, 0.35, -0.36, 0.36, -0.4, 0.4), solidLocal(3.95, -1.72, 0, -0.33, 0.33, -0.33, 0.33)];
 /** Scanned clean and new, but they have stood outside for years: [how grey the
  *  wood has gone, how dark, how much of its finish is worn off]. */
 const OUTDOORS = { bucket: [0.72, 0.62, 0], crate: [0.6, 0.7, 0], broom: [0.6, 0.75, 0], spade: [0.55, 0.7, 0], lantern: [0.4, 0.78, 0] };
