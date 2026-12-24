@@ -99,8 +99,8 @@ iron_ = stuff("iron", None, rough=.52, rvar=.25, wear=.65, bare=(.20, .185, .165
 wax_ = stuff("wax", None, rough=.50, wear=.75, bare=(.21, .175, .10), dirt=.55, edge=.007, hook=waxed); cord_ = stuff("cordu", None, rough=.95, wear=.5, bare=(.26, .17, .09), dirt=.5, edge=.004, hook=cords); lining_ = stuff("lining", None, rough=.95, wear=.1, dirt=.6, hook=weave(.012, .0004, (.13, .035, .025)))
 wool_ = stuff("wool", None, rough=.98, wear=.25, bare=(.42, .36, .27), dirt=.5, edge=.004, hook=knit(.0052)); felt_ = stuff("felt", None, rough=.97, wear=.5, bare=(.22, .19, .15), dirt=.5, edge=.004, dust=.35, hook=felted); duck_ = stuff("duck", None, rough=.92, wear=.7, bare=(.44, .38, .27), dirt=.7, edge=.004, hook=duck)
 hide_ = stuff("hide", "brown_leather", .35, sat=.3, deep=1.1, rough=.52, wear=.75, bare=(.30, .175, .085), dirt=.7, edge=.004, relief=.0008, hook=salted); strap_ = stuff("strap", "brown_leather", .3, sat=.3, rough=.5, wear=.8, bare=(.30, .17, .08), dirt=.7, edge=.0018)
-rub_ = stuff("rub", None, rough=.55, wear=.4, bare=(.13, .125, .115), dirt=.6, edge=.002, hook=rubbed); snow_ = stuff("snow", None, rough=.75, wear=0, dirt=.12, hook=snowy); wet_ = stuff("wet", None, rough=.1, wear=0, dirt=0, hook=wet); gut_ = stuff("gut", None, rough=.5, wear=.3, bare=(.62, .52, .36), dirt=.7, edge=.001); lace_ = stuff("lace", None, rough=.9, wear=.2, dirt=.6, edge=.001)
-IRON, BRASS, OLD, ASH = (.045, .042, .040), (.42, .29, .11), (.215, .135, .078), (.40, .275, .155)
+rub_ = stuff("rub", None, rough=.55, wear=.4, bare=(.13, .125, .115), dirt=.6, edge=.002, hook=rubbed); snow_ = stuff("snow", None, rough=.75, wear=0, dirt=.12, hook=snowy); wet_ = stuff("wet", None, rough=.1, wear=0, dirt=0, hook=wet); wetw_ = stuff("wetw", "wood_table_worn", 1.1, sat=.7, deep=1.1, rough=.14, rvar=.06, wear=0, dirt=0); gut_ = stuff("gut", None, rough=.5, wear=.3, bare=(.62, .52, .36), dirt=.7, edge=.001); lace_ = stuff("lace", None, rough=.9, wear=.2, dirt=.6, edge=.001)
+IRON, BRASS, OLD, ASH = (.045, .042, .040), (.42, .29, .11), (.215, .135, .078), (.33, .215, .115)
 
 # ======== (1) by the door ==================================================
 def hook(M):
@@ -229,10 +229,10 @@ def tray():
     add(skin([[Vector((lerp(x, cx, k), FLOOR + .0026 + (.0016 * math.sin(lerp(x, cx, k) * TAU / .055) ** 2 if 0 < k < 1 else 0), lerp(z, cz, k))) for x, z in inner] for k in [i / 14 for i in range(15)]], zinc_, (.29, .295, .29), ring=True)); add(put(K.box("u", x0 + .012, x1 - .012, FLOOR - .0005, FLOOR + .0012, z0 + .012, z1 - .012, None, .0004, 1), zinc_, (.2, .2, .2)))
     pacboot((1.565, -2.722), .10, .010, 1, 0, [(.80, .5, .014), (.88, -.3, .017), (.93, .2, .011), (.70, 1.2, .010)]); pacboot((1.735, -2.708), -.16, .034, -1, 1, [(.86, .1, .015), (.78, -.8, .012), (.60, .2, .009)])
     for x, z, a, b, s in ((1.60, -2.985, .070, .030, 1), (1.76, -2.955, .085, .034, 2), (1.90, -2.80, .032, .080, 3), (1.45, -2.86, .035, .070, 4)): # what has melted
-        P = [[Vector((clamp(x + a * k * (1 + .32 * nz(math.cos(t) * .9, math.sin(t) * .9, s)) * math.cos(t), x0 + .012, x1 - .012), FLOOR + .0044 + (.0010 if k < .93 else 0), clamp(z + b * k * (1 + .32 * nz(math.cos(t) * .9 + 4, math.sin(t) * .9, s)) * math.sin(t), z0 + .012, z1 - .012))) for t in [TAU * i / 40 for i in range(40)]] for k in (1, .96, .9, .5, .0)]; add(skin(P, wet_, (.105, .108, .106), ring=True, flip=True))
+        P = [[Vector((clamp(x + a * k * (1 + .32 * nz(math.cos(t) * .9, math.sin(t) * .9, s)) * math.cos(t), x0 + .012, x1 - .012), FLOOR + .0044 + (.0010 if k < .93 else 0), clamp(z + b * k * (1 + .32 * nz(math.cos(t) * .9 + 4, math.sin(t) * .9, s)) * math.sin(t), z0 + .012, z1 - .012))) for t in [TAU * i / 40 for i in range(40)]] for k in (1, .96, .9, .5, .0)]; add(skin(P, wet_, (.060, .062, .060), ring=True, flip=True))
     for k in range(26): r = rnd(.004, .016); add(blob((rnd(x0 + .04, x1 - .04), FLOOR + .0040, rnd(z0 + .03, z0 + .11)), (r, r * .6, r * rnd(.7, 1.2)), snow_, (.62, .66, .72), .5, k, 1 if r < .009 else 2, foot=0))
     for x, z, a, b, s in ((1.52, -3.125, .060, .030, 7), (1.665, -3.21, .022, .016, 8), (1.30, -3.03, .018, .024, 9)): # what ran and dripped beside it
-        add(skin([[Vector((x + a * k * (1 + .4 * nz(math.cos(t) * .9, math.sin(t) * .9, s)) * math.cos(t), FLOOR + (.0011 if k < .95 else .0002), z + b * k * (1 + .4 * nz(math.cos(t) + 4, math.sin(t) * .9, s)) * math.sin(t))) for t in [TAU * i / 32 for i in range(32)]] for k in (1, .94, .8, .0)], wet_, (.095, .066, .042), ring=True, flip=True))
+        add(skin([[Vector((x + a * k * (1 + .4 * nz(math.cos(t) * .9, math.sin(t) * .9, s)) * math.cos(t), FLOOR + (.0011 if k < .95 else .0002), z + b * k * (1 + .4 * nz(math.cos(t) + 4, math.sin(t) * .9, s)) * math.sin(t))) for t in [TAU * i / 32 for i in range(32)]] for k in (1, .94, .8, .0)], wetw_, (.072, .045, .027), ring=True, flip=True))
 SILL = (.852, -2.734) # (the window's board: its top, its front edge)
 def snowshoe(x, turn, m, foot):
     """Bent ash, laced with rawhide, its harness of worn leather; stands on its tail against the window's board."""
@@ -242,7 +242,7 @@ def snowshoe(x, turn, m, foot):
     H = [Vector((w, y, -toe(y))) for y, w in [spline([(q[0], q[1]) for q in prof], i / 34) for i in range(35)]]; L = H + [Vector((-p.x, p.y, p.z)) for p in H[::-1][1:]]; add(tu([M @ p for p in L], .0088, ash_, ASH, 10))
     for y, w in ((.655, .0), (.335, .0)): q = wd(y) - .002; add(put(K.box("c", -q, q, y - .011, y + .011, -.0055, .0055, None, .0025, 2), ash_, ASH, 0, M @ T((0, 0, -toe(y)))))
     def run(a, b, s, r=.0016): # (a cord from rim to rim, over and under)
-        add(tu([M @ (Vector((lerp(a[0], b[0], k), lerp(a[1], b[1], k), -toe(lerp(a[1], b[1], k)) + s * .0022 * math.cos(k * PI * 9)))) for k in [i / 10 for i in range(11)]], r, gut_, shade((.50, .40, .25)), 5))
+        add(tu([M @ (Vector((lerp(a[0], b[0], k), lerp(a[1], b[1], k), -toe(lerp(a[1], b[1], k)) + s * .0022 * math.cos(k * PI * 9)))) for k in [i / 10 for i in range(11)]], r, gut_, shade((.42, .33, .20)), 5))
     def fan(y0, y1, step, slope, r=.0015):
         for d in (-1, 1):
             c = y0 - slope * .13
@@ -269,7 +269,7 @@ def shovel(x):
     for s in (-1, 1): add(tu([M @ (top + Vector(p)) for p in curve([(0, -.05, -.0155 * 0 + .0), (s * .016, -.01, 0), (s * .044, .030, 0), (s * .056, .062, 0), (s * .056, .098, 0)], 6)], .0062, iron_, IRON, 10))
     add(la([(0, -.066), (.0125, -.066), (.0145, -.060), (.0158, 0), (.0145, .060), (.0125, .066), (0, .066)], (0, 0, 0), ash_, (.33, .215, .115), 22, M @ T(top + Vector((0, .094, 0))) @ Matrix.Rotation(PI / 2, 4, "Z"), wood=0))
     for k in range(9): r = rnd(.008, .02); add(blob(M @ Vector((rnd(-.09, .09), .018 + .06 * rnd(0, 1) ** 2, -.012 * 0 - .004)), (r, r * .7, r * .5), snow_, (.62, .66, .72), .5, k + 40, 2))
-    add(skin([[Vector((x + .11 * k * (1 + .5 * nz(math.cos(t) * 1.4, math.sin(t) * 1.4, 21)) * math.cos(t), FLOOR + (.0011 if k < .95 else .0002), SILL[1] - foot - .01 + .05 * k * (1 + .6 * nz(math.cos(t) + 4, math.sin(t) * 1.4, 20)) * math.sin(t))) for t in [TAU * i / 40 for i in range(40)]] for k in (1, .94, .8, .0)], wet_, (.095, .066, .042), ring=True, flip=True))
+    add(skin([[Vector((x + .11 * k * (1 + .5 * nz(math.cos(t) * 1.4, math.sin(t) * 1.4, 21)) * math.cos(t), FLOOR + (.0011 if k < .95 else .0002), SILL[1] - foot - .01 + .05 * k * (1 + .6 * nz(math.cos(t) + 4, math.sin(t) * 1.4, 20)) * math.sin(t))) for t in [TAU * i / 40 for i in range(40)]] for k in (1, .94, .8, .0)], wetw_, (.072, .045, .027), ring=True, flip=True))
 def glove(M, s, curl):
     """A knitted glove laid down flat and wet, its fingers half bent."""
     G_ = (.30, .275, .225); f = lambda P, rs, fl: skin([[M @ (Vector(p) + (Vector((-d.y, d.x, 0)).normalized() * math.cos(TAU * i / 14) * r + Vector((0, 0, 1)) * (math.sin(TAU * i / 14) * r * fl))) for i in range(14)] for p, d, r in zip(P, [(Vector(b) - Vector(a)) for a, b in zip(P, P[1:] + [P[-1]])][:-1] + [Vector(P[-1]) - Vector(P[-2])], rs)], wool_, G_, ring=True)
@@ -282,20 +282,207 @@ def gloves():
     up = Matrix.Rotation(-PI / 2, 4, "X"); y = SILL[0] + .0005; glove(T((2.18, y, -2.655)) @ Matrix.Rotation(1.15, 4, "Y") @ up, 1, 1); glove(T((2.365, y, -2.650)) @ Matrix.Rotation(1.9, 4, "Y") @ up, -1, .4)
 def door(): corner(); tray(); snowshoe(2.42, .10, 1, .235); snowshoe(2.63, -.14, -1, .30); shovel(2.98); gloves()
 
-GROUPS = dict(a=[door], b=[])
+# ======== (2) by the hearth ================================================
+def ringed(g, c, r, h):
+    """A sawn end: rings about its heart (st), checks that run out from it, the saw's strokes, grey from standing."""
+    x, y, _ = g.sep(g.st); d = g.math("POWER", g.math("ADD", g.math("POWER", x, 2), g.math("POWER", y, 2)), .5); q = g.math("ADD", d, g.math("MULTIPLY", g.mid, .010)); s = g.math("ADD", .5, g.math("MULTIPLY", g.math("SINE", g.math("MULTIPLY", q, TAU / .0042)), .5)); c = mul(g, c, g.math("ADD", .62, g.math("MULTIPLY", s, .5)))
+    a = g.math("ADD", g.math("ARCTAN2", y, x), g.math("MULTIPLY", g.mid, .3)); k = g.math("MULTIPLY", g.ramp(g.math("SINE", g.math("MULTIPLY", a, 9)), .985, .999), g.ramp(d, .008, .03)); c = g.mix(k, c, (.05, .032, .02, 1)); return c, r, g.math("SUBTRACT", g.math("ADD", h, g.math("MULTIPLY", s, .0003)), g.math("MULTIPLY", k, .002))
+def printed(g, c, r, h):
+    """Newsprint: columns of lines nobody can read, a heading of bars, a grey picture; yellow at the edges."""
+    x, y, _ = g.sep(g.st); col = g.math("FRACT", g.math("DIVIDE", x, .038)); ln = g.math("FRACT", g.math("DIVIDE", y, .0036)); n = lambda sx, sy, z: g.n("TexNoise", {"Vector": g.n("CombineXYZ", {0: g.math("MULTIPLY", x, sx), 1: g.math("FLOOR", g.math("DIVIDE", y, sy)), 2: z}), "Scale": 1.0, "Detail": 1.0}).outputs[0]
+    ink = g.math("MULTIPLY", g.math("MULTIPLY", g.math("LESS_THAN", ln, .5), g.math("GREATER_THAN", n(420, .0036, 1), .44)), g.math("MULTIPLY", g.math("GREATER_THAN", col, .07), g.math("LESS_THAN", col, .95))); top = g.math("GREATER_THAN", y, .055); big = g.math("MULTIPLY", g.math("MULTIPLY", g.math("LESS_THAN", y, .083), g.math("GREATER_THAN", y, .064)), g.math("GREATER_THAN", n(120, .1, 4), .43))
+    pic = g.math("MULTIPLY", g.math("MULTIPLY", g.math("GREATER_THAN", x, .0), g.math("LESS_THAN", x, .074)), g.math("MULTIPLY", g.math("GREATER_THAN", y, -.045), g.math("LESS_THAN", y, .040))); i = g.math("ADD", g.math("MULTIPLY", g.math("MULTIPLY", ink, .55), g.math("SUBTRACT", 1.0, g.math("MAXIMUM", top, pic))), g.math("ADD", g.math("MULTIPLY", big, .8), g.math("MULTIPLY", pic, g.math("ADD", .25, g.math("MULTIPLY", g.mid, .7)))), clamp=True)
+    return g.mix(g.math("MULTIPLY", i, .85), c, (.075, .070, .062, 1)), r, h
+def sooty(g, c, r, h): # (cast iron that lives by the fire: brown bloom, soot below, polished by its lid)
+    y = g.sep(g.pos)[2]; c, r, h = rusty(.34, (.075, .036, .018))(g, c, r, h); s = g.ramp(g.math("ADD", y, g.math("MULTIPLY", g.mid, .06)), .44, .33); return g.mix(s, c, (.012, .011, .010, 1)), g.math("ADD", r, g.math("MULTIPLY", s, .35)), g.math("ADD", h, g.math("MULTIPLY", g.fine, .0004))
+rawo_ = stuff("rawo", "fine_grained_wood", .5, sat=.6, deep=1.6, rough=.8, wear=.3, bare=(.6, .45, .28), dirt=.7, edge=.003, relief=.0022); end_ = stuff("end", None, rough=.85, wear=.3, bare=(.5, .38, .24), dirt=.4, edge=.003, hook=ringed); bark_ = stuff("bark", "bark_brown_02", .55, sat=.45, deep=1.1, rough=.95, wear=.5, bare=(.26, .17, .10), dirt=.8, relief=.005, edge=.006)
+news_ = stuff("news", None, rough=.95, wear=.2, bare=(.42, .36, .26), dirt=.4, edge=.004, hook=printed); cast_ = stuff("cast", None, rough=.62, rvar=.25, wear=.55, bare=(.13, .12, .11), dirt=.5, edge=.004, hook=sooty); paint_ = stuff("paint", None, rough=.45, wear=.95, bare=(.26, .24, .21), dirt=.7, edge=.002, hook=rusty(.36))
+PALE = (.44, .29, .155)
+def split(M, l, r, a, seed, tint=PALE):
+    """A log split with the axe: bark on its round side, torn fibres on the flat ones; along its own x."""
+    n = 14; off = lambda x, k: Vector((0, .006 * nz(x * 5, k * 1.7, seed) + .010 * nz(x * 1.6, 3, seed), .006 * nz(x * 5, k * 1.7 + 9, seed) + .010 * nz(x * 1.6, 5, seed))); X = [-l / 2 + l * i / n for i in range(n + 1)]; arc = [-a / 2 + a * k / 9 for k in range(10)]
+    A = lambda x, t: Vector((x, r * (1 + .07 * nz(t * 3, x * 4, seed)) * math.cos(t), r * (1 + .07 * nz(t * 3, x * 4, seed)) * math.sin(t))) + off(x, 0); E = lambda x: Vector((x, r * .10 + .006 * nz(x * 9, 1, seed), .006 * nz(x * 7, 2, seed))) + off(x, 0)
+    face = lambda x: [A(x, arc[-1]).lerp(E(x), k / 5) + (Vector((0, .004 * nz(x * 14, k, seed), .004 * nz(x * 14, k, seed + 4))) if 0 < k < 5 else Vector()) for k in range(6)] + [E(x).lerp(A(x, arc[0]), k / 5) + (Vector((0, .004 * nz(x * 14, k + 7, seed), .004 * nz(x * 14, k, seed + 8))) if 0 < k < 5 else Vector()) for k in range(1, 6)]
+    B = lambda x, k: A(x, arc[k]) * 1 + Vector((0, math.cos(arc[k]), math.sin(arc[k]))) * ((.0045 + .0055 * nz(arc[k] * 14, x * 16, seed)) if 0 < k < 9 else 0)
+    e = skin([[M @ B(x, k) for k in range(10)] for x in X], bark_, shade((.15, .105, .072)), flip=True); f = skin([[M @ p for p in face(x)] for x in X], rawo_, shade(tint), flip=True); 
+    for p in (e, f): b = p.data.attributes["g"].data; q = np.empty(len(b) * 3, np.float32); b.foreach_get("vector", q); q = q.reshape(-1, 3)[:, [1, 0, 2]]; b.foreach_set("vector", q.ravel().copy()); add(p)
+    for x, s in ((X[0], 1), (X[-1], -1)): R_ = [A(x, t) for t in arc] + face(x)[1:-1]; o = K.mesh("e", [M @ p for p in R_], [tuple(range(len(R_)))[::s]]); o = put(o, end_, shade((.40, .265, .145), .08)); at = o.data.attributes["st"].data; [setattr(at[l.index], "vector", (R_[l.vertex_index].y, R_[l.vertex_index].z, 0)) for l in o.data.loops]; add(o)
+def sock(x, lean, way, tint, bands, k, toe=False):
+    """A thick ragg sock pegged to the line, heavy at the heel where it is still wet."""
+    top = 1.412 - .024 * math.cos(x / .66 * PI / 2); w = [(0, .0, .047, .010), (0, -.05, .046, .011), (0, -.12, .042, .014), (.002, -.19, .040, .017), (.008, -.235, .046, .021), (.030, -.268, .050, .023), (.070, -.290, .043, .020), (.118, -.312, .041, .018), (.160, -.334, .036, .015), (.186, -.347, .020, .010), (.194, -.351, .002, .002)]
+    if toe: w = [(q[0] * .35, q[1] * 1.12, q[2], q[3]) for q in w]
+    M = T((x, top - .002, -8.2385)) @ Matrix.Rotation(lean, 4, "Z") @ Matrix.Rotation(.10 * way, 4, "Y"); P = []; m = 44; n = 36
+    for j in range(m + 1):
+        a, b, r, d = spline(w, j / m); a2, b2, *_ = spline(w, min(1, j / m + .02)); a1, b1, *_ = spline(w, max(0, j / m - .02)); t = Vector((a2 - a1, b2 - b1, 0)).normalized(); s = Vector((-t.y, t.x, 0)); P.append([M @ Vector(((a + s.x * r * math.cos(q)) * way, b + s.y * r * math.cos(q), d * math.sin(q) * (1 + .3 * nz(j * .12, q, k)) + .010 * nz(j * .07, k, 2) * j / m)) for q in [TAU * i / n for i in range(n)]])
+    L = [[p + (P[0][i] - p) * 0 + Vector((0, -.012, 0)) for i, p in enumerate(P[0])]]; mid = sum(P[0], Vector()) / n; add(skin([[p.lerp(mid, .2) + Vector((0, dy, 0)) for p in P[0]] for dy in (-.05, -.004)] + [[p.lerp(mid, .08) + Vector((0, .002, 0)) for p in P[0]]] + P, wool_, tint, ring=True, flip=way < 0))
+    o = things[-1]; at = o.data.attributes["t"].data; q = np.empty(len(at) * 3, np.float32); at.foreach_get("vector", q); q = q.reshape(-1, 3); y = np.array([(o.data.vertices[l.vertex_index].co - M.translation).length for l in o.data.loops])
+    for y0, y1, c in bands: q[(y > y0) & (y < y1)] = c
+    at.foreach_set("vector", q.ravel())
+    for dx in ((-.018, .020) if not toe else (.002,)): # (pegs)
+        c = M @ Vector((dx * way, .010, 0)); [add(bx((c.x, c.y - .004, c.z + s * .0062), (.0095, .070, .0052), ash_, (.40, .29, .17), 1, .0012, (s * .06, 0, rnd(-.08, .08)))) for s in (-1, 1)]; add(tu([c + Vector((-.0062, .004, 0)), c + Vector((.0062, .004, 0))], .0032, iron_, (.16, .15, .14), 8))
+def hearthside():
+    for s in (-1, 1): add(la([(0, -.012), (.0022, -.012), (.0022, .016), (.0052, .016), (.0052, .019), (0, .020)], (s * .672, 1.452, -8.252), iron_, IRON, 10, Matrix.Rotation(PI / 2 - .2, 4, "X")))
+    add(tu([(x, 1.452 - .040 * math.cos(x / .66 * PI / 2) * 1.0, -8.2385) for x in np.linspace(-.67, .67, 41)], .0021, lace_, (.36, .30, .20), 6))
+    for s in (-1, 1): add(torus((s * .672, 1.450, -8.240), .0045, .0021, lace_, (.36, .30, .20), 12, 6, M=Matrix.Rotation(PI / 2, 4, "X"))); add(tu(curve([(s * .672, 1.446, -8.239), (s * .678, 1.425, -8.236), (s * .674, 1.400, -8.238)], 4), .0019, lace_, (.36, .30, .20), 5))
+    RAG, OAT = (.19, .175, .155), (.50, .43, .32); CRM, RED = (.66, .58, .44), (.185, .045, .030)
+    sock(-.43, .03, 1, RAG, [(.0, .030, CRM), (.040, .052, RED), (.335, .50, CRM)], 1); sock(-.255, -.04, 1, RAG, [(.0, .030, CRM), (.040, .052, RED), (.335, .50, CRM)], 2); sock(.10, .05, -1, OAT, [(.045, .075, (.075, .060, .045))], 3); sock(.335, -.03, -1, OAT, [(.045, .075, (.075, .060, .045))], 4, True)
+    # the kettle, on the slab by the fire
+    O = T((-.545, .3035, -8.235)) @ Matrix.Rotation(-.75, 4, "Y"); add(la([(0, .010), (.060, .010), (.084, .016), (.100, .036), (.106, .062), (.104, .088), (.094, .110), (.076, .126), (.058, .133), (.054, .137), (.056, .141), (.052, .143)], (0, 0, 0), cast_, IRON, 48, O)); add(la([(.0555, .1385), (.0575, .1420), (.050, .1475), (.030, .1545), (.011, .1575), (.0075, .163), (.0105, .1690), (.0110, .1745), (.0075, .1785), (0, .1795)], (0, 0, 0), cast_, IRON, 36, O))
+    for k in range(3): a = k * TAU / 3 + .3; add(la([(0, 0), (.0075, 0), (.0095, .008), (.011, .022), (0, .024)], (0, 0, 0), cast_, IRON, 12, O @ T((.070 * math.cos(a), 0, .070 * math.sin(a)))))
+    Q = curve([(.086, .058, 0), (.112, .070, 0), (.132, .094, 0), (.143, .122, 0), (.158, .136, 0)], 6); n = len(Q); add(skin([[O @ (Vector(p) + (Vector((-.55, .83, 0)) * math.cos(q) + Vector((0, 0, 1)) * math.sin(q)) * lerp(.0215, .0110, i / (n - 1))) for q in [TAU * k / 18 for k in range(18)]] for i, p in enumerate(Q)] + [[O @ (Vector(Q[-1]) + Vector((-.006, -.004, 0)) + (Vector((-.55, .83, 0)) * math.cos(q) + Vector((0, 0, 1)) * math.sin(q)) * .0080) for q in [TAU * k / 18 for k in range(18)]]], cast_, IRON, ring=True))
+    for s in (-1, 1): add(torus((0, 0, 0), .0085, .0036, cast_, IRON, 18, 8, M=O @ T((s * .092 * .0, .128, s * .078)) @ Matrix.Rotation(PI / 2, 4, "Z")))
+    H = [(0, .128 + .115 * math.sin(a) , .082 * math.cos(a) * (1 + .12 * math.sin(a))) for a in [PI * k / 26 for k in range(27)]]; add(tu([O @ (Matrix.Rotation(.55, 4, "Z") @ (Vector(p) - Vector((0, .128, 0))) + Vector((0, .128, 0))) for p in H], .0037, iron_, IRON, 10))
+    # old papers for lighting, one page balled up; matches in their tin
+    def paper(c, turn, w, d, y, tint, seed):
+        P = []; m = T((c[0], y, c[1])) @ Matrix.Rotation(turn, 4, "Y"); f = lambda u, v: .0014 + .0030 * max(0, nz(u * 9, v * 9, seed)) + (.010 * clamp((abs(v) * 2 - .8) / .2) ** 2 * clamp((u + .2) * 2) if seed == 3 else 0)
+        nu, nv = 18, 14; O_ = [[(u, v) for u in np.linspace(-w / 2, w / 2, nu + 1)] for v in np.linspace(-d / 2, d / 2, nv + 1)]; o = skin([[m @ Vector((u, f(u / w, v / d) + .0045, v)) for u, v in r] for r in O_], news_, tint, thick=.0052, flip=True); at = o.data.attributes["st"].data; I = m.inverted(); [setattr(at[l.index], "vector", ((I @ o.data.vertices[l.vertex_index].co).x, -(I @ o.data.vertices[l.vertex_index].co).z, 0)) for l in o.data.loops]; add(o)
+    for k, (dx, dz, t) in enumerate(((.004, .003, .22), (-.006, .001, .30), (.003, -.004, .17), (0, 0, .26))): paper((.660 + dx, -8.150 + dz), t, .285, .185, .3030 + .0062 * k, shade((.66, .60, .47), .05), k)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=4, radius=1); o = C.object
+    for v in o.data.vertices: q = v.co.copy(); k = 1.05 + .40 * abs(nz(*(q * 2.1))) - .36 * abs(nz(*(q * 2.9 + Vector((4, 1, 2))))) + .05 * nz(*(q * 6)); v.co = Vector((q.x * .056 * k, max(-.040, q.y * .046 * k), q.z * .050 * k))
+    o.data.shade_flat(); o = put(o, news_, (.66, .60, .48), 1, T((.405, .345, -8.105)) @ rot(.4, 1, 0), st=lambda v, n: (v.x * 1.6 + .03, v.y + v.z * 1.4, 0)); add(o)
+    M = T((.700, .3345, -8.135)) @ Matrix.Rotation(-.5, 4, "Y"); w, d, h = .074, .046, .017 # (the tin)
+    add(put(K.box("t", -w / 2, w / 2, 0, .0012, -d / 2, d / 2, None, .0005, 1), paint_, (.13, .035, .022), 0, M)); [add(put(K.box("t", *q, None, .0005, 1), paint_, (.13, .035, .022), 0, M)) for q in ((-w / 2, w / 2, 0, h, -d / 2, -d / 2 + .0012), (-w / 2, w / 2, 0, h, d / 2 - .0012, d / 2), (-w / 2, -w / 2 + .0012, 0, h, -d / 2, d / 2), (w / 2 - .0012, w / 2, 0, h, -d / 2, d / 2))]
+    add(put(K.box("lid", -w / 2 - .001, w / 2 + .001, 0, .0060, -.001, d + .001, None, .0016, 3), paint_, (.15, .040, .025), 0, M @ T((0, h, -d / 2)) @ Matrix.Rotation(-1.25, 4, "X")))
+    def match(p, a, l=.050): add(bx(p, (l, .0021, .0021), ash_, (.50, .36, .20), 0, .0002, (0, a, 0), 1)); add(blob(Vector(p) + Matrix.Rotation(a, 3, "Y") @ Vector((l / 2, 0, 0)), (.0030, .0021, .0021), paint_, (.20, .03, .02), .2, 1, 1))
+    for k in range(13): c = M @ Vector((rnd(-.006, .006), .004 + .0024 * (k // 5), -.015 + .0068 * (k % 5) + rnd(-.001, .001))); match(c, -.5 + rnd(-.09, .09))
+    match((.600, .3305, -8.205), .9); match((.765, .3305, -8.190), 2.6)
+    # a canvas sling with what he carried in
+    M = T((1.500, FLOOR, -8.005)) @ Matrix.Rotation(.16, 4, "Y"); prof = [(-.245, .150), (-.215, .165), (-.190, .120), (-.165, .050), (-.120, .012), (-.05, .0035), (.05, .0035), (.120, .012), (.170, .055), (.200, .125), (.235, .150), (.275, .118), (.300, .060)]
+    P = [[M @ Vector((x * (1 - .03 * abs(q[0]) / .3) + .004 * nz(q[0] * 9, x * 7, 3), q[1] + .010 * nz(q[0] * 7, x * 6, 5) * (q[1] > .02), q[0] + .012 * nz(x * 5, q[1] * 9, 6) * (q[1] > .02))) for x in np.linspace(-.155, .155, 17)] for q in [spline(prof, k / 44) for k in range(45)]]; add(skin(P, duck_, (.205, .160, .095), thick=.0035, seam=lambda i, j, x, y, U, W: (min(x, U[16] - x), y, 0)))
+    for z, y, t in ((-.252, .160, .05), (.302, .046, -.12)): add(la([(0, -.185), (.0125, -.185), (.0145, -.178), (.0140, 0), (.0145, .178), (.0125, .185), (0, .185)], (0, 0, 0), ash_, (.30, .19, .10), 16, M @ T((0, y, z)) @ Matrix.Rotation(PI / 2 + t * .3, 4, "Z") ))
+    for k, (y, z, r, a, t) in enumerate(((.012, -.075, .098, 1.5, 1.55), (.012, .070, .100, 1.45, 1.45), (.092, -.085, .092, 1.3, -.4), (.096, .075, .095, 1.35, 3.3), (.150, -.005, .090, 1.5, 4.6), (.185, .070, .070, 1.7, 1.2))):
+        split(M @ T((rnd(-.02, .02), y, z)) @ Matrix.Rotation(rnd(-.07, .07), 4, "Y") @ Matrix.Rotation(t, 4, "X"), rnd(.37, .41), r, a, k * 3.1 + 2)
+
+# ======== (3) the desk and the wall by it ==================================
+def papers():
+    """His sheets, six to a picture: a hand that writes lines and crosses them out, never a word; chord boxes, tablature, a card of mountains."""
+    from PIL import Image, ImageDraw, ImageFilter
+    f = K.OUT + "/lived-papers.png"; W, H = 840, 1090; S = 2; q = random.Random(5); A = Image.new("RGB", (W * 3, H * 2))
+    def word(d, x, y, w, k, ink, hi):
+        P = []; n = max(6, int(w / 5)); a = q.uniform(0, 6); tall = [q.random() < .20 for _ in range(n // 3 + 2)]; deep = [q.random() < .13 for _ in range(n // 3 + 2)]
+        for i in range(n * 3): t = i / (n * 3 - 1); p = t * n * 2.1 + a; c = int(p / TAU) % len(tall); up = 2.3 if tall[c] else 1; P.append((x + w * t + hi * .28 * math.sin(p + 1.3), y - hi * (.5 + .5 * math.sin(p)) * up * (1 - .15 * t) + (hi * 1.3 if deep[c] and math.sin(p) < -.6 else 0) + hi * .1 * math.sin(t * 5 + a)))
+        d.line([(u * S, v * S) for u, v in P], fill=ink, width=k, joint="curve")
+    def page(kind, back, ink, seed):
+        q.seed(seed); im = Image.new("RGB", (W * S, H * S), back); d = ImageDraw.Draw(im); l = 34
+        if kind in ("lined", "torn"):
+            for y in range(120, H, l): d.line([(0, y * S), (W * S, y * S)], fill=tuple(int(b * .86 + c * .14) for b, c in zip(back, (90, 120, 170))), width=2)
+            d.line([(92 * S, 0), (92 * S, H * S)], fill=(205, 150, 140), width=2)
+        if kind == "tab":
+            for b in range(7):
+                y0 = 90 + b * 140; [d.line([(60 * S, (y0 + k * 13) * S), ((W - 60) * S, (y0 + k * 13) * S)], fill=(120, 116, 108), width=2) for k in range(6)]; [d.line([(x * S, y0 * S), (x * S, (y0 + 65) * S)], fill=(120, 116, 108), width=2) for x in (60, 300, 540, W - 60)]
+                for x in range(85, W - 80, 30):
+                    if q.random() < .7 and b < 5: k = q.randrange(6); d.ellipse([((x - 5) * S), (y0 + k * 13 - 6) * S, (x + 5) * S, (y0 + k * 13 + 6) * S], fill=back, outline=ink, width=3)
+                if b < 5: word(d, 80 + q.uniform(0, 100), y0 + 104, q.uniform(200, 420), 4, ink, 9)
+        elif kind != "card":
+            y = 150 if kind != "loose" else 110; word(d, 130, y - 46, q.uniform(180, 330), 7, ink, 17); d.line([(130 * S, (y - 34) * S), ((130 + q.uniform(180, 300)) * S, (y - 38) * S)], fill=ink, width=5); y += l
+            while y < H - 90:
+                if q.random() < .17: y += l; continue
+                x = 112 + q.uniform(-6, 12); end = q.uniform(.58, .95) * W; y1 = y
+                while x < end: w = q.choice((26, 38, 52, 68, 90)) * q.uniform(.8, 1.2); word(d, x, y - 4 + (x - 110) * -.008, min(w, W - 40 - x), 4, ink, 10.5); x += w + 17
+                if q.random() < .2: a, b = 118, end - q.uniform(0, 200); [d.line([(u * S, (y - 9 + 5 * math.sin(u * .21 + k)) * S) for u in range(int(a), int(max(a + 40, b)), 7)], fill=ink, width=5) for k in range(2)]
+                elif q.random() < .12: word(d, 300, y - 24, 90, 3, ink, 7)
+                y += l
+            if kind == "torn": # (chord boxes down the side)
+                for k in range(5):
+                    x0, y0 = W - 150, 170 + k * 150; [d.line([((x0 + i * 16) * S, y0 * S), ((x0 + i * 16) * S, (y0 + 84) * S)], fill=ink, width=3) for i in range(6)]; [d.line([(x0 * S, (y0 + i * 21) * S), ((x0 + 80) * S, (y0 + i * 21) * S)], fill=ink, width=3 if i else 8) for i in range(5)]
+                    for _ in range(3): i, j = q.randrange(6), q.randrange(4); d.ellipse([(x0 + i * 16 - 6) * S, (y0 + j * 21 + 5) * S, (x0 + i * 16 + 6) * S, (y0 + j * 21 + 17) * S], fill=ink)
+        if kind == "card": # (it lies on its side: 150 mm by 105 over the cell's upper part)
+            h = int(W * .7); a = np.zeros((h * S, W * S, 3), np.float32); Y = np.linspace(0, 1, h * S)[:, None]; X = np.linspace(0, 1, W * S)[None]
+            a[:] = np.array((.42, .55, .70)) * (1 - Y[..., None]) + np.array((.93, .72, .52)) * Y[..., None]; r = np.random.RandomState(3)
+            def ridge(base, amp, k): x = X[0]; z = sum(amp / 1.75 ** o * np.abs(((x * k * 2 ** o + r.rand() * 9) % 2) - 1) * (1 if o < 3 else .7) for o in range(7)); return (base - z)[None]
+            for base, amp, k, rock, snow in ((.70, .27, 1.6, (.40, .45, .55), .16), (.76, .20, 2.4, (.24, .30, .38), .07)):
+                e = ridge(base, amp, k); m = Y > e; g_ = np.random.RandomState(int(k * 10)).rand(h // 6, W // 6); g_ = np.asarray(Image.fromarray((g_ * 255).astype(np.uint8)).resize((W * S, h * S), Image.BICUBIC), np.float32) / 255; sn = m & (Y < e + snow * (.4 + g_)); a[m] = np.array(rock); a[m] *= (.8 + .4 * g_[m])[:, None]; a[sn] = np.array((.90, .90, .93)) * (.75 + .3 * g_[sn])[:, None]
+            e = ridge(.80, .05, 30) ; m = Y > e; a[m] = np.array((.09, .15, .11)); w_ = np.broadcast_to(Y > .83, a.shape[:2]); n_ = w_.sum(0)[0]; a[-n_:] = a[-2 * n_:-n_][::-1] * np.array((.62, .70, .78)); im.paste(Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)), (0, 0)); d.rectangle([0, 0, W * S - 1, h * S - 1], outline=(236, 228, 206), width=26 * S)
+        im = im.resize((W, H), Image.LANCZOS); b = np.asarray(im, np.float32) / 255; r = np.random.RandomState(seed); n = np.asarray(Image.fromarray((r.rand(16, 12) * 255).astype(np.uint8)).resize((W, H), Image.BICUBIC), np.float32) / 255; ex = np.minimum(np.minimum(np.arange(W), W - 1 - np.arange(W))[None], np.minimum(np.arange(H), H - 1 - np.arange(H))[:, None]) / 60; b = b * (.90 + .12 * n[..., None]) * (1 - .22 * np.clip(1 - ex, 0, 1) ** 2 * n)[..., None] ** np.array((.5, 1, 1.7)) if kind != "card" else b
+        if seed in (12, 15): Yy, Xx = np.mgrid[0:H, 0:W]; cx, cy = (560, 760) if seed == 12 else (250, 640); d_ = np.hypot(Xx - cx, Yy - cy); k = np.exp(-((d_ - 150) / 6) ** 2) * (.35 + .9 * n) + .16 * (d_ < 150) * n; b *= 1 - np.clip(k, 0, 1)[..., None] * np.array((.35, .55, .75))
+        return Image.fromarray((np.clip(b, 0, 1) * 255).astype(np.uint8))
+    for i, (k, back, ink, sd) in enumerate((("lined", (236, 228, 200), (52, 50, 56), 11), ("loose", (228, 214, 180), (36, 48, 96), 12), ("torn", (238, 233, 214), (40, 40, 44), 13), ("tab", (234, 226, 204), (58, 50, 46), 14), ("lined", (240, 226, 160), (44, 52, 92), 15), ("card", (225, 214, 190), (60, 60, 60), 16))): A.paste(page(k, back, ink, sd), (i % 3 * W, i // 3 * H))
+    A.save(f); im = D.images.load(f); return im
+PAPERS = papers()
+def inked(g, c, r, h):
+    x, y, z = g.sep(g.st); q = g.n("TexImage", {"Vector": g.n("CombineXYZ", {0: x, 1: y})}); q.image = PAPERS; on = g.math("LESS_THAN", x, 1.5); return g.mix(on, c, g.mix(1.0, q.outputs[0], c, "MULTIPLY")), r, h
+def corky(g, c, r, h):
+    v = g.n("TexVoronoi", {"Vector": g.pos, "Scale": 260.0}); a = g.sep(v.outputs[1])[0]; d = g.ramp(a, .72, .86); c = mul(g, c, g.math("ADD", .72, g.math("MULTIPLY", a, .5))); c = g.mix(g.math("MULTIPLY", d, .75), c, (.085, .045, .022, 1)); k = g.n("TexVoronoi", {"Vector": g.pos, "Scale": 38.0}).outputs[0]; k = g.ramp(k, .06, .045); return g.mix(k, c, (.03, .018, .010, 1)), r, g.math("SUBTRACT", g.math("ADD", h, g.math("MULTIPLY", a, .0006)), g.math("MULTIPLY", k, .002))
+def glazed(g, c, r, h): # (stoneware: bare clay at the foot, the glaze run and speckled)
+    s = g.ramp(g.fine, .60, .68); c = g.mix(g.math("MULTIPLY", s, .5), c, (.10, .06, .035, 1)); return c, r, h
+paper_ = stuff("paper", None, rough=.93, rvar=.08, wear=.25, bare=(.55, .48, .34), dirt=.35, edge=.002, hook=inked); cork_ = stuff("cork", None, rough=.95, wear=.2, bare=(.5, .34, .2), dirt=.5, hook=corky); clay_ = stuff("clay", None, rough=.24, wear=.7, bare=(.34, .22, .14), dirt=.6, edge=.002, hook=glazed)
+nick_ = stuff("nick", None, rough=.26, rvar=.25, wear=.7, bare=(.50, .47, .40), dirt=.9, edge=.0012, hook=rusty(.12)); plas_ = stuff("plas", None, rough=.3, wear=.6, bare=(.45, .42, .38), dirt=.4, edge=.001); blk_ = stuff("blk", None, rough=.55, wear=.7, bare=(.16, .15, .14), dirt=.6, edge=.0014, dust=.35); 
+def wired(g, c, r, h): # (woven wire)
+    x, y, _ = g.sep(g.g); k = g.math("MULTIPLY", g.math("ABSOLUTE", g.math("SINE", g.math("MULTIPLY", x, PI / .0021))), g.math("ABSOLUTE", g.math("SINE", g.math("MULTIPLY", y, PI / .0021)))); d = g.ramp(k, .25, .6); return g.mix(d, c, (.02, .019, .018, 1)), r, g.math("SUBTRACT", h, g.math("MULTIPLY", d, .0006))
+mesh_ = stuff("mesh", None, rough=.4, wear=.6, bare=(.45, .43, .39), dirt=.9, edge=.001, hook=wired); coffee_ = stuff("coffee", None, rough=.1, wear=0, dirt=0)
+DESK = .7868
+def sheetof(cell, M, w, h, curl, tint=(1, 1, 1), part=(0, 0, 1, 1), wob=.0015, seed=0, thick=.0004):
+    """One paper: lies in its own x, y, its face to z; curl(u, v): how far it stands off."""
+    nu, nv = 14, 18; n = [(i / nu, j / nv) for j in range(nv + 1) for i in range(nu + 1)]; P = [[M @ Vector(((i / nu - .5) * w, (.5 - j / nv) * h, .0008 + curl(i / nu, j / nv) + wob * abs(nz(i * .35, j * .3, seed)))) for i in range(nu + 1)] for j in range(nv + 1)]
+    cx, cy = cell % 3, 1 - cell // 3; e = .006; at = lambda i, j: ((cx + e + (1 - 2 * e) * lerp(part[0], part[2], i / nu)) / 3, (cy + 1 - e - (1 - 2 * e) * lerp(part[1], part[3], j / nv)) / 2, 0)
+    add(skin(P, paper_, tint, thick=thick, flip=True, seam=lambda i, j, *a: at(i, j)))
+def pin(p, out, tint): add(la([(0, -.001), (.0011, -.001), (.0011, .0045), (.0032, .0050), (.0036, .0065), (.0024, .0085), (.0024, .0120), (.0046, .0142), (.0048, .0156), (.0034, .0166), (0, .0168)], p, plas_, tint, 14, Vector((0, 1, 0)).rotation_difference(Vector(out).normalized()).to_matrix().to_4x4()))
+def board():
+    """The cork by the desk: what he is working on, one corner always loose."""
+    X = -4.052; z0, z1, y0, y1 = -6.150, -5.600, 1.165, 1.835; add(put(K.box("c", X, X + .012, y0 + .01, y1 - .01, z0 + .01, z1 - .01, None, .001, 1), cork_, (.40, .245, .125), 2))
+    for a, b, q in (((X - .002, y1 - .018, (z0 + z1) / 2), (.024, .036, z1 - z0), 2), ((X - .002, y0 + .018, (z0 + z1) / 2), (.024, .036, z1 - z0), 2), ((X - .002, (y0 + y1) / 2, z0 + .018), (.023, y1 - y0 - .070, .036), 1), ((X - .002, (y0 + y1) / 2, z1 - .018), (.023, y1 - y0 - .070, .036), 1)): add(bx((a[0] + .012, a[1], a[2]), b, old_, (.17, .10, .055), q, .003, (rnd(-.004, .004), 0, 0)))
+    face = lambda y, z, t, d=0.0: Matrix(((0, 0, 1, X + .0120 + d), (0, 1, 0, y), (-1, 0, 0, z), (0, 0, 0, 1))) @ Matrix.Rotation(t, 4, "Z") # (seen from the room: right is -z)
+    a = lambda k, p=2: (lambda u, v: k * max(0, v - .35) ** p); RED, WHITE, GREEN, YEL = (.30, .035, .025), (.55, .52, .45), (.05, .16, .09), (.45, .29, .04)
+    M = face(1.625, -5.760, .05); sheetof(0, M, .200, .265, lambda u, v: .045 * max(0, v - .45) ** 2 + .035 * max(0, u + v - 1.45) ** 1.5, seed=1); pin(M @ Vector((.004, .122, .001)), (1, .15, .1), RED)
+    M = face(1.600, -5.985, -.06, .0010); sheetof(1, M, .195, .250, lambda u, v: .030 * max(0, v - .5) ** 2 + .05 * max(0, (1 - u) + v - 1.5) ** 1.5, seed=2); pin(M @ Vector((-.07, .115, .001)), (1, .1, 0), YEL); pin(M @ Vector((.075, .114, .001)), (1, .1, -.1), WHITE)
+    M = face(1.385, -5.900, .03, .0065); sheetof(2, M, .180, .230, lambda u, v: .05 * max(0, v - .4) ** 2 + .02 * max(0, u - .7) ** 1.5, seed=3); pin(M @ Vector((.0, .104, .002)), (1, .2, 0), GREEN)
+    M = face(1.345, -5.715, -.10, .0080); sheetof(5, M, .148, .1035, lambda u, v: .014 * abs(u - .5) ** 1.5, part=(0, 0, 1, .54), seed=4, thick=.0006); pin(M @ Vector((.0, .044, .001)), (1, .1, .1), RED)
+    M = face(1.240, -6.055, .16, .0015); sheetof(4, M, .076, .076, lambda u, v: .10 * max(0, v - .3) ** 2, part=(.1, .1, .5, .42), seed=5); pin(M @ Vector((0, .031, .001)), (1, .1, 0), WHITE)
+    M = face(1.030, -5.835, -.03, .012); sheetof(3, M, .200, .262, lambda u, v: .012 + .05 * max(0, v - .3) ** 2 - .02 * v, seed=6); add(la([(.0013, -.02), (.0013, .009), (.0032, .0092), (.0032, .0105), (0, .0108)], M @ Vector((0, .118, .008)), iron_, IRON, 8, Matrix.Rotation(-PI / 2, 4, "Z"))) # (the one below: to the logs with a nail)
+    coil(T((X + .0235, 1.735, -5.625 + .008)) @ Matrix.Rotation(PI / 2, 4, "Z") @ T((-.0, 0, 0)), .047); add(la([(.0013, -.02), (.0013, .012), (.0030, .0122), (.0030, .0135), (0, .0138)], (X + .022, 1.780, -5.617), iron_, IRON, 8, Matrix.Rotation(-PI / 2, 4, "Z")))
+def coil(M, r0):
+    """Old strings wound up, their ends turned round the ring; the bronze gone dull."""
+    for k in range(3):
+        r = .0007 + .0002 * k; P = [M @ Vector(((r0 + .0022 * math.sin(t * 1.7 + k * 2)) * math.cos(t), .0014 * math.sin(t * .37 + k) + .0016 * k, (r0 + .0022 * math.sin(t * 1.7 + k * 2)) * math.sin(t))) for t in [TAU * 2.6 * i / 76 + k for i in range(77)]]; e = P[-1] + (P[-1] - P[-2]) * 5 + (M.to_3x3() @ Vector((.006, .004, .004 * k))); add(tu(P + [e], r, nick_, (.36, .22, .10) if k else (.34, .33, .31), 5))
+    for a in (.4, 2.6, 4.3): add(tu([M @ Vector(((r0 + .0052 * math.cos(q)) * math.cos(a + q * .012), .0016 + .0052 * math.sin(q), (r0 + .0052 * math.cos(q)) * math.sin(a + q * .012))) for q in [TAU * 3 * i / 30 for i in range(31)]], .0006, nick_, (.34, .22, .10), 4))
+def deskthings():
+    flat = lambda x, z, t, y=DESK: T((x, y, z)) @ Matrix.Rotation(t, 4, "Y") @ Matrix.Rotation(-PI / 2, 4, "X")
+    sheetof(4, flat(-3.575, -5.196, .35), .148, .185, lambda u, v: .012 * max(0, u + (1 - v) - 1.5) ** 1.5, seed=7, wob=.0008)
+    # the mug, stoneware, half drunk, and where it stood before
+    O = T((-3.455, DESK + .0012, -5.205)) @ Matrix.Rotation(.8, 4, "Y"); add(la([(0, .003), (.028, .003), (.031, .0), (.034, .001), (.037, .006), (.0405, .020), (.0415, .050), (.0405, .080), (.0410, .092), (.0400, .0945), (.0382, .0935), (.0374, .084), (.0378, .050)], (0, 0, 0), clay_, (.21, .235, .235), 44, O)); add(la([(.0379, .052), (0, .052)], (0, 0, 0), coffee_, (.030, .013, .006), 32, O)); add(la([(.0383, .0525), (.0385, .064), (.0380, .066)], (0, 0, 0), clay_, (.13, .085, .05), 32, O))
+    add(skin([[O @ (Vector(p) + Vector((-d.y, d.x, 0)) * math.cos(q) * .0044 + Vector((0, 0, 1)) * math.sin(q) * .0075) for q in [TAU * k / 12 for k in range(12)]] for p, d in (lambda Q: [(p, (Vector(Q[min(i + 1, len(Q) - 1)]) - Vector(Q[max(i - 1, 0)])).normalized()) for i, p in enumerate(Q)])(curve([(.0385, .078, 0), (.055, .081, 0), (.069, .068, 0), (.070, .048, 0), (.060, .030, 0), (.039, .024, 0)], 6))], clay_, (.21, .235, .235), ring=True))
+    for x, z, r, k in ((-3.402, -5.118, .0345, 1), (-3.418, -5.290 + .03, .0340, 2)): add(skin([[Vector((x + (r + w) * math.cos(t), DESK + (.0005 if 0 < j < 3 else .0001), z + (r + w) * math.sin(t))) for t in [(.4 * k + TAU * .93 * i / 60) for i in range(61)]] for j, w in enumerate((-.0014, -.0008, .0010, .0018))], coffee_, (.100, .056, .028), flip=True))
+    # a small dish with his picks
+    O = T((-3.700, DESK, -5.225)); add(la([(0, .0035), (.020, .003), (.024, .0), (.027, .001), (.040, .009), (.048, .0175), (.0478, .0190), (.0462, .0188), (.038, .0110), (.026, .0050), (0, .0045)], (0, 0, 0), clay_, (.30, .20, .12), 40, O))
+    def pick(M, tint): Q = K.rounded([(-.0132, .012, .007), (.0132, .012, .007), (0, -.0165, .0035)], .005, 5); o = K.plate("pick", [Q], .0005, 0, plas_, .0003, "z"); add(put(o, plas_, tint, 0, M @ Matrix.Rotation(-PI / 2, 4, "X")))
+    TOR, IV, RD, BL, BK = (.19, .075, .020), (.60, .55, .43), (.33, .035, .025), (.05, .12, .22), (.03, .03, .032)
+    for k, (x, z, y, t, tx, tz) in enumerate(((.010, .006, .0062, .3, .05, .06), (-.014, .004, .0066, 2.0, -.05, -.08), (.002, -.016, .0074, 4.0, .12, .0), (.004, .016, .0090, 1.2, -.14, .1), (-.008, -.004, .0098, 5.2, .1, .15), (.020, -.008, .0118, 3.3, .1, .3))): pick(O @ T((x, y, z)) @ rot(tx, t, tz), (TOR, IV, RD, BL, TOR, BK)[k])
+    pick(T((-3.628, DESK + .0008, -5.300 + .02)) @ rot(0, .8, 0), TOR); pick(T((-3.398, DESK + .0007, -4.795)) @ rot(0, 2.8, 0), IV)
+    # the harmonica: comb between two worn plates
+    O = T((-3.424, DESK, -4.660)) @ Matrix.Rotation(PI / 2 + .22, 4, "Y"); add(put(K.box("h", -.049, .049, .0070, .0135, -.0125, .0125, None, .0012, 2), old_, (.10, .045, .022), 0, O))
+    for k in range(10): add(put(K.box("h", -.0385 + k * .0079, -.0385 + k * .0079 + .0056, .0082, .0123, .0122, .0131, None, .0001, 1), coffee_, (.008, .006, .005), 0, O))
+    for s in (-1, 1): # (its covers, bowed, open behind)
+        P = [[O @ Vector((x, .0102 + s * (.0034 + .0068 * math.sin(clamp(v * 1.08) * PI * .62) ** .7 * (1 - .5 * clamp((abs(x) - .040) / .009) ** 2)), .0118 - v * .0235)) for x in np.linspace(-.050, .050, 15)] for v in [k / 12 for k in range(13)]]; add(skin(P, nick_, (.46, .44, .40), thick=.0006))
+        for x in (-.0455, .0455): add(la([(0, 0), (.0021, 0), (.0017, .0009), (0, .0012)], (0, 0, 0), nick_, (.42, .30, .12), 10, O @ T((x, .0102 + s * .0055, 0)) @ Matrix.Rotation(0 if s > 0 else PI, 4, "X")))
+    # a capo: its sprung jaw, rubber on both bars
+    O = T((-3.418, DESK + .0078, -4.005)) @ Matrix.Rotation(1.35, 4, "Y") @ Matrix.Rotation(PI / 2, 4, "X"); [add(tu([O @ Vector(p) for p in curve(Q, 5)], r, blk_ if m else rub_, (.040, .040, .042) if m else (.05, .045, .04), 16)) for Q, r, m in (([(-.034, .012, 0), (0, .0135, 0), (.026, .012, 0), (.036, .002, 0), (.034, -.012, 0), (.022, -.030, 0), (.014, -.046, 0)], .0058, 1), ([(-.030, -.008, 0), (0, -.0075, 0), (.024, -.006, 0), (.040, -.016, 0), (.050, -.034, 0), (.052, -.046, 0)], .0052, 1), ([(-.033, .0065, 0), (.018, .0075, 0)], .0044, 0), ([(-.029, -.0025, 0), (.018, -.0015, 0)], .0040, 0))]; add(la([(0, -.0085), (.0042, -.0085), (.0042, .0085), (0, .0085)], (0, 0, 0), nick_, (.42, .41, .38), 14, O @ T((.030, -.004, 0)) @ Matrix.Rotation(PI / 2, 4, "X")))
+    coil(T((-3.880, DESK + .0055, -5.235)) @ rot(.04, 0, .03), .050)
+    # a small old microphone on a round iron foot; its lead goes over the back of the desk
+    O = T((-3.800, DESK, -3.745)) @ Matrix.Rotation(.15, 4, "Y"); add(la([(0, .0), (.054, .0), (.0565, .003), (.0560, .010), (.050, .0150), (.030, .0185), (.014, .0215), (.0095, .028), (.0072, .034), (0, .034)], (0, 0, 0), blk_, (.040, .040, .041), 44, O)); add(tu([O @ Vector((0, y, 0)) for y in (.030, .125)], .0056, nick_, (.40, .39, .37), 14)); add(la([(.0058, .118), (.0090, .120), (.0090, .136), (.0066, .139)], (0, 0, 0), nick_, (.42, .41, .38), 18, O))
+    neck = curve([(0, .135, 0), (.001, .160, 0), (.010, .184, 0), (.026, .200, 0)], 7); add(la([(0, 0)] + [(.0052 + .0007 * (k % 2), .001 + .0021 * k) for k in range(1, 3)] + [(0, .008)], (0, 0, 0), nick_, (.3, .3, .28), 12, O @ T(neck[0])))
+    for k, p in enumerate(neck): add(torus((0, 0, 0), .0034, .0021, nick_, (.36, .35, .33), 12, 6, M=O @ T(p) @ Vector((0, 1, 0)).rotation_difference((Vector(neck[min(k + 1, len(neck) - 1)]) - Vector(neck[max(k - 1, 0)])).normalized()).to_matrix().to_4x4()))
+    H = O @ T(neck[-1]) @ Matrix.Rotation(-PI / 2 + .42, 4, "Z"); body = [(0, -.012), (.0085, -.012), (.0100, -.006), (.0112, .010), (.0150, .040), (.0168, .046), (.0205, .049), (.0205, .054), (.0190, .056)]; add(la(body, (0, 0, 0), blk_, (.050, .049, .047), 32, H)); add(la([(.0190, .055), (.0222, .058), (.0232, .066), (.0222, .078), (.0180, .088), (.0095, .0935), (0, .0948)], (0, 0, 0), mesh_, (.33, .32, .30), 36, H)); add(la([(.0236, .0635), (.0244, .0650), (.0244, .0680), (.0236, .0695)], (0, 0, 0), nick_, (.44, .43, .40), 36, H))
+    e = H @ Vector((0, -.012, 0)); add(tu(curve([e, e + Vector((-.016, -.006, .002)), (-3.850, DESK + .11, -3.748), (-3.872, DESK + .045, -3.740), (-3.900, DESK + .0045, -3.725), (-3.940, DESK + .0030, -3.690), (-3.985, DESK + .0030, -3.700), (-4.030, DESK + .0034, -3.735), (-4.0465, DESK - .010, -3.742), (-4.0475, .60, -3.745), (-4.046, .35, -3.760), (-4.035, .12, -3.780), (-4.010, .0660, -3.800), (-3.960, .0650, -3.860), (-3.955, .0650, -4.02), (-3.965, .070, -4.16)], 8), .0026, blk_, (.030, .029, .028), 7))
+    for x, z, r, k in ((-3.215, -5.385, .034, 1), (-3.455, -5.560, .031, 2)): # (lines that were no good)
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1); o = C.object
+        for v in o.data.vertices: q = v.co.copy(); w = 1.05 + .42 * abs(nz(*(q * 2.0 + Vector((k * 5, 0, 0))))) - .40 * abs(nz(*(q * 2.7 + Vector((4, k * 3, 2))))); v.co = Vector((q.x * r * w, max(-.82, q.y * .92 * w) * r, q.z * r * w))
+        o.data.shade_flat(); add(put(o, paper_, (1, 1, 1), 1, T((x, FLOOR + r * .82, z)) @ rot(0, k, 0), st=lambda v, n: (.16 + v.x * 2.2, .72 + (v.y + v.z) * 2.2, 0)))
+
+GROUPS = dict(a=[door, hearthside, board, deskthings], b=[])
 def wall(x0, x1, y0, y1, z0, z1, m): return put(K.box("w", x0, x1, y0, y1, z0, z1, None, 0), m, (.30, .20, .12))
 def seen(p, n):
     """What looks at the wall, the floor or into itself gets little of the sheet."""
     if n[1] < -.75: return .3
     if p[0] < -3.8 and n[0] < -.6: return .3
     if p[2] > -2.75 and n[2] > .7: return .35
+    if 2.25 < p[0] < 2.8 and p[1] < 1 and p[2] > -3.1: return .7 # (laces)
     return 1.0
 PXL = int(os.environ.get("PXL", 480))
 def look():
     o = K.join("look", things, 40); o.data.transform(TURNED); print("triangles", K.tris(o), flush=True)
-    for q in ((-4.4, 4.4, 0, FLOOR, -9.4, -2.2), (-4.4, 4.4, 0, 3, -2.546, -2.3), (-4.4, WL, 0, 3, -9, -2.3), (1.34, 3.29, .73, SILL[0], SILL[1], -2.3)): w = wall(*q, ash_); w.data.transform(TURNED)
+    for q in ((-4.4, 4.4, 0, FLOOR, -9.4, -2.2), (-4.4, 4.4, 0, 3, -2.546, -2.3), (-4.4, WL, 0, 3, -3.5, -2.3), (-4.4, -4.053, 0, 3, -9, -3.5), (-4.04, -3.36, .72, DESK, -5.3, -3.6), (-1.16, 1.16, 0, .303, -9, -8.0), (-1.16, 1.16, 1.394, 1.565, -9, -8.252), (-1, 1, 1, 1.4, -9, -8.483), (1.34, 3.29, .73, SILL[0], SILL[1], -2.3)): w = wall(*q, ash_); w.data.transform(TURNED)
     from PIL import Image
-    V = [((-2.6, 3.7, 1.55), (-4.0, 2.93, 1.40), 40), ((-3.1, 2.75, 1.55), (-4.0, 2.90, 1.40), 40), ((1.75, 4.6, 1.5), (1.95, 2.75, .45), 34), ((1.35, 3.6, .75), (1.68, 2.8, .17), 40), ((2.3, 3.7, 1.35), (2.45, 2.7, .75), 34), ((3.3, 3.5, 1.2), (2.7, 2.75, .6), 34)]; I = []
+    V = [((-2.6, 3.7, 1.55), (-4.0, 2.93, 1.40), 40), ((-3.1, 2.75, 1.55), (-4.0, 2.90, 1.40), 40), ((1.75, 4.6, 1.5), (1.95, 2.75, .45), 34), ((1.35, 3.6, .75), (1.68, 2.8, .17), 40), ((2.3, 3.7, 1.35), (2.45, 2.7, .75), 34), ((3.3, 3.5, 1.2), (2.7, 2.75, .6), 34), ((.2, 6.9, 1.35), (0, 8.25, 1.2), 30), ((.3, 7.3, 1.0), (.55, 8.15, .33), 45), ((-.2, 7.4, .9), (-.53, 8.25, .4), 45), ((1.0, 7.0, 1.2), (1.5, 8.0, .15), 42), ((-3.1, 5.85, 1.5), (-4.05, 5.87, 1.42), 38), ((-3.0, 5.6, 1.25), (-3.6, 5.2, .82), 45), ((-3.2, 4.0, 1.1), (-3.8, 3.74, .88), 55), ((-3.05, 4.75, 1.0), (-3.42, 4.68, .79), 60), ((-3.05, 4.1, 1.0), (-3.42, 4.02, .79), 60)]; I = []
     for i in [int(k) for k in os.environ.get("V", "0,1,2,3,4,5").split(",")]: e, a, l = V[i]; f = f"{K.OUT}/lv{i}.png"; K.look(f, e, a, l, (PXL, PXL), sun=(-.1, .5, .75), samples=4); I.append(Image.open(f).convert("RGB"))
     n = min(3, len(I)); w = Image.new("RGB", (PXL * n, PXL * -(-len(I) // n))); [w.paste(q, (i % n * PXL, i // n * PXL)) for i, q in enumerate(I)]; w.save(f"{K.OUT}/lived-look.jpg", quality=86); sys.exit()
 for p in "" if PART[0] == "-" else PART: # (-a: only packs what is baked)
