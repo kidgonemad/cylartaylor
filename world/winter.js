@@ -41,12 +41,12 @@ float wn3(vec3 p) { return snN(p.xz + p.y * vec2(0.71, -0.53)) * 0.6 + snN(p.xy 
   vec3 wnW = normalize(normal * mat3(viewMatrix)), wnE = normalize(vViewPosition * mat3(viewMatrix));
   // grains and clots: the lie of its skin, coarser where it has broken off
   float wnSide = 1.0 - smoothstep(0.15, 0.75, wnW.y), n1 = wn3(vAt * 11.0), n2 = wn3(vAt * 38.0), n3 = wn3(vAt * 130.0), n4 = wn3(vAt * 420.0);
-  float wnH_ = (n1 * 0.0065 + n2 * 0.0036 * (1.0 + wnSide) + (n3 * 0.0011 + n4 * 0.0005 * wnClose) * (1.0 + 0.8 * wnSide)) * (1.0 - smoothstep(6.0, 14.0, wnD) * 0.7);
+  float wnH_ = (n1 * 0.011 + n2 * 0.0046 * (1.0 + wnSide) + (n3 * 0.0011 + n4 * 0.0005 * wnClose) * (1.0 + 0.8 * wnSide)) * (1.0 - smoothstep(6.0, 14.0, wnD) * 0.7);
   vec3 wnX = dFdx(-vViewPosition), wnY = dFdy(-vViewPosition), wnA = cross(wnY, normal), wnB = cross(normal, wnX); float wnJ = dot(wnX, wnA);
   normal = normalize(abs(wnJ) * normal - sign(wnJ) * (dFdx(wnH_) * wnA + dFdy(wnH_) * wnB));
   float wnBack = smoothstep(0.25, 0.7, n1 * 0.45 + n2 * 0.35 + n3 * 0.2);
   // blue in its hollows and its thickness, a little of the roof's litter in it, glassy where it thaws at its rim
-  diffuseColor.rgb = mix(vec3(0.56, 0.65, 0.77), vec3(0.85, 0.89, 0.935), (0.35 + 0.65 * wnBack) * mix(1.0, 0.8, wnSide)) * (0.93 + 0.1 * n4);
+  diffuseColor.rgb = mix(vec3(0.42, 0.52, 0.66), vec3(0.85, 0.89, 0.935), (0.35 + 0.65 * wnBack) * mix(1.0, 0.8, wnSide)) * (0.93 + 0.1 * n4);
   float wnThin = 1.0 - smoothstep(0.0, 0.16, vThick * vGrow);
   { vec2 q = vAt.xz + vAt.y * vec2(0.4, 0.3), c = floor(q / 0.09), o = (fract(q / 0.09) - 0.5) * 0.09; float r0 = snH(c + 5.0), w = r0 * 40.0; o += (vec2(snH(c + 71.0), snH(c + 23.0)) - 0.5) * 0.05; o = vec2(cos(w) * o.x + sin(w) * o.y, cos(w) * o.y - sin(w) * o.x);
     float px = wnD * 0.0011, len = 0.004 + 0.016 * snH(c + 3.0), bit = step(0.62, r0) * smoothstep(len + px, len - px, abs(o.x)) * smoothstep(0.0009 + px, 0.0, abs(o.y)) * (1.0 - smoothstep(3.0, 6.0, wnD)) * smoothstep(0.3, 0.7, wnW.y);
@@ -55,6 +55,8 @@ float wn3(vec3 p) { return snN(p.xz + p.y * vec2(0.71, -0.53)) * 0.6 + snN(p.xy 
   // crystals that happen to face the moon and him
   if (wnD < 8.0) { float cell = wnD < 2.5 ? 0.0042 : 0.010; vec3 k = floor(vAt / cell); float r = snH(k.xz + k.y * 7.3 + 17.0);
     if (r > 0.94) { vec3 g = normalize(wnW + 1.1 * (vec3(snH(k.xy + 3.1), snH(k.zy + 9.4), snH(k.xz + 7.7)) - 0.5)); float gl = pow(max(dot(g, normalize(wnE + ${MOON})), 0.0), 240.0); totalEmissiveRadiance += vec3(0.75, 0.86, 1.0) * gl * uSnow.w * 0.9 * (1.0 - smoothstep(5.5, 8.0, wnD)); } }
+  // (a fallen twig under it: its bark)
+  if (vThick > 0.97) { float g = snN(vAt.xz * 260.0 + vAt.y * 90.0); diffuseColor.rgb = vec3(0.115, 0.082, 0.056) * (0.55 + 0.9 * g); roughnessFactor = 0.9; }
 #include <lights_physical_fragment>`);
     // light goes into it and comes out again a little further on: round the
     // bend of an edge, bluer the longer it was inside; and through a thin rim
@@ -78,7 +80,10 @@ function icy() {
     Object.assign(s.uniforms, uniforms);
     // (in the thick fall they are long, in the usual night short)
     s.vertexShader = swap(swap(s.vertexShader, "#include <common>", "#include <common>\n" + GROW), "#include <begin_vertex>", `#include <begin_vertex>
-  ${root} vGrow = wnGrow(position + wnR); vGrow *= mix(0.72, 1.0, smoothstep(0.45, 0.8, uSnow.x)); vThick = aRoot.w; vAt = position; transformed += wnR * (1.0 - vGrow);`);
+  ${root} vGrow = wnGrow(position + wnR); vGrow *= mix(0.72, 1.0, smoothstep(0.45, 0.8, uSnow.x)); vThick = aRoot.w; vAt = position; transformed += wnR * (1.0 - vGrow);
+  if (aRoot.w > 0.955) { // a drop: it swells at the tip, lets go, and is gone at the ground (its turn is kept in its thickness)
+    vec3 c = position + wnR; float n = fract(floor(aRoot.w * 255.0 + 0.5) * 0.618), t = fract(uDrip / (3.5 + 5.0 * n) + n * 9.0) * (3.5 + 5.0 * n), fall = max(0.0, t - 2.2);
+    transformed = mix(c, position, smoothstep(0.0, 2.0, t) * vGrow) - vec3(0.0, 4.9 * fall * fall, 0.0); if (transformed.y < 0.05 || vGrow < 0.6) transformed = c; vThick = 0.3; }`);
     let f = swap(s.fragmentShader, "#include <common>", `#include <common>\nvarying float vThick, vGrow; varying vec3 vAt;\n${SNOW_GLSL}`);
     f = swap(f, "#include <lights_physical_fragment>", `
   if (vGrow < 0.02) discard;
@@ -86,8 +91,8 @@ function icy() {
   float wnD = length(vViewPosition), wnR1 = snN(vec2(vAt.x * 260.0 + vAt.z * 190.0, vAt.y * 70.0)), wnR2 = snN(vec2(vAt.x * 900.0, vAt.y * 260.0));
   vec3 wnE = normalize(vViewPosition), wnX = dFdx(-vViewPosition), wnY = dFdy(-vViewPosition), wnA = cross(wnY, normal), wnB = cross(normal, wnX); float wnJ = dot(wnX, wnA), wnH_ = (wnR1 * 0.0012 + wnR2 * 0.0003) * (1.0 - smoothstep(2.0, 7.0, wnD));
   normal = normalize(abs(wnJ) * normal - sign(wnJ) * (dFdx(wnH_) * wnA + dFdy(wnH_) * wnB));
-  float wnF = clamp(dot(normal, wnE), 0.0, 1.0), wnMilk = smoothstep(0.5, 0.85, snN(vec2(vAt.x * 120.0 + vAt.z * 90.0, vAt.y * 24.0)) * 0.6 + 0.5 * smoothstep(0.35, 0.95, wnF) * snN(vAt.xy * vec2(500.0, 160.0)));
-  diffuseColor.rgb = vec3(0.62, 0.72, 0.80) * mix(0.10, 0.62, wnMilk);
+  float wnF = clamp(dot(normal, wnE), 0.0, 1.0), wnMilk = smoothstep(0.62, 0.95, snN(vec2(vAt.x * 120.0 + vAt.z * 90.0, vAt.y * 24.0)) * 0.6 + 0.5 * smoothstep(0.35, 0.95, wnF) * snN(vAt.xy * vec2(500.0, 160.0)));
+  diffuseColor.rgb = vec3(0.62, 0.72, 0.80) * mix(0.03, 0.42, wnMilk);
 #include <lights_physical_fragment>`);
     f = swap(f, "#include <lights_fragment_end>", `#include <lights_fragment_end>
   { // what is behind it, turned over and drawn thin as through a glass rod: the place (yardlight.js has it photographed), the moon, the bulb on the porch and the lit windows
@@ -98,7 +103,7 @@ function icy() {
     vec3 lamp = vec3(0.0, 2.2, -1.9) - at, w1 = vec3(clamp(at.x, -3.2, 3.2), 1.5, -2.2) - at; float l2 = dot(lamp, lamp), l3 = dot(w1, w1);
     if (at.z > -2.3) seen += uYHouse * (0.85 * pow(max(dot(d, lamp / sqrt(l2)), 0.0), 14.0) / (0.6 + 0.35 * l2) + 0.30 * pow(max(dot(d, w1 / sqrt(l3)), 0.0), 4.0) / (0.8 + 0.5 * l3));
     float fr = 0.02 + 0.98 * pow(1.0 - wnF, 5.0), rim = smoothstep(0.05, 0.42, wnF);
-    totalEmissiveRadiance += seen * vec3(0.86, 0.95, 0.98) * (1.0 - fr) * mix(0.35, 1.0, rim) * (1.0 - 0.6 * wnMilk);
+    totalEmissiveRadiance += seen * vec3(0.86, 0.95, 0.98) * (1.0 - fr) * mix(0.12, 1.25, rim) * (1.0 - 0.6 * wnMilk);
   }`);
     s.fragmentShader = f;
   };

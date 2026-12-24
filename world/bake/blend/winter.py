@@ -15,7 +15,7 @@ A = lambda *v: np.array(v, float)
 st = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))
 
 # ---- what stands there -------------------------------------------------------
-NOT = re.compile(r"near firs|flora|dryleaf|stalk|yarrow|thatch|rosette|clover|twig|cone|pebble|charcoal|^bark|split|fir wood|smoke|flame|embers|firef|candle|burning|glass|wire|made|house|bowl|curtain|snow|roof felt|insect|midges|laptop|winter")
+NOT = re.compile(r"near firs|flora (?!rock|stump|log|trunk|rootball)|dryleaf|stalk|yarrow|thatch|rosette|clover|twig|cone|pebble|charcoal|^bark|split|fir wood|smoke|flame|embers|firef|candle|burning|glass|wire|made|house|bowl|curtain|snow|roof felt|insect|midges|laptop|winter")
 def load():
     raw = np.fromfile(f"{DUMP}/scene.bin", np.float32).reshape(-1, 3, 3); T, tag, L, i = [], [], [], 0
     for n, c in json.load(open(f"{DUMP}/names.json")):
@@ -55,26 +55,26 @@ class Heap:
     def add(s, P, R, K, F):
         used = np.unique(F); m = np.full(len(P), -1); m[used] = np.arange(len(used)); s.P.append(P[used]); s.R.append(R[used]); s.K.append(np.broadcast_to(K, len(P))[used]); s.F.append(m[F] + s.n); s.n += len(used)
     def done(s):
-        P, R, K, F = np.concatenate(s.P), np.concatenate(s.R), np.concatenate(s.K), np.concatenate(s.F); q = P[F]; w = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); F = F[np.linalg.norm(w, axis=1) > 1e-9]; return P, R, K, F
+        P, R, K, F = np.concatenate(s.P), np.concatenate(s.R), np.concatenate(s.K), np.concatenate(s.F); ok = np.isfinite(P).all(1) & np.isfinite(R).all(1); F = F[ok[F].all(1)]; q = P[F]; w = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); F = F[np.linalg.norm(w, axis=1) > 1e-9]; i, F = np.unique(F, return_inverse=True); return P[i], R[i], K[i], F.reshape(-1, 3)
 FINE = os.environ.get("TIER", "1") == ""; SNOW, ICE = Heap(), Heap(); Q = 1.0 if FINE else 1.75
 R_ = lambda seed: np.random.default_rng(seed)
 
-def cap(path, out, wo, wi, T, seed, base=None, lip=None, gaps=(), step=.028, tail=None, bothsides=False, curl=55, ragged=1.0, ends=.09, y0=9.0, droop=.35, bv=ALL, crown=0.0, smooth=2):
+def cap(path, out, wo, wi, T, seed, base=None, lip=None, gaps=(), step=.028, tail=None, bothsides=False, curl=55, ragged=1.0, ends=.09, y0=9.0, droop=.35, bv=ALL, crown=0.0, smooth=2, grip=.62, no=None):
     """Snow along an edge. path: [(x, z)] along it; out: the side it hangs over (unit x, z); wo, wi: how far it reaches out of the edge and back from it (numbers, or f(s)); T: how thick (number or f(s)).
     lip(x, z along the edge): the height the overhanging part rests at, beyond the edge. gaps: (from, to) along it, where it has slid off. bothsides: hangs over at the back too (a rail)."""
     path = np.array(path, float); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]; L = d[-1]; n = max(4, int(L / (step * Q)) + 1); S = np.linspace(0, L, n); X = np.stack([np.interp(S, d, path[:, k]) for k in (0, 1)], 1); out = A(*out); out = out / np.linalg.norm(out); f = lambda v: v(S) if callable(v) else np.full(n, float(v))
     big, mid = wave(S, .55, seed), wave(S, .13, seed + 1); wo, wi, T = f(wo) * (.72 + .55 * mid), f(wi) * (.55 + .9 * big), f(T) * (.62 + .5 * big + .28 * mid)
-    no = 5 if not FINE else 9; ni = (no - 1) if bothsides else (5 if not FINE else 9); ph = np.radians(np.linspace(-curl, 90, no)); prof = [("o", q) for q in ph] + ([("i", q) for q in np.radians(np.linspace(90, 180 + curl, no))[1:]] if bothsides else [("t", q) for q in np.linspace(0, 1, ni + 1)[1:]]); m = len(prof)
+    no = no or (5 if not FINE else 9); ni = (no - 1) if bothsides else (5 if not FINE else 9); ph = np.radians(np.linspace(-curl, 90, no)); prof = [("o", q) for q in ph] + ([("i", q) for q in np.radians(np.linspace(90, 180 + curl, no))[1:]] if bothsides else [("t", q) for q in np.linspace(0, 1, ni + 1)[1:]]); m = len(prof)
     P, R, K = np.zeros((n, m, 3)), np.zeros((n, m, 3)), np.zeros((n, m)); g0 = np.ones((n, m)); jit = R_(seed).uniform(-1, 1, (n, m)) * .012 * ragged
     for a, b in ((-1, 0), (L, L + 1), *gaps): # broken off square, a little ragged
-        z = S[:, None] + jit + .03 * (wave(np.arange(m) * .3 + a * 3, .5, seed + 7) - .5); w = ends if a < 0 or b > L else .05; g0 = np.minimum(g0, np.where(z < (a + b) / 2, 1 - st(a - w, a, z), st(b, b + w, z)))
+        z = S[:, None] + jit + .03 * (wave(np.arange(m) * .3 + a * 3, .5, seed + 7) - .5); w = ends if a < 0 or b > L else .035; g0 = np.minimum(g0, np.where(z < (a + b) / 2, 1 - st(a - w, a, z), st(b, b + w, z)))
     g = np.sqrt(np.clip(g0, 0, 1)); bb = np.zeros((n, m)); aa = np.zeros((n, m))
     for j, (k, q) in enumerate(prof):
         c, s_ = math.cos(q), math.sin(q)
         if k == "o": aa[:, j] = crown + (wo - crown) * np.sign(c) * abs(c) ** .8
         elif k == "i": aa[:, j] = crown - (wi + crown) * abs(c) ** .8
         else: aa[:, j] = crown - (wi + crown) * q
-    lo, hi = (-.62 * wi if bothsides else -1e3 * np.ones(n)), np.zeros(n)
+    lo, hi = (-grip * wi, grip * wo) if bothsides else (-1e3 * np.ones(n), np.zeros(n))
     for i in range(n):
         for j in range(m):
             a = float(np.clip(aa[i, j], lo[i], hi[i])); x, z = X[i] + out * a; v = down(x, z, y0, bv=bv); bb[i, j] = v
@@ -89,11 +89,11 @@ def cap(path, out, wo, wi, T, seed, base=None, lip=None, gaps=(), step=.028, tai
         s_ = math.sin(q); at = aa[:, j]
         if k == "t": h = T * (1 - q ** 1.6) ** .8 * (1 - .12 * math.sin(q * 9)) - .012 * q
         else: h = np.where(s_ > 0, T * abs(s_) ** .85, -(droop * T + .008) * abs(s_))
-        over = np.maximum(at, 0); rest = so[:, j]
+        over = np.maximum(at - hi, 0) + (np.maximum(lo - at, 0) if bothsides else 0); rest = so[:, j]
         if lip is not None: ly = np.array([lip(*x) for x in X]); t = st(0, 1, over / np.maximum(wo, .01)); rest = rest * (1 - t) + ly * t
         else: rest = rest - over * droop * 1.1
-        bump = (noise(np.stack([X[:, 0] + at, X[:, 1] * 1.0, 0 * at + j * .02], -1), .10, seed + 3) - .5) * .30 * T + (noise(np.stack([X[:, 0] + at * .8, X[:, 1], 0 * at + j * .015], -1), .036, seed + 4) - .5) * .13 * T
-        G = g[:, j]; back = np.minimum(np.maximum(at, 0), 1.0); xz = X + out * (at - np.where(at > 0, at * (1 - G), 0) + (bump * .8 if k != "t" else 0) * G)[:, None]; P[:, j, 0], P[:, j, 2] = xz.T; P[:, j, 1] = np.where(G > 0, (rest + h + bump * max(s_ if k != "t" else 1 - q, .25)) * G + (bb[:, j] - .02) * (1 - G), bb[:, j] - .02); K[:, j] = np.clip((T * G) * (abs(s_) * .8 + .2 if k != "t" else 1 - q), 0, .12) / .12
+        bump = (noise(np.stack([X[:, 0] + at, X[:, 1] * 1.0, 0 * at + j * .02], -1), .10, seed + 3) - .5) * .42 * T + (noise(np.stack([X[:, 0] + at * .8, X[:, 1], 0 * at + j * .015], -1), .036, seed + 4) - .5) * .13 * T
+        G = g[:, j]; g2 = np.clip(G * 2.2, 0, 1); xz = X + out * (at - np.where(at > 0, at * (1 - g2), 0) + (bump * .8 if k != "t" else 0) * G)[:, None]; P[:, j, 0], P[:, j, 2] = xz.T; P[:, j, 1] = np.where(G > 0, (rest + h + bump * max(s_ if k != "t" else 1 - q, .25)) * G + (bb[:, j] - .02) * (1 - G), bb[:, j] - .02); K[:, j] = np.clip((T * G) * (abs(s_) * .8 + .2 if k != "t" else 1 - q), 0, .108) / .12
     if not bothsides: P[:, -1, 1] = bb[:, -1] - .012
     R[..., 1] -= .014; ok = (g[:-1] + g[1:])[:, :-1] + (g[:-1] + g[1:])[:, 1:] > .02; flip = np.cross(A(X[-1][0] - X[0][0], 0, X[-1][1] - X[0][1]), A(out[0], 0, out[1]))[1] > 0
     if flip: P, R, K, ok = P[:, ::-1], R[:, ::-1], K[:, ::-1], ok[:, ::-1]
@@ -109,7 +109,7 @@ def heap(c, r, T, seed, turn=0.0, y0=9.0, rim=.30, bv=ALL, n=None, shape=2.2, li
             u, v = math.cos(w[i]) * r[0] * q * e[i], math.sin(w[i]) * r[1] * q * e[i]; x, z = c[0] + ca * u - sa * v, c[1] + sa * u + ca * v; y = down(x, z, y0, bv=bv, miss=last)
             if y < last - limit: y = last - hang * .02 # (over its edge it holds together)
             last = y; h = T * (1 - q ** shape) ** .55; bump = (noise(A(x, y, z), .09, seed + 5) - .5) * .4 * T; end = j == m - 1; k = rim * T if j == m - 2 else 0
-            P[i, j] = x, y + h + bump * (1 - q * .8) + k - (.02 if end else 0), z; R[i, j] = x, y - .014, z; K[i, j] = min(1, (h + k) / .12)
+            P[i, j] = x, y + h + bump * (1 - q * .8) + k - (.02 if end else 0), z; R[i, j] = x, y - .014, z; K[i, j] = min(.9, (h + k) / .12)
     SNOW.grid(P[:, ::-1], R[:, ::-1], K[:, ::-1])
 
 def drift(path, out, w, H, seed, gaps=(), step=.05, y0=.9, ends=.35, bv=ALL, wall=.0):
@@ -121,20 +121,21 @@ def drift(path, out, w, H, seed, gaps=(), step=.05, y0=.9, ends=.35, bv=ALL, wal
     for i in range(n):
         for j, q in enumerate(qs):
             x, z = X[i] + out * (W[i] * q - wall); y = down(x, z, y0, bv=bv, miss=0.0); y = min(y, .35); t = (1 - q) ** 1.55 * (1 + .35 * q) * h[i]; b = (noise(A(x, 0, z), .16, seed + 2) - .5) * .5 * t
-            P[i, j] = x, y + t + b + (.006 if q < 1 else -.015), z; R[i, j] = x, y - .015, z; K[i, j] = min(1, t / .12)
+            P[i, j] = x, y + t + b + (.006 if q < 1 else -.015), z; R[i, j] = x, y - .015, z; K[i, j] = min(.9, t / .12)
     if np.cross(A(X[-1][0] - X[0][0], 0, X[-1][1] - X[0][1]), A(out[0], 0, out[1]))[1] < 0: P, R, K = P[:, ::-1], R[:, ::-1], K[:, ::-1]
     SNOW.grid(P[:, ::-1], R[:, ::-1], K[:, ::-1], (G[:-1] + G[1:] > .02)[:, None] & np.ones((n - 1, m - 1), bool))
 
 # ---- icicles -----------------------------------------------------------------
+TIP = np.zeros(3)
 def icicle(x, y, z, L, r, seed, tip=True):
     """Hung from (x, y, z): ribbed where it froze in waves, bent a little, its foot spread on what it hangs from. Its corners grow from its foot."""
     g = R_(seed); s = 10 if FINE else 6; hs = np.r_[-.02, 0, .05, .13, .24, .37, .51, .65, .78, .89, .96, 1] if FINE else np.r_[-.02, 0, .08, .24, .45, .68, .88, 1]; hs = hs[:len(hs) if tip else -2]; m = len(hs); w = np.linspace(0, 2 * math.pi, s + 1); lean = g.normal(0, .035, 2); ov = g.uniform(.75, 1.2); tw = g.uniform(0, 6); P, R = np.zeros((s + 1, m, 3)), np.zeros((s + 1, m, 3))
     for j, h in enumerate(hs):
         t = max(h, 0); rr = r * ((1 - t) ** .72 * .86 + .10 * (t < 1)) * (1 + (.55 * math.exp(-t * L / .018))) * (1 + .10 * math.sin(t * L / .011 + tw) * (0 < t < .95)) + (.0012 if 0 < t < 1 else 0)
         if h == 1: rr = .0011
-        px, pz = x + lean[0] * L * t ** 1.4 + .004 * math.sin(t * 9 + tw), z + lean[1] * L * t ** 1.4 + .003 * math.cos(t * 7 + tw); k = 1 + .10 * np.sin(w * 3 + tw + t * 2)
+        px, pz = x + lean[0] * L * t ** 1.4 + .012 * L * math.sin(t * 5 + tw) * t, z + lean[1] * L * t ** 1.4 + .012 * L * math.cos(t * 4 + tw) * t; k = 1 + .10 * np.sin(w * 3 + tw + t * 2)
         P[:, j] = np.stack([px + rr * k * np.cos(w) * ov, np.full(s + 1, y - h * L), pz + rr * k * np.sin(w) / ov], 1); R[:, j] = x, y + .004, z
-    ICE.grid(P, R, r * 20, None)
+    ICE.grid(P, R, min(.8, r * 20), None); TIP[:] = P[:-1, -1].mean(0)
     if not tip: c = P[:-1, -1].mean(0); V = np.r_[P[:-1, -1], [c + A(0, .004, 0)]]; ICE.add(V, np.broadcast_to(A(x, y, z), V.shape), r * 20, np.array([(i, s, (i + 1) % s) for i in range(s)])[:, ::-1])
 def icicles(path, y, seed, many, long, wo=0.0):
     """Uneven groups along an edge: close and long at the middle of a group, bare between. y(x, z): the underside they hang from."""
@@ -148,13 +149,15 @@ def icicles(path, y, seed, many, long, wo=0.0):
         x, z = [np.interp(s, d, path[:, q]) for q in (0, 1)]; h = y(x, z)
         if not np.isfinite(h): continue
         l = max(.018, long * t); icicle(x, h, z + g.normal(0, .003), l * (.55 if k % 9 == 4 else 1), min(.017, .0045 + .034 * l) * g.uniform(.8, 1.2), seed * 1000 + k, tip=k % 9 != 4)
+        if k % (5 if FINE else 7) == 2 and l > .05: # and one that drips: the drop waits at the tip
+            q = np.linspace(0, 2 * math.pi, 7)[:-1]; e = .0036; c = A(*TIP); V_ = np.r_[[c + A(0, e * 1.5, 0)], [c + A(e * math.cos(a), 0, e * math.sin(a)) for a in q], [c - A(0, e, 0)]]; ICE.add(V_, np.broadcast_to(c, V_.shape), (246 + k // 7 % 10) / 255, np.array([f for i in range(6) for f in ((0, 1 + (i + 1) % 6, 1 + i), (7, 1 + i, 1 + (i + 1) % 6))]))
 
 # ---- the roofs ---------------------------------------------------------------
 def roofs():
     lip = lambda x, z: up(x, -.013, 1.7, bv=ROOF, miss=2.42) + .012
     for sx, gaps in ((-1, [(.62, .98), (2.05, 2.16)]), (1, [(1.18, 1.75), (2.42, 2.50)])):
         x0, x1 = 1.66, 4.70; p = [(sx * x0, -.150), (sx * x1, -.150)]
-        cap(p, (0, 1), .165, .34, .068, 10 + sx, lip=lip, gaps=gaps, y0=4, bv=ROOF, curl=60)
+        cap(p, (0, 1), .172, .36, .088, 10 + sx, lip=lip, gaps=gaps, y0=4, bv=ROOF, curl=60)
         icicles([(sx * 1.74, -.012), (sx * 4.64, -.012)], lambda x, z: up(x, -.013, 1.7, bv=ROOF), 20 + sx, 66 if not FINE else 84, .27)
     # the porch's gable: down both its edges, over its ridge, and the valleys at its sides
     for sx, gaps in ((-1, [(.75, .98)]), (1, [(1.12, 1.22)])):
@@ -163,19 +166,117 @@ def roofs():
         # valley: from where the ridge runs into the slope, down to the lean-to
         q = [(sx * u, None) for u in np.linspace(.10, 1.50, 12)]; pts = []
         for x, _ in q: # the lowest place across it at this x
-            zz = np.linspace(-3.2, -.3, 117); v = np.array([down(x, z, 5.5, bv=ROOF) for z in zz]); dv = np.convolve(v, np.ones(5) / 5, "same"); lvl = np.median(v[-30:]); i = int(np.argmax(dv < lvl + .035) if (dv < lvl + .035).any() else 0); pts.append((x, zz[i]))
-        cap(pts, (0, 1), .15, .20, .07, 36 + sx, y0=6, bv=ROOF, bothsides=True, curl=10, droop=0, ends=.2)
-    cap([(0, .02), (0, -2.45)], (1, 0), .085, .10, .050, 40, y0=5, bv=ROOF, bothsides=True, curl=35, gaps=[(.95, 1.35), (2.1, 2.2)], droop=.5)
+            zz = np.linspace(-3.2, -.3, 117); v = np.array([down(x, z, 5.5, bv=ROOF) for z in zz]); dv = np.convolve(np.pad(v, 2, "edge"), np.ones(5) / 5, "valid"); lvl = np.median(v[-30:]); i = int(np.argmax(dv < lvl + .035) if (dv < lvl + .035).any() else 0); pts.append((x, zz[i]))
+        cap(pts, (0, 1), .15, .20, .07, 36 + sx, y0=6, bv=ROOF, bothsides=True, curl=10, droop=0, ends=.2, grip=1)
+    cap([(0, .02), (0, -2.45)], (1, 0), .085, .10, .050, 40, y0=5, bv=ROOF, bothsides=True, curl=35, gaps=[(.95, 1.35), (2.1, 2.2)], droop=.5, grip=1)
     # the main ridge, the dormer's
-    cap([(-4.92, -5.8), (4.92, -5.8)], (0, 1), .125, .125, .062, 41, y0=8, bv=ROOF, bothsides=True, curl=38, gaps=[(1.7, 2.3), (4.55, 4.75), (6.9, 7.9)], droop=.6, step=.04)
-    cap([(0, -2.98), (0, -4.9)], (1, 0), .08, .09, .05, 42, y0=7, bv=ROOF, bothsides=True, curl=35, gaps=[(.7, .95)], droop=.5)
-    for sx in (-1, 1): cap([(sx * .06, -2.99), (sx * .82, -2.99)], (0, 1), .045, .16, .045, 44 + sx, y0=7, bv=ROOF)
+    cap([(-4.92, -5.8), (4.92, -5.8)], (0, 1), .125, .125, .062, 41, y0=8, bv=ROOF, bothsides=True, curl=38, gaps=[(1.7, 2.3), (4.55, 4.75), (6.9, 7.9)], droop=.6, step=.04, grip=1)
+    cap([(0, -2.98), (0, -4.9)], (1, 0), .08, .09, .05, 42, y0=7, bv=ROOF, bothsides=True, curl=35, gaps=[(.7, .95)], droop=.5, grip=1)
+    for sx in (-1, 1): cap([(sx * .06, -2.99), (sx * .765, -2.99)], (0, 1), .045, .16, .045, 44 + sx, y0=7, bv=ROOF)
     # the rakes, and what still lies out on the slopes: slabs, broken at their lower edge
     for sx in (-1, 1): cap([(sx * 4.955, -5.7), (sx * 4.955, -1.75)], (sx, 0), .05, .20, .048, 50 + sx, y0=8, bv=ROOF, gaps=[(1.1, 1.5), (2.7, 2.95)], step=.045)
     for k, (x0, x1, z, wi, t) in enumerate([(-4.6, -2.9, -4.75, .55, .05), (1.3, 2.6, -4.55, .6, .055), (2.5, 4.5, -3.05, .50, .05), (-3.6, -1.6, -2.75, .55, .055), (-4.4, -3.2, -1.62, .34, .06), (2.0, 4.1, -1.62, .34, .06), (2.2, 3.1, -.85, .30, .045), (-4.2, -3.1, -.78, .30, .045)]):
         X = np.linspace(x0, x1, 9); Z = z + .10 * np.sin(X * 4 + k); cap(np.stack([X, Z], 1), (0, 1), .03, wi, t, 60 + k, y0=8, bv=ROOF, curl=20, ends=.22, step=.045, droop=.2)
     # the back eave
     cap([(-4.9, -9.99), (4.9, -9.99)], (0, -1), .15, .3, .062, 80, y0=5, bv=ROOF, gaps=[(1.4, 2.0), (5.1, 5.5), (8.0, 8.2)], step=.07)
+
+# ---- what is thin and lies free: rails, arms, boards, by the shape itself ------
+def parts(only):
+    """The separate pieces of a lot: their triangles."""
+    m = np.isin(TAG, [k for k, n in enumerate(LOTS) if re.search(only, n)]); t = TRI[m]; u, i = np.unique(np.round(t.reshape(-1, 3), 4), axis=0, return_inverse=True); F = i.reshape(-1, 3); p = np.arange(len(u))
+    while True:
+        lo = p[F].min(1); q = p.copy()
+        for k in range(3): np.minimum.at(q, F[:, k], lo)
+        q = q[q]
+        if (q == p).all(): break
+        p = q
+    c = p[F[:, 0]]; return [t[c == k] for k in np.unique(c)]
+own = lambda t: BVHTree.FromPolygons(t.reshape(-1, 3).tolist(), np.arange(len(t) * 3).reshape(-1, 3).tolist())
+def member(t, T, seed, gaps=None, wide=.92, trim=.03, **k):
+    """Snow along the top of one rail, arm or log (t: its triangles)."""
+    V = t.reshape(-1, 3); c = V.mean(0); w, e = np.linalg.eigh(np.cov((V - c)[:, [0, 2]].T)); d = e[:, 1]; o = A(-d[1], d[0]); s = (V - c)[:, [0, 2]] @ d; bv = own(t); path, half = [], []; top = V[:, 1].max() + .2; across = np.linspace(-.12, .12, 49)
+    for q in np.linspace(s.min() + trim, s.max() - trim, max(4, int((s.max() - s.min()) / .14))):
+        h = np.array([down(*(c[[0, 2]] + d * q + o * a), top, bv=bv) for a in across]); ok = np.isfinite(h) & (h > np.nanmax(h) - .07) if np.isfinite(h).any() else np.zeros(49, bool)
+        if ok.sum() > 1: a = across[ok]; path.append(c[[0, 2]] + d * q + o * a.mean()); half.append(max(.008, np.ptp(a) / 2))
+    if len(path) < 3: return
+    path = np.array(path); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]; H = np.array(half); r = R_(seed)
+    if gaps is None: gaps = [(a, a + r.uniform(.07, .34)) for a in np.arange(r.uniform(.2, .9), L[-1] - .3, 1.0) + r.uniform(-.2, .2)]
+    cap(path, o, lambda S: np.interp(S, L, H) * wide * 1.18, lambda S: np.interp(S, L, H) * wide * 1.18, T, seed, gaps=gaps, y0=top, bothsides=True, bv=bv, **{**dict(curl=28, droop=.3, step=.045, no=4 if not FINE else 7, ends=.07), **k})
+def topped(t, T, seed, r=None, **k):
+    """A cap on a post, a stump, a stone: over its highest place."""
+    V = t.reshape(-1, 3); y = V[:, 1].max(); a = V[V[:, 1] > y - .05][:, [0, 2]]; lo, hi = a.min(0), a.max(0); c = (lo + hi) / 2; q = np.maximum((hi - lo) / 2, .03) * 1.06 if r is None else A(r, r); heap(c, q, T, seed, bv=own(t), y0=y + .3, **k)
+
+def rails():
+    for sx in (-1, 1):
+        for y0, T, k in ((1.6, .042, 0), (.75, .024, 1)): # the porch's rail, and the bar under it where it blows in
+            X = np.linspace(1.40, 4.12, 24); Z = []
+            for x in X: q = np.linspace(-.64, -.40, 49); h = np.array([down(sx * x, z, y0, bv=ROOF) for z in q]); ok = h > (.80 if k == 0 else .44); Z.append((q[ok].mean(), np.ptp(q[ok]) / 2) if ok.sum() > 2 else (np.nan, np.nan))
+            Z = np.array(Z); ok = np.isfinite(Z[:, 0]); H = lambda S, x=X[ok], h=Z[ok, 1]: np.clip(np.interp(S + 1.4, x, h), .02, .06) * 1.12
+            cap(np.stack([sx * X[ok], Z[ok, 0]], 1), (0, 1), H, H, T, 100 + sx + 5 * k, y0=y0, bv=ROOF, bothsides=True, curl=30, droop=.35, gaps=[(.52, .80), (1.9, 1.98)] if sx > 0 else [(1.15, 1.62), (2.3, 2.36)], step=.036, ends=.05)
+    # the beam over the way in
+    cap([(-1.05, -.52), (1.05, -.52)], (0, 1), .07, .06, .038, 110, y0=2.95, bv=ROOF, bothsides=True, curl=20, gaps=[(.62, .9)], step=.045)
+    # the step: its edge towards the yard, and its two ends
+    cap([(-.93, .20), (-.30, .235)], (0, 1), .035, .13, .034, 111, y0=.5, curl=40); cap([(.42, .235), (.96, .20)], (0, 1), .035, .15, .036, 112, y0=.5, curl=40)
+def fence():
+    for i, t in enumerate(parts("crossing fence")):
+        V = t.reshape(-1, 3); lo, hi = V.min(0), V.max(0); d = hi - lo; x = (lo[0] + hi[0]) / 2; near = abs(x) < 7
+        if d[1] > .9: topped(t, .055, 200 + i, n=10 if not FINE else None); post(x, (lo[2] + hi[2]) / 2, 200 + i)
+        elif max(d[0], d[2]) > .7 and (near or hi[1] > .8) and abs(x) < 13 and d[1] < .30: member(t, .036 if hi[1] > .9 else .026, 260 + i, step=.05 if near else .09)
+def post(x, z, seed, r=.21, T=.075): # what the wind left round its foot
+    g = R_(seed); heap((x + g.uniform(-.04, .04), z + .03 + g.uniform(-.03, .03)), (r * g.uniform(.8, 1.35), r * g.uniform(.75, 1.05)), T * g.uniform(.7, 1.2), seed, turn=g.uniform(-.4, .4), bv=GROUND, y0=.6, shape=1.25, rim=0, n=10 if not FINE else None)
+GROUND = tree(r"^\?$|track bed", (A(-16, -.4, -14), A(16, .35, 25)))
+def sign():
+    cb = own(np.concatenate([t[t[..., 1].min(1) > 1.6] for t in parts("crossbuck")]))
+    for a, b, y0 in (((-1.27, 7.86), (-.93, 7.86), 4), ((-.73, 7.86), (-.36, 7.86), 4), ((-1.27, 7.86), (-.99, 7.86), 2.42), ((-.67, 7.86), (-.36, 7.86), 2.42)): cap([a, b], (0, 1), .036, .036, .030, int(300 + a[0] * 10 + y0), y0=y0, bv=cb, bothsides=True, curl=25, droop=.2, ends=.035, step=.02, gaps=[(.20, .235)] if y0 > 3 and a[0] < -1 else [], no=4 if not FINE else 7)
+    heap((-.855, 7.965), (.075, .075), .055, 310, bv=cb, y0=4); post(-.85, 7.97, 311, .26, .09); post(4.53, 8.52, 312, .22, .08)
+    for i, t in enumerate(parts("milepost")):
+        if np.ptp(t[..., 1]) > .7: topped(t, .05, 320 + i)
+    for i, t in enumerate(parts("telegraph")): # its arms, its head
+        d = np.ptp(t.reshape(-1, 3), axis=0)
+        if d[2] > 1.4: member(t, .05, 330 + i, step=.05)
+        elif d[1] > 5: topped(t, .06, 340 + i)
+def ground_things():
+    fire = A(4, 20); n = 0
+    for i, t in enumerate(parts("flora (rock|stump|log|trunk|rootball)")): # stones, stumps, fallen trunks in the meadow
+        V = t.reshape(-1, 3); lo, hi = V.min(0), V.max(0); c = (lo + hi) / 2; d = hi - lo
+        if hi[1] < .14 or max(d[0], d[2]) < .22 or abs(c[0]) > 10.5 or c[2] < -4 or np.hypot(*(c[[0, 2]] - fire)) < 3.4: continue
+        if max(d[0], d[2]) > 1.1 and max(d[0], d[2]) / max(.05, min(d[0], d[2])) > 2.2: member(t, .05, 400 + i, step=.06, wide=.75)
+        else: topped(t, min(.085, .035 + .10 * max(d[0], d[2])), 400 + i, r=None if hi[1] - lo[1] < .3 else np.clip(.34 * min(d[0], d[2]), .07, .34), n=None if FINE else 12); 
+        n += 1
+    print("stones and stumps", n)
+    for i, t in enumerate(parts("fireside logs")): # the seats: only their ends away from the fire
+        V = t.reshape(-1, 3)
+        for x, z in ((V[:, 0].min() + .10, None), (V[:, 0].max() - .1, None)):
+            q = V[abs(V[:, 0] - x) < .2]
+            if not len(q): continue
+            z = q[q[:, 1].argmax(), 2]
+            if V[:, 1].max() > .35 and np.hypot(x - 4, z - 20) > 1.95 and z < 18.7: heap((x, z), (.13, .10), .035, 500 + i, bv=own(t), y0=.8)
+    # the woodpile's roof: its edges
+    W_ = tree("yard things"); cap([(-6.80, -9.85), (-6.80, -5.35)], (-1, 0), .05, .45, .06, 520, y0=2.4, bv=W_, gaps=[(1.2, 1.5), (3.2, 3.3)], step=.05); cap([(-6.72, -5.22), (-5.05, -5.22)], (0, 1), .05, .42, .06, 521, y0=2.4, bv=W_, gaps=[(.7, .85)], step=.045)
+def drifts():
+    drift([(-4.62, -.33), (-1.62, -.33)], (0, 1), .50, .075, 600, gaps=[(1.2, 1.4)]); drift([(1.62, -.33), (4.62, -.33)], (0, 1), .55, .085, 601, gaps=[(1.9, 2.0)])
+    for sx in (-1, 1): drift([(sx * 4.80, -9.7), (sx * 4.80, -.5)], (sx, 0), .60, .16, 602 + sx, step=.09); 
+    drift([(-4.7, -9.86), (4.7, -9.86)], (0, -1), .60, .16, 606, step=.12); drift([(-5.18, -5.35), (-5.18, -9.7)], (1, 0), .3, .07, 607, step=.12)
+    for x in (-1.25, 1.25): post(x + .02, -.30, 610 + int(x), .20, .05)
+    g = R_(620)
+    for i, t in enumerate(parts("track ties")): # against the sleepers' ends
+        V = t.reshape(-1, 3); d = np.ptp(V, axis=0); x = V[:, 0].mean()
+        if d[2] < 2 or abs(x) > 11 or 0 < x < 2.7: continue
+        for z, s in ((V[:, 2].min(), -1), (V[:, 2].max(), 1)):
+            if g.uniform() < .62: heap((x + g.uniform(-.08, .08), z + s * .02), (g.uniform(.12, .24), g.uniform(.10, .17)), g.uniform(.03, .06), 630 + i * 2 + (s > 0), y0=.5, shape=1.5, n=9 if not FINE else 14)
+def twigs():
+    """Fallen twigs, some snow on each; the wood's corners are told by their thickness of one."""
+    g = R_(700); spots = [(2.0, 1.5), (-1.5, 3.4), (2.4, 4.4), (-.9, 5.6), (3.1, 6.2), (-2.4, 2.1), (-3.2, 5.0), (2.0, 7.0), (4.2, 3.4), (2.5, 13.2), (-.4, 14.6), (2.9, 15.2), (.1, 17.8), (-1.9, 6.7)]
+    for i, (x, z) in enumerate(spots):
+        w = g.uniform(0, 6.28); L = g.uniform(.35, .8); d = A(math.cos(w), 0, math.sin(w)); o = A(-d[2], 0, d[0]); b0 = g.uniform(-.10, .10); y = lambda p: down(p[0], p[2], .6, bv=GROUND, miss=0)
+        def rod(a, dr, L, r, bend, snow):
+            n = 7 if FINE else 5; T = np.linspace(0, 1, n); C = np.array([a + dr * L * t + np.cross(dr, A(0, 1, 0)) * bend * L * math.sin(t * 2.6) for t in T]); C[:, 1] = [y(c) + r * 1.1 + .035 * L * math.sin(t * 5 + i) ** 2 for c, t in zip(C, T)]; side = np.cross(dr, A(0, 1, 0)); s = 6 if FINE else 5; q = np.linspace(0, 2 * math.pi, s + 1); rr = r * (1 - .72 * T)
+            P = C[:, None] + rr[:, None, None] * (np.cos(q)[None, :, None] * side + np.sin(q)[None, :, None] * A(0, 1, 0)); R = P.copy(); R[..., 1] -= .05; SNOW.grid(P, R, 1.0)
+            if snow: # a ridge of it along its back
+                q = np.linspace(-.35, math.pi + .35, 6); m = 9 if not FINE else 17; t = np.linspace(.04, .86, m); c = np.stack([np.interp(t, T, C[:, k]) for k in range(3)], 1); h = .017 * (.35 + noise(c, .07, i)) * np.sqrt(np.clip(np.minimum(t - .03, .87 - t) * 9, 0, 1)); w_ = np.interp(t, T, rr) * 1.1 + h * .45
+                P = c[:, None] + np.cos(q)[None, :, None] * side * w_[:, None, None] + np.where(np.sin(q) > 0, np.sin(q), np.sin(q) * .3)[None, :, None] * A(0, 1, 0) * (h + rr[0] * .8)[:, None, None]; R = np.repeat(c[:, None], 6, 1); R = R - A(0, .05, 0); SNOW.grid(P, R, np.clip(h / .12, 0, .8)[:, None])
+        p = A(x, 0, z); rod(p, d, L, .0075, b0, True)
+        for k in range(2 + i % 2): f = .3 + .22 * k; v = d + o * (1 if k % 2 else -1) * g.uniform(.7, 1.1); rod(p + d * L * f, v / np.linalg.norm(v), L * g.uniform(.25, .42), .0045, g.uniform(-.1, .1), k == 0)
 
 # ---- the file ----------------------------------------------------------------
 REACH = .40 # (how far a corner may lie from its root, kept in a byte a side)
@@ -189,12 +290,12 @@ def write(tag, objs):
         P, R, K, F = h.done(); q = P[F]; w = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); _, same = np.unique(np.round(P, 4), axis=0, return_inverse=True); same = same.ravel(); N = np.zeros_like(P)
         for i in range(3): np.add.at(N, same[F[:, i]], w)
         N = N[same]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12); D = R - P; far = np.abs(D).max()
-        c = np.concatenate([np.clip(D / (2 * REACH) + .5, 0, 1), np.clip(K, 0, 1)[:, None]], 1)
+        c = np.concatenate([np.clip(D / (2 * REACH) + .5, 0, 1), np.clip(np.where(K >= .96, K, np.minimum(K, .9)), 0, 1)[:, None]], 1)
         a = dict(POSITION=put(P.astype("<f4"), 5126, "VEC3", 34962, mm=True), NORMAL=put(N.astype("<f4"), 5126, "VEC3", 34962), COLOR_0=put((c * 255 + .5).astype("u1"), 5121, "VEC4", 34962, True)); meshes.append(dict(name=name, primitives=[dict(attributes=a, indices=put(F.ravel().astype("<u4"), 5125, "SCALAR", 34963))])); nodes.append(dict(mesh=len(meshes) - 1, name=name)); print(tag or "full", name, len(F), "triangles", len(P), "points, farthest root", round(far, 3))
     j = json.dumps(dict(asset=dict(version="2.0"), scene=0, scenes=[dict(nodes=list(range(len(nodes))))], nodes=nodes, meshes=meshes, accessors=acc, bufferViews=views, buffers=[dict(byteLength=off)])).encode(); j += b" " * (-len(j) % 4); b = b"".join(bins); f = f"{OUT}/winter{tag}-raw.glb"
     open(f, "wb").write(struct.pack("<4sII", b"glTF", 2, 28 + len(j) + len(b)) + struct.pack("<I4s", len(j), b"JSON") + j + struct.pack("<I4s", len(b), b"BIN\0") + b)
     r = subprocess.run(["node", f"{HERE}/pack.mjs", f, f"{OUT}/winter{tag}-", "1"], capture_output=True, text=True); print(r.stdout, r.stderr[-600:]); os.replace(f"{OUT}/winter{tag}-.glb", f"{WORLD}/models/winter{tag}.glb")
 
 if __name__ == "__main__":
-    roofs()
+    for f in (roofs, rails, fence, sign, ground_things, drifts, twigs): a = SNOW.n; f(); print(f.__name__, SNOW.n - a, "points")
     write("" if FINE else "1", {"snow": SNOW, "ice": ICE})
