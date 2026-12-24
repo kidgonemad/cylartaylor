@@ -5,6 +5,7 @@
 // nothing. The hearth's share is kept apart, so it can flicker.
 import { FINE, SCAN_GLSL, scan } from "./surface.js";
 import { pack, finish } from "./pack.js";
+import { indoors } from "./indoors.js";
 import { photo } from "./tex.js";
 import * as THREE from "three";
 import { buildEmbers, buildCandles } from "./fire.js";
@@ -77,6 +78,8 @@ function put(g, color, { ph = 0, gloss = 0, emit = 0, axis = 0, uv = null, jitte
   o.setIndex(g.index ?? [...Array(n).keys()]);
   parts.push(o);
 }
+/** Something that stood here is built in Blender now (bake/blend/desk.py): its throws of the dice are still made, so the rest of the room keeps its luck. */
+const gone = (pieces) => { for (let k = 0; k < pieces * 2; k++) R(); };
 const seg = (l, s = 0.22) => Math.max(1, Math.min(48, Math.round(l / s)));
 const bx = (w, h, d, x, y, z, ry = 0, s) => { const g = new THREE.BoxGeometry(w, h, d, seg(w, s), seg(h, s), seg(d, s)); if (ry) g.rotateY(ry); return g.translate(x, y, z); };
 const rb = (w, h, d, r, x, y, z, ry = 0, rx = 0, rz = 0) => new RoundedBoxGeometry(w, h, d, r < 0.045 ? 1 : 2, r).rotateX(rx).rotateZ(rz).rotateY(ry).translate(x, y, z);
@@ -91,7 +94,6 @@ function block(x0, x1, y0, y1, z0, z1, stop = true) {
   if (stop) solids.push(solid((x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2));
 }
 
-const SINK = [3.5, 3.86, -4.17, -3.63]; // the bowl let into the counter: x0, x1, z0, z1
 const LOGC = 0xa87a56, BOARD = 0x8a5a32, DARKW = 0x4a2d1a, TRIMC = 0x6e4526;
 
 /** Courses of a log wall, cut round its openings. each(from, to, y) */
@@ -142,13 +144,9 @@ function shell() {
       const g = new THREE.BoxGeometry(x1 - x0 - 0.5, 0.02, len / 24 - 0.006, 36, 1, 1).rotateX(s * pitch).translate(0, y, z);
       put(g, BOARD, { ph: PH.boards, axis: 0, gloss: 0.08, jitter: 0.16 });
     }
-    for (let x = x0 + 0.6; x < x1 - 0.3; x += 0.95) put(rodI(V(x, h - 0.2, cz), V(x, h - 0.2 - run * tan, cz + s * run), 0.06, 8), DARKW, { ph: PH.wood, axis: 2 });
+    for (let x = x0 + 0.6; x < x1 - 0.3; x += 0.95) R(), R(); // (rafters, ridge and trusses: bake/blend/hearth.py; the draws stay)
   }
-  put(rodI(V(x0 + 0.3, h - 0.28, cz), V(x1 - 0.3, h - 0.28, cz), 0.14, 12), 0x6b4426, { ph: PH.wood });
-  for (const x of [-2.2, 2.2]) {
-    put(rodI(V(x, eave + 0.05, z0 + 0.3), V(x, eave + 0.05, z1 - 0.3), 0.13, 12), 0x7a5030, { ph: PH.wood, axis: 2 });
-    put(rodI(V(x, eave, cz), V(x, h - 0.3, cz), 0.09, 10), 0x7a5030, { ph: PH.wood, axis: 1 });
-  }
+  for (let k = 0; k < 5; k++) R(), R();
 }
 
 /** Frames, sills, bars and curtains round one opening; the glass is separate. */
@@ -158,31 +156,19 @@ function windowIn(wall, a0, a1, y0, y1) {
   const alongX = wall === "front" || wall === "back";
   const s = wall === "front" || wall === "right" ? -1 : 1; // the way into the room
   const face = { front: z1, back: z0, left: x0, right: x1 }[wall];
-  // u along the wall, y up, d metres in from the outer face
-  const b = (du, dy, dd, u, y, d, color, o = {}) => put(alongX ? bx(du, dy, dd, u, y, face + s * d, 0, 0.2) : bx(dd, dy, du, face + s * d, y, u, 0, 0.2), color, o);
-  const wood = { ph: PH.wood, axis: 1, gloss: 0.15 }, flatw = { ph: PH.wood, axis: alongX ? 0 : 2, gloss: 0.2 };
-  for (const e of [a0, a1]) b(0.05, hh, 0.44, e, m, 0.19, TRIMC, wood);
-  // (thick enough to bury the chinking of the course they cut)
-  for (const e of [y0 + 0.008, y1 - 0.012]) b(w + 0.05, 0.07, 0.44, c, e, 0.19, TRIMC, flatw);
-  for (const e of [a0 - 0.05, a1 + 0.05]) b(0.13, hh + 0.24, 0.03, e, m, 0.375, TRIMC, wood);
-  b(w + 0.3, 0.14, 0.035, c, y1 + 0.07, 0.378, TRIMC, flatw);
-  b(w + 0.34, 0.045, 0.2, c, y0 - 0.02, 0.43, TRIMC, flatw);
-  const nu = Math.max(2, Math.round(w / 0.62)), nv = 2;
-  for (let i = 1; i < nu; i++) b(i * 2 === nu ? 0.06 : 0.028, hh, 0.035, a0 + (w * i) / nu, m, 0.15, 0x5a3820, wood);
-  b(w, 0.028, 0.035, c, m + hh * 0.16, 0.15, 0x5a3820, flatw);
-  for (const e of [a0 + 0.04, a1 - 0.04]) b(0.05, hh, 0.05, e, m, 0.15, 0x5a3820, wood);
-  for (const e of [y0 + 0.055, y1 - 0.055]) b(w, 0.05, 0.05, c, e, 0.15, 0x5a3820, flatw);
+  // (lining, casings, stool, sash and bars: bake/blend/hearth.py; the draws stay)
+  const nu = Math.max(2, Math.round(w / 0.62));
+  for (let k = 0; k < 8 + (nu - 1) + 1 + 4; k++) R(), R();
   PANES.push({ alongX, u: c, y: m, w: w - 0.06, h: hh - 0.06, at: face + s * 0.15, s });
   // curtains: folds of cloth on a rod, drawn back
   if (wall === "right") return;
-  const rod = (p, q) => put(rodI(p, q, 0.014, 8), 0x1a1614, { gloss: 0.4 });
   const at = (u, y, d) => (alongX ? V(u, y, face + s * d) : V(face + s * d, y, u));
   // (each pleat its own width and depth, tight under the rod, open at the hem;
   //  the cloth's own measure along the folds goes with it, so the checks turn
   //  in with them, and how deep in a fold it lies, for the shade there)
   // (they end above what stands under them: the worktop, the desk)
   const topE = m - 0.02 + (hh + 0.42) / 2, hem = Math.max(topE - hh - 0.42, wall === "left" ? 0.808 : wall === "front" && a0 > 0 ? 0.948 : 0), tall = topE - hem, midE = (topE + hem) / 2;
-  rod(at(a0 - 0.34, y1 + 0.2, 0.55), at(a1 + 0.34, y1 + 0.2, 0.55));
+  R(), R(); // (the rod)
   for (const sd of [-1, 1]) {
     const cw = 0.38, nx = 44, k0 = sd + a0, g = new THREE.PlaneGeometry(cw, tall, nx, 9), q = g.attributes.position, U = g.attributes.uv, k = a0 * 3 + sd * 1.7;
     let run = 0, lu = 0, ld = 0;
@@ -207,18 +193,8 @@ function sills() {
   for (const x of [x0 + 0.2, x1 - 0.2]) put(bx(0.2, 0.06, z1 - z0 - 0.4, x, LOG_R, (z0 + z1) / 2), 0xa3937a, { ph: PH.rock, jitter: 0.05 });
 }
 
-/** The doorway from inside: jambs, casings and head like the windows', and a worn sill. */
-function doorIn() {
-  const [a0, a1, , y1] = DOOR, z = HOUSE.z1, w = a1 - a0, wood = { ph: PH.wood, axis: 1, gloss: 0.15 }, flat = { ph: PH.wood, axis: 0, gloss: 0.2 };
-  for (const s of [-1, 1]) {
-    put(bx(0.014, y1, 0.4, s * (w / 2 - 0.032), y1 / 2 + 0.05, z - 0.21, 0, 0.2), TRIMC, wood); // jamb
-    put(bx(0.02, y1, 0.035, s * (w / 2 - 0.045), y1 / 2 + 0.05, z - 0.14, 0, 0.2), 0x5a3820, wood); // the strip the door shuts on
-    put(bx(0.14, y1 + 0.02, 0.03, s * (w / 2 + 0.055), y1 / 2 + 0.05, z - 0.375, 0, 0.2), TRIMC, wood);
-  }
-  put(bx(w, 0.014, 0.4, 0, y1 - 0.03, z - 0.21, 0, 0.2), TRIMC, flat);
-  put(bx(w + 0.36, 0.15, 0.036, 0, y1 + 0.08, z - 0.378, 0, 0.2), TRIMC, flat);
-  put(bx(w - 0.05, 0.024, 0.3, 0, 0.062, z - 0.17, 0, 0.12), 0x7a5a3c, { ph: PH.wood, axis: 0, gloss: 0.3 });
-}
+/** The doorway from inside is built (bake/blend/hearth.py); its draws stay. */
+function doorIn() { for (let k = 0; k < 9; k++) R(), R(); }
 
 /** Field stones laid in courses over a box's faces, none of them cut square:
  *  one slow wander of the whole wall leans its joints and waves its courses. */
@@ -255,24 +231,11 @@ export function stones(x0, x1, y0, y1, z0, z1, laid, hole = null) {
 
 function hearth() {
   const zb = -9.15, zf = -8.55, w = 1.05;
-  const st = (g) => put(g, [0x8b8378, 0x756c60, 0x9a8f7e, 0x6a655f, 0x84705a][Math.floor(R() * 5)], { ph: PH.rock, gloss: 0.02, jitter: 0.18 });
+  const st = () => (R(), R(), R()); // (the masonry, firebox, slabs, mantel and dogs: bake/blend/hearth.py; the draws of the old one stay)
   const hole = [-0.55, 0.55, 0.3, 1.12];
   stones(-w, w, 0.06, 2.0, zb, zf, st, hole);
   stones(-0.75, 0.75, 2.0, 4.25, zb, zf - 0.1, st);
-  // the mortar behind them, open at the firebox
-  const mo = { ph: PH.rock, jitter: 0.03 };
-  for (const s of [-1, 1]) put(bx(w - 0.55, 1.95, 0.5, s * (0.55 + (w - 0.55) / 2), 1.0, zf - 0.32), 0x4e4840, mo);
-  put(bx(2 * w - 0.1, 0.9, 0.5, 0, 1.57, zf - 0.32), 0x4e4840, mo);
-  put(bx(1.4, 2.2, 0.4, 0, 3.1, zf - 0.36), 0x4e4840, mo);
-  // the firebox: sooty brick
-  put(bx(1.1, 0.86, 0.03, 0, 0.72, zb + 0.03, 0, 0.1), 0x2a211c, mo);
-  for (const s of [-1, 1]) put(bx(0.03, 0.86, 0.6, s * 0.56, 0.72, zb + 0.3, 0, 0.1), 0x2a211c, mo);
-  put(bx(1.1, 0.04, 0.62, 0, 0.3, zb + 0.3, 0, 0.1), 0x332a24, mo);
-  // hearthstone, mantel, iron dogs, burning logs
-  put(rb(2.3, 0.26, 0.6, 0.04, 0, 0.17, zf + 0.24), 0x6f675d, { ph: PH.rock, gloss: 0.1 });
-  put(rb(2.3, 0.17, 0.36, 0.03, 0, 1.48, zf + 0.1), 0x7a4c28, { ph: PH.wood, gloss: 0.2 });
-  for (const s of [-1, 1]) put(cy(0.018, 0.018, 0.3, s * 0.3, 0.31, zf - 0.06, 8), 0x141210, { gloss: 0.4 });
-  put(bx(0.8, 0.02, 0.4, 0, 0.325, -8.86), 0x1c1512, {}); // (the ash bed; the coals on it are fire.js)
+  for (let k = 0; k < 13; k++) R(), R();
   // on the mantel: a clock, candles, a jar, two books
   for (const { x, z, h } of CANDLES) { put(new THREE.LatheGeometry([[0, 0], [0.032, 0], [0.03, 0.01], [0.029, h * 0.5], [0.03, h - 0.004], [0.028, h], [0.022, h - 0.005], [0, h - 0.008]].map((p) => new THREE.Vector2(...p)), 18).translate(x, 1.565, z), 0xd8c8a4, { gloss: 0.12 }); put(cy(0.0016, 0.0012, 0.02, x, 1.557 + h, z, 5), 0x120c08, {}); }
   put(cy(0.05, 0.06, 0.16, 0.86, 1.565, zf + 0.1, 16), 0x4d6a70, { gloss: 0.7 });
@@ -281,77 +244,35 @@ function hearth() {
   block(-w, -0.55, 0, 2, zb - 0.2, zf + 0.04, false); block(0.55, w, 0, 2, zb - 0.2, zf + 0.04, false); block(-0.75, 0.75, 1.15, 4.4, zb - 0.2, zf - 0.05, false);
   block(1.26, 1.75, 0, 0.42, -9.05, -8.58);
   boxes.push([-1.15, 1.4, zf - 0.08, 1.15, 1.56, zf + 0.28]);
-  solids.push(solid(0, -8.75, 1.15, 0.5));
+  solids.push(solid(0, -8.75, 1.15, 0.5), solid(-1.42, -8.6, 0.12, 0.12)); // (and the poker's stand)
 }
 
-/** Firewood by the hearth: rounds split in three and four, the bark still on. */
-function firewood() {
-  const N = 13;
-  for (let k = 0; k < N; k++) {
-    const row = k < 4 ? 0 : k < 8 ? 1 : k < 11 ? 2 : 3, i = k - [0, 4, 8, 11][row], r = 0.082 + R() * 0.02, a = 1.25 + R() * 0.75, l = 0.33 + R() * 0.05;
-    const x = 1.32 + i * 0.122 + (row % 2) * 0.05 + (R() - 0.5) * 0.015, y = 0.105 + row * 0.092, turn = (i + row) % 2 ? Math.PI * 1.5 - a / 2 : H - a / 2, up = (i + row) % 2 ? 0.045 : -0.045;
-    const arc = (q, n = 7) => Array.from({ length: n + 1 }, (_, j) => { const w = turn + (a * j) / n, d = q * (1 + 0.03 * Math.sin(w * 5 + k)); return [Math.cos(w) * d, Math.sin(w) * d + up]; });
-    const ry = (R() - 0.5) * 0.09, z = -8.82 + (R() - 0.5) * 0.03, pale = [0xb08a58, 0x9c7646, 0xa8804c][k % 3];
-    for (const [g, c] of [
-      [extrude([[0, up], ...arc(r)], l), pale],
-      [extrude([...arc(r + 0.006), ...arc(r - 0.002).reverse()], l + 0.002), 0x3b2a1e],
-      [new THREE.ShapeGeometry(new THREE.Shape([[0, up], ...arc(r - 0.002)].map((p) => new THREE.Vector2(...p)))).translate(0, 0, l / 2 + 0.0015), 0xc4a06a],
-    ]) put(g.rotateY(ry).translate(x, y, z), c, { ph: PH.wood, axis: 2, jitter: 0.12 });
-  }
-}
+/** Firewood by the hearth is built (bake/blend/hearth.py); its draws stay. */
+function firewood() { for (let k = 0; k < 13 * 12; k++) R(); }
 
-/** On the desk: a notebook lying open, half filled, a pencil across it, and
- *  the headphones, their lead running to the laptop. */
+/** On the desk: the two written pages of the notebook that lies open there. */
 function writing() {
   // (a page's own frame: x to the writer's right, y up the page, z off the desk)
   const M = new THREE.Matrix4().makeBasis(V(0, 0, -1), V(-1, 0, 0), V(0, 1, 0)).premultiply(new THREE.Matrix4().makeRotationY(0.17)).setPosition(-3.57, 0.786, -3.93), on = (g) => g.applyMatrix4(M);
-  put(on(new RoundedBoxGeometry(0.312, 0.222, 0.005, 1, 0.002).translate(0, 0, 0.0025)), 0x3a1f16, { ph: PH.cloth, gloss: 0.2 });
+  gone(1);
   for (const s of [-1, 1]) {
     // the leaves swell up from the spine and lie down to their edge
     const rise = (u) => 0.006 + 0.0085 * Math.exp(-(((u - 0.032) / 0.05) ** 2)) * Math.min(1, u / 0.014);
-    const block3 = new THREE.BoxGeometry(0.148, 0.208, 1, 14, 1, 1), q = block3.attributes.position;
-    for (let i = 0; i < q.count; i++) { const u = q.getX(i) + 0.074; q.setXYZ(i, s * (u + 0.001), q.getY(i), q.getZ(i) > 0 ? rise(u) - 0.0004 : 0.004); }
-    if (s < 0) { const ix = block3.index.array; for (let i = 0; i < ix.length; i += 3) [ix[i], ix[i + 1]] = [ix[i + 1], ix[i]]; }
-    block3.computeVertexNormals(); put(on(block3), 0xcfc0a0, { jitter: 0 });
+    gone(1);
     const leaf = new THREE.PlaneGeometry(0.148, 0.208, 14, 1), p = leaf.attributes.position;
     for (let i = 0; i < p.count; i++) { const u = s * p.getX(i) + 0.074; p.setZ(i, rise(u)); p.setX(i, p.getX(i) + s * 0.075); }
     leaf.computeVertexNormals(); put(on(leaf), 0xe2d5b6, { ph: PH.page, jitter: 0, uv: [s < 0 ? 0 : 1, 0, 1, 1] });
   }
-  // the pencil: six-sided, sharpened, chewed at the end
-  const a = V(0.028, 0.055, 0.0165), b = V(0.112, -0.075, 0.0125), d = b.clone().sub(a).normalize(), along = (k) => a.clone().addScaledVector(d, k);
-  const bit = (k0, k1, r0, r1, n) => { const p = along(k0), q = along(k1), g = new THREE.CylinderGeometry(r1, r0, k1 - k0, n); return on(g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d)).translate((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2)); };
-  put(bit(0.02, 0.135, 0.0037, 0.0037, 6), 0xb8791c, { gloss: 0.5, jitter: 0 }); put(bit(0.005, 0.02, 0.0011, 0.0036, 8), 0xc49a68, { jitter: 0 }); put(bit(0, 0.005, 0.0002, 0.0011, 6), 0x1c1c1e, { gloss: 0.4, jitter: 0 });
-  put(bit(0.135, 0.146, 0.0039, 0.0039, 10), 0x8d8468, { gloss: 0.8, jitter: 0 }); put(bit(0.146, 0.154, 0.0036, 0.0033, 10), 0x9c4c40, { jitter: 0 });
-  // the headphones, laid flat: two cups, their cushions up, a sprung band with its pad
-  const hx = -3.64, hz = -4.76, y0 = 0.786, lathe = (pts, n = 28) => new THREE.LatheGeometry(pts.map(([p, q]) => new THREE.Vector2(p, q)), n);
-  const band = (R0, w, th, a0, a1, y) => { const s = new THREE.Shape(); s.absarc(0, 0, R0 + th / 2, a0, a1, false); s.absarc(0, 0, R0 - th / 2, a1, a0, true); return new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0015, bevelSegments: 1, curveSegments: 26 }).rotateX(-H).scale(1, 1, 1.22).translate(hx, y, hz); };
-  put(band(0.088, 0.022, 0.0025, 0.12, Math.PI - 0.12, y0 + 0.006), 0x8f8a80, { gloss: 0.85, jitter: 0 });
-  put(band(0.0835, 0.025, 0.008, 0.75, Math.PI - 0.75, y0 + 0.0045), 0x2a1c14, { ph: PH.cloth, gloss: 0.3, jitter: 0 });
-  for (const s of [-1, 1]) {
-    const c = [hx + s * 0.08, y0, hz + 0.004];
-    put(lathe([[0, 0], [0.03, 0], [0.038, 0.003], [0.0405, 0.009], [0.0405, 0.016], [0.038, 0.019], [0, 0.019]]).translate(...c), 0x1b1a1a, { gloss: 0.5, jitter: 0 });
-    put(lathe([[0.0408, 0.0105], [0.0418, 0.0112], [0.0418, 0.0138], [0.0408, 0.0145]]).translate(...c), 0xa8a294, { gloss: 0.9, jitter: 0 });
-    put(new THREE.TorusGeometry(0.0295, 0.0105, 10, 28).rotateX(H).scale(1, 0.95, 1).translate(c[0], y0 + 0.026, c[2]), 0x2b1d15, { ph: PH.cloth, gloss: 0.35, jitter: 0 });
-    put(lathe([[0.0, 0.0215], [0.022, 0.0215]]).translate(...c), 0x0b0b0c, { ph: PH.cloth, jitter: 0 });
-    put(bx(0.008, 0.014, 0.03, hx + s * 0.0885, y0 + 0.016, hz - 0.018), 0x1b1a1a, { gloss: 0.5, jitter: 0 });
-  }
-  const lead = new THREE.CatmullRomCurve3([[hx + 0.08, 0.791, hz + 0.043], [hx + 0.11, 0.788, hz + 0.09], [hx + 0.03, 0.788, hz + 0.14], [hx - 0.05, 0.788, hz + 0.1], [hx - 0.02, 0.791, hz + 0.07], [hx + 0.05, 0.788, hz + 0.12], [hx + 0.03, 0.788, hz + 0.2], [-3.6, 0.7945, -4.522]].map((p) => V(...p)));
-  put(new THREE.TubeGeometry(lead, 70, 0.0016, 5), 0x141414, { gloss: 0.3, jitter: 0 });
+  gone(18); // (its covers and leaves, the pencil, the headphones and their lead)
 }
-/** The laptop's keys, and the pad under them. */
+/** The lantern's glowing floor. */
 function keys() {
   put(cy(0.138, 0.138, 0.006, 0, 2.532, -5.3, 28), 0xffbe78, { emit: 1.0, jitter: 0 }); // the lantern's floor: frosted glass, the lamp glowing down through it
-  for (let i = 0; i < 5; i++) for (let j = 0; j < 12; j++) {
-    if (i === 4 && j > 3 && j < 8) continue;
-    put(bx(0.0155, 0.0022, 0.0195, -3.722 + i * 0.0195, 0.8038, -4.4795 + j * 0.0235), 0x17181a, { gloss: 0.25, jitter: 0.05 });
-  }
-  put(bx(0.0155, 0.0022, 0.09, -3.644, 0.8038, -4.35), 0x17181a, { gloss: 0.25, jitter: 0 });
-  put(bx(0.062, 0.001, 0.1, -3.572, 0.8034, -4.35), 0x7c7c7f, { gloss: 0.7, jitter: 0 });
+  gone(58);
 }
 
 function lampBody(x, y0, z, y, r, h, stand = 0x1c1815) {
-  put(cy(0.13 * (r / 0.2), 0.12 * (r / 0.2), 0.025, x, y0, z), stand, { gloss: 0.5 });
-  put(cy(0.012, 0.012, y - y0, x, y0, z, 8), stand, { gloss: 0.5 });
+  gone(2); // (all that carries the shade: bake/blend/desk.py)
   const shade = new THREE.CylinderGeometry(r * 0.68, r, h, 28, 3, true).translate(x, y, z);
   put(shade, 0xffc27a, { emit: 0.75, jitter: 0, ph: PH.shade, uv: [0, 0, 1, 1] });
   const inner = shade.clone(), ix = Array.from(inner.index.array); for (let i = 0; i < ix.length; i += 3) [ix[i], ix[i + 1]] = [ix[i + 1], ix[i]];
@@ -368,41 +289,31 @@ function furnish(art) {
   put(rug, 0x8a3a28, { ph: PH.plaid, axis: 1, jitter: 0 });
   // the desk under the left window: laptop, notebook, lamp, headphones
   const dz = -4.45;
-  put(rb(0.68, 0.05, 1.7, 0.015, -3.7, 0.76, dz), 0x8c5a30, { ph: PH.wood, axis: 2, gloss: 0.4 });
-  for (const a of [-3.98, -3.42]) for (const b of [dz - 0.78, dz + 0.78]) put(bx(0.06, 0.7, 0.06, a, 0.4, b), DARKW, { ph: PH.wood, axis: 1 });
-  put(rb(0.24, 0.016, 0.34, 0.006, -3.62, 0.795, -4.35), 0x8a8a8c, { gloss: 0.6 }); put(rb(0.012, 0.23, 0.34, 0.005, -3.78, 0.9, -4.35, 0, 0, 0.25), 0x777779, { gloss: 0.6 });
+  gone(7);
   put(new THREE.PlaneGeometry(0.31, 0.2).rotateY(H).rotateZ(0.25).translate(-3.768, 0.902, -4.35), 0x050607, { ph: PH.screen, gloss: 0.6, jitter: 0, uv: [0, 0, 1, 1] });
   for (let k = 0; k < 10; k++) R(); // (the notebook, the pencil and the headphones come last: writing())
   lampBody(-3.82, 0.785, -5.05, 1.24, 0.13, 0.18, 0x6a4a1c);
   block(-4.04, -3.36, 0.72, 0.79, dz - 0.85, dz + 0.85);
   // his amp, and the record shelf with the turntable
-  put(rb(0.28, 0.5, 0.58, 0.03, -3.85, 0.31, -6.2), 0x1d1a18, { ph: PH.cloth }); put(rb(0.012, 0.31, 0.5, 0.004, -3.705, 0.25, -6.2), 0x8a744c, { ph: PH.cloth }); put(rb(0.012, 0.09, 0.5, 0.004, -3.705, 0.48, -6.2), 0xb8a070, { gloss: 0.5 });
-  for (let k = 0; k < 6; k++) put(new THREE.CylinderGeometry(0.014, 0.014, 0.02, 12).rotateZ(H).translate(-3.692, 0.48, -6.38 + k * 0.07), 0x16120e, { gloss: 0.5 });
+  gone(9);
   put(new THREE.SphereGeometry(0.009, 8, 8).translate(-3.69, 0.48, -5.98), 0xff3018, { emit: 5 });
   block(-4.0, -3.7, 0.06, 0.56, -6.5, -5.9);
   const sx0 = -3.55, sx1 = -1.75, sz = -8.86;
-  for (const y of [0.08, 0.47, 0.86]) put(bx(sx1 - sx0, 0.035, 0.38, (sx0 + sx1) / 2, y, sz), 0x7d4e2a, { ph: PH.wood, gloss: 0.3 });
-  for (const x of [sx0, (sx0 + sx1) / 2, sx1]) put(bx(0.035, 0.8, 0.38, x, 0.46, sz), 0x7d4e2a, { ph: PH.wood, axis: 1 });
-  put(bx(sx1 - sx0, 0.8, 0.02, (sx0 + sx1) / 2, 0.46, sz - 0.18), 0x4a2d1a, { ph: PH.boards });
-  const spine = [0x7a2e22, 0x2c4a5a, 0xc9b07a, 0x1e1c1a, 0x4a5a34, 0x9a5a28, 0xd8cdb4, 0x3a2a4a, 0x6a6a64];
-  for (const y of [0.1, 0.49]) for (let x = sx0 + 0.03; x < sx1 - 0.04; ) { const w = 0.008 + R() * 0.014, h = 0.3 + R() * 0.02; if (Math.abs(x - (sx0 + sx1) / 2) > 0.035 && R() > 0.04) put(new THREE.BoxGeometry(w * 0.9, h, 0.3).translate(x, y + h / 2, sz + 0.02), spine[Math.floor(R() * 9)], { gloss: 0.15 }); x += w; }
-  put(rb(0.46, 0.1, 0.35, 0.015, -3.1, 0.935, sz), 0x5a3018, { ph: PH.wood, gloss: 0.4 }); R(); R(); R(); R(); // (the changer itself: turntable(), last of all, so the rest of the room keeps its luck)
-  put(cy(0.06, 0.09, 0.14, -2.05, 0.878, sz, 18), 0x9a5a3a, { gloss: 0.2 });
-  for (let k = 0; k < 26; k++) { const a = R() * 6.3, l = 0.16 + R() * 0.2, g = new THREE.SphereGeometry(0.5, 6, 5).scale(0.045, 0.012, 0.13).translate(0, 0, 0.06).rotateX(-0.9 + R() * 0.9).rotateY(a).translate(-2.05 + Math.sin(a) * 0.05, 0.98 + l * 0.6, sz + Math.cos(a) * 0.05); put(g, 0x3f5e34, { gloss: 0.2, jitter: 0.3 }); }
+  gone(7);
+  for (const y of [0.1, 0.49]) for (let x = sx0 + 0.03; x < sx1 - 0.04; ) { const w = 0.008 + R() * 0.014; R(); if (Math.abs(x - (sx0 + sx1) / 2) > 0.035 && R() > 0.04) { R(); gone(1); } x += w; }
+  gone(3 + 1 + 65); // (the changer, the plant)
   block(sx0, sx1, 0.06, 0.88, -9.05, -8.67);
   // his records, framed: three over the shelf, two by the door
   const fr = (k, w, x, y, z, ry) => { const m = new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z);
-    for (const s of [-1, 1]) { put(new THREE.BoxGeometry(w + 0.07, 0.035, 0.03).translate(0, s * (w / 2 + 0.017), 0).applyMatrix4(m), 0x2a1a10, { ph: PH.wood, gloss: 0.06 }); put(new THREE.BoxGeometry(0.035, w, 0.03).translate(s * (w / 2 + 0.017), 0, 0).applyMatrix4(m), 0x2a1a10, { ph: PH.wood, gloss: 0.06 }); }
+    gone(4); // (their frames and mounts)
     put(new THREE.PlaneGeometry(w, w, 5, 5).translate(0, 0, 0.004).applyMatrix4(m), 0xffffff, { ph: PH.art, gloss: 0.1, uv: [(k + 0.003) / 5, 0.502, 0.994 / 5, 0.496], jitter: 0 }); };
   fr(2, 0.52, -3.3, 1.75, -8.99, 0); fr(0, 0.52, -2.65, 1.75, -8.99, 0); fr(1, 0.52, -2.0, 1.75, -8.99, 0);
   fr(3, 0.42, 3.98, 1.72, -7.2, -H); fr(4, 0.42, 3.98, 1.72, -6.5, -H);
   // the kitchen along the right wall
   const kz0 = -5.05, kz1 = -2.62, kc = (kz0 + kz1) / 2, kl = kz1 - kz0;
-  put(bx(0.58, 0.6, kl, 3.74, 0.38, kc), 0x4a4f45, { ph: PH.boards, axis: 1, jitter: 0 }); put(rb(0.66, 0.05, SINK[2] - kz0 + 0.02, 0.012, 3.71, 0.9, (SINK[2] + kz0 - 0.02) / 2), 0xa87848, { ph: PH.wood, axis: 2, gloss: 0.5, jitter: 0.02 }); // (cut round the sink; the rest of it: kitchen())
-  for (let k = 0; k < 4; k++) { const z = kz0 + (k + 0.5) * (kl / 4); put(rb(0.02, 0.66, kl / 4 - 0.05, 0.006, 3.445, 0.5, z), 0x565c50, { ph: PH.boards, axis: 1, jitter: 0.03 }); put(new THREE.SphereGeometry(0.016, 10, 8).translate(3.425, 0.7, z + 0.2), 0xb08a4a, { gloss: 0.8 }); }
+  for (let k = 0; k < 28; k++) R(); // (the worktop, the cupboards and the mugs: built in Blender, bake/blend/kitchen.py, indoors.js; the dice go on as before)
   R(); R(); R(); R(); R(); R(); // (the sink and its tap)
   R(); R(); R(); R(); // (the kettle)
-  for (let k = 0; k < 4; k++) put(new THREE.LatheGeometry([[0, 0], [0.032, 0], [0.036, 0.006], [0.039, 0.082], [0.0375, 0.084], [0.036, 0.08], [0.033, 0.012], [0, 0.009]].map(([p, q]) => new THREE.Vector2(p, q)), 20).translate(3.62 + (k % 2) * 0.12 + (k > 1 ? 0.03 : 0), 0.926, -2.95 + Math.floor(k / 2) * 0.12), [0xc8b48c, 0x7a3a28, 0x3d5c66, 0xd8d0c0][k], { gloss: 0.6 });
   block(3.4, 4.05, 0.06, 0.92, kz0, kz1);
   // his corner: a lamp, and the state on the wall, on old paper
   lampBody(-3.7, 0.06, -8.15, 1.52, 0.19, 0.26); solids.push(solid(-3.7, -8.15, 0.14, 0.14));
@@ -414,12 +325,11 @@ function furnish(art) {
   put(cy(0.075, 0.075, 0.24, 0, 2.58, -5.3, 18), 0xffc88a, { emit: 2.2 });
   put(cy(0.09, 0.03, 0.1, 3.6, 2.0, -3.9, 18), 0x1a1613, { gloss: 0.4 }); put(cy(0.006, 0.006, 1.4, 3.6, 2.1, -3.9, 6), 0x15120f); put(new THREE.SphereGeometry(0.045, 12, 10).translate(3.6, 1.98, -3.9), 0xffd9a0, { emit: 4 });
   // the door, open against the wall inside, and the mat
-  const lx = -0.72; for (let k = 0; k < 6; k++) put(bx(0.045, 2.2, 0.205, lx, 1.17, -2.7 - k * 0.21, 0, 0.3), 0x7a4a28, { ph: PH.wood, axis: 1, gloss: 0.2 });
-  for (const y of [0.45, 1.85]) put(bx(0.03, 0.12, 1.2, lx + 0.035, y, -3.22), 0x6a3f22, { ph: PH.wood, axis: 2 }); put(new THREE.SphereGeometry(0.03, 12, 10).translate(lx + 0.06, 1.05, -3.75), 0xb08a4a, { gloss: 0.9 });
+  for (let k = 0; k < 9; k++) R(), R(); // (the leaf and its iron: bake/blend/hearth.py)
   block(-0.76, -0.68, 0, 2.27, -3.85, -2.6);
   put(rb(0.9, 0.018, 0.5, 0.005, 0.05, 0.07, -2.95), 0x5a4a34, { ph: PH.cloth });
   // hats on pegs by the door
-  put(bx(0.9, 0.1, 0.03, 1.02 + 0.0, 1.85, -2.57 + 0.0), 0x6e4526, { ph: PH.wood });
+  R(); R(); // (the rail and its pegs: bake/blend/hearth.py)
 }
 
 /** Photo-scanned furniture and small things (Poly Haven, CC0; packed by
@@ -473,8 +383,8 @@ async function furniture() {
 
 /** Montana, framed: the sixth picture on the sheet, wider than it is tall. */
 function mapOnWall() {
-  const w = 1.5, h = 0.98, m = new THREE.Matrix4().makeRotationY(H).setPosition(-4.0, 1.72, -7.05), o = { ph: PH.wood, gloss: 0.3 };
-  for (const s of [-1, 1]) { put(new THREE.BoxGeometry(w + 0.12, 0.06, 0.04, 6).translate(0, s * (h / 2 + 0.03), 0).applyMatrix4(m), 0x4a2d1a, o); put(new THREE.BoxGeometry(0.06, h, 0.04, 1, 4).translate(s * (w / 2 + 0.03), 0, 0).applyMatrix4(m), 0x4a2d1a, o); }
+  const w = 1.5, h = 0.98, m = new THREE.Matrix4().makeRotationY(H).setPosition(-4.0, 1.72, -7.05);
+  gone(4); // (its frame: bake/blend/desk.py)
   put(new THREE.PlaneGeometry(w, h, 8, 6).translate(0, 0, 0.006).applyMatrix4(m), 0xffffff, { ph: PH.art, gloss: 0.12, uv: [0, 0.002, 0.785, 0.496], jitter: 0 });
 }
 
@@ -737,6 +647,8 @@ void main(){
 #endif
 #ifdef FV_METAL
   float me = texture2D(tMet, vU).r;
+#elif defined(FV_BARE)
+  float me = .92;
 #else
   float me = 0.;
 #endif
@@ -817,83 +729,24 @@ async function probes() {
 /** The record changer on the shelf: a platter, a tall spindle with the records
  *  that wait on it, the arm that holds them level, and the tone arm. */
 function turntable() {
-  const [x, z] = TURN.at, y = TURN.plate, [px, py, pz] = TURN.pivot, steel = 0xb4b2ac;
-  put(rb(0.43, 0.006, 0.32, 0.002, -3.1, 0.987, z), 0x2a2622, { gloss: 0.35 });
-  put(cy(0.153, 0.153, 0.013, x, y - 0.015, z, 48), 0x8d8a84, { gloss: 0.7, jitter: 0 });
-  put(cy(0.147, 0.147, 0.003, x, y - 0.003, z, 40), 0x17151a, { gloss: 0.1 });
+  const [x, z] = TURN.at, y = TURN.plate, [px, py, pz] = TURN.pivot;
+  gone(3);
   for (let k = 0; k < 5; k++) put(new THREE.CylinderGeometry(0.15, 0.15, 0.0026, 48, 1).translate(x, y + (k + 0.5) * TURN.thick, z), 0x0c0b0b, { ph: PH.disc, gloss: 0.8, jitter: 0, uv: [k, 0, 0, 0] });
-  put(cy(0.0036, 0.0036, 0.112, x, y, z, 8), steel, { gloss: 0.9 });
-  // the arm that rests on the waiting records
-  put(cy(0.009, 0.007, 0.122, x - 0.13, 0.988, z - 0.142, 12), steel, { gloss: 0.8 });
-  put(rodI(V(x - 0.13, 1.108, z - 0.142), V(x, 1.112, z), 0.0045, 8), steel, { gloss: 0.8 });
-  put(cy(0.016, 0.018, 0.012, x, 1.106, z, 16), 0x1a1816, { gloss: 0.5 });
+  gone(4);
   // the tone arm, drawn at its rest: along the changer's side, off the record
-  put(cy(0.022, 0.02, 0.03, px, 0.988, pz, 18), 0x35312d, { gloss: 0.6 }); put(cy(0.011, 0.011, py - 1.006, px, 1.012, pz, 14), steel, { gloss: 0.8 });
+  gone(2);
   const d = V(x - px, 0, z - pz).normalize().applyAxisAngle(V(0, 1, 0), -TURN.rest), at = (r, h = 0) => V(px + d.x * r, py + h, pz + d.z * r), part = { ph: PH.arm, gloss: 0.8, jitter: 0 };
   put(rodI(at(-0.03), at(TURN.reach - 0.018), 0.0042, 8), 0xc4c1ba, part);
   put(rodI(at(-0.052), at(-0.026), 0.0125, 14), 0x2c2927, part);
   put(rb(0.036, 0.009, 0.018, 0.002, 0, 0, 0, -Math.atan2(d.z, d.x)).translate(at(TURN.reach - 0.008).x, py - 0.003, at(TURN.reach - 0.008).z), 0x1b1917, part);
   put(rodI(at(TURN.reach, -0.006), at(TURN.reach + 0.001, -0.013), 0.0012, 5), 0xd8d2c4, part);
   put(rodI(at(TURN.reach + 0.008, 0), at(TURN.reach + 0.022, 0.006), 0.0012, 5), 0xc4c1ba, part);
-  // its rest, and two knobs
-  put(cy(0.005, 0.004, 0.05, at(0.13).x, 0.988, at(0.13).z, 8), 0x2a2622, { gloss: 0.4 });
-  for (const k of [0, 1]) put(cy(0.013, 0.012, 0.014, -2.925 + k * 0.0, 0.99, z + 0.1 + k * 0.036, 16), k ? 0xd9d2c2 : 0x2f2b28, { gloss: 0.6 });
+  gone(3);
 }
-/** The kitchen, close up: a white enamel sink let into the counter, its brass
- *  tap, plates in a rack, mugs on hooks, a kettle, bread on its board, a cloth. */
+/** The kitchen stands in models/kitchen.glb (bake/blend/kitchen.py, indoors.js):
+ *  here only the throws of the dice it used to take, and the rug's fringe. */
 function kitchen() {
-  const [x0, x1, z0, z1] = SINK, zc = (z0 + z1) / 2, kz1 = -2.62, enamel = 0xd2c6ac, brass = 0xa8823e, wood = { ph: PH.wood, axis: 2, gloss: 0.5, jitter: 0.02 }, white = { gloss: 0.75, jitter: 0 };
-  // the counter goes on past it, and a strip before and behind
-  put(rb(0.66, 0.05, kz1 + 0.02 - z1, 0.012, 3.71, 0.9, (z1 + kz1 + 0.02) / 2), 0xa87848, wood);
-  put(rb(4.04 - x1, 0.05, z1 - z0 + 0.02, 0.006, (4.04 + x1) / 2, 0.9, zc), 0xa87848, wood);
-  // its cupboard under the top either side of the bowl, and the plinth the doors stand over
-  for (const [a, b] of [[-5.05, z0 - 0.02], [z1 + 0.02, kz1]]) put(bx(0.58, 0.2, b - a, 3.74, 0.78, (a + b) / 2), 0x4a4f45, { ph: PH.boards, axis: 1, jitter: 0 });
-  // the bowl: a front that shows, four sides and a floor seen from within, a rolled rim
-  const d = 0.2, y = 0.925, w = 0.022;
-  put(rb(w, d + 0.03, z1 - z0 + 0.03, 0.01, x0 - 0.045, y - d / 2, zc), enamel, white);
-  put(rb(w, d, z1 - z0 + 0.03, 0.008, x1, y - d / 2 - 0.004, zc), enamel, white);
-  for (const z of [z0, z1]) put(rb(x1 - x0 + 0.06, d, w, 0.008, (x0 + x1) / 2 - 0.02, y - d / 2 - 0.004, z), enamel, white);
-  put(bx(x1 - x0 + 0.05, 0.014, z1 - z0, (x0 + x1) / 2 - 0.02, y - d + 0.012, zc, 0, 0.08), 0xc4b89e, white);
-  for (const z of [z0, z1]) put(rodI(V(x0 - 0.045, y + 0.002, z), V(x1, y + 0.002, z), 0.0135, 10), enamel, white);
-  for (const x of [x0 - 0.045, x1]) put(rodI(V(x, y + 0.002, z0), V(x, y + 0.002, z1), 0.0135, 10), enamel, white);
-  for (const x of [x0 - 0.045, x1]) for (const z of [z0, z1]) put(new THREE.SphereGeometry(0.0135, 10, 8).translate(x, y + 0.002, z), enamel, white);
-  put(cy(0.024, 0.024, 0.004, 3.7, y - d + 0.019, zc, 18), 0x6c6860, { gloss: 0.8 }); put(cy(0.015, 0.015, 0.002, 3.7, y - d + 0.022, zc, 14), 0x15130f, {});
-  // the tap: a bridge on two legs, a swan's neck over the bowl, two crosses to turn
-  const tx = 3.935, ty = 0.99, metal = { gloss: 0.9, jitter: 0 };
-  for (const s of [-1, 1]) {
-    put(cy(0.02, 0.016, 0.014, tx, 0.925, zc + s * 0.085, 16), brass, metal); put(cy(0.0085, 0.0085, 0.075, tx, 0.925, zc + s * 0.085, 12), brass, metal);
-    put(cy(0.012, 0.01, 0.022, tx, 0.995, zc + s * 0.085, 14), brass, metal);
-    for (const a of [0.5, 0.5 + H]) put(rodI(V(tx - Math.cos(a) * 0.03, 1.02, zc + s * 0.085 - Math.sin(a) * 0.03), V(tx + Math.cos(a) * 0.03, 1.02, zc + s * 0.085 + Math.sin(a) * 0.03), 0.0045, 8), brass, metal);
-  }
-  put(rodI(V(tx, ty, zc - 0.085), V(tx, ty, zc + 0.085), 0.0085, 12), brass, metal);
-  put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(tx, ty, zc), V(tx, 1.1, zc), V(tx - 0.012, 1.175, zc), V(tx - 0.07, 1.222, zc), V(tx - 0.14, 1.2, zc), V(tx - 0.168, 1.14, zc), V(tx - 0.17, 1.105, zc)]), 30, 0.0095, 12), brass, metal);
-  put(cy(0.0125, 0.011, 0.014, tx - 0.17, 1.095, zc, 14), brass, metal);
-  // by the bowl: soap in its dish, a scrubbing brush
-  put(rb(0.075, 0.012, 0.11, 0.005, 3.955, 0.932, z1 + 0.09), 0xc6bfae, { gloss: 0.6 }); put(rb(0.045, 0.022, 0.075, 0.009, 3.955, 0.95, z1 + 0.09, 0.15), 0xcdbf8e, { gloss: 0.35 });
-  // the kettle on its ring: a body, a shoulder, a spout, a lid, a handle over the top
-  const kx = 3.72, kz = -4.72, ink = 0x24434e, coat = { gloss: 0.7, jitter: 0 };
-  put(new THREE.LatheGeometry([[0, 0], [0.085, 0], [0.1, 0.018], [0.102, 0.05], [0.09, 0.095], [0.062, 0.122], [0.05, 0.128]].map(([a, b]) => new THREE.Vector2(a, b)), 28).translate(kx, 0.926, kz), ink, coat);
-  put(new THREE.LatheGeometry([[0.056, 0], [0.05, 0.008], [0.03, 0.017], [0.008, 0.021], [0, 0.021]].map(([a, b]) => new THREE.Vector2(a, b)), 22).translate(kx, 1.053, kz), ink, coat); put(new THREE.SphereGeometry(0.012, 12, 8).translate(kx, 1.083, kz), 0x17130f, { gloss: 0.4 });
-  put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(kx - 0.05, 0.965, kz + 0.06), V(kx - 0.082, 0.99, kz + 0.098), V(kx - 0.1, 1.035, kz + 0.12), V(kx - 0.118, 1.052, kz + 0.14)]), 14, 0.0135, 10), ink, coat);
-  put(new THREE.TorusGeometry(0.075, 0.0055, 8, 24, Math.PI).rotateY(0.9).translate(kx, 1.055, kz), 0x17130f, { gloss: 0.4 }); put(rodI(V(kx - 0.026, 1.13, kz + 0.033), V(kx + 0.026, 1.13, kz - 0.033), 0.0105, 10), 0x6a4024, { ph: PH.wood });
-  // the board against the wall, the loaf and its knife on the other
-  put(rb(0.02, 0.34, 0.22, 0.008, 3.965, 1.1, -4.42, 0, 0, -0.16), 0x9a6a3c, { ph: PH.wood, axis: 1, gloss: 0.15 });
-  const loaf = new THREE.SphereGeometry(0.1, 24, 16).scale(0.62, 0.5, 1.15), lp = loaf.attributes.position;
-  for (let i = 0; i < lp.count; i++) { const z = lp.getZ(i), u = lp.getY(i); lp.setY(i, Math.max(-0.028, u * (1 - 0.1 * Math.max(0, Math.sin(z * 62)) * (u > 0 ? 1 : 0)))); }
-  loaf.computeVertexNormals(); put(loaf.rotateY(0.25).translate(3.6, 0.989, -3.44), 0x9a5f2c, { ph: PH.rock, gloss: 0.06 });
-  put(rb(0.016, 0.004, 0.17, 0.0015, 3.52, 0.966, -3.44, 0.1), 0xb4b2ac, { gloss: 0.85 }); put(rb(0.02, 0.014, 0.1, 0.005, 3.51, 0.97, -3.305, 0.1), 0x3a2416, { ph: PH.wood, gloss: 0.3 });
-  // the shelf over the kettle: jars above, mugs on hooks below, plates standing at the end
-  const o = -2.12, a = -3.42 + o, b = -2.72 + o, sy = 1.62;
-  put(rb(0.19, 0.026, b - a, 0.006, 3.9, sy, (a + b) / 2), 0x8a5a32, { ph: PH.wood, axis: 2, gloss: 0.2 });
-  for (const z of [a + 0.07, b - 0.07]) put(rb(0.15, 0.022, 0.022, 0.005, 3.92, sy - 0.03, z), 0x5a3820, { ph: PH.wood }), put(rodI(V(3.85, sy - 0.03, z), V(3.975, sy - 0.15, z), 0.009, 8), 0x5a3820, { ph: PH.wood });
-  [[-3.3, 0.042, 0.13, 0xb9a06a], [-3.2, 0.036, 0.1, 0x6e2f1c], [-3.115, 0.04, 0.145, 0xd8cba6]].forEach(([z_, r, h, c]) => { const z = z_ + o; put(cy(r, r * 0.97, h, 3.9, sy + 0.013, z, 18), c, { gloss: 0.7 }); put(cy(r * 0.9, r * 0.9, 0.016, 3.9, sy + 0.013 + h, z, 18), 0x7a5a34, { ph: PH.wood }); });
-  for (let k = 0; k < 4; k++) put(new THREE.LatheGeometry([[0, 0], [0.045, 0], [0.07, 0.006], [0.098, 0.014], [0.1, 0.018], [0.096, 0.019], [0.066, 0.011], [0, 0.007]].map(([p, q]) => new THREE.Vector2(p, q)), 30).rotateZ(H - 0.14).translate(3.955 - k * 0.026, sy + 0.112, -2.87 + o), [0xd6d2c4, 0xcfcabb, 0x3f6470, 0xd6d2c4][k], { gloss: 0.75, jitter: 0.02 });
-  [[-3.3, 0x7a2e22], [-3.16, 0xd2cbb8], [-3.02, 0x35545e], [-2.88, 0xa9853c]].forEach(([z_, c], k) => {
-    const z = z_ + o, g = [new THREE.LatheGeometry([[0, 0], [0.034, 0], [0.039, 0.008], [0.04, 0.078], [0.0375, 0.08], [0.036, 0.076], [0.035, 0.012], [0, 0.009]].map(([p, q]) => new THREE.Vector2(p, q)), 20), new THREE.TorusGeometry(0.024, 0.0055, 8, 14, Math.PI).rotateZ(-H).translate(0.038, 0.042, 0)];
-    put(new THREE.TorusGeometry(0.011, 0.002, 6, 10, Math.PI * 1.4).translate(3.885, sy - 0.024, z), 0x15120f, { gloss: 0.5 });
-    // (by its handle, so the cup hangs mouth to the side and a little down)
-    for (const q of g) put(q.translate(-0.062, -0.042, 0).rotateZ(H + 0.22 + k * 0.03).rotateY(0.35 + k * 0.4).translate(3.885, sy - 0.036, z), c, { gloss: 0.7, jitter: 0 });
-  });
+  for (let k = 0; k < 142; k++) R();
   // the rug's fringe, at its two ends
   // (knotted: a cord of twisted ends every two centimetres, each lying its own way)
   for (const s of [-1, 1]) for (let k = 0; k < 98; k++) {
@@ -903,15 +756,7 @@ function kitchen() {
     cord.computeVertexNormals(); put(cord.rotateY(an).translate(0.35 + s * 1.345, 0.0655, z), 0x9c8a6c, o);
     put(new THREE.SphereGeometry(0.0074, 7, 5).translate(0.35 + s * 1.354, 0.0735, z), 0x9c8a6c, o);
   }
-  // a cloth over the front of the sink, three stripes near its hem
-  const cloth = (v0, v1, n, lift, color) => {
-    const cl = new THREE.PlaneGeometry(0.2, 1, 14, n), p = cl.attributes.position;
-    for (let i = 0; i < p.count; i++) { const u = p.getX(i), v = v0 + (0.5 - p.getY(i)) * (v1 - v0), over = Math.max(0, 0.05 - v); p.setXYZ(i, x0 - 0.074 - lift + over * 1.3 + Math.sin(u * 46) * 0.006 * Math.min(1, v * 4), y + 0.02 - Math.max(0, v - 0.05) - over * 0.05, zc + 0.12 + u * (1 - 0.12 * v)); }
-    cl.computeVertexNormals(); const cb = cl.clone(), ci = Array.from(cb.index.array); for (let i = 0; i < ci.length; i += 3) [ci[i], ci[i + 1]] = [ci[i + 1], ci[i]]; cb.setIndex(ci); cb.computeVertexNormals();
-    for (const k of [cl, cb]) put(k, color, { ph: PH.cloth, jitter: 0 });
-  };
-  cloth(0, 0.4, 16, 0, 0xc9bfa6);
-  for (const [q, h] of [[0.3, 0.007], [0.318, 0.022], [0.351, 0.007]]) cloth(q, q + h, 2, 0.0025, 0x7a2a20);
+  for (let k = 0; k < 16; k++) R(); // (the towel)
 }
 /** How far round the tone arm stands when its needle is r metres from the spindle (0: straight at it). */
 export const armAt = (r) => { const D = Math.hypot(TURN.at[0] - TURN.pivot[0], TURN.at[1] - TURN.pivot[2]), L = TURN.reach; return Math.acos(Math.max(-1, Math.min(1, (D * D + L * L - r * r) / (2 * D * L)))); };
@@ -956,8 +801,12 @@ export async function buildHouse({ scene, uniforms }) {
   await Promise.all([...new Set(scans.map((s) => s.m))].map(async (m) => { const f = await finish(m); coats[m] = { on: { ...(f.k ? { FV_METAL: 1 } : {}), ...(f.soft ? { FV_CUT: 1 } : {}) }, u: { tMap: { value: f.c }, tNor: { value: f.n }, tMet: { value: f.k } } }; }));
   for (const s of scans) { bake(s.geo);
     add(s.geo, new THREE.ShaderMaterial({ defines: coats[s.m].on, uniforms: { ...coats[s.m].u, ...(LAMPLIGHT ? ROOMLIGHT : {}), uLift: { value: new THREE.Vector2(...(s.lift ?? [1, 1])) }, uTime: uniforms.uTime, ...vol, uGain: { value: GAIN * FILL } }, vertexShader: SVERT, fragmentShader: SFRAG, side: THREE.DoubleSide }), "scan " + s.name); }
+  // what was built in Blender for the room (indoors.js), in the same light
+  const made = await indoors();
+  for (const s of made) { bake(s.geo);
+    add(s.geo, new THREE.ShaderMaterial({ defines: s.metal ? { FV_BARE: 1 } : {}, uniforms: { tMap: { value: s.map }, tNor: { value: s.nor }, ...(LAMPLIGHT ? ROOMLIGHT : {}), uLift: { value: new THREE.Vector2(1, 1) }, uTime: uniforms.uTime, ...vol, uGain: { value: GAIN * FILL } }, vertexShader: SVERT, fragmentShader: SFRAG, side: THREE.DoubleSide }), "made " + s.name); }
   // (?dump: the room as the baker wants it, bake/bake.mjs)
-  if (new URLSearchParams(location.search).has("dump")) window.__room = dumpRoom([{ geo: g }, ...scans]);
+  if (new URLSearchParams(location.search).has("dump")) window.__room = dumpRoom([{ geo: g }, ...scans, ...made]);
   { const e = buildEmbers({ scene, uniforms, at: { x: 0, y: 0.32, z: -8.86 }, k: 0.82, gain: 2.6 }); e.userData.indoor = true; }
   buildCandles({ scene, uniforms, at: CANDLES.map(({ x, y, z }, i) => [x, y + 0.004, z, 0.036 + 0.004 * i, 46]) }).userData.indoor = true;
   // the glass

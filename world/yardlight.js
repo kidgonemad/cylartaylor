@@ -130,7 +130,9 @@ export function photographYard(renderer, scene) {
     YARD.uShineAt.value.w = 0; if (YARD.tShine.value === tex) YARD.tShine.value = null;
     rig.position.set(...near.at); rig.updateMatrixWorld(true);
     tex.generateMipmaps = near.side === 5; renderer.autoClear = true; renderer.toneMapping = THREE.NoToneMapping;
+    const off = scene.children.filter((o) => o.userData.moves && o.visible); for (const o of off) o.visible = false; // (a train going by would stay in the picture)
     renderer.setRenderTarget(near.rt, near.side); renderer.render(scene, rig.children[near.side]); near.side++;
+    for (const o of off) o.visible = true;
     renderer.setRenderTarget(was[0]); renderer.autoClear = was[1]; renderer.toneMapping = was[2]; YARD.uShineAt.value.w = was[3]; YARD.tShine.value = was[4];
     return true;
   };

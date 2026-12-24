@@ -1216,12 +1216,18 @@ ${
     wq /= wq.w;
     // (the freight carries its own points along: a frame ago each of them stood
     // a stretch further back up the track)
-    if (uRide.z != 0.0 && wq.x > uRide.x - 0.4 && wq.x < uRide.y + 0.4 && wq.y > 0.34 && wq.y < 5.6 && abs(wq.z - uRide.w) < 1.95) wq.x += uRide.z;
+    bool rides = uRide.z != 0.0 && wq.x > uRide.x - 0.4 && wq.x < uRide.y + 0.4 && wq.y > 0.34 && wq.y < 5.6 && abs(wq.z - uRide.w) < 1.95;
+    if (rides) wq.x += uRide.z;
     vec4 pp = uHistViewProj * wq;
     vec2 was = fv_undistort(pp.xy / max(pp.w, 1e-4) * 0.5 + 0.5).xy;
     if (pp.w > 0.0 && was.x > 0.0 && was.x < 1.0 && was.y > 0.0 && was.y < 1.0) {
       vec4 h = H(was, kap);
       A0 = h.a * uKeep${MOVERS.length ? " * mix(1.0, uMove.y, mv)" : ""};
+      // (what stood before it there, a post, a sign, is not the freight's to take along)
+      if (rides) {
+        vec4 b4 = uInvViewProj * vec4(was * 2.0 - 1.0, texture2D(tDepth, was).r * 2.0 - 1.0, 1.0);
+        if (distance(b4.xyz / b4.w, uCamPosF) < distance(wq.xyz, uCamPosF) - 0.3) A0 = 0.0;
+      }
       vec3 slack = (hi - lo) * uBox;
       hc = clamp(h.rgb, lo - slack, hi + slack);
     }

@@ -155,10 +155,10 @@ function buildLoco(P) {
   truck(P, L - 4.8, 0.52, [-1.7, 0, 1.7], g);
   // the headlight pair on the nose of the short hood, two ditch lights low
   P.add("loco", box(0.1, 0.5, 0.9, 0.28, deckY + 1.55, 0));
-  for (const s of [-1, 1]) P.add("head", at(cyl(0.11, 0.11, 0.04, 0, 0, 0, 16), 0.24, deckY + 1.55, s * 0.22, 0, 0, H));
+  for (const s of [-1, 1]) P.add("head", at(cyl(0.098, 0.098, 0.012, 0, 0, 0, 24), -0.112, TRAIN.top + 3.07, s * 0.15, 0, 0, H)); // (in the housings of the engine that comes from its file)
   for (const s of [-1, 1]) {
     P.add("under", box(0.16, 0.3, 0.3, 0.0, deckY - 0.5, s * 1.25));
-    P.add("head", at(cyl(0.09, 0.09, 0.03, 0, 0, 0, 14), -0.09, deckY - 0.5, s * 1.25, 0, 0, H));
+    P.add("head", at(cyl(0.09, 0.09, 0.012, 0, 0, 0, 20), -0.503, TRAIN.top + 1.78, s * 1.14, 0, 0, H));
   }
   // the coupler at the back
   P.add("under", box(0.9, 0.25, 0.3, L + 0.2, deckY - 0.6, 0));
@@ -281,10 +281,12 @@ void fvAge(inout vec3 coat, inout float rough, float y, float edge, float seed, 
   // and what the cars run on, and what stood in for them goes.
   const ready = Promise.all([
     cars({ env, uniforms, first: TRAIN.loco + 0.9, step: TRAIN.car, top: TRAIN.top }).then(come),
-    import("./loco.js").catch(() => null).then(async (its) => {
-      if (!its) return;
-      come((await Promise.all([its.loco({ env, uniforms, scene }), its.running(RUNNING, { env, uniforms, scene })])).flat());
-      for (const [name, m] of Object.entries(meshes)) if (name !== "tail") group.remove(m);
+    import("./loco.js").then(async (its) => {
+      // (a coupler there is given by the line where it meets its mate, half way between two cars)
+      come(await its.running(RUNNING.map(({ x, kind, way }) => (kind === "truck" ? { x, kind, turn: way < 0 ? 0 : Math.PI } : { x: x + way * 0.45, kind, turn: way < 0 ? 0 : Math.PI, free: x > trainLength() - 1 }))));
+      for (const n of ["under", "wheel", "tread"]) if (meshes[n]) group.remove(meshes[n]);
+      come(await its.loco());
+      for (const [name, m] of Object.entries(meshes)) if (name !== "tail" && name !== "head") group.remove(m);
     }),
   ]).catch((e) => console.error("train", e?.message ?? e));
   return {

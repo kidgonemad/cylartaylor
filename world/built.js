@@ -10,7 +10,7 @@ import { FINE, photo, slopes } from "./tex.js";
 
 const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), files = {};
 /** models/<file>.glb -> { name: { geo, sheet } }, in metres and in the place it was built at. */
-export const built = (file) => (files[file] ??= L.loadAsync(new URL(`./models/${file}${FINE ? "" : "1"}.glb`, import.meta.url).href).then(({ scene }) => {
+export const built = (file, tag = FINE ? "" : "1") => (files[file] ??= L.loadAsync(new URL(`./models/${file}${tag}.glb`, import.meta.url).href).then(({ scene }) => {
   const out = {};
   scene.updateMatrixWorld(true);
   scene.traverse((o) => {
@@ -23,6 +23,7 @@ export const built = (file) => (files[file] ??= L.loadAsync(new URL(`./models/${
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(P, 3)); geo.setAttribute("normal", new THREE.BufferAttribute(Q, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(U, 2)); geo.setIndex(g.index);
+    if (g.attributes.color) { const c = g.attributes.color, q = new Uint8Array(p.count * 3); for (let i = 0; i < p.count; i++) { q[i * 3] = c.getX(i) * 255 + 0.5; q[i * 3 + 1] = c.getY(i) * 255 + 0.5; q[i * 3 + 2] = c.getZ(i) * 255 + 0.5; } geo.setAttribute("color", new THREE.BufferAttribute(q, 3, true)); } // (tones of its own at its corners)
     let k = o.name || o.parent?.name; while (out[k]) k += "_"; // (a shape with two sheets comes as two)
     out[k] = { geo, sheet: o.material.name };
   });

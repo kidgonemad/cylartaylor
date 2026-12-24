@@ -195,3 +195,52 @@ def look(path, eye, at, lens=50, size=(720, 480), sun=(-.35, -.5, .8), samples=6
     s = C.scene; cam = D.objects.new("cam", D.cameras.new("cam")); cam.data.lens = lens; cam.location = eye; cam.rotation_euler = (Vector(at) - Vector(eye)).to_track_quat("-Z", "Y").to_euler(); s.collection.objects.link(cam); s.camera = cam
     l = D.objects.new("sun", D.lights.new("sun", "SUN")); l.data.energy = 3; l.data.angle = .05; l.rotation_euler = Vector(sun).to_track_quat("Z", "Y").to_euler(); s.collection.objects.link(l)
     s.world.use_nodes = True; s.world.node_tree.nodes["Background"].inputs[0].default_value = (.35, .42, .55, 1); s.render.resolution_x, s.render.resolution_y = size; n = s.cycles.samples; s.cycles.samples = samples; s.cycles.use_denoising = True; s.render.filepath = path; bpy.ops.render.render(write_still=True); s.cycles.samples = n; s.cycles.use_denoising = False; D.objects.remove(cam); D.objects.remove(l)
+
+# ---- castings and plates: an outline with rounded corners, holes in it, made a slab ----
+def rounded(P, r, n=3):
+    """P = [(x, z)] or [(x, z, own radius)] -> the outline with its corners rounded."""
+    out = []; N = len(P)
+    for i in range(N):
+        a, p, b = P[i - 1], P[i], P[(i + 1) % N]; q = p[2] if len(p) > 2 else r
+        da, db = (math.hypot(a[0] - p[0], a[1] - p[1]), math.hypot(b[0] - p[0], b[1] - p[1])); q = min(q, da * .45, db * .45)
+        t = abs(math.atan2((p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0]), (p[0] - a[0]) * (b[0] - p[0]) + (p[1] - a[1]) * (b[1] - p[1])))
+        if t < .3: out.append((p[0], p[1])); continue # (hardly a corner)
+        s = (p[0] + (a[0] - p[0]) / da * q, p[1] + (a[1] - p[1]) / da * q); e = (p[0] + (b[0] - p[0]) / db * q, p[1] + (b[1] - p[1]) / db * q)
+        for k in range(n + 1): t = k / n; out.append(tuple((1 - t) ** 2 * s[j] + 2 * t * (1 - t) * p[j] + t * t * e[j] for j in (0, 1)))
+    return out
+def inset(P, w):
+    A = sum(P[i - 1][0] * P[i][1] - P[i][0] * P[i - 1][1] for i in range(len(P))); s = 1 if A > 0 else -1; out = []
+    for i in range(len(P)):
+        a, b = P[i - 1], P[(i + 1) % len(P)]; dx, dz = b[0] - a[0], b[1] - a[1]; l = math.hypot(dx, dz) or 1; out.append((P[i][0] - dz / l * w * s, P[i][1] + dx / l * w * s))
+    return out
+def plate(name, loops, half, y, m, bev=.006, axis="y"):
+    """Loops (the first the outside, the rest holes) as a slab of that half thickness about y (or, axis z, lying at that height)."""
+    c = D.curves.new(name, "CURVE"); c.dimensions = "2D"; c.fill_mode = "BOTH"; c.extrude = half - bev; c.bevel_depth = bev; c.bevel_resolution = 0; c.offset = -bev
+    for L in loops:
+        s = c.splines.new("POLY"); s.points.add(len(L) - 1); s.use_cyclic_u = True
+        for p, q in zip(s.points, L): p.co = (*q, 0, 1)
+    o = D.objects.new(name, c); C.scene.collection.objects.link(o)
+    if axis == "y": o.rotation_euler = (math.pi / 2, 0, 0); o.location = (0, y, 0)
+    else: o.location = (0, 0, y)
+    C.view_layer.update(); o = real(o); o.data.materials.clear(); o.data.materials.append(m); return o
+
+def savetoned(file, objs, packer="pack.mjs", *share):
+    """As save(), with the tone each corner carries (the active colour) in the file as well."""
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs: o.select_set(True)
+    f = f"{OUT}/{file}.glb"; bpy.ops.export_scene.gltf(filepath=f, export_format="GLB", use_selection=True, export_apply=True, export_yup=True, export_tangents=False, export_materials="EXPORT", export_image_format="NONE", export_vertex_color="ACTIVE", export_all_vertex_colors=False)
+    print(file, subprocess.run(["node", f"{HERE}/{packer}", f, f"{WORLD}/models/{file}", *map(str, share)], capture_output=True, text=True).stdout)
+
+def packs(sizes, big=(170, 170), small=(120, 130)):
+    """As pack(), many sheets at once, the phone's pressed harder: {name: (computer's size, phone's size)}; sheets not baked are left alone."""
+    from PIL import Image
+    from concurrent.futures import ThreadPoolExecutor
+    os.makedirs(WORLD + "/textures/built", exist_ok=True); B = os.environ.get("NODE_DIR", "/tmp/blend-node") + "/node_modules/basisu/bin/linux/x64/basisu"; os.chmod(B, 0o755); jobs = []
+    for name, two in sizes.items():
+        for tail, kind in (("", ["-mip_srgb"]), ("-n", ["-linear", "-separate_rg_to_color_alpha"])):
+            if not os.path.exists(f"{OUT}/{name}{tail}.png"): continue
+            im = Image.open(f"{OUT}/{name}{tail}.png"); ch = im.split()
+            for t, z, q in zip(("", "1"), two, (big, small)):
+                z = min(z, im.width); f = f"{OUT}/{name}{tail}{t}-{z}.png"; (im if z == im.width else Image.merge(im.mode, [c.resize((z, z), Image.LANCZOS) for c in ch])).save(f, compress_level=1); jobs.append((f"{WORLD}/textures/built/{name}{tail}{t}.ktx2", f, q[bool(tail)], kind))
+    def one(j): o, f, q, kind = j; p = subprocess.run([B, "-ktx2", "-mipmap", "-comp_level", "1", "-q", str(q), "-output_file", o, *kind, "-file", f], capture_output=True, text=True); return f"{os.path.basename(o)} {os.path.getsize(o) >> 10 if p.returncode == 0 else 'FAILED ' + p.stdout[-300:]} KB"
+    for t in ThreadPoolExecutor(2).map(one, jobs): print(t, flush=True)

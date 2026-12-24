@@ -49,6 +49,7 @@ const SILENT = ASKED?.sound?.by === "none";
 const shotParam = params.has("shot") ? Math.max(1, Math.min(SHOTS.length, Number(params.get("shot")) || 1)) - 1 : null;
 const stillShot = params.get("still") === "1";
 const clockShift = params.has("t0") ? Number(params.get("t0")) || 0 : null;
+const clockHeld = Number(params.get("clock")) || 0; // (lookdev: the place's clock stands at this second)
 // lookdev only: ?weather=rain:0,wet:0.3,air:0.0012,lensWater:0 tries another
 // night on the same place without editing config.js
 for (const pair of (params.get("weather") ?? "").split(",")) {
@@ -693,8 +694,26 @@ const MORE = heldFine || params.has("fmp") || params.has("mp") || quality === "l
 // how many times finer the picture could be here (set by resize)
 let fineFits = 1, moreFits = false;
 const gov = { scale: heldScale ?? (fixedSize ? 1 : STEP), n: 0, sum: 0, skip: 1, calm: 0, wait: 3, sinceUp: 99, downs: 0, firstMean: 0, firstScale: 1, firstMiddle: false, firstFine: true, stuck: 0, fine: true, more: Math.min(MORE.length - 1, Number(params.get("more")) || 0), moreTop: MORE.length - 1, lean: 0, firstLean: 0, roof: 9, roofLeft: 0, leanLeft: 0, hold: 60, sulk: 24 };
+// (a phone far behind is not made to wait for a mean: five frames in a row
+// under eleven a second and it draws a third of what it did)
+let drag = 0, lastAt = 0;
+function dragging() {
+  const now = performance.now(), gone = now - lastAt;
+  lastAt = now;
+  if (!PHONES || document.hidden || gone > 9000) return (drag = 0) > 0;
+  drag = gone > 90 ? drag + 1 : 0;
+  if (drag < 5 || (gov.scale <= FLOOR && gov.lean >= LEANEST)) return false;
+  drag = gov.n = gov.sum = gov.calm = 0;
+  if (gov.scale > FLOOR) gov.scale = Math.max(FLOOR, gov.scale * 0.6);
+  else { lean(gov.lean + 1); gov.leanLeft = gov.hold; }
+  gov.downs++;
+  gov.skip = 1;
+  return true;
+}
 function govern(dt) {
-  if (fixedSize || heldScale !== null || !(dt > 0) || dt >= 0.25) return;
+  if (fixedSize || heldScale !== null || !(dt > 0)) return;
+  if (dragging()) return;
+  if (dt >= 0.25) return;
   gov.n++;
   gov.sum += dt;
   if (gov.n < 40 && gov.sum < 1.2) return;
@@ -956,11 +975,14 @@ if (meter) {
 }
 const seen = { n: 0, t: 0, worst: 0 };
 function read(dt) {
-  if (!meter || !(dt > 0)) return;
+  if (!meter) return;
+  const at = performance.now(); // (its own clock: the place's never steps more than a tenth of a second)
+  dt = seen.at ? (at - seen.at) / 1000 : 0; seen.at = at;
+  if (!(dt > 0)) return;
   seen.n++; seen.t += dt; seen.worst = Math.max(seen.worst, dt);
   if (seen.t < 1) return;
   const d = devicePixelRatio || 1, full = [innerWidth * d, innerHeight * d].map(Math.round), mp = (a, b) => ((a * b) / 1e6).toFixed(2);
-  meter.textContent = `${(seen.n / seen.t).toFixed(0)} frames a second, slowest ${(seen.worst * 1000).toFixed(0)} ms\nscreen  ${full.join(" x ")}  ${mp(...full)} M\npicture ${size.w} x ${size.h}  ${mp(size.w, size.h)} M\nscene   ${size.sw} x ${size.sh}  ${mp(size.sw, size.sh)} M\nstep ${gov.scale.toFixed(2)}  lean ${gov.lean}  ${quality}`;
+  meter.textContent = `${(seen.n / seen.t).toFixed(seen.n / seen.t < 10 ? 1 : 0)} frames a second, slowest ${(seen.worst * 1000).toFixed(0)} ms\nscreen  ${full.join(" x ")}  ${mp(...full)} M\npicture ${size.w} x ${size.h}  ${mp(size.w, size.h)} M\nscene   ${size.sw} x ${size.sh}  ${mp(size.sw, size.sh)} M\nstep ${gov.scale.toFixed(2)}  lean ${gov.lean}  ${quality}`;
   seen.n = seen.t = seen.worst = 0;
 }
 const stage = createStage({ duration: DURATION, loop: true, still: PLACE.still ?? 9, onFrame: paced });
@@ -980,7 +1002,7 @@ function render(t, dt, draws) {
   // (lookdev: ?t0=N, the place's clock as it reads N seconds after the page
   // opened, and running in a lookdev frame, so what moves by the clock can be
   // watched from a fixed camera at any age of the page)
-  const T = (captureMode || shotParam !== null ? time : performance.now() / 1000) + (clockShift === null ? 0 : clockShift + (shotParam !== null ? t : 0));
+  const T = clockHeld || (captureMode || shotParam !== null ? time : performance.now() / 1000) + (clockShift === null ? 0 : clockShift + (shotParam !== null ? t : 0));
   uniforms.uTime.value = T;
   world.player.update(dt, time, DURATION);
   camera.updateMatrixWorld();
@@ -1087,7 +1109,7 @@ function render(t, dt, draws) {
     uniforms.uBias.value = 0;
     const hide = lake
       ? (lakeHide ??= scene.children.filter((o) => !o.isLight && !/^(sky|range|farTrees)$/.test(o.name)))
-      : (mirrorHide ??= [world.ground, ...scene.children.filter((o) => o.userData.passable || o.userData.indoor || /^(stone|pebble|wetstone|rosette|clover|thatch|stalk|yarrow|mullein|dryleaf|twig|cone|chrome|dark|binding|fret|string|gtop|gback|guard|board|neck|split|endgrain|chink|planks|sleeper|tyre|truck)/.test(o.name))]);
+      : (mirrorHide ??= [world.ground, ...scene.children.filter((o) => o.userData.passable || o.userData.indoor || /^(track ties|track iron|track stones .|stone|pebble|wetstone|rosette|clover|thatch|stalk|yarrow|mullein|dryleaf|twig|cone|chrome|dark|binding|fret|string|gtop|gback|guard|board|neck|split|endgrain|chink|planks|sleeper|tyre|truck)/.test(o.name))]);
     NIGHT.uDisc.value = lake ? 0 : 1;
     world.mirror.render(scene, camera, hide);
     NIGHT.uDisc.value = 1;

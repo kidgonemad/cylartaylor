@@ -18,9 +18,12 @@ import { surface, scan } from "./surface.js";
 import { photo, slopes, FINE } from "./tex.js";
 import { band } from "./bands.js";
 import { buildSignals, lightSignals } from "./signal.js";
+import { buildTracks } from "./tracks.js";
+import { buildWalls } from "./walls.js";
+import { buildRoof } from "./roof.js";
 import { buildTrain, headlightLamp, noseAt, trainLength, TRAIN } from "./train.js";
 import { DAY } from "./config.js";
-import { buildHouse, HOUSE, DOOR, WINDOWS, HEARTH_FIRE, courses, gable, stones } from "./house.js";
+import { buildHouse, HOUSE, HEARTH_FIRE, stones } from "./house.js";
 import { carSolid, porchSolids, placeScans, buildFence, plantNear, ROAD, LANTERN_FLAME, GLOW_AT, TRUCK } from "./yard.js";
 import { guitarParts } from "./guitar.js";
 import { leafy } from "./foliage.js";
@@ -526,91 +529,14 @@ function logWall(P, along, fixed, a0, a1, yFirst, top, holes) {
 }
 
 function buildCabin(P) {
-  const { x0, x1, z0, z1, h, eave } = CABIN, cz = (z0 + z1) / 2, over = 0.28;
-  const wall = (along, fixed, a0, a1, y0, holes) => courses(a0, a1, y0, eave + 0.1, holes, (p, q, y) => {
-    const X = along === "x";
-    // (the top log stops at the corner: run on, it came up through the porch's roof)
-    if (!X && y + LOG_R > 3.05) { if (p === a0) a0 = p = z0 - 0.03; if (q === a1) a1 = q = z1 - 0.012; }
-    P.add(T("logs"), timber(X ? V(p, y, fixed) : V(fixed, y, p), X ? V(q, y, fixed) : V(fixed, y, q), LOG_R, CUT));
-    P.add(T("chink"), X ? box(q - p, 0.06, 0.18, (p + q) / 2, y + COURSE / 2, fixed) : box(0.18, 0.06, q - p, fixed, y + COURSE / 2, (p + q) / 2));
-    for (const [e, sg] of [[p, -1], [q, 1]]) if (e === a0 || e === a1) P.add("sawn", X ? at(sawnEnd(LOG_R, sg, e + y * 3.7 + fixed), e + sg * 0.004, y, fixed) : at(sawnEnd(LOG_R, sg, e + y * 3.7 + fixed), fixed, y, e + sg * 0.004, -H));
-  });
-  wall("x", z1 - LOG_R, x0 - over, x1 + over, LOG_R, [DOOR, ...WINDOWS.front]);
-  wall("x", z0 + LOG_R, x0 - over, x1 + over, LOG_R, WINDOWS.back);
-  wall("z", x0 + LOG_R, z0 - over, z1 + over, LOG_R + COURSE / 2, WINDOWS.left);
-  wall("z", x1 - LOG_R, z0 - over, z1 + over, LOG_R + COURSE / 2, WINDOWS.right);
-  for (const x of [x0 + LOG_R, x1 - LOG_R]) gable((p, q, y) => { P.add(T("logs"), timber(V(x, y, p), V(x, y, q), LOG_R, CUT)); P.add(T("chink"), box(0.18, 0.06, q - p, x, y + COURSE / 2, (p + q) / 2)); });
-  // a footing of field stone all round
-  for (const z of [z0 + 0.02, z1 - 0.02]) for (let x = x0; x < x1; ) { const w = 0.3 + toneRand() * 0.35; if (Math.abs(x + w / 2) > 0.8 || z < cz) P.add(T("stone"), at(boulder(w * 1.16, 0.3, 0.42, x * 5.3 + z, z > cz ? 5 : 2), x + w / 2, 0.05, z)); x += w; }
-  for (const x of [x0 + 0.02, x1 - 0.02]) for (let z = z0; z < z1; ) { const w = 0.3 + toneRand() * 0.35; P.add(T("stone"), at(boulder(0.42, 0.42, w * 1.16, z * 5.3 + x, 2), x, 0.08, z + w / 2)); z += w; }
-  // the roof: standing-seam steel, its ridge cap, rafter tails under the eaves
-  const pitch = Math.atan2(h - eave, (z1 - z0) / 2), run = (z1 - z0) / 2 + 0.55, len = run / Math.cos(pitch), W = x1 - x0 + 1.1;
-  for (const s of [1, -1]) {
-    const zc = cz + (s * run) / 2, yc = h + 0.1 - (run / 2) * Math.tan(pitch);
-    P.add("roof", at(box(W, 0.06, len, 0, 0, 0), 0, yc, zc, 0, s * pitch));
-    for (let x = -W / 2 + 0.02; x <= W / 2; x += 0.42) P.add("roof", at(upward(box(0.028, 0.05, len, 0, 0.05, 0)), x, yc, zc, 0, s * pitch));
-    const ze = cz + s * run, ye = h + 0.1 - run * Math.tan(pitch);
-    P.add("trim", box(W + 0.02, 0.22, 0.04, 0, ye - 0.08, ze));
-    if (s < 0) for (let x = x0 - 0.3; x <= x1 + 0.31; x += 0.68) P.add(T("logs"), rod(V(x, ye - 0.15, ze - s * 0.03), V(x, ye - 0.15 + 0.62 * Math.tan(pitch), ze - s * 0.65), 0.055, 8));
-    for (const sx of [-1, 1]) P.add("trim", beam(V(sx * W / 2, ye - 0.09, ze), V(sx * W / 2, h + 0.04, cz), 0.04, 0.22));
-  }
-  // (its cap, folded over both slopes: laid flat, its edge caught every light as a pale bar)
-  for (const s of [1, -1]) P.add("roof", at(box(W + 0.02, 0.012, 0.26, 0, 0, 0), 0, h + 0.175 - 0.11 * Math.tan(pitch), cz + s * 0.11, 0, s * pitch));
-  for (const [y, z] of [[h - 0.12, cz], [eave + 0.05, z0 + 0.15], [eave + 0.05, z1 - 0.15]]) P.add(T("logs"), timber(V(-W / 2 + 0.06, y, z), V(W / 2 - 0.06, y, z), 0.14, CUT));
-  // the chimney: field stone up through the back slope, a slab on top, two pots
-  P.add(T("stone"), box(0.96, 5.0, 0.44, 0, 5.95, -9.0));
-  stones(-0.55, 0.55, 4.15, 8.45, -9.25, -8.55, (g) => P.add(T("stone"), g));
-  P.add(T("stone"), rbox(1.3, 0.1, 0.92, 0.03, 0, 8.5, -8.9));
-  for (const x of [-0.24, 0.24]) P.add("pot", cyl(0.13, 0.11, 0.34, x, 8.55, -8.9, 16));
-  // casings outside
-  const zf = z1, dw = DOOR[1], dh = DOOR[3];
-  for (const s of [-1, 1]) P.add("trim", box(0.16, dh + 0.06, 0.06, s * (dw + 0.08), dh / 2, zf + 0.02), box(0.05, dh, 0.36, s * dw, dh / 2, zf - 0.16));
-  P.add("trim", box(2 * dw + 0.5, 0.18, 0.08, 0, dh + 0.09, zf + 0.03), box(2 * dw, 0.05, 0.36, 0, dh, zf - 0.16));
-  const frame = (along, face, s, [a0, a1, y0, y1]) => {
-    const w = a1 - a0, hh = y1 - y0, c = (a0 + a1) / 2, m = (y0 + y1) / 2, b = (du, dy, dd, u, y, d) => P.add("trim", along === "x" ? box(du, dy, dd, u, y, face + s * d) : box(dd, dy, du, face + s * d, y, u));
-    for (const e of [a0 - 0.05, a1 + 0.05]) b(0.14, hh + 0.1, 0.06, e, m, 0.02);
-    b(w + 0.4, 0.16, 0.08, c, y1 + 0.08, 0.03); b(w + 0.36, 0.06, 0.18, c, y0 - 0.03, 0.06);
-  };
-  for (const o of WINDOWS.front) frame("x", z1, 1, o);
-  for (const o of WINDOWS.back) frame("x", z0, -1, o);
-  for (const o of WINDOWS.left) frame("z", x0, -1, o);
-  for (const o of WINDOWS.right) frame("z", x1, 1, o);
-  // a plank shutter hung on the outer side of each front window, folded back on the logs
-  for (const s of [-1, 1]) {
-    const W = 0.82, y0 = 0.86, H1 = 1.43, x = s * SHUTTER.x, name = s < 0 ? "shutter" : "shutterhung", ir = s < 0 ? "shutteriron" : "dark", z = SHUTTER.z;
-    for (let k = 0; k < 5; k++) P.add(name, rbox(W / 5 - 0.008, H1 - (k % 2) * 0.012, 0.026, 0.004, x + s * (W * (k + 0.5)) / 5, y0 + H1 / 2, z));
-    for (const y of [y0 + 0.2, y0 + H1 - 0.2]) {
-      P.add(name, rbox(W - 0.06, 0.1, 0.024, 0.004, x + (s * W) / 2, y, z + 0.025));
-      P.add(ir, box(0.34, 0.03, 0.006, x + s * 0.15, y, z + 0.04), cyl(0.011, 0.011, 0.07, x - s * 0.012, y - 0.035, z + 0.03, 8));
-    }
-    P.add(name, at(box(Math.hypot(W - 0.12, H1 - 0.52), 0.09, 0.022, 0, 0, 0), x + (s * W) / 2, y0 + H1 / 2, z + 0.025, 0, 0, s * Math.atan2(H1 - 0.52, W - 0.12)));
-  }
-  // the porch: a deck of planks, log posts with braces, a rail either side of the step, its own steel roof
-  const { x0: px0, x1: px1, z0: pz0, z1: pz1, y0: py0 } = PORCH;
-  for (let x = px0; x < px1; x += 0.15) P.add("planks", box(0.144, 0.04, pz1 - pz0 + 0.02, x + 0.075, 0.03, (pz0 + pz1) / 2));
-  const ptop = 3.05, pl = Math.hypot(pz1 - pz0 + 0.25, ptop - py0), pp = Math.atan2(ptop - py0, pz1 - pz0 + 0.25);
-  P.add("roof", at(box(px1 - px0 + 0.5, 0.05, pl, 0, 0, 0), 0, (ptop + py0) / 2 + 0.05, (pz0 + pz1 + 0.25) / 2, 0, pp));
-  for (let x = px0 - 0.2; x <= px1 + 0.25; x += 0.42) P.add("roof", at(upward(box(0.028, 0.045, pl, 0, 0.045, 0)), x, (ptop + py0) / 2 + 0.05, (pz0 + pz1 + 0.25) / 2, 0, pp));
-  P.add("trim", box(px1 - px0 + 0.52, 0.12, 0.035, 0, py0, pz1 + 0.24));
-  // (boards under the steel, seen from the deck, on three purlins)
-  for (let x = px0 - 0.13; x < px1 + 0.2; x += 0.182) P.add("planks", at(box(0.176, 0.018, pl - 0.07, 0, 0, 0), x, (ptop + py0) / 2 + 0.012, (pz0 + pz1 + 0.25) / 2, 0, pp));
-  const zp = pz1 - 0.12, stops = [];
-  P.add(T("logs"), timber(V(px0 - 0.1, py0 - 0.1, zp), V(px1 + 0.1, py0 - 0.1, zp), 0.11, CUT));
-  for (const x of [px0 + 0.15, -1.25, 1.25, px1 - 0.15]) {
-    P.add(T("logs"), timber(V(x, 0, zp), V(x, py0 - 0.15, zp), 0.11, { ...CUT, r1: 0.1 }));
-    P.add(T("stone"), rbox(0.36, 0.14, 0.36, 0.04, x, 0.06, zp));
-    for (const s of [-1, 1]) if (Math.abs(x + s * 0.5) < px1) P.add(T("logs"), rod(V(x, py0 - 0.6, zp), V(x + s * 0.42, py0 - 0.16, zp), 0.045, 8));
-    stops.push(solid(x, zp, 0.12, 0.12));
-  }
-  for (const s of [-1, 1]) {
-    for (const y of [0.22, 0.88]) P.add(T("logs"), rod(V(s * 1.25, y, zp), V(s * (px1 - 0.15), y, zp), 0.045, 8));
-    for (let x = 1.42; x < px1 - 0.25; x += 0.17) P.add(T("logs"), rod(V(s * x, 0.22, zp), V(s * x, 0.88, zp), 0.022, 7));
-    stops.push(solid(s * (1.25 + px1 - 0.15) / 2, zp, (px1 - 1.4) / 2, 0.07));
-  }
+  // (the walls, their footing, casings and shutters: walls.js; the roof, its dormer, the porch and the chimney: roof.js)
+  // (what stands in the way on the porch: its posts and rails)
+  const { x1: px1, z1: pz1 } = PORCH, zp = pz1 - 0.12, stops = [];
+  for (const x of [PORCH.x0 + 0.15, -1.25, 1.25, px1 - 0.15]) stops.push(solid(x, zp, 0.12, 0.12));
+  for (const s of [-1, 1]) stops.push(solid(s * (1.25 + px1 - 0.15) / 2, zp, (px1 - 1.4) / 2, 0.07));
   buildBarrel(P, 3.95, 0.05, -1.72);
   P.add("dark", cyl(0.06, 0.05, 0.06, 0, 2.27, -1.9, 12), rod(V(0, 2.75, -2.2), V(0, 2.3, -1.9), 0.012, 6));
   P.add("bulb", cyl(0.035, 0.035, 0.07, 0, 2.2, -1.9, 10));
-  P.add(T("stone"), rbox(STEP.x1 - STEP.x0, STEP.h, STEP.z1 - STEP.z0, 0.05, 0, STEP.h / 2 - 0.13, (STEP.z0 + STEP.z1) / 2 + 0.24));
   return stops;
 }
 
@@ -715,75 +641,8 @@ function buildStump(P, rand) {
 }
 
 function buildRailway(P) {
-  const zc = RAIL.z, half = RAIL.gauge / 2 + 0.036;
-  // the bed: crushed stone in a trapezoid, the sleepers half sunk in it
-  // (the stone packed up to the sleepers' shoulders, uneven, its edge ragged)
-  const rnd = (i) => { const s = Math.sin(i * 78.233 + 4.1) * 43758.5453; return s - Math.floor(s); }, { x0, x1 } = CROSSING;
-  const over = (x) => x > x0 - 0.12 && x < x1 + 0.12, TOP = 0.148;
-  {
-    const zs = [-2.35, -1.72, -1.48, -1.3, -0.95, -0.6, -0.2, 0.2, 0.6, 0.95, 1.3, 1.48, 1.72, 2.35], xs = [];
-    for (let x = -60; x < 60.01; x += Math.abs(x) < 15.9 ? 0.2 : 1) xs.push(x);
-    const p = [], id = [];
-    xs.forEach((x, i) => zs.forEach((z, j) => {
-      const e = Math.abs(z), n = vnoise(x * 2.3, z * 3.1, 11) - 0.5, wide = 0.22 * (vnoise(x * 0.9, Math.sign(z) * 9, 5) - 0.5);
-      p.push(x, e > 2 ? 0.006 : e > 1.7 ? 0.022 + n * 0.02 : e > 1.4 ? 0.085 + n * 0.05 : TOP + n * 0.035, zc + z + (e > 1.4 ? Math.sign(z) * wide : 0));
-      if (i && j) { const a = (i - 1) * zs.length + j - 1, b = a + 1, c = a + zs.length, d = c + 1; id.push(a, b, c, b, d, c); }
-    }));
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((p.length / 3) * 2), 2)); g.setIndex(id); g.computeVertexNormals();
-    P.add("ballast", g);
-  }
-  // the loose stones on it, thick where the walk comes close and thinning away
-  for (let k = 0, n = PHONE ? 1300 : 3400; k < n; k++) {
-    const side = k % 2 ? 1 : -1, x = side > 0 ? x1 + 0.1 + rnd(k) ** 1.7 * 13 : x0 - 0.1 - rnd(k) ** 1.7 * 13, z = (rnd(k + 0.3) * 2 - 1) * (rnd(k + 0.9) < 0.16 ? 2.45 : 1.66);
-    const tie = Math.abs(((x + 59.7) / 0.62 + 0.5) % 1 - 0.5) * 0.62 < 0.125 && Math.abs(z) < 1.3;
-    if (tie && rnd(k + 0.7) > 0.07) continue;
-    if (Math.abs(Math.abs(z) - half) < 0.09) continue; // (under the rails)
-    const s = 0.019 + 0.021 * rnd(k + 0.1), g = new THREE.IcosahedronGeometry(s, 0), q = g.attributes.position, seen = {};
-    for (let i = 0; i < q.count; i++) { // broken, not rolled: each corner pushed its own way
-      const key = `${q.getX(i).toFixed(4)},${q.getY(i).toFixed(4)},${q.getZ(i).toFixed(4)}`, m = (seen[key] ??= 0.72 + 0.5 * rnd(k * 3.7 + Object.keys(seen).length));
-      q.setXYZ(i, q.getX(i) * m * 1.2, q.getY(i) * m * 0.85, q.getZ(i) * m);
-    }
-    g.computeVertexNormals();
-    const e = Math.abs(z), y = tie ? 0.18 : e < 1.3 ? TOP : TOP * Math.max(0.06, 1 - (e - 1.3) / 0.42);
-    P.add("crush" + (k % TONES), at(g, x, y + s * 0.3, zc + z, rnd(k + 0.5) * 6.28, rnd(k + 0.6) * 1.2, 0));
-  }
-  // the sleepers: hewn timber, no two quite alike or quite square to the rails
-  for (let x = -59.7, k = 0; x < 60; x += 0.62, k++) {
-    const w = 0.215 + 0.04 * rnd(k), l = 2.52 + 0.14 * rnd(k + 0.2), y = 0.112 + 0.012 * rnd(k + 0.4), near = Math.abs(x) < 16;
-    P.add("sleeper" + Math.floor(rnd(k + 0.8) * TONES), near ? rbox(w, 0.14, l, 0.012, x, y, zc + (rnd(k + 0.6) - 0.5) * 0.08, (rnd(k + 0.5) - 0.5) * 0.05, 0, 0, 1) : box(w, 0.14, l, x, y, zc));
-    if (!near || over(x)) continue;
-    // what holds the rails down: a plate under each, spikes through its corners
-    for (const s of [-1, 1]) {
-      const z = zc + s * half;
-      P.add("dark", box(0.18, 0.01, 0.3, x, y + 0.073, z));
-      for (const [dx, dz] of [[-0.055, -0.082], [0.055, 0.082], [0.05, -0.082], [-0.05, 0.082]]) {
-        if (rnd(k + dx * 31 + dz * 17 + s) < 0.12) continue; // (one worked out years ago)
-        P.add("rail", box(0.018, 0.03 + 0.012 * rnd(k + dx + s), 0.018, x + dx, 0.202, z + dz), box(0.03, 0.011, 0.04, x + dx, 0.216, z + dz - Math.sign(dz) * 0.009, 0, 0.12 * Math.sign(dz)));
-      }
-    }
-  }
-  // the rails: foot, web and head
-  for (const s of [-1, 1]) {
-    const z = zc + s * half;
-    // (rolled steel: a foot that slopes up to the web, a head with a crown)
-    const p = [[0.07, 0.187], [0.07, 0.194], [0.022, 0.206], [0.009, 0.216], [0.009, 0.247], [0.017, 0.255], [0.035, 0.26], [0.036, 0.284], [0.031, 0.291], [0.018, 0.2945], [0, 0.295]];
-    const ring = [...p, ...p.slice(0, -1).reverse().map(([a, b]) => [-a, b])];
-    P.add("rail", at(extrude(ring, 120), 0, 0, z, H));
-    // the joints: two lengths butted together, held by a bar and four bolts a side
-    for (const x of [-9.42, 4.84, 15.1]) {
-      P.add("dark", box(0.006, 0.05, 0.0745, x + s * 0.31, 0.2715, z));
-      for (const e of [-1, 1]) {
-        P.add("rail", box(0.6, 0.036, 0.013, x + s * 0.31, 0.2315, z + e * 0.0165));
-        for (let b = 0; b < 4; b++) P.add("rail", at(cyl(0.0125, 0.0125, 0.012, 0, 0, 0, 6), x + s * 0.31 + (b - 1.5) * 0.14, 0.2315, z + e * 0.028, 0, H));
-      }
-    }
-  }
-  // the plank crossing: planks along the track, flush with the rail heads,
-  // a gap for the flanges inside each rail
-  const cx = (x0 + x1) / 2, w = x1 - x0;
-  const planks = [-1.42, -1.18, -0.52, -0.26, 0, 0.26, 0.52, 1.18, 1.42];
-  for (const dz of planks) P.add("planks", box(w, 0.07, 0.22, cx, 0.255, zc + dz));
+  // (the track itself: tracks.js)
+  const zc = RAIL.z, { x0, x1 } = CROSSING;
   // a crossbuck on its post on the walker's right as they come to the track
   const bx = x0 - 0.9, bz = zc - 2.2;
   P.add(T("logs"), box(0.1, 2.9, 0.1, bx, 1.45, bz));
@@ -1483,7 +1342,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   // out and knocks it back on the logs
   const loose = { a: 0, w: 0, t: null, last: 0, parts: null };
   const shutter = (t, sound, steady) => {
-    loose.parts ??= ["shutter", "shutteriron"].map((n) => meshes[n]).filter(Boolean);
+    if (!loose.parts) return;
     const k = MOOD.now.shutter, dt = Math.min(0.05, Math.max(0, t - (loose.t ?? t))); loose.t = t;
     if (steady) loose.a = 0.42 * k;
     else if (k > 0.02 || loose.a > 0.001) {
@@ -1497,7 +1356,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     const c = Math.cos(loose.a), s = Math.sin(loose.a), x = -SHUTTER.x, z = SHUTTER.z;
     for (const m of loose.parts) { m.rotation.y = loose.a; m.position.set(x - (x * c + z * s), 0, z - (-x * s + z * c)); }
   };
-  const P = new Parts({ pieces: /^(logs|fence|split|chink|trim|planks|handle|stone|ringstone|barrel|sleeper)$/ });
+  const P = new Parts({ pieces: /^(logs|fence|split|chink|trim|planks|handle|stone|ringstone|barrel)$/ });
   const train = buildTrain({ scene, env, uniforms });
   buildSignals(P); const signals = lightSignals({ scene, uniforms });
   const house = await buildHouse({ scene, uniforms });
@@ -1615,11 +1474,6 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     floor: paint(0x4d3a2a, 0.7, 0, 0, KIND.wood),
     trim: paint(0x4a3626, 0.75, 0, 0, KIND.wood),
     planks: paint(0x5c4c3a, 0.85, 0, 0, KIND.wood),
-    shutter: paint(0x36423a, 0.85, 0, 0, KIND.wood), // an old green, gone grey
-    shutterhung: paint(0x36423a, 0.85, 0, 0, KIND.wood),
-    shutteriron: paint(0x1c1a18, 0.6, 0.4, 0.5, KIND.metal),
-    ...tones("sleeper", 0x4a4036, 0.92, KIND.wood, 0.3),
-    ...tones("crush", 0x5c5851, 0.92, KIND.stone, 0.4),
     roof: paint(0x454b47, 0.45, 0.4, 0.4, KIND.metal),
     rail: paint(0x3a2a20, 0.82, 0.25, 0.35, KIND.metal),
     dark: paint(0x1c1a18, 0.6, 0.4, 0.5, KIND.metal),
@@ -1643,7 +1497,6 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
       m.vertexColors = true;
       return m;
     })(),
-    ballast: paint(0x55524d, 0.95, 0, 0, KIND.stone),
     gtop: paint(0xffffff, 0.34, 0, 0, KIND.plastic), // the spruce top, amber under lacquer
     gback: paint(0xffffff, 0.3, 0, 0, KIND.plastic),
     binding: paint(0x9a8560, 0.6, 0, 0, KIND.plastic),
@@ -1696,10 +1549,8 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
       else if (name === "barrel") surface(m, "log", { size: 0.5, k: 1, deep: 0.004, sl: 1.1 });
       else if (name === "hoop") surface(m, "rust", { size: 0.5, k: 0.8, axis: 0 });
       else if (name === "ringstone") surface(m, "stone", { size: 0.7, k: 1.1, axis: 1, sl: 1.5, deep: 0.01 });
-      else if (/^(stone|pebble|wetstone|crush)$/.test(name)) surface(m, "stone", { size: 1.1, k: 1.1, axis: 1, sl: 1.5, deep: name === "stone" ? 0.015 : 0 });
-      else if (/^shutter(hung)?$/.test(name)) surface(m, "log", { size: 0.5, k: 1, axis: 1, sl: 1.1, deep: 0.004 });
+      else if (/^(stone|pebble|wetstone)$/.test(name)) surface(m, "stone", { size: 1.1, k: 1.1, axis: 1, sl: 1.5, deep: name === "stone" ? 0.015 : 0 });
       else if (name === "door" || name === "floor") surface(m, "log", { size: 0.5, axis: 1, sl: 1.1, deep: 0.004 });
-      else if (name === "sleeper") surface(m, "log", { size: 0.7, k: 1, deep: 0.012, sl: 1.4, rough: [0.8, 1.1] }); // (dry: by the moon they shone like wet tin)
       else if (name === "roof") surface(m, "roof", { size: 1.3, k: 1, axis: 2, sl: 1.2, key: "roof", code: `
 { // thirty winters: each sheet faded its own way, run with rain, rust along the foot and the seams, moss where the trees drip, needles lying in it
   float sheet = floor((vWp2.x + 20.0) / 0.42), own = fract(sin(sheet * 12.9898) * 43758.5453), foot = 1.0 - smoothstep(2.6, 3.5, vWp2.y), up = smoothstep(0.2, 0.7, normalize(vNw).y);
@@ -1772,48 +1623,6 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     };
     m.customProgramCacheKey = () => "fv-by-candle";
   }
-  // The rails: brown with rust, their heads worn bright by the wheels
-  {
-    const m = meshes.rail.material, ob = m.onBeforeCompile;
-    m.onBeforeCompile = (sh, r) => {
-      ob(sh, r);
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nfloat fvWorn = 0.0;")
-        .replace("fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));", `fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));
-{ float dz = abs(abs(vWp2.z - ${RAIL.z.toFixed(2)}) - ${(RAIL.gauge / 2 + 0.036).toFixed(4)});
-  fvWorn = smoothstep(0.283, 0.291, vWp2.y) * (1.0 - smoothstep(0.024, 0.032, dz + 0.006 * (fv_noise(vec2(vWp2.x * 5.0, 3.0)) - 0.5)));
-  float drawn = fv_noise(vec2(vWp2.x * 3.0, vWp2.z * 900.0)); // (scored along by the wheels)
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.35, 0.335) * (0.8 + 0.4 * mix(0.5, drawn, 1.0 - smoothstep(0.001, 0.004, fv_fp))) * (0.85 + 0.3 * fv_noise(vWp2.xz * vec2(1.7, 40.0))), fvWorn); }`)
-        .replace("float metalnessFactor = metalness", "roughnessFactor = mix(roughnessFactor, 0.36, fvWorn);\nfloat metalnessFactor = mix(metalness, 0.85, fvWorn)");
-    };
-    m.customProgramCacheKey = () => "fv-rail";
-  }
-  // The railway's bed: the shore's scan of broken rock (Poly Haven, CC0), cut
-  // smaller, gone grey, with the rust off the rails and the sleepers' tar on it
-  {
-    const m = meshes.ballast?.material, ob = m?.onBeforeCompile;
-    if (m) {
-      m.onBeforeCompile = (sh, r) => {
-        ob(sh, r);
-        Object.assign(sh.uniforms, { tGd: { value: tGd }, tGn: { value: tGn } });
-        sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform mediump sampler2DArray tGd, tGn; vec2 fvBn = vec2(0.0);").replace("fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));", `fv_fp = max(length(dFdx(vWp2)), length(dFdy(vWp2)));
-{ // (two cuts of it, turned, whichever stone stands higher on top: no tile shows)
-  vec2 p = vec2(vWp2.x, vWp2.z + vWp2.y * 0.9), q = mat2(0.8, 0.6, -0.6, 0.8) * p / 0.83 + 0.31;
-  vec3 a = texture(tGd, vec3(p / 0.71, 6.0)).rgb, b = texture(tGd, vec3(q, 6.0)).rgb, na = vec3(texture(tGn, vec3(p / 0.71, 6.0)).ra * 2.0 - 1.0, 1.0), nb = vec3(texture(tGn, vec3(q, 6.0)).ra * 2.0 - 1.0, 1.0);
-  float w = smoothstep(-0.12, 0.12, (fv_noise(p * 2.3) - 0.5) * 0.9 + dot(a - b, vec3(0.5)));
-  vec3 c = mix(b, a, w); nb.xy = mat2(0.8, -0.6, 0.6, 0.8) * nb.xy; fvBn = mix(nb.xy, na.xy, w);
-  float l = dot(c, vec3(0.3, 0.55, 0.15)), dz = abs(abs(vWp2.z - ${RAIL.z.toFixed(2)}) - ${(RAIL.gauge / 2 + 0.036).toFixed(3)});
-  // (its edge: fewer and fewer stones, the pale ones last, on the bare earth)
-  float edge = smoothstep(1.55, 2.3, abs(vWp2.z - ${RAIL.z.toFixed(2)}) + 0.5 * (fv_noise(p * 0.9) - 0.5));
-  if (edge > 0.02 && l * 1.7 + 0.35 * (fv_noise(p * 6.0) - 0.5) < edge * 1.1) discard;
-  c = mix(vec3(l), c, 0.3) * 0.36;
-  c = mix(c, c * vec3(1.05, 0.72, 0.52), 0.65 * exp(-dz * dz / 0.03)); // rust
-  float pile = fract((vWp2.x + 59.7) / 0.62 + 0.5) - 0.5; // against a sleeper the stone is dark and packed
-  if (abs(vWp2.z - ${RAIL.z.toFixed(2)}) < 1.32) c *= 0.55 + 0.45 * smoothstep(0.19, 0.3, abs(pile));
-  diffuseColor.rgb = c; }`).replace("#include <lights_physical_fragment>", "normal = normalize(normal + (viewMatrix * vec4(fvBn.x, 0.0, -fvBn.y, 0.0)).xyz * 1.1);\n#include <lights_physical_fragment>");
-      };
-      m.customProgramCacheKey = () => "fv-ballast";
-    }
-  }
   // The guitar's finish: one sheet, laid on in the guitar's own measures
   // (guitar.js, bake/guitar.py); its fourth channel is how rough the lacquer is
   {
@@ -1848,8 +1657,11 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   }
   for (const n of Object.keys(meshes)) if (/^(stalk|yarrow|mullein|thatch|rosette|clover|dryleaf)/.test(n)) meshes[n].userData.passable = true; // and through weeds
   // small things are drawn where they can be seen (bands.js): from how far off, by kind
-  const SEEN = { stone: 34, wetstone: 20, pebble: 17, stalk: 28, yarrow: 24, mullein: 28, rosette: 18, clover: 15, cone: 17, twig: 26, dryleaf: 17, thatch: 20, crush: 22 };
+  const SEEN = { stone: 34, wetstone: 20, pebble: 17, stalk: 28, yarrow: 24, mullein: 28, rosette: 18, clover: 15, cone: 17, twig: 26, dryleaf: 17, thatch: 20 };
   for (const [n, mesh] of Object.entries(meshes)) { const far = SEEN[n.replace(/\d+$/, "")]; if (far) band(mesh, { far: far * (PHONE ? 1 : 1.5), small: true }); }
+  const tracks = buildTracks(scene, CROSSING).catch((e) => console.error("tracks", e));
+  const walls = buildWalls(scene).then((o) => (loose.parts = [o.shutter])).catch((e) => console.error("walls", e));
+  const roof = buildRoof(scene).catch((e) => console.error("roof", e));
   lightYard(scene);
   return {
     solids,
@@ -1857,7 +1669,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     lake,
     // the scanned plants, stumps and stones: fetched once the house is up,
     // so he is not kept waiting for grass
-    more: () => (new URLSearchParams(location.search).has("noscan") ? null : Promise.all([growFlora(scene), placeScans(scene), train.ready]).then((r) => (lightYard(scene), r))),
+    more: () => (new URLSearchParams(location.search).has("noscan") ? null : Promise.all([growFlora(scene), placeScans(scene), tracks, walls, roof, train.ready]).then((r) => (lightYard(scene), r))),
     // the fire: flames over the bed, sparks going up on its draught
     fires: [{ x: FIRE_AT.x, y: 0.06, z: FIRE_AT.z, r: 0.3, h: 0.62 }, HEARTH_FIRE],
     embers: [{ at: [FIRE_AT.x, 0.45, FIRE_AT.z], size: [0.18, 0.12, 0.18], count: 26, rise: 1.2, life: 2.2, hot: 1 }, { at: [FIRE_AT.x, 0.3, FIRE_AT.z], size: [0.16, 0.08, 0.16], count: PHONE ? 26 : 60, rise: 2.3, life: 2.6, hot: 1.3, burst: true }],
