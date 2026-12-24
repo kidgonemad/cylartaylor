@@ -80,8 +80,8 @@ if SIZE and not os.environ.get("SHAPES"): K.sheet(one, "yard", SIZE)
 # (the relief is in the sheet now: the shapes need fewer corners, on the phone fewer still)
 def pieces(thin):
     """The library again as plain lists, each piece about its own middle."""
-    global PC; PC = []; ks = [i for i in range(len(LIB)) if i != T0]
-    for keep, k in ((ks, thin), ([T0], 1.0)): # (the tin keeps its waves)
+    global PC; PC = []; own = list(range(P0, P0 + 3)); ks = [i for i in range(len(LIB)) if i != T0 and i not in own]
+    for keep, k in ((ks, thin), (own, max(thin, .5)), ([T0], 1.0)): # (the posts stay round, the tin keeps its waves)
         o = D.objects.new("thin", one.data.copy()); C.scene.collection.objects.link(o); b = bmesh.new(); b.from_mesh(o.data); la = b.faces.layers.int["lib"]; bmesh.ops.delete(b, geom=[f for f in b.faces if f[la] not in keep], context="FACES"); b.to_mesh(o.data); b.free()
         if k < 1: q = o.modifiers.new("thin", "DECIMATE"); q.ratio = k; o = K.real(o)
         print("thinned to", K.tris(o), flush=True); me = o.data; lib = np.empty(len(me.polygons), np.int32); me.attributes["lib"].data.foreach_get("value", lib); co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3); uv = np.empty(len(me.loops) * 2, np.float32); me.uv_layers[0].data.foreach_get("uv", uv); uv = uv.reshape(-1, 2)
@@ -153,7 +153,7 @@ if SIZE == 0:
     w = Image.new("RGB", (640 * 4, 640)); [w.paste(q, (i * 640, 0)) for i, q in enumerate(I)]; w.save(K.OUT + "/yard.jpg", quality=88); sys.exit()
 mat = D.materials.get("yard") or D.materials.new("yard")
 import shutil
-for tag, thin in (("", .4), ("1", float(os.environ.get("PHONE", ".10")))): #  # (packed one by one: the phone's is set out from pieces of its own)
+for tag, thin in (("", .4), ("1", float(os.environ.get("PHONE", ".08")))): #  # (packed one by one: the phone's is set out from pieces of its own)
     if not tag and os.environ.get("SHAPES") == "1": continue
-    o = pile(thin); o.data.materials.clear(); o.data.materials.append(mat); K.savetoned("yard-" + (tag or "0"), [o], "pack.mjs", 1); q = f"{K.WORLD}/models/yard-{tag or 0}"; shutil.move(q + ".glb", f"{K.WORLD}/models/yard{tag}.glb"); os.remove(q + "1.glb"); D.objects.remove(o)
+    o = pile(thin); o.data.materials.clear(); o.data.materials.append(mat); K.savetoned("yard-" + (tag or "0"), [o], "pack.mjs", .84, .003); q = f"{K.WORLD}/models/yard-{tag or 0}"; shutil.move(f"{q}{tag}.glb", f"{K.WORLD}/models/yard{tag}.glb"); os.remove(q + ("" if tag else "1") + ".glb"); D.objects.remove(o)
 if not os.environ.get("SHAPES"): K.packs({"yard": (SIZE, 2048, 1024)}, (185, 200), (88, 95))

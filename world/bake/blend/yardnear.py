@@ -190,4 +190,4 @@ def share(c, n):
 K.layout(o, share, .0007, 66, SIZE); K.sheet(o, "yardnear", SIZE)
 for k in ("m", "f", "isle"):
     if k in o.data.attributes: o.data.attributes.remove(o.data.attributes[k])
-K.save("yardnear", [o], .32); K.packs({"yardnear": (SIZE, 2816, 1280)}, (185, 200), (80, 90))
+K.save("yardnear", [o], .18, .003); K.packs({"yardnear": (SIZE, 2816, 1280)}, (185, 200), (80, 90))

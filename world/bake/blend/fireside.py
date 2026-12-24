@@ -295,7 +295,7 @@ def finish(o, name, sizes, mats_angle=50, margin=.0008, share=1.0, q=None):
 if WHAT == "logs":
     o = K.join("logs", seats(), 60); TR.spread(o, TR.around((0, .8), (1.0, 2.2)) + TR.around((2.05, -1.4), (.9, 2.0)) + [(0, -.8, .3), (0, -.8, .7)], margin=.0012); o.name = "logs"
     if SIZE == 0: looks([((-1.1, -1.35, 1.0), (.1, .7, .25), 38), ((-1.75, .2, .5), (-1.1, .8, .25), 45), ((.5, -.2, .9), (.35, .8, .4), 45), ((1.0, -.7, .8), (2.05, -1.4, .2), 45), ((-.9, -.1, .35), (-.8, .55, .15), 45), ((2.9, -2.6, .9), (2.1, -1.5, .2), 45)], "logs")
-    K.sheet(o, "fire-logs", SIZE); [o.data.attributes.remove(o.data.attributes[k]) for k in ("m", "f", "isle")]; K.save("fire-logs", [o], float(os.environ.get("SHARE", ".32"))); K.packs({"fire-logs": (SIZE, min(SIZE, 2048), 1024)}, (185, 200), (105, 110))
+    K.sheet(o, "fire-logs", SIZE); [o.data.attributes.remove(o.data.attributes[k]) for k in ("m", "f", "isle")]; K.save("fire-logs", [o], float(os.environ.get("SHARE", ".18")), .0025); K.packs({"fire-logs": (SIZE, min(SIZE, 2048), 1024)}, (185, 200), (105, 110))
 if WHAT == "guitar": logs = [second()]
 if WHAT == "guitar":
     # against the second log, its face to the fire and a little to whoever comes down from the house
@@ -330,7 +330,7 @@ if WHAT == "guitar":
     a = g_.data.attributes.new("part", "INT", "FACE"); a = sp.data.attributes.new("part", "INT", "FACE"); a.data.foreach_set("value", [1] * len(sp.data.polygons)); all_ = K.join("guitar", [g_, sp], 50)
     K.unwrap(all_, 66, .0008); K.sheet(all_, "fire-guitar", SIZE); b = bmesh.new(); b.from_mesh(all_.data); k = b.faces.layers.int["part"]; bmesh.ops.translate(b, verts=list({v for f in b.faces if f[k] for v in f.verts}), vec=(0, -3, 0)); b.to_mesh(all_.data); b.free(); all_.data.transform(keep)
     for a in [a for a in all_.data.attributes if a.name in ("m", "part")]: all_.data.attributes.remove(a)
-    all_.name = all_.data.name = "guitar"; K.save("fire-guitar", [all_], 1); import shutil; shutil.copy(f"{K.WORLD}/models/fire-guitar.glb", f"{K.WORLD}/models/fire-guitar1.glb"); K.packs({"fire-guitar": (SIZE, min(SIZE, 2048))}, (215, 230), (90, 75))
+    all_.name = all_.data.name = "guitar"; K.save("fire-guitar", [all_], .68, .0012); K.packs({"fire-guitar": (SIZE, min(SIZE, 2048))}, (215, 230), (90, 75))
 if WHAT == "stones":
     M = [rock("r1", "rock_boulder_dry", (.82, .80, .76), 1), rock("r2", "rock_08", (.80, .77, .73), 2), rock("r3", "rock_boulder_dry", (.95, .74, .60), 3), rock("r4", "rock_08", (.55, .58, .62), 4)]; S = []; lay = lambda o, k: (o.data.materials.append(M[k]), S.append(o))
     N_ = 12; wide = [.8 + .5 * h1(k * 3.7 + 1) for k in range(N_)]; tot = sum(wide); a = .3
@@ -341,7 +341,7 @@ if WHAT == "stones":
     for k in range(16): a = h1(k + 60) * 6.28; d = .68 + .36 * h1(k + 70); s = .010 + .024 * h1(k + 80) ** 2; o = stone(k + 100, (s * 1.3, s, s * .45), 3); o.data.transform(Matrix.Translation((d * math.cos(a), FIRE[1] + d * math.sin(a), s * .2)) @ Matrix.Rotation(k, 4, "Z")); lay(o, k % 4) # shells and splinters that flew
     o = K.join("stones", S, 60); b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.delete(b, geom=[f for f in b.faces if max(v.co.z for v in f.verts) < -.004], context="FACES"); b.to_mesh(o.data); b.free()
     if SIZE == 0: looks([((-.9, -2.2, 1.0), (0, -.8, .05), 45), ((.25, -.8, .55), (-.5, -.75, .05), 35), ((-1.1, -.1, .4), (-.45, -.55, .05), 45), ((.2, .5, .5), (.1, -.3, .05), 45)], "stones")
-    K.mod(o, "DECIMATE", ratio=.45); o = K.real(o); o.data.shade_smooth(); K.layout(o, lambda c, n: .3 if n[2] < -.35 or c[2] < .012 else 1, .0012, 66, 2048); o.name = "stones"; K.sheet(o, "fire-stones", SIZE); [o.data.attributes.remove(o.data.attributes[k]) for k in ("f",)]; K.save("fire-stones", [o], .35); K.packs({"fire-stones": (SIZE, 1536, 768)}, (185, 200), (115, 115))
+    K.mod(o, "DECIMATE", ratio=.45); o = K.real(o); o.data.shade_smooth(); K.layout(o, lambda c, n: .3 if n[2] < -.35 or c[2] < .012 else 1, .0012, 66, 2048); o.name = "stones"; K.sheet(o, "fire-stones", SIZE); [o.data.attributes.remove(o.data.attributes[k]) for k in ("f",)]; K.save("fire-stones", [o], .26, .003); K.packs({"fire-stones": (SIZE, 1536, 768)}, (185, 200), (115, 115))
 if WHAT == "char":
     m = charred(); L = []
     for k, (a, b, r) in enumerate(CHAR):

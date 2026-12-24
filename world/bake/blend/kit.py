@@ -184,12 +184,12 @@ def pack(name, sizes=(2048, 1024), q=(210, 235)):
             f = f"{OUT}/{name}{tail}{t}-{z}.png"; (im if z == im.width else Image.merge(im.mode, [c.resize((z, z), Image.LANCZOS) for c in ch])).save(f, compress_level=1); o = f"{WORLD}/textures/built/{name}{tail}{t}.ktx2"
             run.append((o, subprocess.Popen([B, "-ktx2", "-mipmap", "-comp_level", "2", "-q", str(q[bool(tail)]), "-output_file", o, *kind, "-file", f], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)))
     for o, p in run: t = p.communicate()[0]; print(os.path.basename(o), os.path.getsize(o) >> 10 if p.returncode == 0 else "FAILED " + t[-300:], "KB", flush=True)
-def save(file, objs, phone=.45):
+def save(file, objs, phone=.45, *slip):
     """models/<file>.glb and <file>1.glb (the phone's, phone: share of the triangles). Objects keep their names, sheets are the material names."""
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs: o.select_set(True)
     f = f"{OUT}/{file}.glb"; bpy.ops.export_scene.gltf(filepath=f, export_format="GLB", use_selection=True, export_apply=True, export_yup=True, export_tangents=False, export_materials="EXPORT", export_image_format="NONE")
-    print(file, sum(tris(o) for o in objs), "triangles", subprocess.run(["node", f"{HERE}/pack.mjs", f, f"{WORLD}/models/{file}", str(phone)], capture_output=True, text=True))
+    print(file, sum(tris(o) for o in objs), "triangles", subprocess.run(["node", f"{HERE}/pack.mjs", f, f"{WORLD}/models/{file}", str(phone), *map(str, slip)], capture_output=True, text=True))
 def look(path, eye, at, lens=50, size=(720, 480), sun=(-.35, -.5, .8), samples=6):
     """A quick picture in plain light, to judge the shape before it goes in."""
     s = C.scene; cam = D.objects.new("cam", D.cameras.new("cam")); cam.data.lens = lens; cam.location = eye; cam.rotation_euler = (Vector(at) - Vector(eye)).to_track_quat("-Z", "Y").to_euler(); s.collection.objects.link(cam); s.camera = cam
