@@ -20,7 +20,7 @@ import { band } from "./bands.js";
 import { buildSignals, lightSignals } from "./signal.js";
 import { buildTracks } from "./tracks.js";
 import { buildWalls } from "./walls.js";
-import { buildThings } from "./things.js";
+import { buildThings, crossingSolids } from "./things.js";
 import { buildRoof } from "./roof.js";
 import { buildFireside } from "./fireside.js";
 import { buildTrain, headlightLamp, noseAt, trainLength, TRAIN } from "./train.js";
@@ -1257,6 +1257,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     carSolid(),
     ...porchSolids(),
     ...fenceSolids(),
+    ...crossingSolids(),
     ...buildCabin(P),
     ...buildWoodpile(P, rand),
     ...buildStump(P, rand),
