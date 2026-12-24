@@ -60,7 +60,7 @@ def rope(sheet, at, pts, r, sides=6, name="cord", taper=1.0):
     pts = [Vector(p) for p in pts]; P = []; L = 0; up = Vector((.31, .2, .93))
     for j, p in enumerate(pts):
         d = (pts[min(j + 1, len(pts) - 1)] - pts[max(j - 1, 0)]).normalized(); a = d.cross(up).normalized(); b = d.cross(a); q = r * lerp(1, taper, j / (len(pts) - 1)); P.append([p + (a * math.cos(TAU * i / sides) + b * math.sin(TAU * i / sides)) * q for i in range(sides + 1)])
-    ln = sum((b - a).length for a, b in zip(pts, pts[1:])); o = cut(name, P, sheet, at, (min(TAU * r, .03), min(ln, .3)), True); return merge(o)
+    ln = sum((b - a).length for a, b in zip(pts, pts[1:])); o = cut(name, P, sheet, at, (min(TAU * r, .03), min(ln, .3))); return merge(o)
 
 # ---- letting it fall ----
 def solid(o, thick=.004): m = o.modifiers.new("c", "COLLISION"); o.collision.thickness_outer = thick; o.collision.cloth_friction = 18; return o
@@ -128,12 +128,12 @@ def rug():
     for s in (0, 1):
         k = 0; v = .012
         while v < h - .006:
-            X = w * s; a, b = wander(X, v); d = 1 if s else -1; base = Vector((x0 + X + a + d * .005, y0 + v + b, .071 + hill(X, v) * .8)); an = rr(-.75, .75) + .35 * math.sin(v * 5 + s); l = rr(.042, .080); lay = Vector((d * math.cos(an), math.sin(an), 0)); side = Vector((-lay.y, lay.x, 0))
+            X = w * s; a, b = wander(X, v); d = 1 if s else -1; base = Vector((x0 + X + a + d * .005, y0 + v + b, .071 + hill(X, v) * .8)); an = .6 * rr(-.75, .75) + .25 * math.sin(v * 5 + s); l = rr(.042, .080); lay = Vector((d * math.cos(an), math.sin(an), 0)); side = Vector((-lay.y, lay.x, 0))
             kn = base + lay * .012 + Vector((0, 0, -.0005)); RUG.L.append(rope(RUG, yarn, [base - lay * .004, base + lay * .006, kn], .0032, 5)); o = K.mesh("knot", *ball(kn, (.0062, .0068, .0052), 6, 4)); patch(o, RUG, yarn, .03, .02); RUG.L.append(o)
             for q in range(3):
-                g = rr(-.16, .16) + (q - 1) * .10; cu = rr(-.75, .75); pts = []
+                g = rr(-.16, .16) + (q - 1) * .10; cu = .5 * rr(-.75, .75); pts = []
                 for j in range(4): t = j / 3; p = kn + lay * (l * t * math.cos(g)) + side * (l * (t * math.sin(g) + cu * t * t * .5)); p.z = max(.0635, lerp(kn.z, .0635 + .001 * q, min(1, t * 2.2))); pts.append(p)
-                RUG.L.append(rope(RUG, yarn, pts, .0037, 3, taper=.75))
+                RUG.L.append(rope(RUG, yarn, pts, .0042, 3, taper=.8))
             v += rr(.0185, .0235)
     # a boot has caught the corner by the sofa and thrown it over on itself
     c, s = math.cos(.70), math.sin(.70); X, Y, r = x0 + w - .150, y0 + .175, .0105; along = (c, -s)
@@ -248,19 +248,19 @@ def sheepskin():
         return (.5 + .5 * math.cos(math.pi * min(1, best * .95))) * (.55 + .7 * tall)
     m = 1.24; at = SMALL.lay(m, .90, fleece); nr, na = 46, 176; P = []; f = lambda x, y: SKIN @ Vector((x, y, 0))
     def high(x, y, e): # e: how far in from the edge
-        tread = math.exp(-((x + .05) / .22) ** 2 - ((y - .02) / .17) ** 2); k = min(1, e / .05) ** .6; return .004 + k * (.026 - .012 * tread + (.020 - .009 * tread) * lock(x, y) + .009 * noise.noise(Vector((x * 7, y * 7, 3)))) + .010 * math.exp(-((x - .42) / .10) ** 2 - ((y + .30) / .10) ** 2)
+        tread = math.exp(-((x + .05) / .22) ** 2 - ((y - .02) / .17) ** 2); k = min(1, e / .05) ** .6; return .004 + k * (.028 - .012 * tread + (.011 - .005 * tread) * lock(x, y) + .006 * noise.noise(Vector((x * 7, y * 7, 3)))) + .010 * math.exp(-((x - .42) / .10) ** 2 - ((y + .30) / .10) ** 2)
     pts = []
     for j in range(nr + 1):
         t = (j / nr) ** .85; row = []
         for i in range(na + 1): a = TAU * (i % na) / na; r = rim(a); x, y = r * t * math.cos(a), r * t * math.sin(a); e = r * (1 - t); h = high(x, y, e); row.append(SKIN @ Vector((x, y, h))); pts.append((x, y))
         P.append(row)
-    o = cut("skin", P, SMALL, at, (m, .90), False, lambda i, j: (.5 + pts[j * (na + 1) + i][0] / m, .5 + pts[j * (na + 1) + i][1] / .90)); SMALL.L.append(merge(o))
+    o = cut("skin", P, SMALL, at, (m, .90), True, lambda i, j: (.5 + pts[j * (na + 1) + i][0] / m, .5 + pts[j * (na + 1) + i][1] / .90)); SMALL.L.append(merge(o))
     # single locks: a fringe of them along the edge, others standing out of the pile; each a curved wisp
     V, F, U = [], [], []
     for k in range(720):
         edge = True; a = rr(0, TAU); r = rim(a); t = 1 - rr(0, .035) if edge else math.sqrt(rr(0, .93)); x, y = r * t * math.cos(a), r * t * math.sin(a); h = high(x, y, r * (1 - t)) - .002; b = a + rr(-.6, .6) if edge else 2.1 * noise.noise(Vector((x * 4, y * 4, 8))) + a + rr(-.8, .8); l = rr(.016, .034) if edge else rr(.012, .022); d = Vector((math.cos(b), math.sin(b), 0)); s = Vector((-d.y, d.x, 0)); w = rr(.0022, .0042); cu = rr(-.9, .9); n0 = len(V)
         for q in range(4): z = q / 3; c = Vector((x, y, h)) + d * l * z + s * l * cu * z * z + Vector((0, 0, (.010 if edge else .012) * math.sin(math.pi * min(1, z * .9)) - (h - .0015) * z * z * (1 if edge else .15))); c.z = max(.0012, c.z); g = w * (1 - .62 * z * z); V += [c - s * g, c + s * g]
-        F += [(n0, n0 + 1, n0 + 3, n0 + 2), (n0 + 2, n0 + 3, n0 + 5, n0 + 4), (n0 + 4, n0 + 5, n0 + 7, n0 + 6)]
+        F += [(n0 + 2, n0 + 3, n0 + 1, n0), (n0 + 4, n0 + 5, n0 + 3, n0 + 2), (n0 + 6, n0 + 7, n0 + 5, n0 + 4)]
     o = K.mesh("wisps", [SKIN @ v for v in V], F); l = o.data.uv_layers.new(name="uv")
     for p in o.data.polygons:
         for k in p.loop_indices: q = V[o.data.loops[k].vertex_index]; l.data[k].uv = ((at[0] + m / 2 + min(.6, max(-.6, q.x * .97))) / SMALL.m, (at[1] + .45 + min(.44, max(-.44, q.y * .97))) / SMALL.m)
@@ -517,6 +517,12 @@ if __name__ == "__main__":
         if not turn: [D.objects.remove(o) for o in list(D.objects)]; [q.plan() for q in (CUR, RUG, SOFT, SMALL)]
     ob = {}
     for s in (CUR, RUG, SOFT, SMALL): ob[s.name] = K.join(s.name.replace("cloth-", "") if s is not CUR else "curtain", s.L, 180 if s is not SMALL else 50); print(s.name, K.tris(ob[s.name]), "triangles; full to", round(float(s.top.max()), 2), "of", s.m, flush=True)
+    # the fringe's yarn takes its light from above: thin as it is, half of each thread would else wear the light of the floor's underside
+    o = ob["cloth-rug"]; d = o.data; N = [Vector(q.vector) for q in d.corner_normals]; x0, x1 = -1.0 - .004, 1.7 + .004
+    for l in d.loops:
+        p = d.vertices[l.vertex_index].co
+        if p.y > 5.6 and p.z < .0790 and (p.x < x0 or (p.x > x1 and p.y > 6.05)): q = N[l.index]; N[l.index] = Vector((q.x * .45, q.y * .45, abs(q.z) + .55)).normalized()
+    d.normals_split_custom_set(N)
     for a, b, c in (((-9, 9), (0, 12), .0605),): f = K.mesh("floor", [(a[0], b[0], c), (a[1], b[0], c), (a[1], b[1], c), (a[0], b[1], c)], [(0, 1, 2, 3)])
     wall = K.mesh("wall", [(.66, 2.575, 0), (1.45, 2.575, 0), (1.45, 2.575, 3), (.66, 2.575, 3)], [(3, 2, 1, 0)])
     for s in (CUR, RUG, SOFT, SMALL):
