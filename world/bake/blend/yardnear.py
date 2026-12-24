@@ -1,7 +1,7 @@
 # What stands near the walker about the house, each worth a close look: the
 # chopping block with the axe in it, what was split there and the chips; the
 # rain barrel; a bow saw and a nest box on the wall; the spade, the fuel can, a
-# worn tyre; the iron the porch bulb hangs from. One sheet, one draw.
+# worn tyre, a zinc pail; the iron the porch bulb hangs from. One sheet, one draw.
 #   python yardnear.py [sheet size, 0: only a look] [samples] -> models/yardnear.glb, textures/built/yardnear.ktx2
 # Metres, the place's own: Blender's (x, y, z) = the page's (x, -z, y). Scans: Poly Haven, CC0.
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -156,23 +156,38 @@ if want("tyre"):
                 y *= 1 + .012 * math.sin(a * 2 + 1)
             V.append((r * math.cos(a), y, r * math.sin(a) * (sag if math.sin(a) < 0 else 1)))
     F = [(i * nv + j, ((i + 1) % nu) * nv + j, ((i + 1) % nu) * nv + (j + 1) % nv, i * nv + (j + 1) % nv) for i in range(nu) for j in range(nv)]; o = K.mesh("tyre", V, F, rubber()); K.fix(o); o.data.shade_smooth(); put(o, at)
+# ---- a zinc pail on the porch (page -3.86, -1.86), what rained into it frozen ----
+if want("bucket"):
+    at = Tr(-3.86, 1.86, .1) @ Rz(.5); zinc = iron("zinc", (.150, .155, .158), .30, .52, .0002, 1.6); wall = lambda z: .102 + .150 * z; prof = [(0, .010), (.094, .010), (.099, .002), (.103, .000), (.105, .004), (.1045, .014)]
+    prof += [(wall(z) + .0035 * sum(math.exp(-((z - q) / .0045) ** 2) for q in (.075, .085, .200)), z) for z in np.linspace(.018, .252, 60)] + [(wall(.258) + .0052 * math.cos(q), .262 + .0052 * math.sin(q)) for q in np.linspace(-1.2, 3.6, 12)] + [(wall(z) - .0016, z) for z in np.linspace(.250, .020, 12)] + [(0, .016)]
+    o = lathe("pail", prof, zinc, 84, "z"); K.fix(o)
+    for v in o.data.vertices: # (dented by years of use, never quite round)
+        r = math.hypot(v.co.x, v.co.y)
+        if r > .05: w = math.atan2(v.co.y, v.co.x); k = 1 + .012 * math.cos(2 * w + .6) * v.co.z / .26 - .075 * math.exp(-((w + 1.15) / .17) ** 2 - ((v.co.z - .13) / .034) ** 2) - .05 * math.exp(-((w + 2.3) / .13) ** 2 - ((v.co.z - .045) / .022) ** 2) - .035 * math.exp(-((w - .3) / .2) ** 2 - ((v.co.z - .262) / .03) ** 2); v.co.x *= k; v.co.y *= k
+    put(o, at); seam = [Vector((-(wall(z) + .0012), 0, z)) for z in np.linspace(.016, .254, 16)]; put(pipe("seam", seam, lambda t: .0026, zinc, 8), at)
+    ice = G("ice"); mi, fi = ice.noise(.05, 5, seed=2), ice.noise(.006, 3, seed=4); c = ice.mix(mi, (.020, .024, .026, 1), (.085, .10, .108, 1)); cr = ice.n("TexVoronoi", {"Vector": ice.n("VectorMath", {0: ice.pos, 1: ice.n("VectorMath", {0: ice.n("TexNoise", {"Vector": ice.pos, "Scale": 22.0}).outputs[1], 1: (.05, .05, .05)}, operation="MULTIPLY").outputs[0]}, operation="ADD").outputs[0], "Scale": 7.0}, feature="DISTANCE_TO_EDGE").outputs[0]; c = ice.mix(ice.mul(ice.ramp(cr, .014, .0), ice.ramp(mi, .35, .7), .6), c, (.34, .37, .38, 1)); put(lathe("ice", [(0, .192), (.06, .1915), (.115, .190), (wall(.189) - .001, .188)], ice.done(c, .16, ice.mul(fi, .0004)), 48, "z"), at)
+    for sg in (-1, 1): # the ears and the bail, fallen to one side, its wooden grip
+        put(K.real(box("ear", -.017, .017, -.0022, .0022, .222, .272, zinc, .0018, 2)), at @ Rz(PI / 2 * sg - PI / 2 * 0) @ Tr(0, -wall(.247) - .0035, .247) @ Rx(.149) @ Tr(0, 0, -.247))
+        put(lathe("rivet", [(.0052, 0), (.0046, .0018), (0, .0032)], zinc, 10, "y"), at @ Rz(PI / 2 * sg) @ Tr(0, -wall(.236) - .0060, .236) @ Rx(PI))
+    ra = wall(.258) + .010; bail = arc([(ra - .012, 0, .262), (ra + .006, 0, .262), (ra + .004, -.018, .268), (ra - .030, -.092, .278), (.055, -.165, .284), (0, -.178, .285), (-.055, -.165, .284), (-ra + .030, -.092, .278), (-ra - .004, -.018, .268), (-ra - .006, 0, .262), (-ra + .012, 0, .262)], 64)
+    fall = at @ Tr(0, 0, .262) @ Rx(.73) @ Tr(0, 0, -.262); put(pipe("bail", bail, lambda t: .0025, black, 10), fall); gw = timber("grip", tint=(1, .90, .78), val=1.1, sat=.7, green=.1, deep=.001); put(pipe("gripwood", arc([(.050, -.1665, .284), (.025, -.1755, .285), (0, -.178, .285), (-.025, -.1755, .285), (-.050, -.1665, .284)], 18), lambda t: .0105 + .0022 * math.sin(PI * t), gw, 18), fall)
 # ---- the iron the porch bulb hangs from ----
 if want("lamp"):
     P = lambda x, y, z: Vector((x, -z, y)); a = P(0, 2.75, -2.2); e = P(0, 2.30, -1.9); pts = arc([a, a + (e - a) * .3 + Vector((0, -.03, .02)), a + (e - a) * .65 + Vector((0, -.02, .03)), e], 24); put(pipe("arm", pts, lambda t: .009, black, 12)); cord = [p + Vector((.0125 * math.cos(i * 1.1), 0, .0125 * math.sin(i * 1.1))) for i, p in enumerate(pts)]; put(pipe("cord", arc(cord, 60), lambda t: .003, G("cord").done((.05, .045, .038, 1), .9), 8)); c = P(0, 2.235, -1.9); put(lathe("rose", [(.0245, 0), (.0345, .001), (.0345, .010), (.030, .030), (.0245, .055), (.024, .070), (.018, .082), (.008, .088), (0, .089)], black, 32, "z"), Tr(*c)); put(lathe("plate", [(.045, 0), (.045, .003), (.040, .008), (.018, .012), (0, .0125)], black, 28, "y"), Tr(a.x, a.y - .0, a.z) @ Rx(PI))
 if SIZE == 0:
     from PIL import Image
     gm = G("clay"); gm = gm.done((.13, .10, .075, 1), .95); box("ground", -10, 9, -3, 9, -.1, 0, gm); wl = G("w"); wl = wl.done((.2, .17, .13, 1), .9); box("wall", -4.55, 4.55, 2.35, 9, 0, 2.6, wl)
-    VW = dict(block=[((-4.75, .75, 1.35), (-5.55, 1.75, .35), 42), ((-5.9, 1.15, .95), (-5.58, 1.8, .48), 45)], barrel=[((2.9, .15, 1.35), (3.95, 1.65, .5), 45), ((3.75, .85, .65), (3.95, 1.45, .3), 45)], saw=[((-5.6, 6.4, 1.6), (-4.6, 6.72, 1.52), 40)], nest=[((-5.4, 2.2, 1.8), (-4.6, 2.5, 2.25), 60)], spade=[((-5.0, 4.4, 1.2), (-5.48, 5.4, .5), 40)], can=[((5.8, -.3, .9), (6.4, .6, .2), 55)], tyre=[((6.1, 2.6, .9), (4.86, 3.5, .3), 55)], lamp=[((.5, 1.0, 2.0), (0, 2.05, 2.5), 50)])
+    VW = dict(bucket=[((-3.55, 1.35, .75), (-3.86, 1.86, .24), 42), ((-4.1, 1.3, .42), (-3.86, 1.86, .24), 42)], block=[((-4.75, .75, 1.35), (-5.55, 1.75, .35), 42), ((-5.9, 1.15, .95), (-5.58, 1.8, .48), 45)], barrel=[((2.9, .15, 1.35), (3.95, 1.65, .5), 45), ((3.75, .85, .65), (3.95, 1.45, .3), 45)], saw=[((-5.6, 6.4, 1.6), (-4.6, 6.72, 1.52), 40)], nest=[((-5.4, 2.2, 1.8), (-4.6, 2.5, 2.25), 60)], spade=[((-5.0, 4.4, 1.2), (-5.48, 5.4, .5), 40)], can=[((5.8, -.3, .9), (6.4, .6, .2), 55)], tyre=[((6.1, 2.6, .9), (4.86, 3.5, .3), 55)], lamp=[((.5, 1.0, 2.0), (0, 2.05, 2.5), 50)])
     S = [v for k in (ONLY.split(",") if ONLY else VW) for v in VW[k]]; I = []
     for i, (e, a, l) in enumerate(S): f = f"{K.OUT}/yn{i}.png"; K.look(f, e, a, l, (560, 560), sun=(-.5, -.6, .7), samples=6); I.append(Image.open(f).convert("RGB"))
     w = Image.new("RGB", (560 * min(4, len(I)), 560 * ((len(I) + 3) // 4))); [w.paste(q, (i % 4 * 560, i // 4 * 560)) for i, q in enumerate(I)]; w.save(K.OUT + "/yardnear.jpg", quality=88); sys.exit()
 o = K.join("near", L, 42); o.name = o.data.name = "near"; b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.delete(b, geom=[f for f in b.faces if max(v.co.z for v in f.verts) < -.004], context="FACES"); b.to_mesh(o.data); b.free()
 def share(c, n):
     if n[2] < -.6 or c[2] < .006 and n[2] < 0: return .25
-    if (Vector(c) - Vector((3.95, 1.72, c[2]))).length < .4: return .45 if c[1] > 1.86 else 1.1 # (its back stands to the wall)
-    if abs(c[0] - 4.86) < .3 and abs(c[1] - 3.5) < .4: return .6
+    if (Vector(c) - Vector((3.95, 1.72, c[2]))).length < .4: return .30 if c[1] > 1.86 else 1.0 # (its back stands to the wall)
+    if abs(c[0] - 4.86) < .3 and abs(c[1] - 3.5) < .4: return .45
     return 1.0
-K.layout(o, share, .0010, 66, 2048); K.sheet(o, "yardnear", SIZE)
+K.layout(o, share, .0007, 66, SIZE); K.sheet(o, "yardnear", SIZE)
 for k in ("m", "f", "isle"):
     if k in o.data.attributes: o.data.attributes.remove(o.data.attributes[k])
-K.save("yardnear", [o], .32); K.packs({"yardnear": (SIZE, 2048, 1024)}, (185, 200), (95, 100))
+K.save("yardnear", [o], .32); K.packs({"yardnear": (SIZE, 2816, 1280)}, (185, 200), (80, 90))

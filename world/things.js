@@ -1,7 +1,7 @@
 // What stands about the house outside and at the railway crossing, built in
 // Blender: the woodpile under its lean-to (bake/blend/yard.py); the chopping
 // block with the axe in it, the barrel, the saw, the nest box, the spade, the
-// fuel can and the tyre (bake/blend/yardnear.py), the candle on the barrel
+// fuel can, the pail and the tyre (bake/blend/yardnear.py), the candle on the barrel
 // shining on what is near it; and the crossbuck, the milepost, the pole fence,
 // the boards between the rails, the telegraph poles and the signals' iron
 // (bake/blend/crossing.py) on three painted ones. One draw for each shape.
