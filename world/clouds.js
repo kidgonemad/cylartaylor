@@ -90,24 +90,27 @@ float bank(vec3 p, bool all) {
 }
 void walk(vec3 d, float t0, float t1, int n, bool away, float jit, vec3 ph, inout vec4 sum) {
   // (long steps through clear air; where one meets a cloud it goes back and on in short ones, so its skin is found where it is)
-  float big = (t1 - t0) / float(n), small = big * 0.28, dt = big, t = t0 + big * jit * 0.28, blur = smoothstep(0.06, 0.3, small) * 0.6; int clear = 0;
+  float big = (t1 - t0) / float(n), small = big * 0.28, dt = big, t = t0 + big * jit * 0.28, blur = smoothstep(0.06, 0.3, small) * 0.6; int clear = 0, lot = 0; float moon = 0.0, sky = 0.0;
   for (int i = 0; i < n * 5 / 2; i++, t += dt) {
     if (t > t1) return;
     vec3 p = d * t;
     if (dt == big) { if ((away ? bank(p, false) : body(p, false, 0.0)) > 0.0) { t = max(t - big, t0 - small) ; dt = small; clear = 0; } continue; }
     float a = away ? bank(p, true) : body(p, true, blur); if (a <= 0.004) { if (++clear > 6) dt = big; continue; } clear = 0;
     float s = a * (away ? 7.0 : 11.0), way = 0.0, st = 0.07;
+    // (how it is lit: worked out at every other step, and nothing of that is seen)
+    if ((lot++ & 1) == 0) {
     // towards the moon, in longer and longer steps
-    float deep = 0.0; for (int j = 0; j < ${lights}; j++) { vec3 q = p + L * (way + st * 0.5); deep += (away ? bank(q, j < 2) * 7.0 : body(q, j < 2, 0.0) * 11.0) * st; way += st; st *= 1.75; }
+    float deep = 0.0; for (int j = 0; j < ${lights}; j++) { vec3 q = p + L * (way + st * 0.5); deep += (away ? bank(q, j < 3) * 7.0 : body(q, j < 1, 0.0) * 11.0) * st; way += st; st *= 1.75; }
     // (light that has been turned aside once, twice and more often goes deeper and wider)
-    float moon = ph.x * exp(-deep) + ph.y * exp(-deep * 0.34) + ph.z * exp(-deep * 0.1); moon *= (1.0 - 0.6 * exp(-s * 0.35)) * (1.0 - 0.97 * shut);
+    moon = ph.x * exp(-deep) + ph.y * exp(-deep * 0.34) + ph.z * exp(-deep * 0.1); moon *= (1.0 - 0.6 * exp(-s * 0.35)) * (1.0 - 0.97 * shut);
     // the sky's light from above, as far as what stands over it lets it down, and a breath of it from below
     vec3 y1 = vec3(0.0, 0.13, 0.0), y2 = vec3(0.0, 0.42, 0.0); float o1 = away ? bank(p + y1 * 2.0, false) : body(p + y1, false, 0.0), o2 = away ? bank(p + y2 * 2.0, false) : body(p + y2, false, 0.0), o3 = away ? 1.0 : body(p - y1, false, 0.0);
-    float sky = 0.80 * exp(-1.1 * o1 - 1.9 * o2) + 0.30 * exp(-2.2 * o3) + 0.08; sky *= mix(1.0, 0.6, a);
+    sky = 0.80 * exp(-1.1 * o1 - 1.9 * o2) + 0.30 * exp(-2.2 * o3) + 0.08; sky *= mix(1.0, 0.6, a);
     // (under a shut sky: what hangs low is dark, and the light stands in the hollows)
     if (shut > 0.0 && !away) { float y = clamp((p.y + dot(p.xz, p.xz) / 12742.0 - 0.45) / 1.05, 0.0, 1.0); sky = mix(sky, 0.07 + 1.15 * y * y * (0.55 + 0.45 * exp(-1.5 * o3)), shut); }
+    }
     float k = 1.0 - exp(-s * dt), haze = exp(-t / 55.0); 
-    sum.rgb += sum.a * k * vec3(moon * haze, sky * haze, t); sum.a *= 1.0 - k; if (sum.a < 0.006) { sum.a = 0.0; return; }
+    sum.rgb += sum.a * k * vec3(moon * haze, sky * haze, t); sum.a *= 1.0 - k; if (sum.a < 0.015) { sum.a = 0.0; return; }
   }
 }
 void main() {
@@ -135,7 +138,7 @@ function begin(renderer) {
   t.material = mat(TILE); for (let z = 0; z < CELLS; z++) { u.uZ.value = (z + 0.5) / CELLS; renderer.setRenderTarget(tile, z); renderer.render(scene, cam); } t.material.dispose();
   t.material = mat(THREADS); renderer.setRenderTarget(thread); renderer.render(scene, cam); t.material.dispose();
   u.tT.value = tile.texture; U.tCloN.value = thread.texture;
-  t.material = mat(FINE ? MARCH(44, 26, 6) : MARCH(30, 18, 5));
+  t.material = mat(FINE ? MARCH(44, 26, 6) : MARCH(28, 16, 4));
   const pic = () => ({ rt: new THREE.WebGLRenderTarget(N, N, { ...plain, type: THREE.HalfFloatType }), run: 0 });
   return { scene, t, cam, u, pics: [pic(), pic(), pic()], row: 0, t0: 0 };
 }
@@ -143,7 +146,7 @@ function begin(renderer) {
 export function drawClouds(renderer, time, still) {
   const over = NIGHT.uSkyM.value.x, run = NIGHT.run, had = [renderer.getRenderTarget(), renderer.autoClear, renderer.toneMapping]; renderer.autoClear = false; renderer.toneMapping = THREE.NoToneMapping;
   if (!kit) { kit = begin(renderer); at = null; }
-  const pace = at === null || time <= at.t ? 0 : Math.min(12, Math.max(0, (run - at.run) / (time - at.t))), beat = pace > 2.5 ? 1.3 : 2.4, u = kit.u;
+  const pace = at === null || time <= at.t ? 0 : Math.min(12, Math.max(0, (run - at.run) / (time - at.t))), beat = pace > 2.5 ? 1.5 : FINE ? 2.4 : 3.2, u = kit.u;
   const set = (p, ahead) => { u.uRun.value = p.run = run + ahead * pace; u.uHow.value.set(0.57 + 0.06 * NIGHT.drift, over, Math.min(1, NIGHT.drift), 0); };
   const rows = (p, a, b) => { if (b <= a) return; p.rt.scissorTest = true; p.rt.scissor.set(0, a, N, b - a); renderer.setRenderTarget(p.rt); renderer.render(kit.scene, kit.cam); };
   const [A, B, C] = kit.pics;
@@ -183,16 +186,19 @@ vec4 fvCloSoft(sampler2D t, vec2 u) {
 // where a picture had what now stands at d: the wind has carried it on
 vec3 fvCloWas(vec4 c, vec3 d, vec2 go) { float o = 1.0 - c.a; vec3 p = d * ((c.b + 0.02 * ${f5(BASE + 0.4)} / max(d.y, 0.06)) / (o + 0.02)); p.xz -= go; return normalize(vec3(p.x, max(p.y, 0.0), p.z)); }
 vec4 fvClouds(vec3 d) {
-  vec2 u = fvCloAt(d); vec3 a = fvCloWas(textureLod(tCloA, u, 0.0), d, uCloGo.xy), b = fvCloWas(textureLod(tCloB, u, 0.0), d, uCloGo.zw);
-  return mix(fvCloSoft(tCloA, fvCloAt(a)), fvCloSoft(tCloB, fvCloAt(b)), uClo.x);
+  vec2 u = fvCloAt(d); vec4 p = textureLod(tCloA, u, 0.0), q = textureLod(tCloB, u, 0.0); vec2 a = fvCloAt(fvCloWas(p, d, uCloGo.xy)), b = fvCloAt(fvCloWas(q, d, uCloGo.zw));
+  p = textureLod(tCloA, a, 0.0); q = textureLod(tCloB, b, 0.0); if (min(p.a, q.a) > 0.9985) return mix(p, q, uClo.x); // (open sky: no more to be had)
+  return mix(fvCloSoft(tCloA, a), fvCloSoft(tCloB, b), uClo.x);
 }
 float fvThrough(vec3 d) {
   vec2 u = fvCloAt(d); vec3 a = fvCloWas(textureLod(tCloA, u, 0.0), d, uCloGo.xy), b = fvCloWas(textureLod(tCloB, u, 0.0), d, uCloGo.zw);
   return mix(textureLod(tCloA, fvCloAt(a), 0.0).a, textureLod(tCloB, fvCloAt(b), 0.0).a, uClo.x);
 }
 float fvVeil(vec3 d, float lod) {
+  if (d.y < 0.03) return 0.0;
   vec2 q = d.xz / (max(d.y, 0.0) + 0.12), w = vec2(${f5(W.x)}, ${f5(W.y)}); float g = uClo.w * 0.0011;
   q = vec2(dot(q, vec2(0.82, 0.57)), dot(q, vec2(-0.57, 0.82))) - g * vec2(dot(w, vec2(0.82, 0.57)), dot(w, vec2(-0.57, 0.82)));
   vec4 big = textureLod(tCloN, q * 0.061 + 0.31, 0.0), t = textureLod(tCloN, q * vec2(0.075, 0.24) + (big.zw - 0.5) * 0.16, lod), s = textureLod(tCloN, q * vec2(0.21, 0.93) + (t.zw - 0.5) * 0.12 + g * 0.05, lod + 1.5);
+  // (torn: long threads, combed one way)
   return smoothstep(0.40, 0.74, big.x * 0.55 + t.x * 0.45) * smoothstep(0.30, 0.78, t.y * 0.6 + s.x * 0.4) * smoothstep(0.03, 0.22, d.y) * uClo.z;
 }`;

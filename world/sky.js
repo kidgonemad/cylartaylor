@@ -236,6 +236,12 @@ void main() {
   vec3 d = normalize(vDir);
   float up = max(d.y, 0.0);
   float fp = length(fwidth(d));
+  // (under the skyline there is nothing to work out, and something always stands before it)
+  if (d.y < -0.055) { gl_FragColor = vec4(${v3(look.below)}, 1.0);
+  ${VR_SURFACE}
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  return; }
   // the sky's own glow: dark overhead, two or three times brighter low down,
   // and the far towns' light low on one side
   float horizon = exp(-up * 3.5);
