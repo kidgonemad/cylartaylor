@@ -107,13 +107,15 @@ def pipe(pts, r, kind=TRIM, sides=None, tint=None, rnd=None):
         g = np.random.default_rng(int(abs(pts[0][0]) * 1000)); L_ = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]); h = .5 + .5 * np.sin(L_ * 7.3 + 1) * np.sin(L_ * 2.9 + .4); w = np.convolve(np.pad(g.uniform(0, 1, sides), 1, 'wrap'), (.25, .5, .25), 'valid'); w = np.append(w, w[0]); C_ = tint * (.52 + .55 * w[None, :, None] + .18 * h[:, None, None]) * (1 + (h[:, None, None] * w[None, :, None] > .42) * A(.10, -.08, -.22)[None, None])
     for i in range(len(P) - 1): strip(P[i:i + 2], kind, C_[i:i + 2] if big else tint, Q[i:i + 2].mean(0), v0=.1 + L_[i] / 5.45 if big else .1 + .13 * i)
     for i, sg in ((0, -1), (-1, 1)): STEEL.add(P[i][:-1], [(0, j, j + 1) if sg * np.dot(np.cross(P[i][1] - P[i][0], P[i][2] - P[i][0]), T[i]) > 0 else (0, j + 1, j) for j in range(1, sides - 1)], np.broadcast_to(steeluv(A(IRON[0] + 50), A(.4)), (sides, 2)), A(.25, .25, .25))
-def gutter(x0, x1, y, z, side, seed, r=.062):
+def gutter(x0, x1, y, z, side, seed, r=.062): # (bent under the ice of many winters)
     """A half-round gutter, open to the sky, hung on straps; side: which way the eave looks (z)."""
-    n = max(2, int((x1 - x0) / .5) + 1); X = np.linspace(x0, x1, n); sag_ = .009 * smoothnoise(n, seed) - .035 * np.exp(-((X - x0 - (x1 - x0) * .62) / .5) ** 2); a = np.linspace(-.05, math.pi + .05, 9); tint = tone(.05, 1.02)
-    for rr, inn in ((r, 0), (r - .004, 1)): P = np.stack([np.stack([X, y + sag_ - rr * np.sin(q), z + side * rr * np.cos(q) * np.ones(n)], 1) for q in a], 1); strip(P, TRIM, tint * (.55 if inn else 1), (("to", A(0, 1, 0)) if inn else ("to", A(0, -1, 0))))
-    pipe([(x0, y + .002, z + side * (r + .003)), (x1, y + .002, z + side * (r + .003))], .0065, sides=6, tint=tint) # its rolled bead
+    n = max(2, int((x1 - x0) / .34) + 1); X = np.linspace(x0, x1, n); sag_ = .009 * smoothnoise(n, seed) - .035 * np.exp(-((X - x0 - (x1 - x0) * .62) / .5) ** 2); a = np.linspace(-.05, math.pi + .05, 9); tint = tone(.05, 1.02); rs = cl(.35 + .75 * np.sin(X * 3.1 + seed) * np.sin(X * 1.3 + 1) + .35 * np.sin(X * 11.7 + seed), 0, 1); rs2 = .5 + .5 * np.sin(X * 6.3 + seed * 2) # (it has rusted from its joints)
+    for rr, inn in ((r, 0), (r - .004, 1)): P = np.stack([np.stack([X, y + sag_ - rr * np.sin(q), z + side * rr * np.cos(q) * np.ones(n)], 1) for q in a], 1); strip(P, TRIM, np.broadcast_to(tint * (1 - .55 * rs[:, None, None] * A(.12, .62, .88)) * (.8 + .3 * rs2[:, None, None]), P.shape) * (.55 if inn else 1), (("to", A(0, 1, 0)) if inn else ("to", A(0, -1, 0))))
+    strip(np.stack([np.stack([X, y + .002 + sag_ + .0065 * np.sin(q), z + side * (r + .003) + .0065 * np.cos(q) + 0 * X], 1) for q in np.linspace(-.7, math.pi + .7, 6)], 1), TRIM, tint, ("to", A(0, 1, side))) # its rolled bead
     for x, sg in ((x0, -1), (x1, 1)): V = np.concatenate([[[x, y, z]], np.stack([np.full(9, x), y - r * np.sin(a), z + side * r * np.cos(a)], 1)]); F = [(0, j, j + 1) for j in range(1, 9)]; q = np.cross(V[3] - V[0], V[5] - V[0])[0] * sg; STEEL.add(V, F if q > 0 else [f[::-1] for f in F], steeluv(TRIM[0] + 20 + V[:, 1] * 0 + np.arange(10), np.full(10, .6)), tint)
-    for x in np.arange(x0 + .22, x1 - .1, .78): pp = [(y + .055 + .02, z - side * (r + .05)), (y + .008, z - side * (r + .002))] + [(y - (r + .003) * math.sin(q), z - side * (r + .003) * math.cos(q)) for q in np.linspace(.2, math.pi - .1, 6)] + [(y + .012, z + side * (r + .008))]; P = np.array([[(x + w, *p) for p in pp] for w in (-.014, .014)]); strip(P.transpose(1, 0, 2), IRON, A(1, 1, 1), A(x, y, z))
+    g = np.random.default_rng(seed)
+    for i in range(int((x1 - x0) * 2.4)): q = g.uniform(x0 + .15, x1 - .15); cushion(A(0, y + np.interp(q, X, sag_), z), A(1, 0, 0), A(0, 0, 1), q, 0, g.uniform(.06, .19), g.uniform(.036, .046), g.uniform(.015, .05), int(g.integers(1e6)), sit=-.014, what=[MOSS, LITTER, LITTER][i % 3], n=9)
+    for x in np.arange(x0 + .22, x1 - .1, .78): ys = y; y = ys + np.interp(x, X, sag_); pp = [(ys + .055 + .02, z - side * (r + .05)), (y + .008, z - side * (r + .002))] + [(y - (r + .003) * math.sin(q), z - side * (r + .003) * math.cos(q)) for q in np.linspace(.2, math.pi - .1, 6)] + [(y + .012, z + side * (r + .008))]; P = np.array([[(x + w, *p) for p in pp] for w in (-.014, .014)]); strip(P.transpose(1, 0, 2), IRON, A(1, 1, 1), A(x, y, z)); y = ys
 
 # ---- shakes -----------------------------------------------------------------
 # (their faces lie on the steel's sheet: 9 across, 5 down, the last strip for old tin, moss, litter)
@@ -130,14 +132,14 @@ def shakes(o, ax, down, x0, x1, S, expo, seed, clamp=lambda x, p: x, holes=(), f
     while q > first: rows.append(q); q -= expo * r.uniform(.93, 1.07)
     rows.append(first); clear = lambda x, s: all(((x - h[0]) / h[2]) ** 2 + ((s - h[1]) / h[3]) ** 2 > 1 for h in holes)
     def one(x, w, s1, L, h0, t, face, tint, rot=0.0, curl=0.0, cup=0.0, low=False, part=(0, 1)):
-        k = r.normal(0, 1, 8); us = A(0, 0, .5, 1, 1); q = (us - .5) * w; f = A(0, .62, 1, 1); s = s1 - L * (1 - f); X = np.broadcast_to(x + q, (4, 5)) + ((s - s1) * -rot)[:, None] + A(-.012, 0, 0, 0)[:, None] * us; ed = A(k[0], k[0], k[1] * 1.2, k[2], k[2]) * .007 * (2.2 if face in ROT else 1); SS = np.broadcast_to(s[:, None], (4, 5)).copy(); SS[2:] += ed + q * rot; SS[3] -= .004
+        k = r.normal(0, 1, 8); us = A(0, 0, .5, 1, 1); q = (us - .5) * w; f = A(0, .62, 1, 1); s = s1 - L * (1 - f); X = np.broadcast_to(x + q, (4, 5)) + ((s - s1) * -rot)[:, None] + A(-.012, 0, 0, 0)[:, None] * us; ed = A(k[0], k[0], k[1] * 1.2, k[2], k[2]) * .007 * (2.2 if face in ROT else 1); SS = np.broadcast_to(s[:, None], (4, 5)).copy(); SS[2:] += ed + q * rot; SS[3] -= .004; SS = np.maximum(SS, .012) # (none stands up over the ridge)
         top = np.stack([A(0, 0, 0, 0, 0) + .008, h0 * .72 + t * .62 + 0 * us, h0 + t + 0 * us]); top = top + cup * (np.abs(us - .5) * 2) ** 2 * A(.1, .6, 1)[:, None] + A(0, -.15, 1)[:, None] * curl + A(0, .4, 1)[:, None] * t * .22 * (k[3] * (us - .5) * 2 + k[4] * .5 * (us == .5)); bot = np.concatenate([top - A(.004, t * .62, t)[:, None], (top[2] - t)[None]]); H = np.concatenate([top, top[2:]]); H[:, 0], H[:, 4] = bot[:, 0], bot[:, 4]; H[3] = bot[3]
         P0 = at(X, SS, H); Xc = clamp(X, P0); 
         if (Xc[:, -1] - Xc[:, 0]).min() < .03: return
         P = at(Xc, SS, H); fx, fy = face % 9 * FW, face // 9 * FH; sp = min(1, max(.3, w / .21)) * (part[1] - part[0]); a0 = part[0] + r.uniform(0, max(0, 1 - sp)) * (part == (0, 1)); uu = A(.0, .02, .5, .98, 1.0); vis = min(1, L / .40); T = steeluv(fx + 3 + (a0 + uu * sp)[None, :] * (FW - 6) * np.ones((4, 1)), (fy + 3 + np.broadcast_to(A((1 - vis) * .92, (1 - vis) * .92 + vis * .92 * .62, .92, .995)[:, None], (4, 5)) * (FH - 6)) / 2048)
         if r.random() < .5: T = T[:, ::-1]
         C_ = np.broadcast_to(tint, P.shape).copy(); C_[1] *= .86; C_[2, :] *= 1.06; C_[3] *= .55; C_[:, 0] *= .6; C_[:, 4] *= .6
-        grid(SHAKE, P, T, C_, ("to", N)); cols = [1, 3] if plain else [0, 1, 3, 4] if w < .23 else [0, 1, 2, 3, 4]; ro = [0, 2, 3]; grid(Lite.b, P[np.ix_(ro, cols)], T[np.ix_(ro, cols)], C_[np.ix_(ro, cols)], ("to", N))
+        grid(SHAKE, P, T, C_, ("to", N)); cols = [1, 3] if plain else [0, 1, 3, 4] if w < .275 else [0, 1, 2, 3, 4]; ro = [0, 2, 3]; grid(Lite.b, P[np.ix_(ro, cols)], T[np.ix_(ro, cols)], C_[np.ix_(ro, cols)], ("to", N))
     for ci, sb in enumerate(rows):
         x = x0 - r.uniform(0, .06); sd = seed * 3 + ci * .37; edge = ci < 2
         while x < x1 - .03:
@@ -162,7 +164,7 @@ def shakes(o, ax, down, x0, x1, S, expo, seed, clamp=lambda x, p: x, holes=(), f
 def cushion(o, ax, down, x, s, rx, rs, h, seed, tint=None, sit=.026, what=MOSS, n=17):
     """Moss as it grows on a joint: a low lumpy cushion with a soft torn rim (or, in the litter's skin, a drift of needles)."""
     if n > 7: # (the phone's in fewer faces, and only what shows)
-        if max(rx, rs) > (.06 if what is MOSS else .10): cushion(o, ax, down, x, s, rx, rs, h, seed, tint, sit, what, 7)
+        if max(rx, rs) > (.074 if what is MOSS else .10): cushion(o, ax, down, x, s, rx, rs, h, seed, tint, sit, what, 7)
     ax, down = unit(ax), unit(down); N = np.cross(ax, down); N = N if N[1] > 0 else -N; r = np.random.default_rng(seed); a = np.linspace(0, 2 * math.pi, n + 1); k = 1 + .22 * np.sin(a * 2 + seed) + .16 * np.sin(a * 3 + seed * 2.3) + .10 * np.sin(a * 5 + seed) + (.09 * np.sin(a * 8 + seed * 1.7) if n > 11 else 0); P, T, C_ = [], [], []; tint = A(1, 1, 1) * r.uniform(.8, 1.25) if tint is None else tint; c0 = r.uniform(.36, .64, 2); sc = min(1, max(rx, rs) / .22) * .32
     for f, z in ((1.0, -.024), (.93, .22), (.78, .66), (.46, .98), (0, .92)) if n > 9 else ((1.0, -.022), (.90, .45), (.55, .92), (0, 1.0)) if n > 7 else ((1.0, -.022), (.72, .75), (0, 1.0)): e = k * f * (1 + (r.normal(0, .05, n + 1) if f == 1 else 0)); e[-1] = e[0]; hh = z * h if z > 0 else z; j = r.normal(0, .13 * h, n + 1) * (0 < f < 1); j[-1] = j[0]; P.append(o + ax * (x + rx * e * np.cos(a))[:, None] + down * (s + rs * e * np.sin(a))[:, None] + N * (sit + hh + j)[:, None]); T.append(patch(what, c0[0] + sc * f * np.cos(a), c0[1] + sc * f * np.sin(a))); C_.append(np.broadcast_to(tint * (.55 if z < 0 else .8 + .25 * z), (n + 1, 3)))
     grid(SHAKE if n > 7 else Lite.b, np.array(P), np.array(T), np.array(C_), ("to", N))
@@ -174,7 +176,7 @@ def growth(o, ax, down, rows, seed, clamp=lambda x, p: x, big=1.0):
             x = r.uniform(x0, x1); q = s + r.normal(0, spread); p = o + unit(ax) * x + unit(down) * q
             if abs(float(clamp(np.full((4, 5), x), np.broadcast_to(p, (4, 5, 3)))[0, 0]) - x) > .01: continue
             z = size * big * r.lognormal(0, .45); cushion(o, ax, down, x, q, z * r.uniform(.9, 1.7), z * r.uniform(.5, .85), min(.075, z * r.uniform(.32, .5)), int(r.integers(1e6)), A(1, 1, 1) * r.uniform(.75, 1.3) * A(r.uniform(.85, 1.25), 1, .9))
-def tin(o, ax, down, x, s, w, l, seed, rot=0.0, waves=9, amp=.009, lift=.05, tint=None, sit=.058):
+def tin(o, ax, down, x, s, w, l, seed, rot=0.0, waves=9, amp=.009, lift=.05, tint=None, sit=.072):
     """A sheet of old corrugated tin nailed over a leak: rusted through at a corner, one edge up."""
     ax, down = unit(ax), unit(down); N = np.cross(ax, down); N = N if N[1] > 0 else -N; r = np.random.default_rng(seed); m, n = 9, waves * 4 + 1; a = np.linspace(-.5, .5, n); b = np.linspace(-.5, .5, m); B, A_ = np.meshgrid(b, a, indexing="ij"); X, Y = A_ * w + r.normal(0, .003, (m, n)) * (np.abs(A_) == .5), B * l + (np.abs(B) == .5) * (.006 * np.sin(A_ * 19 + seed) + r.normal(0, .003, (m, n))); X = np.where(A_ == .5, X - .05 * w * cl((B - .30) / .2, 0, 1) * r.uniform(.5, 1.5), X)
     H = sit + amp * np.sin((A_ + .5) * waves * 2 * math.pi) + .010 * np.sin(B * 5 + seed) * np.cos(A_ * 4) + lift * cl(B - .18, 0, 1) ** 2 * 9.8 * cl(A_ * 1.0 + .25, 0, 1); C, S_ = math.cos(rot), math.sin(rot); P = o + ax * (x + X * C - Y * S_)[..., None] + down * (s + X * S_ + Y * C)[..., None] + N * H[..., None]; t = tone(.05) if tint is None else tint; T = patch(TIN, A_ + .5, B + .5)
@@ -263,7 +265,7 @@ PV = lambda z: (GP - np.where(z > -1.63, lean(z), main(z))) / GT # (where the po
 def sag(P):
     """How the frame has moved in ninety years: up at the gables, down between them, every eave a wave. Nothing under the eaves moves, and nothing comes down onto the ceiling."""
     x, y, z = P[..., 0], P[..., 1], P[..., 2]; e = np.abs(x) / 4.95; ss = lambda t: (lambda t: t * t * (3 - 2 * t))(cl(t, 0, 1)); k = ss(1 - np.abs(z - CZ) / 3.7); mid = .30 + .70 * ss((np.abs(x) - 1.0) / .9)
-    r = -.050 + .20 * e ** 2.1 + .014 * np.sin(x * 2.1 + .8) * (1 - e); v = .045 * e ** 3 - .006 + mid * (.024 * np.sin(x * 2.2 + 1.0) + .012 * np.sin(x * 5.3 + z)); f = ss((z + 1.65) / 1.3)
+    r = -.052 + .235 * e ** 2.1 + .014 * np.sin(x * 2.1 + .8) * (1 - e); v = .045 * e ** 3 - .006 + mid * (.024 * np.sin(x * 2.2 + 1.0) + .012 * np.sin(x * 5.3 + z)); f = ss((z + 1.65) / 1.3)
     q = cl((np.abs(x) - 1.25) / 3.0, 0, 1); p = -np.where(x > 0, .058, .072) * np.sin(q * math.pi) ** 1.2 - .05 * ss((np.abs(x) - 4.25) / .5) + .010 * np.sin(x * 7) * mid
     return (r * k + v * (1 - k)) * (1 - f) + p * f, ss((y - 2.0) / .33)
 def settle(mark):
@@ -288,7 +290,8 @@ def roof():
     ridge((-W2 - .03, HH + .13, CZ), (W2 + .03, HH + .13, CZ), (0, -TAN, 1), (0, -TAN, -1), 3)
     growth(O, AX, F_, [(-4.9, -1.0, 5.25, .10, 42, .085), (1.0, 4.9, 5.25, .09, 30, .08), (-4.8, -2.4, 4.3, .5, 30, .085), (-1.5, -.75, 3.0, .7, 16, .08), (.7, 1.2, 3.4, .6, 12, .07), (-4.7, -3.2, 1.6, .7, 16, .08), (2.8, 4.8, 3.2, .7, 16, .075), (-4.8, 4.8, .42, .10, 16, .06), (-1.9, -1.2, 1.5, .35, 9, .07)], 5, off_main)
     growth(O, AX, B_, [(-4.9, 4.9, 5.2, .12, 50, .10), (-4.8, 4.8, 3.6, .8, 46, .10), (-.6, .6, 3.4, .12, 8, .10)], 6, off_stack)
-    tin(O, AX, F_, 3.12, 3.95, .86, 1.25, 8, rot=.055); tin(O, AX, F_, -3.75, 2.35, .70, .95, 9, rot=-.07, lift=.03); tin(O, AX, B_, 3.0, 2.1, .9, 1.3, 10, rot=.04)
+    tin(O, AX, F_, 3.05, 3.75, 1.15, 1.45, 8, rot=.055); tin(O, AX, F_, 3.72, 3.05, .74, .95, 12, rot=-.05, lift=.02, sit=.082); tin(O, AX, F_, -3.6, 2.45, 1.0, 1.2, 9, rot=-.07, lift=.04); tin(O, AX, B_, 3.0, 2.1, .9, 1.3, 10, rot=.04)
+    for i, x in enumerate((-3.9, -3.75, -.9, .35, 2.7, 2.78, 4.3)): d, n_ = ((F_, 1), (B_, -1))[i % 3 == 1]; cushion(O, AX, d, x, .09 + .02 * (i % 3), .012 + .004 * (i % 2), .022 + .008 * (i % 4), .003, 700 + i, A(1.6, 1.6, 1.6), sit=.092, what=(850, 1380, 140, 240), n=9) # (where the birds sit)
     # what has blown up here: needles in the joints and behind the chimney, twigs, a branch
     g = np.random.default_rng(77); NF, NB = unit(A(0, 1, TAN)), unit(A(0, 1, -TAN))
     for i in range(34): x, s = g.uniform(-4.7, 4.7), g.uniform(.5, 5.2); cushion(O, AX, F_, x, s, g.uniform(.05, .16), g.uniform(.025, .05), .012, 900 + i, A(1, 1, 1) * g.uniform(.7, 1.2), sit=.034, what=LITTER, n=9) if abs(x) > 1.75 else None
@@ -354,7 +357,7 @@ def porch():
     # lean-to: steel, boards under it, log rafters on a plate
     zv = lambda x: -.15 - (GP - GT * abs(x) - 2.525) / LT; o = A(0, lean(-1.63), -1.63); S = 1.48 / LC
     k0, X_, F_ = mark(), A(1, 0, 0), A(0, -LT, 1); shakes(o, X_, F_, -4.69, 4.69, S, .215, 60, off_lean, holes=[(3.35, .95, .20, .17), (-2.2, .60, .24, .15)], wet=lambda x, s: cl(np.exp(-((np.abs(x) - 1.75) / .25) ** 2) + .8 * np.exp(-((x + 3.6) / .2) ** 2), 0, 1), first=.22, wander=.026, over=.035, tail=1.4)
-    growth(o, X_, F_, [(-4.6, -1.7, S - .03, .05, 34, .065), (1.7, 4.6, S - .03, .05, 26, .06), (-4.6, -1.3, .16, .06, 26, .075), (1.3, 4.6, .16, .06, 22, .07), (-4.6, -2.6, .85, .22, 12, .06), (2.4, 4.6, .8, .25, 8, .05)], 61, off_lean); tin(o, X_, F_, -3.05, .92, .72, .86, 62, rot=.06, lift=.035, sit=.055)
+    growth(o, X_, F_, [(-4.6, -1.7, S - .03, .05, 34, .065), (1.7, 4.6, S - .03, .05, 26, .06), (-4.6, -1.3, .16, .06, 26, .075), (1.3, 4.6, .16, .06, 22, .07), (-4.6, -2.6, .85, .22, 12, .06), (2.4, 4.6, .8, .25, 8, .05)], 61, off_lean); tin(o, X_, F_, -3.05, .88, .92, .95, 62, rot=.06, lift=.035, sit=.066)
     g = np.random.default_rng(63); N = unit(A(0, 1, LT))
     for i in range(18): x, s = g.choice([-1, 1]) * g.uniform(1.9, 4.5), g.uniform(.12, 1.4); cushion(o, X_, F_, x, s, g.uniform(.05, .17), g.uniform(.025, .05), .012, 970 + i, A(1, 1, 1) * g.uniform(.7, 1.2), sit=.034, what=LITTER, n=9)
     for i in range(7): twig(o + unit(F_) * g.uniform(.2, 1.3) + X_ * g.choice([-1, 1]) * g.uniform(2, 4.4) + N * .06, X_ * g.normal() + unit(F_) * g.normal(0, .5), g.uniform(.1, .28), .004, 330 + i, side=1)
