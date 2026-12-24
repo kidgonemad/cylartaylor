@@ -106,10 +106,12 @@ def heap(c, r, T, seed, turn=0.0, y0=9.0, rim=.30, bv=ALL, n=None, shape=2.2, li
     n = n or max(9, int((18 if FINE else 11) * (max(r) / .12) ** .4)); rings = [0, .32, .6, .82, .95, 1.0, 1.0] if not FINE else [0, .2, .4, .58, .74, .87, .95, 1.0, 1.0]; w = np.linspace(0, 2 * math.pi, n + 1); ca, sa = math.cos(turn), math.sin(turn); m = len(rings); P, R, K = np.zeros((n + 1, m, 3)), np.zeros((n + 1, m, 3)), np.zeros((n + 1, m)); top = down(*c, y0, bv=bv)
     e = 1 + .32 * (noise(np.stack([np.cos(w) * .9, np.sin(w) * .9, 0 * w + seed], -1), .6, seed) - .5) + .16 * (noise(np.stack([np.cos(w), np.sin(w), 0 * w + seed], -1), .22, seed + 1) - .5)
     for i in range(n + 1):
-        last = top
+        last = top; held = A(*c)
         for j, q in enumerate(rings):
             u, v = math.cos(w[i]) * r[0] * q * e[i], math.sin(w[i]) * r[1] * q * e[i]; x, z = c[0] + ca * u - sa * v, c[1] + sa * u + ca * v; y = down(x, z, y0, bv=bv, miss=last)
-            if y < last - limit: y = last - hang * .02 # (over its edge it holds together)
+            if y < last - limit or not np.isfinite(y): # over the edge of what holds it: a finger's breadth, no more
+                o = A(x, z) - held; f = min(1, .018 / max(np.linalg.norm(o), 1e-6)); x, z = held + o * f; y = last - .004
+            else: held = A(x, z)
             last = y; h = T * (1 - q ** shape) ** .55; bump = (noise(A(x, y, z), .09, seed + 5) - .5) * .4 * T; end = j == m - 1; k = rim * T if j == m - 2 else 0
             P[i, j] = x, y + h + bump * (1 - q * .8) + k - (.02 if end else 0), z; R[i, j] = x, y - .014, z; K[i, j] = min(.9, (h + k) / .12)
     SNOW.grid(P[:, ::-1], R[:, ::-1], K[:, ::-1])
@@ -241,11 +243,11 @@ def bead(C, h, w, seed, gaps=()):
     g = np.sqrt(np.clip(g, 0, 1)); n = wave(d, .045, seed); hh = h * (.45 + 1.0 * n) * g; ww = w * (.7 + .6 * wave(d, .06, seed + 1)) * g; q = np.linspace(-.8, math.pi + .8, 7 if not FINE else 11); P = C[:, None] + side[:, None] * (np.cos(q)[None, :] * ww[:, None])[..., None] + up_[:, None] * (np.where(np.sin(q) > 0, np.abs(np.sin(q)) ** .8, -np.abs(np.sin(q)) * .45)[None, :] * hh[:, None])[..., None]; SNOW.grid(P, np.repeat(C[:, None], len(q), 1), np.clip(hh / .12, 0, .9)[:, None])
 def sign():
     cb = own(np.concatenate([t[t[..., 1].min(1) > 1.6] for t in parts("crossbuck")]))
-    for a, b, y0, h, sd in ((-1.315, -.90, 4, .024, 1), (-.78, -.325, 4, .026, 2), (-1.30, -1.11, 2.42, .017, 3), (-.52, -.33, 2.42, .017, 4)): # (the blades are sheets a few millimetres thick, leaning: a ridge along their upper edges)
+    for a, b, y0, h, sd in ((-1.315, -.945, 4, .024, 1), (-.755, -.325, 4, .026, 2), (-1.30, -1.11, 2.42, .017, 3), (-.52, -.33, 2.42, .017, 4)): # (the blades are sheets a few millimetres thick, leaning: a ridge along their upper edges)
         X = np.arange(a, b, .011 * Q); Z = np.arange(7.835, 7.90, .0015); P = []
         for x in X: v = np.array([down(x, z, y0, bv=cb, miss=-9) for z in Z]); k = v.argmax(); P.append((x, v[k], Z[v > v[k] - .012].mean()))
         P = np.array(P); ok = P[:, 1] > 1.9; P = P[ok]; P = P[np.abs(P[:, 1] - np.array([np.median(P[max(0, i - 2):i + 3, 1]) for i in range(len(P))])) < .03]; P[1:-1, 2] = (P[:-2, 2] + P[1:-1, 2] + P[2:, 2]) / 3; bead(P, h, h * .62, sd + 300, gaps=[(.16, .185)] if y0 > 3 else [])
-    heap((-.855, 7.965), (.075, .075), .055, 310, bv=cb, y0=4); post(-.85, 7.97, 311, .26, .09); post(4.53, 8.52, 312, .22, .08)
+    pt = max(parts("crossbuck"), key=lambda t: np.ptp(t[..., 1])); V = pt.reshape(-1, 3); y = V[:, 1].max(); q = V[V[:, 1] > y - .12]; c = (q.min(0) + q.max(0)) / 2; heap((c[0], c[2]), np.maximum((q.max(0) - q.min(0))[[0, 2]] * .44, .03), .042, 310, bv=own(pt), y0=y + .2, limit=.05); post(-.85, 7.97, 311, .26, .09); post(4.53, 8.52, 312, .22, .08)
     for i, t in enumerate(parts("milepost")):
         if np.ptp(t[..., 1]) > .7: topped(t, .05, 320 + i)
     for i, t in enumerate(parts("telegraph")): # its arms, its head
@@ -300,7 +302,7 @@ class Marks(Heap):
     """Flat pieces laid on the ground or a pane; at each corner its place on the mark (uv) and what mark it is (kind / 8, a number of its own, how fresh)."""
     def __init__(s): super().__init__(); s.U, s.N = [], []
     def lay(s, P, U, N, kind, own, fresh=1.0):
-        a, b = P.shape[:2]; i = np.arange(a * b).reshape(a, b) + s.n; c = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); s.F.append(np.concatenate([c[:, [0, 1, 2]], c[:, [0, 2, 3]]])); s.n += a * b; s.P.append(P.reshape(-1, 3)); s.U.append(U.reshape(-1, 2)); s.N.append(np.broadcast_to(N, P.shape).reshape(-1, 3)); s.K.append(np.broadcast_to(A(kind / 8, own, fresh, 1), (a * b, 4)))
+        a, b = P.shape[:2]; i = np.arange(a * b).reshape(a, b) + s.n; c = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); f = np.concatenate([c[:, [0, 1, 2]], c[:, [0, 2, 3]]]); q = P.reshape(-1, 3)[f[0] - s.n]; f = f if np.cross(q[1] - q[0], q[2] - q[0]) @ N > 0 else f[:, ::-1]; s.F.append(f); s.n += a * b; s.P.append(P.reshape(-1, 3)); s.U.append(U.reshape(-1, 2)); s.N.append(np.broadcast_to(N, P.shape).reshape(-1, 3)); s.K.append(np.broadcast_to(A(kind / 8, own, fresh, 1), (a * b, 4)))
 MARKS = Marks(); BOOT, HARE, FOX, FROST = 1, 2, 3, 4; SIZE = {BOOT: (.20, .42), HARE: (.24, .62), FOX: (.12, .13)} # (as in winter.js)
 def mark(x, z, way, kind, own, flip=False, fresh=1.0):
     w, l = SIZE[kind]; d = A(math.sin(way), math.cos(way)); o = A(d[1], -d[0]); na, nb = (3, 5) if kind != FOX else (2, 2); P, U = np.zeros((na, nb, 3)), np.zeros((na, nb, 2))
@@ -330,7 +332,7 @@ def frost():
                 l = a0 + i * pw + (.071 if i == 0 else .014); r = a0 + (i + 1) * pw - (.071 if i == nu - 1 else .014); b = y0 + (hz + .014 if up_ else .108); t = y1 - .097 if up_ else y0 + hz - .014
                 for cx in (0, 1):
                     for cy in (0, 1):
-                        w = min((r - l) * .92, g.uniform(.34, .56)) * (1 if cy == 0 else .62); h = min((t - b) * .92, g.uniform(.34, .60) * (.85 if cy == 0 else .5)); u0, u1 = (l, l + w) if cx == 0 else (r, r - w); v0, v1 = (b, b + h) if cy == 0 else (t, t - h); q = [[(u0, v0), (u0, v1)], [(u1, v0), (u1, v1)]]
+                        w = min((r - l) * .80, g.uniform(.24, .46)) * (1 if cy == 0 else .62); h = min((t - b) * .85, g.uniform(.26, .50) * (.85 if cy == 0 else .5)); u0, u1 = (l, l + w) if cx == 0 else (r, r - w); v0, v1 = (b, b + h) if cy == 0 else (t, t - h); q = [[(u0, v0), (u0, v1)], [(u1, v0), (u1, v1)]]
                         P = np.array([[(u, v, at) if wall == "z" else (at, v, u) for u, v in c] for c in q], float); U = A(0, 0, 0, 1, 1, 0, 1, 1).reshape(2, 2, 2); n = A(0, 0, sg) if wall == "z" else A(sg, 0, 0)
                         if np.cross(P[1, 0] - P[0, 0], P[0, 1] - P[0, 0]) @ n < 0: P, U = P[::-1], U[::-1]
                         MARKS.lay(P, U, n, FROST, g.integers(4) / 4 + .1, (.95 if cy == 0 else .7) * g.uniform(.8, 1))
