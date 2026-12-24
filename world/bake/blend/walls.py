@@ -18,7 +18,7 @@ MORT = [(1344 + 128 * i, 128) for i in range(4)]; STONE = (1856, 512); IRON = (2
 def ship(name): # (only the logs' colour goes out at full size: files small enough for a phone)
     from PIL import Image
     B = os.environ.get("NODE_DIR", "/tmp/blend-node") + "/node_modules/basisu/bin/linux/x64/basisu"; os.chmod(B, 0o755); run = []; log = name == "walls-log"
-    for tail, sizes, q in (("", (4096 if log else 2048, 2048), (75, 85) if log else (130, 85)), ("-n", (2048, 2048 if log else 1024), (130, 105) if log else (120, 170))):
+    for tail, sizes, q in (("", (4096 if log else 2048, 2048 if log else 1536), (75, 85) if log else (130, 85)), ("-n", (2048, 1536 if log else 1024), (130, 105) if log else (120, 170))):
         im = Image.open(f"{K.OUT}/{name}{tail}.png")
         for t, z, k in zip(("", "1"), sizes, q):
             f = f"{K.OUT}/{name}{tail}-{z}.png"; (im if z == im.width else Image.merge(im.mode, [c.resize((z, z), Image.LANCZOS) for c in im.split()])).save(f, compress_level=1); o = f"{K.WORLD}/textures/built/{name}{tail}{t}.ktx2"
@@ -216,14 +216,14 @@ if what == "save":
         if l.k == 11 and w.X or l.y + CO > RIDGE - .25: return
         n = max(3, int(round((q - p) / step)) + 1); u = np.linspace(p - .01, q + .01, n); S = lambda k, f: np.sin(u * f + l.f[k]) # its own unevenness
         rough = np.array([h01(l.k, w.face, i, 3) for i in range(n)]) - .5; up = next((o for o in ups if o.p <= (p + q) / 2 <= o.q), None) or Log(w, l.k + 1, l.y + CO, p, q, (0, 0))
-        back = -.066 + .008 * S(0, 3.1) + .006 * S(1, 8.3) + .007 * rough; hole = np.clip((S(2, 2.3) + S(3, 3.9) * .8 - 1.45) * 4, 0, 1); back = back - .045 * hole
+        back = -.066 + .008 * S(0, 3.1) + .006 * S(1, 8.3) + .007 * rough; hole = np.clip((S(2, 2.3) + S(3, 3.9) * .8 - 1.45) * 4, 0, 1); back = np.maximum(back - .03 * hole, -.084) # (the room's own mortar begins at -.1)
         def edge(o, sg, f): # where it meets a log; smeared out over it here and there
-            sm = np.clip(S(f, 2.7) + .6 * S(f + 1, 6.1) + rough * .8 - .5, 0, 1); a = 1.06 - .32 * sm - .12 * rough; Y, O = o.surf(u, sg * a); Y2, O2 = o.surf(u, sg * (a - .1)); return (Y - sg * .001, O + .002 - .03 * hole), (Y2 - sg * .012, O2 - .012), sm
-        e1, i1, s1 = edge(l, 1, 4); e2, i2, s2 = edge(up, -1, 6); mid = lambda t: (e1[0] * (1 - t) + e2[0] * t, back + .004 * np.sin(u * 17 + t * 9))
+            sm = np.clip(S(f, 2.7) + .6 * S(f + 1, 6.1) + rough * .8 - .5, 0, 1); a = 1.06 - .32 * sm - .12 * rough; Y, O = o.surf(u, sg * a); Y2, O2 = o.surf(u, sg * (a - .1)); return (Y - sg * .001, O + .002 - .012 * hole), (Y2 - sg * .012, O2 - .012), sm
+        e1, i1, s1 = edge(l, 1, 4); e2, i2, s2 = edge(up, -1, 6); mid = lambda t: (e1[0] * (1 - t) + e2[0] * t, back + .003 * np.sin(u * 17 + t * 9))
         R = [i1, e1, mid(.3), mid(.7), e2, i2]; Y = np.array([a for a, _ in R]).T; O = np.array([b for _, b in R]).T; U = np.broadcast_to(u[:, None], Y.shape)
         free = ~np.any([(u >= o.p - .02) & (u <= o.q + .02) for o in ups] or [u < -99], 0) & (l.y + CO < EAVE + .1); Y = np.where(free[:, None], np.minimum(Y, l.y + CO / 2 - .025), Y) # (under a window: struck off below its sill)
         if l.slope or l.k >= 10 and not w.X: L = np.maximum(HALF(Y), .02); U = np.clip(U, CZ - L, CZ + L)
-        P = w.at(U, Y, O); arc = np.cumsum(np.hypot(np.diff(Y, axis=1, prepend=Y[:, :1]), np.diff(O, axis=1, prepend=O[:, :1])), 1); arc = arc - arc.mean(1, keepdims=True); k = int(h01(l.k, w.face, 9) * 4); t = (.85 + .3 * h01(l.k, w.face, p, 5)); sh = weather(w, P) * t; sh = sh * np.where(np.arange(6)[None] % 5 == 0, .55, 1.0)[..., None] * (1 - .6 * hole)[:, None, None]
+        P = w.at(U, Y, O); arc = np.cumsum(np.hypot(np.diff(Y, axis=1, prepend=Y[:, :1]), np.diff(O, axis=1, prepend=O[:, :1])), 1); arc = arc - arc.mean(1, keepdims=True); k = int(h01(l.k, w.face, 9) * 4); t = (.85 + .3 * h01(l.k, w.face, p, 5)); sh = weather(w, P) * t * 1.55; sh = sh * np.where(np.arange(6)[None] % 5 == 0, .55, 1.0)[..., None] * (1 - .5 * hole)[:, None, None]
         H.add(P, grid(n, 6), np.stack([l.off + (U - p) * PX + 30, MORT[k][0] + 64 + np.clip(arc * PX, -60, 60)], -1), sh.reshape(-1, 3), not w.flip)
 
     # ---- boards, nails, stones
@@ -260,17 +260,17 @@ if what == "save":
         # the plank shutters, each on two strap hinges, folded back on the logs
         shut = Heap(); up = np.array((0, 1., 0)); out = np.array((0, 0, 1.))
         for s in (-1, 1):
-            G = shut if s < 0 else H; Wd, y0, H1, x, z = .82, .86, 1.43, s * 3.47, -2.16; al = np.array((s, 0, 0.)); e = 0; ws = np.array([.9 + .25 * rnd() for _ in range(5)]); ws *= Wd / ws.sum()
+            G = shut if s < 0 else H; Wd, y0, H1, x, z = .61, .86, 1.43, s * 3.47, -2.16; al = np.array((s, 0, 0.)); e = 0; ws = np.array([.9 + .25 * rnd() for _ in range(4)]); ws *= Wd / ws.sum()
             for k in ws: board(G, (x + s * (e + k / 2), y0 + .012 * rnd(), z - .013), up, al, out, H1 - .02 * rnd(), k - .007, .026, fine, rows=PAINT, bev=.004); e += k
             for y in (y0 + .2, y0 + H1 - .2):
                 board(G, (x + s * .035, y, z + .012), al, up, out, Wd - .07, .115, .026, fine, rows=PAINT, tone=.95)
-                board(G, (x - s * .004, y, z + .0375), al, up, out, .52, .046, .0055, fine, rows=[IRON], bev=.0015, wild=.4, tone=1.3, w1=.024)
-                for u in (.06, .19, .33, .46): nail(G, (x + s * u, y + .004 * (rnd() - .5), z + .043), out, .008)
+                board(G, (x - s * .004, y, z + .0375), al, up, out, .44, .046, .0055, fine, rows=[IRON], bev=.0015, wild=.4, tone=1.3, w1=.024)
+                for u in (.06, .16, .28, .39): nail(G, (x + s * u, y + .004 * (rnd() - .5), z + .043), out, .008)
                 for a, b, r in ((-.034, .034, .0125), (-.05, -.034, .009), (.034, .046, .009)): # the eye round its pin
                     t = np.arange(8) * math.pi / 4; V = [(x - s * .012 + r * math.cos(q), y + v, z + .031 + r * math.sin(q)) for v in (a, b) for q in t]; Q = [(300 + 6 * i, IRON[0] + 40 + 40 * j) for j in (0, 1) for i in range(8)]; G.add(V, grid(2, 8, True), Q, (1.1, 1.1, 1.1), True); G.add(V[8:], [(0, 1, 2, 3), (0, 3, 4, 7), (4, 5, 6, 7)], Q[8:], (1.1, 1.1, 1.1), True)
                 board(H, (x - s * .012, y, -2.21), al * -1, up, out, .075, .034, .062, fine, rows=[IRON], bev=.0015, wild=.3) # the pin's plate, on the casing
             d = np.array((s * (Wd - .16), H1 - .54, 0)); board(G, np.array((x + s * .08, y0 + .27, z + .012)), d, np.cross(d, out), out, np.linalg.norm(d), .105, .025, fine, rows=PAINT, tone=.95)
-            for i in range(5): u = Wd * (i + .5) / 5; [nail(G, (x + s * u, y + dy, z + .0385), out, .0055) for y in (y0 + .2, y0 + H1 - .2) for dy in (-.036, .036)]
+            for i in range(4): u = Wd * (i + .5) / 4; [nail(G, (x + s * u, y + dy, z + .0385), out, .0055) for y in (y0 + .2, y0 + H1 - .2) for dy in (-.036, .036)]
         return shut
     def footing(H, fine):
         """Field stones in a bed of mortar under all four walls."""
