@@ -164,7 +164,7 @@ def shakes(o, ax, down, x0, x1, S, expo, seed, clamp=lambda x, p: x, holes=(), f
 def cushion(o, ax, down, x, s, rx, rs, h, seed, tint=None, sit=.026, what=MOSS, n=17):
     """Moss as it grows on a joint: a low lumpy cushion with a soft torn rim (or, in the litter's skin, a drift of needles)."""
     if n > 7: # (the phone's in fewer faces, and only what shows)
-        if max(rx, rs) > (.074 if what is MOSS else .10): cushion(o, ax, down, x, s, rx, rs, h, seed, tint, sit, what, 7)
+        if max(rx, rs) > (.105 if what is MOSS else .10): cushion(o, ax, down, x, s, rx, rs, h, seed, tint, sit, what, 7)
     ax, down = unit(ax), unit(down); N = np.cross(ax, down); N = N if N[1] > 0 else -N; r = np.random.default_rng(seed); a = np.linspace(0, 2 * math.pi, n + 1); k = 1 + .22 * np.sin(a * 2 + seed) + .16 * np.sin(a * 3 + seed * 2.3) + .10 * np.sin(a * 5 + seed) + (.09 * np.sin(a * 8 + seed * 1.7) if n > 11 else 0); P, T, C_ = [], [], []; tint = A(1, 1, 1) * r.uniform(.8, 1.25) if tint is None else tint; c0 = r.uniform(.36, .64, 2); sc = min(1, max(rx, rs) / .22) * .32
     for f, z in ((1.0, -.024), (.93, .22), (.78, .66), (.46, .98), (0, .92)) if n > 9 else ((1.0, -.022), (.90, .45), (.55, .92), (0, 1.0)) if n > 7 else ((1.0, -.022), (.72, .75), (0, 1.0)): e = k * f * (1 + (r.normal(0, .05, n + 1) if f == 1 else 0)); e[-1] = e[0]; hh = z * h if z > 0 else z; j = r.normal(0, .13 * h, n + 1) * (0 < f < 1); j[-1] = j[0]; P.append(o + ax * (x + rx * e * np.cos(a))[:, None] + down * (s + rs * e * np.sin(a))[:, None] + N * (sit + hh + j)[:, None]); T.append(patch(what, c0[0] + sc * f * np.cos(a), c0[1] + sc * f * np.sin(a))); C_.append(np.broadcast_to(tint * (.55 if z < 0 else .8 + .25 * z), (n + 1, 3)))
     grid(SHAKE if n > 7 else Lite.b, np.array(P), np.array(T), np.array(C_), ("to", N))
@@ -175,7 +175,7 @@ def growth(o, ax, down, rows, seed, clamp=lambda x, p: x, big=1.0):
         for i in range(n):
             x = r.uniform(x0, x1); q = s + r.normal(0, spread); p = o + unit(ax) * x + unit(down) * q
             if abs(float(clamp(np.full((4, 5), x), np.broadcast_to(p, (4, 5, 3)))[0, 0]) - x) > .01: continue
-            z = size * big * r.lognormal(0, .45); cushion(o, ax, down, x, q, z * r.uniform(.9, 1.7), z * r.uniform(.5, .85), min(.075, z * r.uniform(.32, .5)), int(r.integers(1e6)), A(1, 1, 1) * r.uniform(.75, 1.3) * A(r.uniform(.85, 1.25), 1, .9))
+            z = size * big * r.lognormal(0, .45); cushion(o, ax, down, x, q, z * r.uniform(.9, 1.7), z * r.uniform(.5, .85), min(.09, z * r.uniform(.36, .55)), int(r.integers(1e6)), A(1, 1, 1) * r.uniform(.75, 1.3) * A(r.uniform(.85, 1.25), 1, .9))
 def tin(o, ax, down, x, s, w, l, seed, rot=0.0, waves=9, amp=.009, lift=.05, tint=None, sit=.072):
     """A sheet of old corrugated tin nailed over a leak: rusted through at a corner, one edge up."""
     ax, down = unit(ax), unit(down); N = np.cross(ax, down); N = N if N[1] > 0 else -N; r = np.random.default_rng(seed); m, n = 9, waves * 4 + 1; a = np.linspace(-.5, .5, n); b = np.linspace(-.5, .5, m); B, A_ = np.meshgrid(b, a, indexing="ij"); X, Y = A_ * w + r.normal(0, .003, (m, n)) * (np.abs(A_) == .5), B * l + (np.abs(B) == .5) * (.006 * np.sin(A_ * 19 + seed) + r.normal(0, .003, (m, n))); X = np.where(A_ == .5, X - .05 * w * cl((B - .30) / .2, 0, 1) * r.uniform(.5, 1.5), X)
@@ -288,7 +288,7 @@ def roof():
     shakes(O, AX, F_, -W2 - .035, W2 + .035, LEN, .245, 1, off_main, holes=[(2.05, 1.95, .34, .30), (2.42, 2.35, .22, .2), (-2.95, 3.55, .40, .26), (-1.7, 1.1, .24, .22), (4.15, 4.1, .24, .25)], wet=wetf)
     shakes(O, AX, B_, -W2 - .035, W2 + .035, LEN, .29, 2, off_stack, holes=[(-2.6, 2.4, .5, .3), (2.9, 3.6, .35, .3)], width=(.12, .36), mossy=.8, wet=lambda x, s: cl(run(np.abs(x), .72, .16) * (s > 3.6), 0, 1), stain=lambda x, s: 1 + (.55 * math.exp(-(x / .42) ** 2) if s > 4.2 else -.35 * math.exp(-(x / .8) ** 2) if s < 3.3 else 0), plain=True)
     ridge((-W2 - .03, HH + .13, CZ), (W2 + .03, HH + .13, CZ), (0, -TAN, 1), (0, -TAN, -1), 3)
-    growth(O, AX, F_, [(-4.9, -1.0, 5.25, .10, 42, .085), (1.0, 4.9, 5.25, .09, 30, .08), (-4.8, -2.4, 4.3, .5, 30, .085), (-1.5, -.75, 3.0, .7, 16, .08), (.7, 1.2, 3.4, .6, 12, .07), (-4.7, -3.2, 1.6, .7, 16, .08), (2.8, 4.8, 3.2, .7, 16, .075), (-4.8, 4.8, .42, .10, 16, .06), (-1.9, -1.2, 1.5, .35, 9, .07)], 5, off_main)
+    growth(O, AX, F_, [(-4.9, -1.0, 5.25, .10, 42, .085), (1.0, 4.9, 5.25, .09, 30, .08), (-4.8, -2.4, 4.3, .5, 30, .085), (-1.5, -.75, 3.0, .7, 16, .08), (.7, 1.2, 3.4, .6, 12, .07), (-4.7, -3.2, 1.6, .7, 16, .08), (2.8, 4.8, 3.2, .7, 16, .075), (-4.8, 4.8, .42, .10, 16, .06), (-1.9, -1.2, 1.5, .35, 9, .07)], 5, off_main, 1.25)
     growth(O, AX, B_, [(-4.9, 4.9, 5.2, .12, 50, .10), (-4.8, 4.8, 3.6, .8, 46, .10), (-.6, .6, 3.4, .12, 8, .10)], 6, off_stack)
     tin(O, AX, F_, 3.05, 3.75, 1.15, 1.45, 8, rot=.055); tin(O, AX, F_, 3.72, 3.05, .74, .95, 12, rot=-.05, lift=.02, sit=.082); tin(O, AX, F_, -3.6, 2.45, 1.0, 1.2, 9, rot=-.07, lift=.04); tin(O, AX, B_, 3.0, 2.1, .9, 1.3, 10, rot=.04)
     for i, x in enumerate((-3.9, -3.75, -.9, .35, 2.7, 2.78, 4.3)): d, n_ = ((F_, 1), (B_, -1))[i % 3 == 1]; cushion(O, AX, d, x, .09 + .02 * (i % 3), .012 + .004 * (i % 2), .022 + .008 * (i % 4), .003, 700 + i, A(1.6, 1.6, 1.6), sit=.092, what=(850, 1380, 140, 240), n=9) # (where the birds sit)
@@ -357,7 +357,7 @@ def porch():
     # lean-to: steel, boards under it, log rafters on a plate
     zv = lambda x: -.15 - (GP - GT * abs(x) - 2.525) / LT; o = A(0, lean(-1.63), -1.63); S = 1.48 / LC
     k0, X_, F_ = mark(), A(1, 0, 0), A(0, -LT, 1); shakes(o, X_, F_, -4.69, 4.69, S, .215, 60, off_lean, holes=[(3.35, .95, .20, .17), (-2.2, .60, .24, .15)], wet=lambda x, s: cl(np.exp(-((np.abs(x) - 1.75) / .25) ** 2) + .8 * np.exp(-((x + 3.6) / .2) ** 2), 0, 1), first=.22, wander=.026, over=.035, tail=1.4)
-    growth(o, X_, F_, [(-4.6, -1.7, S - .03, .05, 34, .065), (1.7, 4.6, S - .03, .05, 26, .06), (-4.6, -1.3, .16, .06, 26, .075), (1.3, 4.6, .16, .06, 22, .07), (-4.6, -2.6, .85, .22, 12, .06), (2.4, 4.6, .8, .25, 8, .05)], 61, off_lean); tin(o, X_, F_, -3.05, .88, .92, .95, 62, rot=.06, lift=.035, sit=.066)
+    growth(o, X_, F_, [(-4.6, -1.7, S - .03, .05, 34, .065), (1.7, 4.6, S - .03, .05, 26, .06), (-4.6, -1.3, .16, .06, 26, .075), (1.3, 4.6, .16, .06, 22, .07), (-4.6, -2.6, .85, .22, 12, .06), (2.4, 4.6, .8, .25, 8, .05)], 61, off_lean, 1.2); tin(o, X_, F_, -3.05, .88, .92, .95, 62, rot=.06, lift=.035, sit=.066)
     g = np.random.default_rng(63); N = unit(A(0, 1, LT))
     for i in range(18): x, s = g.choice([-1, 1]) * g.uniform(1.9, 4.5), g.uniform(.12, 1.4); cushion(o, X_, F_, x, s, g.uniform(.05, .17), g.uniform(.025, .05), .012, 970 + i, A(1, 1, 1) * g.uniform(.7, 1.2), sit=.034, what=LITTER, n=9)
     for i in range(7): twig(o + unit(F_) * g.uniform(.2, 1.3) + X_ * g.choice([-1, 1]) * g.uniform(2, 4.4) + N * .06, X_ * g.normal() + unit(F_) * g.normal(0, .5), g.uniform(.1, .28), .004, 330 + i, side=1)
