@@ -142,11 +142,13 @@ def M(name, coat=None, seed=0., wear=.36, foot=2.35, rough=.5, edge=.006, dirt=.
     h = add_(mul(not_(old), .0005), mul(not_(prim), .0005), mul(not_(bare), .0008), mul(lost, mid, .0016), mul(fine, bare, .0022), mul(d, fine, .0006), mul(oi, .0003)); low = add_(mul(g.noise(.62, 2, (1, 1, .8), seed=seed + 5), panel * 3.2), mul(g.noise(.21, 2, seed=seed + 6), panel * .5))
     n1 = g.n("Bump", {"Strength": 1., "Distance": 1., "Height": low, "Normal": bev.outputs[0]}); n2 = g.n("Bump", {"Strength": .6, "Distance": 1., "Height": h, "Normal": n1.outputs[0]})
     b_ = g.n("BsdfPrincipled", {"Base Color": c, "Roughness": r, "Metallic": 0., "Normal": n2.outputs[0]}); g.n("OutputMaterial", {"Surface": b_}); return g.m
+def black():
+    g = K.G("black"); g.n("OutputMaterial", {"Surface": g.n("BsdfPrincipled", {"Base Color": (.0035, .0035, .004, 1), "Roughness": .95})}); return g.m
 body = M("body", seed=1); body2 = M("body2", seed=4, wear=.46, tone=-.13); body3 = M("body3", seed=6, wear=.30, tone=.09); odd = M("odd", (.17, .155, .13), seed=16, wear=.5) # (a door from another engine, in primer grey)
 yellow = M("yellow", (.42, .29, .085), seed=2, wear=.62, foot=1.75, rough=.6, panel=0); pilot = M("pilot", (.060, .068, .070), seed=3, wear=.60, foot=1.3, colour=chevron, soot=0, panel=.007)
 frame = M("frame", (.070, .072, .070), seed=5, wear=.5, foot=1.6, rough=.66, soot=0, panel=.001); tank = M("tank", (.074, .077, .076), seed=8, wear=.42, foot=1.15, rough=.58, soot=0); roof = M("roof", (.090, .096, .094), seed=7, wear=.5, rough=.72, foot=None)
 grille = M("grille", (.055, .06, .058), seed=9, wear=.35, dirt=.75, rough=.7, panel=0); rail = M("rail", (.40, .355, .26), seed=10, wear=.62, edge=.003, soot=.5, panel=0, foot=2.0); steel = M("steel", (.19, .17, .145), seed=11, wear=.5, edge=.003, rough=.45, soot=.4, panel=0); rubber = M("rubber", (.035, .035, .035), seed=12, wear=-.8, rough=.78, soot=0, oil=0, panel=0)
-mirror_ = M("mirror", (.62, .60, .55), seed=15, wear=-.6, dirt=.25, foot=None, rough=.22, soot=0, oil=0, panel=0); gauge = M("gauge", (.66, .63, .54), seed=17, wear=-.6, foot=None, rough=.4, soot=0, oil=0, panel=0, dirt=.2); red_ = M("red", (.36, .030, .022), seed=18, wear=.1, foot=None, rough=.35, soot=0, oil=0, panel=0); paper = M("paper", (.55, .53, .46), seed=19, wear=-.6, foot=None, rough=.9, soot=0, oil=0, panel=0); dark_ = M("dark_", (.004, .004, .0045), seed=21, wear=-1, foot=None, rough=.95, soot=0, oil=0, dirt=0, panel=0); burnt = M("burnt", (.030, .024, .020), seed=20, wear=.55, foot=None, rough=.85, oil=0, panel=.002); inside = M("inside", (.24, .27, .215), seed=13, wear=.15, dirt=.35, foot=None, soot=0, oil=0, panel=.001); seat = M("seat", (.085, .055, .040), seed=14, wear=-.2, foot=None, rough=.55, soot=0, oil=0, panel=.004)
+mirror_ = M("mirror", (.62, .60, .55), seed=15, wear=-.6, dirt=.25, foot=None, rough=.22, soot=0, oil=0, panel=0); gauge = M("gauge", (.66, .63, .54), seed=17, wear=-.6, foot=None, rough=.4, soot=0, oil=0, panel=0, dirt=.2); red_ = M("red", (.36, .030, .022), seed=18, wear=.1, foot=None, rough=.35, soot=0, oil=0, panel=0); paper = M("paper", (.55, .53, .46), seed=19, wear=-.6, foot=None, rough=.9, soot=0, oil=0, panel=0); dark_ = black(); burnt = M("burnt", (.030, .024, .020), seed=20, wear=.55, foot=None, rough=.85, oil=0, panel=.002); inside = M("inside", (.24, .27, .215), seed=13, wear=.15, dirt=.35, foot=None, soot=0, oil=0, panel=.001); seat = M("seat", (.085, .055, .040), seed=14, wear=-.2, foot=None, rough=.55, soot=0, oil=0, panel=.004)
 
 # ---- shapes ----
 def b(x0, x1, y0, y1, z0, z1, m=body, bev=.008, seg=1, to=S): o = box("b", x0, x1, y0, y1, z0, z1, m, bev, seg); to.append(o); return o
@@ -176,15 +178,21 @@ def door(x0, x1, z0, z1, y, m=None, hinge=0, vents=0, latches=2):
         for z in (z0 + (z1 - z0) * .14, z0 + (z1 - z0) * .86): b(x0 + .09, x1 - .09, y + .024, y + .033, z - .012, z + .012, m, 0)
     for k in range(4): fine(bolt(x0 + .04 if hinge else x1 - .04, y + .026, z0 + (z1 - z0) * (.06 + .29 * k), .008, .005, m))
     for k in range(latches): latch(xl, y + .024, z0 + (z1 - z0) * ((.28, .72)[k] if latches == 2 else .5))
-    for k in range(vents): z = z0 + .1 + k * .05; add(K.mesh("vent", [(x0 + .1, y + .028, z), (x1 - .1, y + .028, z), (x1 - .1, y + .05, z - .012), (x0 + .1, y + .05, z - .012), (x0 + .1, y + .028, z - .03), (x1 - .1, y + .028, z - .03)], [(0, 3, 2, 1), (3, 4, 5, 2)], m))
+    for k in range(vents): z = z0 + .1 + k * .05; add(out(K.mesh("vent", [(x0 + .1, y + .028, z), (x1 - .1, y + .028, z), (x1 - .1, y + .05, z - .012), (x0 + .1, y + .05, z - .012), (x0 + .1, y + .028, z - .03), (x1 - .1, y + .028, z - .03)], [(0, 3, 2, 1), (3, 4, 5, 2)], m), (0, 1, .2)))
 def slats(x0, x1, z0, z1, y, step=.088, m=grille, lean=.026, posts=1.1, fr=body):
     """A grille: a dark hollow, slats of bent sheet leaning over it, a frame with posts."""
-    add(K.mesh("hollow", [(x0, y + .004, z0), (x1, y + .004, z0), (x1, y + .004, z1), (x0, y + .004, z1)], [(0, 1, 2, 3)], dark_)); n = int((z1 - z0) / step)
-    for k in range(n): z = z0 + (k + .25) * (z1 - z0) / n; add(K.mesh("slat", [(x, y + q, z + r) for x in (x0, x1) for q, r in ((.008, lean), (.052, 0), (.056, -.014), (.050, -.002), (.008, lean - .004))], [(0, 1, 6, 5), (1, 2, 7, 6), (2, 3, 8, 7), (3, 4, 9, 8)], m))
+    add(out(K.mesh("hollow", [(x0, y + .004, z0), (x1, y + .004, z0), (x1, y + .004, z1), (x0, y + .004, z1)], [(0, 1, 2, 3)], dark_), (0, 1, 0))); n = int((z1 - z0) / step)
+    for k in range(n): z = z0 + (k + .25) * (z1 - z0) / n; o_ = K.mesh("slat", [(x, y + q, z + r) for x in (x0, x1) for q, r in ((.008, lean), (.052, 0), (.056, -.014), (.050, -.002), (.008, lean - .004))], [(0, 1, 6, 5), (1, 2, 7, 6), (2, 3, 8, 7), (3, 4, 9, 8), (4, 0, 5, 9)], m); K.fix(o_); add(o_)
     add(plate("fr", [R4(x0 - .05, x1 + .05, z0 - .05, z1 + .05, .03, 1), R4(x0, x1, z0, z1, .02, 1)], .035, y + .03, fr, .008)); k = max(1, round((x1 - x0) / posts))
     for i in range(1, k): x = x0 + (x1 - x0) * i / k; b(x - .022, x + .022, y + .01, y + .062, z0, z1, fr, .006)
 
 import time; T00 = time.time()
+def out(o, d):
+    """An open sheet that is to be seen from the side d."""
+    d = Vector(d) if not callable(d) else d
+    for p in o.data.polygons:
+        if p.normal.dot(d(p.center) if callable(d) else d) < 0: p.flip()
+    o.data.update(); return o
 def fine(*L):
     """Only a computer is shown these (small bolts, chains, seams): a phone's copy goes without."""
     for o in L:
@@ -233,9 +241,9 @@ wall([rounded([(1.5, .55), (1.5, 1.6), (-1.5, 1.6), (-1.5, .55)], .06, 2), R4(-.
 PLOW = [(-.552, .60), (-.575, .46), (-.63, .34), (-.715, .22), (-.83, .115)]
 plow = lambda k, f: (PLOW[k][0] - .10 * (1 - f) * (k / 4) ** 1.2, 1.46 * f if k < 3 else (1.46 - .05 * (k - 2)) * f, PLOW[k][1] + .02 * f * (k == 4)) # (its middle runs ahead, its ends lie back)
 F_ = [i / 6 for i in range(7)]; add(K.mesh("plow", [plow(k, f) for k in range(5) for f in F_] + [(plow(k, f)[0] + .018, plow(k, f)[1], plow(k, f)[2] + .010) for k in range(5) for f in F_], [(k * 7 + i, k * 7 + i + 1, k * 7 + i + 8, k * 7 + i + 7) for k in range(4) for i in range(6)] + [(35 + k * 7 + i, 35 + k * 7 + i + 7, 35 + k * 7 + i + 8, 35 + k * 7 + i + 1) for k in range(4) for i in range(6)] + [(28 + i, 29 + i, 64 + i, 63 + i) for i in range(6)] + [(6 + k * 7, 41 + k * 7, 48 + k * 7, 13 + k * 7) for k in range(4)] + [(i, 35 + i, 36 + i, i + 1) for i in range(6)], pilot)); K.fix(S[-1]); S[-1].data.shade_smooth()
-for i in range(6): a_, c_ = plow(4, F_[i]), plow(4, F_[i + 1]); d_ = lambda p, u, w: (p[0] - .012 + u, p[1], p[2] + w); add(K.mesh("edge", [d_(a_, 0, -.03), d_(c_, 0, -.03), d_(c_, .070, .085), d_(a_, .070, .085), d_(a_, .02, -.035), d_(c_, .02, -.035)], [(0, 1, 2, 3), (0, 4, 5, 1)], steel))
+for i in range(6): a_, c_ = plow(4, F_[i]), plow(4, F_[i + 1]); d_ = lambda p, u, w: (p[0] - .012 + u, p[1], p[2] + w); add(K.mesh("edge", [d_(a_, 0, -.03), d_(c_, 0, -.03), d_(c_, .070, .085), d_(a_, .070, .085), d_(a_, .02, -.035), d_(c_, .02, -.035)], [(0, 1, 2, 3), (0, 4, 5, 1)], steel)); out(S[-1], (-1, 0, .1))
 for i in range(7): p_ = plow(4, .07 + i / 7.2); fine(add(lathe("bolt", [(0, -.012), (.016, -.01), (.02, 0)], steel, 6, "x", (p_[0] + .012, p_[1], p_[2] + .035))))
-for y in (.45, .95, 1.36): add(K.mesh("rib", [(q[0] + dx, y + dy, q[1]) for dy in (-.008, .008) for q, dx in ((PLOW[0], .02), (PLOW[2], .02), (PLOW[4], -.02))] + [(-.50, y + dy, .2) for dy in (-.008, .008)], [(0, 1, 2, 6), (3, 7, 5, 4)], frame))
+for y in (.45, .95, 1.36): add(K.mesh("rib", [(q[0] + dx, y + dy, q[1]) for dy in (-.008, .008) for q, dx in ((PLOW[0], .02), (PLOW[2], .02), (PLOW[4], -.02))] + [(-.50, y + dy, .2) for dy in (-.008, .008)], [(0, 1, 2, 6), (3, 7, 5, 4)], frame)); out(S[-1], lambda c, y=y: Vector((0, c.y - y, 0)))
 b(-.56, -.545, 1.18, 1.34, 1.02, 1.10, steel, .003)
 for y in (.75, 1.2): bolt(-.55, y, .50, .02, -.02, steel, "x"); bolt(-.55, y, 1.45, .018, -.018, steel, "x")
 for k in range(5): z = 1.44 + k * .036; b(-.62 + .012 * abs(k - 2), -.53, 0, .92, z, z + .018, frame, .004) # the anticlimber's ribs
@@ -335,14 +343,14 @@ add(loft([(0, 3.42), (HW - .02, 3.42), (1.17, 3.56)] + rounded([(1.17, 3.6), (1.
 for x in (9.5, 11.31, 13.1): b(x - .03, x + .03, .2, 1.19, 4.36, 4.47, body, .01)
 # the radiators: wings that reach out, screens leaning under them, doors below, three fans on top
 x0, x1 = 15.62, 21.35; add(loft([(0, 3.28), (HW - .02, 3.28), (1.43, 3.62), (1.46, 3.68), (1.46, 4.18), (1.38, 4.27), (0, 4.36)], x0, x1, body, bev=.014)); slats(x0 + .16, x1 - .16, 3.72, 4.12, 1.46, .080, posts=.92)
-for i in range(7): xx = x0 + .1 + i * (x1 - x0 - .2) / 6; add(K.mesh("rib", [(xx - .012, HW - .02, 3.26), (xx - .012, 1.44, 3.615), (xx - .012, 1.40, 3.58), (xx - .012, HW, 2.98), (xx + .012, HW - .02, 3.26), (xx + .012, 1.44, 3.615), (xx + .012, 1.40, 3.58), (xx + .012, HW, 2.98)], [(0, 1, 2, 3), (4, 7, 6, 5), (3, 2, 6, 7), (2, 1, 5, 6)], body3))
+for i in range(7): xx = x0 + .1 + i * (x1 - x0 - .2) / 6; add(K.mesh("rib", [(xx - .012, HW - .02, 3.26), (xx - .012, 1.44, 3.615), (xx - .012, 1.40, 3.58), (xx - .012, HW, 2.98), (xx + .012, HW - .02, 3.26), (xx + .012, 1.44, 3.615), (xx + .012, 1.40, 3.58), (xx + .012, HW, 2.98)], [(0, 1, 2, 3), (4, 7, 6, 5), (3, 2, 6, 7), (2, 1, 5, 6)], body3)); K.fix(S[-1])
 x = x0 + .06; k = 0
 while x < x1 - .5: w = (.92, .92, .66, .80, .80, .98)[k % 6]; w = min(w, x1 - x); door(x, x + w, DK + .13, 3.0, HW, hinge=k % 2, vents=(0, 6, 0, 0, 9)[k % 5]); x += w + .01; k += 1
 for x in (16.7, 18.45, 20.2):
     add(lathe("fan", [(.74, 4.28), (.74, 4.50), (.71, 4.53), (.655, 4.53), (.64, 4.50), (.64, 4.28), (.74, 4.28)], roof, 28, "z", (x, 0, 0)), U); add(K.mesh("pit", [(x + .645 * math.cos(a * PI / 10), .645 * math.sin(a * PI / 10), 4.372) for a in range(20)], [tuple(range(20))], grille), U)
     add(lathe("hub", [(0, 4.47), (.10, 4.465), (.13, 4.43), (.13, 4.35)], steel, 12, "z", (x, 0, 0)), U)
     for k in range(7):
-        t = k * 2 * PI / 7 + x; c_, s_ = math.cos(t), math.sin(t); P_ = lambda r, w, z: (x + r * c_ - w * s_, r * s_ + w * c_, z); add(K.mesh("blade", [P_(.12, -.05, 4.44), P_(.12, .05, 4.40), P_(.62, .13, 4.392), P_(.62, -.13, 4.46)], [(0, 1, 2, 3)], steel), U)
+        t = k * 2 * PI / 7 + x; c_, s_ = math.cos(t), math.sin(t); P_ = lambda r, w, z: (x + r * c_ - w * s_, r * s_ + w * c_, z); add(out(K.mesh("blade", [P_(.12, -.05, 4.44), P_(.12, .05, 4.40), P_(.62, .13, 4.392), P_(.62, -.13, 4.46)], [(0, 1, 2, 3)], steel), (0, 0, 1)), U)
     for rr in (.18, .34, .50): fine(add(tube("wire", [(x + rr * math.cos(a * PI / 10), rr * math.sin(a * PI / 10), 4.515) for a in range(21)], .005, steel, 4), U))
     for a in range(6): t = a * PI / 6 + .2; add(tube("rod", [(x - .66 * math.cos(t), -.66 * math.sin(t), 4.52), (x + .66 * math.cos(t), .66 * math.sin(t), 4.52)], .007, steel, 4), U)
     RUST.append((x, 4.25, .5, .5, .7))
@@ -465,6 +473,7 @@ for i, o in enumerate((half, one)): o.data.attributes.new("part", "INT", "FACE")
 bpy.ops.object.select_all(action="DESELECT"); half.select_set(True); one.select_set(True); C.view_layer.objects.active = half; bpy.ops.object.join()
 # what no eye outside can get at goes: rays from many points of each face, out past everything
 from mathutils.bvhtree import BVHTree
+WRONG = {}
 def unseen(o, others):
     t0 = time.time(); V, F = [], []
     for q in [o] + others: k = len(V); V += [v.co.copy() for v in q.data.vertices]; F += [[k + i for i in p.vertices] for p in q.data.polygons]
@@ -481,7 +490,8 @@ def unseen(o, others):
             for d in R_.sample(D_, min(len(D_), 20)):
                 if T.ray_cast(x + p.normal * .0015, d)[0] is None: hit += 1; break
         see[p.index] = hit / len(P)
-    print("seen:", round(float((see > 0).mean()), 2), "of the faces", round(time.time() - t0), "s", flush=True); return see
+        if not hit and p.area > 4e-4 and any(T.ray_cast(x - p.normal * .0015, d)[0] is None for x in P[:12] for d in dirs[:24] if d.dot(p.normal) < -.1): k = o.data.materials[p.material_index].name; WRONG[k] = WRONG.get(k, 0) + p.area; (p.flip(), see.__setitem__(p.index, .5))
+    print("seen:", round(float((see > 0).mean()), 2), "of the faces", round(time.time() - t0), "s; looked inwards:", {k: round(v, 3) for k, v in WRONG.items()}, flush=True); o.data.update(); return see
 import numpy as np
 see = unseen(half, [mate]); ar = np.array([p.area for p in half.data.polygons]); print("area", ar.sum().round(), "seen", ar[see > 0].sum().round(), flush=True)
 half.data.attributes.new("see", "FLOAT", "FACE").data.foreach_set("value", see); q = bmesh.new(); q.from_mesh(half.data); k = q.faces.layers.float["see"]; bmesh.ops.delete(q, geom=[f for f in q.faces if f[k] <= 0], context="FACES"); q.to_mesh(half.data); q.free(); see = np.empty(len(half.data.polygons), np.float32); half.data.attributes["see"].data.foreach_get("value", see)
@@ -526,3 +536,6 @@ import shutil, subprocess; MD = K.WORLD + "/models/"; os.remove(MD + "loco1x.glb
 print(subprocess.run(["node", K.HERE + "/lighter.mjs", K.OUT + "/loco1x.glb", MD + "loco1.glb", "loco=.9,1", ".0015"], capture_output=True, text=True).stdout)
 print(subprocess.run(["node", K.HERE + "/lighter.mjs", K.OUT + "/loco1x.glb", MD + "locofar.glb", ".1", ".03", "far"], capture_output=True, text=True).stdout)
 K.packs(dict(loco=(SIZE, 2432, 1280)), big=(140, 160), small=(64, 110))
+from PIL import Image, ImageFilter
+im = Image.open(f"{K.OUT}/loco.png").split(); Z = 2304; im = [c.resize((Z, Z), Image.LANCZOS) for c in im]; im[3] = im[3].filter(ImageFilter.GaussianBlur(2.2)); Image.merge("RGBA", im).save(f"{K.OUT}/loco1.png", compress_level=1)
+print(subprocess.run([os.environ.get("NODE_DIR", "/tmp/blend-node") + "/node_modules/basisu/bin/linux/x64/basisu", "-ktx2", "-mipmap", "-comp_level", "2", "-q", os.environ.get("Q1", "108"), "-output_file", K.WORLD + "/textures/built/loco1.ktx2", "-mip_srgb", "-file", f"{K.OUT}/loco1.png"], capture_output=True, text=True).returncode, os.path.getsize(K.WORLD + "/textures/built/loco1.ktx2") >> 10, "KB")
