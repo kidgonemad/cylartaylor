@@ -343,7 +343,7 @@ def porch():
 def chimney():
     soot = lambda P: 1 - .74 * cl((P[..., 1:2] - 7.25 + .25 * np.sin(P[..., 0:1] * 9 + P[..., 2:3] * 7)) / 1.0, 0, 1) ** 1.5 * A(1, 1.03, 1.06)
     masonry(-.55, .55, -9.25, -8.55, 3.3, 8.40, .235, 5, soot, hide=lambda p: p[1] < main(p[2]) - .22)
-    slab((-.33, -8.9), .37, .50, 8.415, 8.535, 110, n=22, q=2, tint=A(.62, .60, .57), power=9, rag=.012); slab((.385, -8.895), .345, .505, 8.41, 8.528, 111, n=22, q=2, tint=A(.55, .54, .52), power=9, rag=.012, ry=.012) # (one slab, cracked through)
+    slab((-.33, -8.9), .37, .50, 8.355, 8.535, 110, n=22, q=2, tint=A(.62, .60, .57), power=9, rag=.012); slab((.385, -8.895), .345, .505, 8.35, 8.528, 111, n=22, q=2, tint=A(.55, .54, .52), power=9, rag=.012, ry=.012) # (one slab, cracked through)
     lump((0, 8.555, -8.9), (.47, .05, .27), 112, n=9, power=4, rough=.03, q=3, tint=A(.5, .48, .45)) # the mortar the pots stand in
     for x, h, rr in ((-.24, .40, .125), (.245, .33, .118)): # two pots, turned, thumbed, sooted
         prof = [(1.02, 0), (1.0, .06), (.92, .1), (.9, h - .10), (1.0, h - .075), (1.06, h - .05), (1.06, h - .015), (1.0, h), (.86, h), (.82, h - .03), (.8, h - .2)]; a = np.linspace(0, 2 * math.pi, 19); T, P = [], []; l = 0
