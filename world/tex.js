@@ -22,6 +22,8 @@ export function photo(name, { wrap = false, anisotropy = FINE ? 8 : 2 } = {}) {
     if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = anisotropy;
     t.needsUpdate = true;
+    // (a phone is short of memory: once the card has the picture, the page's own copy of it goes; not the bark's, which flora.js sends a second time, laid closer)
+    if (!FINE && !name.startsWith("pbr/bark")) t.onUpdate = () => { for (const m of t.mipmaps) m.data = null; t.onUpdate = null; };
     return t;
   }));
 }
