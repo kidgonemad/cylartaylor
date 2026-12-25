@@ -1562,7 +1562,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     openness: (pos) => (pos.z < -2.2 && pos.z > -9.4 && Math.abs(pos.x) < 4.4 ? 0.08 * (1 - 0.7 * TOUCH.uShut.value) : pos.z < -0.2 && Math.abs(pos.x) < 4.4 ? 0.5 : 1), // under the porch roof the wind drops
     lean: (k) => meadow?.lean(k),
     relight: () => gl && house.relight(gl), // (the door has moved)
-    mirror: (renderer) => { gl = renderer; house.mirror(renderer, PHONE ? 128 : 256); shows = photographYard(renderer, scene); if (!new URLSearchParams(location.search).has("nograss")) buildTufts(scene, renderer, { light: PHONE }).then((t) => { TUFTS = t; lightYard(scene); }); },
+    mirror: async (renderer, rest) => { await house.mirror(renderer, PHONE ? 128 : 256, rest); gl = renderer; shows = photographYard(renderer, scene); if (!new URLSearchParams(location.search).has("nograss")) buildTufts(scene, renderer, { light: PHONE }).then((t) => { TUFTS = t; lightYard(scene); }); },
     // the freight goes by: the ground shakes under his boots, and he does not
     // stand on the track in front of it
     tremble: ({ x, z }) => washAt(x, z) * 1.6 + Math.exp(-Math.hypot(train.gap(clock, x), z - RAIL.z) / 14),

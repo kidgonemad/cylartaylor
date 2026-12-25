@@ -36,6 +36,7 @@ import { shadowCeiling, fieldCeiling, lensFill, PICTURE } from "./engine.js";
 import { attachVr } from "./vr.js";
 import { RIVER, buildRiver, riverSolids, withRiverMist } from "./river.js";
 import { warmClouds } from "./clouds.js";
+import { inPortions } from "./pace.js";
 import { placeGlow, withHeadset } from "./materials.js";
 
 const params = new URLSearchParams(location.search);
@@ -99,7 +100,7 @@ function fail(lost = false) {
 // (a phone short of memory takes the graphics away from a page: say so, with a way back in)
 const taken = () => {
   if (letGo) return;
-  crashed(`${Math.round(performance.now() / 1000)} s in, ${loader.hidden ? "in the cabin" : "loading"} (${MARKED}), ${renderer?.info.memory.textures} pictures, ${renderer?.info.programs?.length} programs`);
+  crashed(`${Math.round(performance.now() / 1000)} s in, ${loader.hidden ? "in the cabin" : "loading"} (${MARKED}, ${frame} frames, ${size.sw}x${size.sh}), ${renderer?.info.memory.textures} pictures, ${renderer?.info.programs?.length} programs`);
   // (lost while the page was put away: it loads again as he comes back to it)
   if (OLD) leaner();
   if (document.hidden) document.addEventListener("visibilitychange", () => location.reload(), { once: true });
@@ -514,7 +515,7 @@ async function build() {
   mark("air");
   await rest();
   // what the polished things in the room reflect (house.js)
-  place.mirror?.(renderer);
+  await place.mirror?.(renderer, OLD ? rest : null);
   mark("mirror");
   await rest();
   if (OLD && !DAY) { await warmClouds(renderer, rest); mark("clouds"); }
@@ -1412,6 +1413,14 @@ build()
     // Where the browser draws on the CPU a captured frame takes most of a
     // minute (eight draws of the scene), and whatever drives a capture seeks
     // before it looks, so there one draw is enough.
+    if (OLD && !fixedSize) {
+      const at = (text) => (MARKED = text);
+      w.player.place?.(w.player.position.x, w.player.position.z);
+      camera.updateMatrixWorld(true);
+      await inPortions(renderer, scene, camera, { rest, at });
+      await inPortions(renderer, drops, camera, { rest, at });
+      mark("portions");
+    }
     if (linksFasterTwice(gl)) relinkShaders();
     else render(stage.time, 0, onCpu ? 1 : undefined);
     mark("first frame");

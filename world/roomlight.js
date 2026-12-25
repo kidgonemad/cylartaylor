@@ -47,7 +47,9 @@ vec2 fvDirect(vec3 p, vec3 n0, vec3 n){ vec2 e = vec2(0.);
 };
 
 /** Every lamp's look round, taken once. things: what stands in the room (its meshes, already where they stand). */
-export function lookRound(renderer, things, lamps) {
+export function lookRound(renderer, things, lamps) { for (const _ of looking(renderer, things, lamps)); }
+/** The same, a lamp at a time: whoever goes through it may wait in between. */
+export function* looking(renderer, things, lamps) {
   if (!LAMPLIGHT) return;
   const opt = { type: THREE.HalfFloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false };
   const cube = new THREE.WebGLCubeRenderTarget(TILE, opt), flat = new THREE.WebGLRenderTarget(TILE * COLS, TILE * ROWS, { ...opt, depthBuffer: false }), rig = new THREE.CubeCamera(0.03, 30, cube);
@@ -55,15 +57,17 @@ export function lookRound(renderer, things, lamps) {
     fragmentShader: "uniform vec4 uL; varying vec3 vP; void main(){ float d = distance(vP, uL.xyz); if (d < uL.w) discard; gl_FragColor = vec4(d, 0., 0., 1.); }" });
   const fold = new THREE.ShaderMaterial({ uniforms: { tC: { value: cube.texture } }, depthTest: false, depthWrite: false, vertexShader: "varying vec2 vU; void main(){ vU = uv*2. - 1.; gl_Position = vec4(position.xy, 0., 1.); }",
     fragmentShader: "uniform samplerCube tC; varying vec2 vU; void main(){ vec3 d = vec3(vU.x, 1. - abs(vU.x) - abs(vU.y), vU.y); if (d.y < 0.) d.xz = (1. - abs(d.zx))*vec2(d.x >= 0. ? 1. : -1., d.z >= 0. ? 1. : -1.); gl_FragColor = vec4(textureLod(tC, d, 0.).r, 0., 0., 1.); }" });
-  const room = new THREE.Scene(), quad = new THREE.Scene(), eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), was = [renderer.autoClear, renderer.toneMapping, renderer.getRenderTarget()], clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
+  const room = new THREE.Scene(), quad = new THREE.Scene(), color = new THREE.Color(60, 60, 60), eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), was = [renderer.autoClear, renderer.toneMapping, renderer.getRenderTarget()], clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
   const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), fold); m.frustumCulled = false; quad.add(m);
-  room.children = things; room.overrideMaterial = far; renderer.toneMapping = THREE.NoToneMapping; renderer.setClearColor(new THREE.Color(60, 60, 60), 1);
-  lamps.forEach((L, i) => {
+  room.children = things; room.overrideMaterial = far;
+  for (const [i, L] of lamps.entries()) {
+    renderer.toneMapping = THREE.NoToneMapping; renderer.setClearColor(color, 1);
     renderer.autoClear = true; rig.position.set(...L.p); far.uniforms.uL.value.set(...L.p, L.clear ?? 0.25); rig.update(renderer, room);
     flat.viewport.set((i % COLS) * TILE, Math.floor(i / COLS) * TILE, TILE, TILE); flat.scissor.copy(flat.viewport); flat.scissorTest = true;
     renderer.setRenderTarget(flat); renderer.autoClear = false; renderer.render(quad, eye);
-  });
-  renderer.autoClear = was[0]; renderer.toneMapping = was[1]; renderer.setRenderTarget(was[2]); renderer.setClearColor(clear, alpha);
+    renderer.autoClear = was[0]; renderer.toneMapping = was[1]; renderer.setRenderTarget(was[2]); renderer.setClearColor(clear, alpha);
+    yield;
+  }
   cube.dispose(); far.dispose(); fold.dispose(); m.geometry.dispose();
   ROOMLIGHT.tLampD.value = flat.texture;
 }

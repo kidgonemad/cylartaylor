@@ -23,7 +23,8 @@ import { NIGHT } from "./night.js";
 import { band, updateBands } from "./bands.js";
 import { TURN, DISC_GLSL, disc, smoked } from "./deck.js";
 import { TOUCH, LEAF_SOLID } from "./touch.js";
-import { LAMPLIGHT, ROOMLIGHT, lampSight, lookRound } from "./roomlight.js";
+import { LAMPLIGHT, ROOMLIGHT, lampSight, lookRound, looking } from "./roomlight.js";
+import { inPortions } from "./pace.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), H = Math.PI / 2;
 export const LOG_R = 0.15, COURSE = 0.285;
@@ -851,11 +852,18 @@ const vec3 LP[${NL}] = vec3[${NL}](${lampGLSL.map((L) => `vec3(${L.p.map((v) => 
     renderer.autoClear = was[0]; renderer.toneMapping = was[1]; renderer.setRenderTarget(was[2]); room.children = [];
     if (to === 6) { taken.reverse(); vol.tRoom.value = taken[0].texture; vol.uRoom.value = TOUCH.uAllLit.value ? 1 : 0.6; } // (in a dim room the glass over his pictures would show only the room)
   };
-  const mirror = (renderer, size = 256) => {
-    lookRound(renderer, seen.filter((o) => !o.material.defines?.FV_CUT), [...LAMPS, FLAME]);
+  // (rest: an old phone gets it a lamp, a few things and a side at a time)
+  const mirror = async (renderer, size = 256, rest = null) => {
+    for (const _ of looking(renderer, seen.filter((o) => !o.material.defines?.FV_CUT), [...LAMPS, FLAME])) if (rest) await rest();
     for (let k = 0; k < 2; k++) taken.push(new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }));
     cam = new THREE.CubeCamera(0.05, 40, taken[1]); cam.position.set(...EYE_AT); cam.coordinateSystem = renderer.coordinateSystem; cam.updateCoordinateSystem(); cam.updateMatrixWorld(true);
-    shoot(renderer, 0, 6);
+    if (!rest) return shoot(renderer, 0, 6);
+    for (let k = 0; k < 6; k++) {
+      const look = Object.assign(new THREE.Scene(), { background: room.background }); look.children = seen; updateBands(null);
+      const tone = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
+      await inPortions(renderer, look, cam.children[k], { rest }); renderer.toneMapping = tone;
+      shoot(renderer, k, k + 1); await rest();
+    }
   };
   /** Once a frame: when a lamp has gone out or come on, what shines in the room takes another picture of it, a side a frame. */
   const refresh = (renderer) => { if (!cam) return; if (TOUCH.stale) { TOUCH.stale = false; side = 0; } if (side >= 0) { shoot(renderer, side, side + 1); side = side === 5 ? -1 : side + 1; } };
