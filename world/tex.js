@@ -22,7 +22,7 @@ export function photo(name, { wrap = false, anisotropy = FINE ? 8 : 2 } = {}) {
   return (got[name] ??= card.then(() => K.loadAsync(new URL(`./textures/${name}.ktx2`, import.meta.url).href)).then((t) => {
     if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = anisotropy;
-    if (LITE && t.mipmaps[0]?.width >= 1024) { t.mipmaps.shift(); t.image = { ...t.image, width: t.mipmaps[0].width, height: t.mipmaps[0].height }; }
+    if (LITE && t.mipmaps[0]?.width >= 1024 && t.mipmaps[1]?.width % 4 === 0 && t.mipmaps[1].height % 4 === 0) { t.mipmaps.shift(); t.image = { ...t.image, width: t.mipmaps[0].width, height: t.mipmaps[0].height }; }
     t.needsUpdate = true;
     // (a phone is short of memory: once the card has the picture, the page's own copy of it goes; not the bark's, which flora.js sends a second time, laid closer)
     if (!FINE && !name.startsWith("pbr/bark")) t.onUpdate = () => { for (const m of t.mipmaps) m.data = null; t.onUpdate = null; };

@@ -78,11 +78,12 @@ function fail(lost = false) {
   f.hidden = false;
   f.classList.toggle("gone", lost);
   f.querySelector(".lost").hidden = !lost;
+  f.querySelector(".why").textContent = lastNote();
   document.getElementById("powered").hidden = false; // (the way back to the desk)
 }
 // (a phone short of memory takes the graphics away from a page: say so, with a way back in)
 if (!captureMode) canvas.addEventListener("webglcontextlost", () => {
-  note("the graphics were taken back" + (loader.hidden ? "" : " while loading"));
+  note(`the graphics were taken back ${Math.round(performance.now() / 1000)} s in, ${loader.hidden ? "in the cabin" : `loading (${MARKED})`}, ${renderer?.info.memory.textures} pictures, ${renderer?.info.programs?.length} programs`);
   // (lost while the page was put away: it loads again as he comes back to it)
   if (document.hidden) document.addEventListener("visibilitychange", () => location.reload(), { once: true });
   // (one tier down, by itself; at the lowest it says so)
@@ -129,7 +130,9 @@ if (params.has("cold")) {
 // what a slow load is spending its time on.
 const loadMarks = [];
 let markTarget = null;
+let MARKED = "starting"; // (how far the building had come, for the note of what went wrong)
 const mark = (label) => {
+  MARKED = "after " + label;
   if (DEBUG === "time") {
     markTarget ??= new THREE.WebGLRenderTarget(1, 1);
     renderer.readRenderTargetPixels(markTarget, 0, 0, 1, 1, new Uint8Array(4));
@@ -1310,6 +1313,7 @@ build()
     stage.play();
     settle();
     if (LITE && PHONES) lean(1);
+    if (LITE) setTimeout(settled, 15000);
     if (!fixedSize) Promise.resolve(w.place.more?.()).then(async () => {
       mirrorHide = lakeHide = null;
       await renderer.compileAsync(scene, camera).catch(() => {});

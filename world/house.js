@@ -4,6 +4,7 @@
 // the furniture and the dimness of corners, so drawing it costs next to
 // nothing. The hearth's share is kept apart, so it can flicker.
 import { LITE } from "./quality.js";
+import { NEON_ROOM, NEON_U } from "./xmas.js";
 import { FINE } from "./surface.js";
 import { pack, finish } from "./pack.js";
 import { indoors, WEAVE } from "./indoors.js";
@@ -378,7 +379,8 @@ const SUNGL = { dir: glv(KEY.dir), e: glv(KEY.color.map((c) => (c * KEY.lux) / G
 const RECTS = [...WINDOWS.front.map((w) => [...w, Math.max(2, Math.round((w[1] - w[0]) / 0.62))]), [DOOR[0], DOOR[1], 0, DOOR[3], 0]];
 // whose the bounced light is at a place: a share for each lamp and the moon's (every 40 cm; bake/room.py once for each lamp), asked only while one is out
 const SHARE = { n: [22, 15, 18], pitch: 0.4 };
-const LIGHT = `uniform highp sampler3D tStill, tFire, tShare; uniform float uSteps, uMoonGain, uAllLit;
+const LIGHT = `${NEON_ROOM}
+uniform highp sampler3D tStill, tFire, tShare; uniform float uSteps, uMoonGain, uAllLit;
 vec3 fvLobe(highp sampler3D t, vec3 p, vec3 n){
   const vec3 N = ${glv(PROBES.n)}; vec3 q = clamp((p + n*.14 - ${glv(PROBES.at)})/${PROBES.pitch.toFixed(2)}, vec3(0.), N - 1.) + .5; q /= N;
   vec3 w = n*n, f = vec3(n.x>=0.?0.:1., n.y>=0.?2.:3., n.z>=0.?4.:5.);
@@ -505,12 +507,13 @@ void main(){
   E += (fvStill(vW, n) + uLamp[${NL - 1}]*fvLobe(tFire, vW, n)*fs*red)*${DAY ? "5.4" : LAMPLIGHT ? "5.0" : "7.0"}*mix(.14, 1.0, air); { float c = max(dot(n, SD), 0.); if (c > 0.) E += SE*${DAY ? "1." : "(vW.z < -2.46 ? .3 : 1. - smoothstep(1.35, 1.62, vW.y))"}*c*fvSun(vW + n0*.02, ${DAY ? ".006" : ".03"} + max(-2.35 - vW.z, 0.)*${DAY ? ".003" : ".02"})*smoothstep(.25, .75, vS); }
   // the lamp over the porch, on the outer side of the door and the window bars
   if (vW.z > -2.46) { vec3 to = vec3(0., 2.2, -1.88) - vW; float d2 = dot(to, to); E += uPorch*vec3(1.,.72,.46)*.62*max(dot(n, to)/sqrt(d2), 0.)/(d2 + .15) + mix(vec3(.018,.021,.026), vec3(.062,.056,.05), uPorch); }
+  E += fvNeon(vW, n)*air*step(vW.z, -2.44);
   // the candles on the mantel, on what is near them; and their own wax, which the flame shines down into
   if (vW.z < -7.6 && vW.y > 1.4) for (int i = 0; i < 3; i++) { vec3 to = CN[i] - vW; float d2 = dot(to, to), own = step(dot(to.xz, to.xz), .0012)*step(0., to.y); E += (1. - uOut[i])*vec3(1.,.55,.24)*(.9 + .1*sin(uTime*(8.3 + float(i)) + float(i)*2.))*mix(.011*max(dot(n, to)/sqrt(d2), 0.)/(d2 + .006), 1.9*exp(-max(to.y, 0.)*26.), own); }
   vec3 s = vec3(0.0); float pw = mix(12.0, 260.0, gloss), kg = gloss * clamp(lum, .5, 1.5);
   if (gloss > .01) { vec3 r = reflect(-v, ${FINE ? "n" : "normalize(mix(n, n0, .5))"}); float fr = .04 + .96*pow(1.0 - max(dot(n,v),0.0), 5.0);
     for (int i=0;i<${NL};i++){ vec3 d = LP[i]-vW; float l2 = dot(d,d); float sp = pow(max(dot(r, d/sqrt(l2)),0.0), pw)*(pw+2.0)/8.0; s += (i==${NL - 1}?fl:1.0)*(LC[i]*uLamp[i])*sp*fr/(l2+.3)${LAMPLIGHT ? "*fvSv[i]" : ""}; }
-    s *= kg*2.0; vec3 e = fvStill(vW + r*.6, r) + uLamp[${NL - 1}]*fvLobe(tFire, vW + r*.6, r)*fl; if (uRoom > .5) e = mix(e, fvRoom(vW, normalize(mix(r, reflect(-v, n0), .6)), 6.4*(1. - gloss)), smoothstep(.12, .35, gloss));
+    s += fvNeonShine(vW, r, 1. - gloss)*fr*step(vW.z, -2.44); s *= kg*2.0; vec3 e = fvStill(vW + r*.6, r) + uLamp[${NL - 1}]*fvLobe(tFire, vW + r*.6, r)*fl; if (uRoom > .5) e = mix(e, fvRoom(vW, normalize(mix(r, reflect(-v, n0), .6)), 6.4*(1. - gloss)), smoothstep(.12, .35, gloss));
     vec2 a; float w0 = fvOut(vW, r, mix(.35, .03, gloss), a); e = mix(e, fvSkyAt(r), w0); s += min(fr,.6)*e*(id == 7.0 ? 1.1 : 2.0)*air*smoothstep(.0, .35, gloss)*clamp(lum, .6, 1.3); }
   // a record's grooves: they run round and round, so every lamp draws a bright wedge across the disc, broken up by the quieter bands between the songs
   if (id == 7.0 && n0.y > .9) { vec2 q = vW.xz - SPOT; float rr = length(q); if (rr > .0528 && rr < .1466) { vec3 T = vec3(-q.y, 0., q.x)/rr; float wob = .010*sin(atan(q.y, q.x) - vU.y + mix(uSong[0], uSong[1], step(.5, vU.x))*2.1), k = di.x*di.y*(1. - .7*di.z); // (no record lies quite flat: its shine sways as it turns)
@@ -659,12 +662,13 @@ void main(){
 #ifdef FV_CANDLE
   if (vW.z < -7.6 && vW.y > 1.4) for (int i = 0; i < 3; i++) { vec3 to = CN[i] - vW; float d2 = dot(to, to), own = step(dot(to.xz, to.xz), .0014)*step(0., to.y)*FV_CANDLE; E += (1. - uOut[i])*vec3(1.,.55,.24)*(.9 + .1*sin(uTime*(8.3 + float(i)) + float(i)*2.))*mix(.011*max(dot(n, to)/sqrt(d2), 0.)/(d2 + .006)*air, 1.9*exp(-max(to.y, 0.)*26.), own); }
 #endif
+  E += fvNeon(vW, n)*air*step(vW.z, -2.44);
   E += vec3(.075,.085,.105)*smoothstep(-2.36, -2.24, vW.z)*(.7 + .3*n.z)*air; // (outside the front windows the night sky reaches in, where the porch lamp does not)
   vec3 inl = vec3(vW.x, vW.y - 2.67, vW.z + 5.3); float own = step(dot(inl.xz, inl.xz), .045)*step(abs(inl.y - .06), .36); if (own > .5) { float d2 = dot(inl, inl); E += uLamp[0]*vec3(1.,.70,.42)*.34*max(-dot(n, inl)/sqrt(d2), 0.)/(d2 + .02); } // (the lantern's own iron, lit from inside)
   vec3 F0 = mix(vec3(.04), alb, me), s = vec3(0.0), r = reflect(-v, n); float pw = 2.0/(ro*ro*ro*ro) - 1.0; pw = clamp(pw, 2.0, 700.0); vec3 fr = F0 + (1.0-F0)*pow(1.0 - max(dot(n,v),0.0), 5.0)*(1.0-ro*.7);
   float open = clamp((vB.x + vB.y)*4.0, .15, 1.0);
   for (int i=0;i<${NL};i++){ vec3 d = LP[i]-vW; float l2 = dot(d,d); s += (i==${NL - 1}?fl:1.0)*(LC[i]*uLamp[i])*pow(max(dot(r, d/sqrt(l2)),0.0), pw*.25)*(pw*.25+2.0)/8.0/(l2+.3)${LAMPLIGHT ? "*fvSv[i]" : ""}; }
-  s = s*fr${LAMPLIGHT ? "" : "*open"}; { vec3 e = fvStill(vW + r*.4, r) + uLamp[${NL - 1}]*fvLobe(tFire, vW + r*.4, r)*fl; if (uRoom > .5) e = mix(e, fvRoom(vW, r, 7.*ro), smoothstep(.75, .4, ro)); vec2 a; e = mix(e, fvSkyAt(r), fvOut(vW, r, ro*.6, a)*vS); s += fr*e*1.6*air*(1.0-ro*.6); }
+  s += fvNeonShine(vW, r, ro)*step(vW.z, -2.44); s = s*fr${LAMPLIGHT ? "" : "*open"}; { vec3 e = fvStill(vW + r*.4, r) + uLamp[${NL - 1}]*fvLobe(tFire, vW + r*.4, r)*fl; if (uRoom > .5) e = mix(e, fvRoom(vW, r, 7.*ro), smoothstep(.75, .4, ro)); vec2 a; e = mix(e, fvSkyAt(r), fvOut(vW, r, ro*.6, a)*vS); s += fr*e*1.6*air*(1.0-ro*.6); }
 #if defined(FV_SOOT) || defined(FV_HEARTH)
   s *= matt;
 #endif
@@ -795,7 +799,7 @@ export async function buildHouse({ scene, uniforms }) {
   const tArt = new THREE.CanvasTexture(cv); tArt.colorSpace = THREE.SRGBColorSpace; tArt.anisotropy = 8;
   shell(); for (const [w, list] of Object.entries(WINDOWS)) for (const o of list) windowIn(w, ...o); doorIn(); hearth(); furnish(); turntable(); kitchen(); firewood(); keys(); writing(); sills();
   const [[still, fire], share] = await Promise.all([probes(), shares(), loadNear().catch((e) => console.warn(e))]);
-  const LIT = { uLamp: TOUCH.uLamp, uPorch: TOUCH.uPorch, uAllLit: TOUCH.uAllLit };
+  const LIT = { uLamp: TOUCH.uLamp, uPorch: TOUCH.uPorch, uAllLit: TOUCH.uAllLit, ...NEON_U };
   const vol = { tStill: { value: still }, tFire: { value: fire }, uMoonGain: DAY ? { value: 1 } : NIGHT.uBeam, uShut: TOUCH.uShut, uOut: TOUCH.uOut, tShare: { value: share }, ...LIT, tRoom: { value: null }, uRoom: { value: 0 }, uSteps: { value: matchMedia("(pointer: coarse)").matches ? 6 : 16 } };
   const cloth = photo("room/cloth", { wrap: true, anisotropy: FINE ? 16 : 4 }).then((c) => (CLOTH.value = c));
   const scans = await furniture(); // (first: what it shades is baked into the room)

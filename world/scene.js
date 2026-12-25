@@ -1475,23 +1475,25 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   const SEEN = { stone: 34, wetstone: 20, pebble: 17, stalk: 28, yarrow: 24, mullein: 28, rosette: 18, clover: 15, cone: 17, twig: 26, dryleaf: 17, thatch: 20 };
   for (const [n, mesh] of Object.entries(meshes)) { const far = SEEN[n.replace(/\d+$/, "")]; if (far) band(mesh, { far: far * (PHONE ? 1 : 1.5), small: true }); }
   // (on a phone what is only out of doors comes once the room can be seen: the way there is a slow one)
-  let open = null; const later = PHONE && !/[?&](shot|still|noscan)=/.test(globalThis.location?.search ?? "") ? new Promise((r) => (open = r)) : Promise.resolve();
+  let open = null; const later = PHONE && !/[?&](shot|still|noscan|capture)=/.test(globalThis.location?.search ?? "") ? new Promise((r) => (open = r)) : Promise.resolve();
   const tracks = later.then(() => buildTracks(scene, CROSSING)).catch((e) => console.error("tracks", e));
   const things = later.then(() => buildThings(scene)).catch((e) => console.error("things", e));
   const walls = buildWalls(scene).then((o) => { loose.parts = [o.shutter]; loose.logs = o.logs; }).catch((e) => console.error("walls", e));
   const roof = buildRoof(scene).catch((e) => console.error("roof", e));
   let rocks = null; const porch = buildPorch(scene).then((f) => { rocks = f; }).catch((e) => console.error("porch", e));
   let lies = null; const winter = later.then(() => buildWinter(scene)).then((f) => { lies = f; }).catch((e) => console.error("winter", e));
-  const fireside = buildFireside(scene).catch((e) => console.error("fireside", e));
+  const fireside = (LITE ? later : Promise.resolve()).then(() => buildFireside(scene)).catch((e) => console.error("fireside", e));
   lightYard(scene);
   const strings = hangLights(scene);
+  // (the low tier leaves the yard's own things until he makes for the door)
+  let near = null; const atDoor = LITE && open ? new Promise((r) => (near = r)) : Promise.resolve();
   return {
     solids,
     heightAt: hillAt,
     lake,
     // the scanned plants, stumps and stones: fetched once the house is up,
     // so he is not kept waiting for grass
-    more: () => (open?.(), new URLSearchParams(location.search).has("noscan") ? null : Promise.all([growFlora(scene), placeScans(scene), tracks, walls, roof, porch, things, winter, fireside, Promise.all([walls, roof, tracks]).then(train.bring)]).then(async (r) => { if (!DAY) insects = await buildInsects(scene, { light: PHONE }).catch((e) => (console.warn("insects:", e.message), null)); lightYard(scene); return r; })),
+    more: () => atDoor.then(() => open?.()).then(() => new URLSearchParams(location.search).has("noscan") ? null : Promise.all([growFlora(scene), placeScans(scene), tracks, walls, roof, porch, things, winter, fireside, Promise.all([walls, roof, tracks]).then(train.bring)]).then(async (r) => { if (!DAY) insects = await buildInsects(scene, { light: PHONE }).catch((e) => (console.warn("insects:", e.message), null)); lightYard(scene); return r; })),
     // the fire: flames over the bed, sparks going up on its draught
     fires: [{ x: FIRE_AT.x, y: 0.06, z: FIRE_AT.z, r: 0.3, h: 0.62 }, ...HEARTH_FIRES],
     embers: [{ at: [FIRE_AT.x, 0.45, FIRE_AT.z], size: [0.18, 0.12, 0.18], count: 26, rise: 1.2, life: 2.2, hot: 1 }, { at: [FIRE_AT.x, 0.3, FIRE_AT.z], size: [0.16, 0.08, 0.16], count: PHONE ? 26 : 60, rise: 2.3, life: 2.6, hot: 1.3, burst: true }],
@@ -1501,6 +1503,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
       setWind(time);
       setNight();
       strings?.(time);
+      if (near && camera.position.z > -3.6) { near(); near = null; }
       insects?.update(time, camera.position, NIGHT.uSkyM.value.w, TOUCH.uPorch.value);
       // the porch bulb on its cord (its lamp goes with it: lights.js)
       if (meshes.bulb) { const [sx, sz] = swayAt(time); meshes.bulb.position.set(sx * 0.09, 0, sz * 0.09); meshes.bulb.material.uniforms.uColor.value.setRGB(...BULB).multiplyScalar(4000 * Math.max(TOUCH.uPorch.value, 0.00003)); }

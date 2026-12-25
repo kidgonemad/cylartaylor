@@ -3,7 +3,7 @@
 // and on New Year's Day (guide.js XMAS), on every tier: each string is one
 // thin wire, and all the bulbs of all of them are one draw.
 import * as THREE from "three";
-import { XMAS } from "./guide.js";
+import { XMAS } from "./season.js";
 
 const NEON = [[1, 0.03, 0.05], [0.04, 1, 0.22], [1, 0.42, 0.03], [0.05, 0.3, 1], [1, 0.06, 0.55]];
 // from, to, hooks this far apart, how far it hangs between them, a bulb every so often
@@ -15,10 +15,48 @@ const STRINGS = [
   { from: [-3.85, 2.62, -2.62], to: [3.85, 2.62, -2.62], hook: 0.77, sag: 0.11, step: 0.171 },
 ];
 
+const uT = { value: 0 };
+/** What the shaders of the room and the yard need of them. */
+export const NEON_U = { uNeonT: uT };
+const f3 = (v) => v.toFixed(3), hung = STRINGS.map((s, i) => { const L = s.to[0] - s.from[0], n = Math.floor(L / s.step - 0.5) + 1; return { ...s, i, n, y: s.from[1] - 0.66 * s.sag - 0.022 }; });
+{ let first = 0; for (const s of hung) { s.first = first; first += s.n; } }
+/** GLSL. fvNeon(p, n): their light on a face, each bulb its own pool of colour
+ *  close by, washes of it farther off. fvNeonShine(p, r, rough): the string in
+ *  whatever is polished. Both nothing at all out of season. */
+const glsl = (list) => !XMAS ? "vec3 fvNeon(vec3 p, vec3 n) { return vec3(0.0); } vec3 fvNeonShine(vec3 p, vec3 r, float rough) { return vec3(0.0); }" : /* glsl */ `
+uniform float uNeonT;
+const vec3 NEON_C[5] = vec3[5](${NEON.map((c) => `vec3(${c.map(f3)})`)});
+const vec4 NEON_A[${list.length}] = vec4[${list.length}](${list.map((s) => `vec4(${[s.from[0], s.y, s.from[2], s.step].map(f3)})`)}); // where its first end is; a bulb every w
+const vec2 NEON_N[${list.length}] = vec2[${list.length}](${list.map((s) => `vec2(${s.n}.0, ${s.first}.0)`)});
+vec3 fvNeonBulb(float k) { return NEON_C[int(mod(k, 5.0))] * (0.86 + 0.14 * sin(uNeonT * 1.7 + k * 2.4)); }
+vec3 fvNeonWash(float x) { return 0.5 + 0.5 * cos(6.2832 * (x / 2.7 + vec3(0.0, 0.36, 0.68))); }
+vec3 fvNeon(vec3 p, vec3 n) {
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < ${list.length}; i++) {
+    vec4 a = NEON_A[i]; vec2 m = NEON_N[i]; float end = a.x + m.x * a.w;
+    vec3 to = vec3(clamp(p.x, a.x, end), a.yz) - p; float d2 = dot(to, to); if (d2 > 12.0) continue;
+    float d = sqrt(d2), k = clamp(floor((p.x - a.x) / a.w), 0.0, m.x - 1.0);
+    sum += fvNeonWash(p.x + float(i)) * 0.16 * max(dot(n, to) / d + 0.12, 0.0) / (d + 0.12) * exp(-0.75 * d);
+    if (d2 < 0.5) for (float j = -1.0; j < 1.5; j++) { float q = k + j; if (q < 0.0 || q >= m.x) continue;
+      vec3 b = vec3(a.x + (q + 0.5) * a.w, a.yz) - p; float b2 = dot(b, b); sum += fvNeonBulb(q + m.y) * 0.0145 * max(dot(n, b) / sqrt(b2) + 0.1, 0.0) / (b2 + 0.006); }
+  }
+  return sum;
+}
+vec3 fvNeonShine(vec3 p, vec3 r, float rough) {
+  vec3 sum = vec3(0.0); if (abs(r.z) < 0.02) return sum;
+  for (int i = 0; i < ${list.length}; i++) {
+    vec4 a = NEON_A[i]; float t = (a.z - p.z) / r.z; if (t < 0.02 || t > 9.0) continue;
+    vec3 h = p + r * t; float w = 0.03 + 0.5 * rough * t, off = (h.y - a.y) / w, in_ = smoothstep(a.x - w, a.x + w, h.x) * (1.0 - smoothstep(a.x + NEON_N[i].x * a.w - w, a.x + NEON_N[i].x * a.w + w, h.x));
+    float q = clamp((h.x - a.x) / a.w, 0.0, NEON_N[i].x - 1.0); sum += mix(fvNeonBulb(floor(q) + NEON_N[i].y) * smoothstep(0.5, 0.1, abs(fract(q) - 0.5)), fvNeonWash(h.x + float(i)) * 0.7, smoothstep(0.03, 0.12, w)) * exp(-off * off) * in_ * 0.11 / w;
+  }
+  return sum;
+}`;
+export const NEON_ROOM = glsl(hung.slice(1)), NEON_PORCH = glsl(hung.slice(0, 1));
+
 /** Hangs them. Returns update(time), or null out of season. */
 export function hangLights(scene) {
   if (!XMAS) return null;
-  const at = [], tint = [], still = matchMedia("(prefers-reduced-motion: reduce)").matches, uT = { value: 0 }, dark = new THREE.MeshBasicMaterial({ color: 0x020302 });
+  const at = [], tint = [], still = matchMedia("(prefers-reduced-motion: reduce)").matches, dark = new THREE.MeshBasicMaterial({ color: 0x020302 });
   let n = 0;
   for (const s of STRINGS) {
     const a = new THREE.Vector3(...s.from), d = new THREE.Vector3(...s.to).sub(a), L = d.length();
