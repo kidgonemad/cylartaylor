@@ -65,11 +65,11 @@ body { font-family: "Inter Variable", system-ui, sans-serif; color: var(--ink); 
 .ui { transition: opacity .7s; }
 .loader.plain { background: #050403; }
 .loader.plain[hidden], .loader.plain .buffalo { display: none; }
-/* the buffalo: 20 pictures of one stride, four to a row (the row steps down as the four go by; moved only by transform, so he walks on while the page is busy building the place) */
-.buffalo { width: min(150px, 36vw); aspect-ratio: 480 / 290; overflow: hidden; }
+/* the buffalo: 30 pictures of one stride, five to a row (the row steps down as the five go by; moved only by transform, so he walks on while the page is busy building the place) */
+.buffalo { width: min(150px, 36vw); aspect-ratio: 420 / 254; overflow: hidden; }
 .buffalo i, .buffalo b, .buffalo img { display: block; width: 100%; }
-.buffalo i { animation: stride-row 1.5s steps(5) infinite; }
-.buffalo b { width: 400%; animation: stride .3s steps(4) infinite; }
+.buffalo i { animation: stride-row 1.5s steps(6) infinite; }
+.buffalo b { width: 500%; animation: stride .25s steps(5) infinite; }
 @keyframes stride { to { transform: translateX(-100%); } }
 @keyframes stride-row { to { transform: translateY(-100%); } }
 .loader-text { width: min(150px, 36vw); text-align: center; display: flex; flex-direction: column; }
