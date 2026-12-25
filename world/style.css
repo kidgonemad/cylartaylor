@@ -159,5 +159,5 @@ body { font-family: "Inter Variable", system-ui, sans-serif; color: var(--ink); 
 .fallback.asleep > p:not(.why) { display: none; }
 .fallback.asleep .why { margin: 14px auto 0; font-size: 13px !important; opacity: .9 !important; color: #f4f2ee; }
 .fallback p { max-width: 460px; line-height: 1.5; color: var(--dim); }
-.fallback.gone p:not(.lost), .fallback .lost[hidden] { display: none; }
+.fallback.gone > p:not(.lost):not(.why), .fallback .lost[hidden] { display: none; }
 .again { border: 0; padding: 4px 2px; background: none; color: var(--ink); font: inherit; text-decoration: underline; cursor: pointer; }

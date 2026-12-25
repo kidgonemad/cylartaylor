@@ -35,6 +35,7 @@ import { buildHeightmap, buildFlowMap, bakeShadowMaps, bakeCanopy, SM, HM, FIELD
 import { shadowCeiling, fieldCeiling, lensFill, PICTURE } from "./engine.js";
 import { attachVr } from "./vr.js";
 import { RIVER, buildRiver, riverSolids, withRiverMist } from "./river.js";
+import { warmClouds } from "./clouds.js";
 import { placeGlow, withHeadset } from "./materials.js";
 
 const params = new URLSearchParams(location.search);
@@ -92,7 +93,7 @@ function fail(lost = false) {
   f.classList.toggle("gone", lost);
   if (OLD) f.classList.add("asleep"), wake(lost);
   f.querySelector(".lost").hidden = !lost;
-  f.querySelector(".why").textContent = lastNote() + (lastCrash() ? ` | last crash ${lastCrash()}` : "");
+  f.querySelector(".why").textContent = lastNote() + (!lost && lastCrash() ? ` | last crash ${lastCrash()}` : "");
   document.getElementById("powered").hidden = false; // (the way back to the desk)
 }
 // (a phone short of memory takes the graphics away from a page: say so, with a way back in)
@@ -228,6 +229,19 @@ const mark = (label) => {
   loadMarks.push([label, Math.round(performance.now())]);
   if (DEBUG === "time") console.log(`[fv] ${label} ${loadMarks.at(-1)[1]} ms`);
 };
+// ---- an old phone is handed the building in portions: iOS takes the graphics from a page whose work runs too long in one go.
+// Nothing is drawn differently. Each surface is sent off by itself while it loads, and rest() waits until the phone has done what it has.
+let whole = null; // (setRenderTarget as three.js has it)
+if (OLD) { whole = renderer.setRenderTarget; renderer.setRenderTarget = function (...a) { gl.flush(); return whole.apply(this, a); }; }
+const inOneGo = () => { if (whole) renderer.setRenderTarget = whole; whole = null; };
+async function rest() {
+  if (!OLD || gl.isContextLost()) return;
+  const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t = performance.now();
+  gl.flush();
+  // (it is only told between two turns of the page)
+  do await later(4); while (!gl.isContextLost() && done && gl.getSyncParameter(done, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - t < 3000);
+  if (done) gl.deleteSync(done);
+}
 const software = drawsInSoftware(gl);
 const onCpu = drawsOnCpu(gl); // true in a capture as well, which is otherwise drawn as on a graphics card
 const quality = detectQuality(gl);
@@ -411,6 +425,7 @@ async function build() {
   mark("fonts");
   const env = bakeEnvironment(renderer, uniforms, LAMPS, PLACE.sky);
   mark("environment");
+  await rest();
   scene.background = null;
   const sky = LINES ? null : buildSky({ scene, uniforms, sky: PLACE.sky });
   // the lamps first: everything else is lit by this one list
@@ -440,6 +455,7 @@ async function build() {
   const snowGround = SNOWY && !TERRAIN ? buildSnowGround({ scene, env, uniforms, renderer, quality, surface: PLACE.surface }) : null;
   const ground = TERRAIN ? place.ground : snowGround ? snowGround.mesh : buildGround({ scene, env, mirror, uniforms, renderer, quality, surface: PLACE.surface });
   mark("ground");
+  await rest();
   if (DAY) {
     // how much of the overcast every point sees, from a map of everything drawn
     setStep("Reading the sky");
@@ -453,6 +469,7 @@ async function build() {
   shadowMaps.ceil.forEach((t, i) => (uniforms["tCeil" + i].value = t));
   shadowMaps.ground.forEach((t, i) => (uniforms["tGnd" + i].value = t));
   mark("shadows");
+  await rest();
   // by day the light from everywhere is the sky's: DAY.lux on open level
   // ground from above, and the ground's share of it (and of the sun's) from below
   const ambient = DAY ? { sky: DAY.sky, ground: DAY_SNOW.map((v) => (v * Math.PI) / DAY.lux), strength: DAY.lux } : PLACE.ambient;
@@ -495,9 +512,12 @@ async function build() {
   // open fires: the flames over each (lights.js buildFlames; their light is the lamps')
   if (place.fires?.length) buildFlames({ scene, uniforms, fires: place.fires, radiance: PLACE.flames ?? 420 });
   mark("air");
+  await rest();
   // what the polished things in the room reflect (house.js)
   place.mirror?.(renderer);
   mark("mirror");
+  await rest();
+  if (OLD && !DAY) { await warmClouds(renderer, rest); mark("clouds"); }
   // the weather: all of it drawn on the picture, after the lens
   let rain = null, splash = null, storm = null, snowfall = null;
   if (SNOWY) {
@@ -1402,6 +1422,7 @@ build()
     settle();
     if (LITE && PHONES) lean(1);
     if (LITE) setTimeout(settled, 15000);
+    setTimeout(inOneGo, 4000);
     // (what is still to come waits until the paper has gone: it would make it stumble)
     if (!fixedSize) clear.then(() => sharpen(renderer)).then(() => { if (!stage.playing) stage.render(); });
     if (!fixedSize) clear.then(() => w.place.more?.()).then(async () => {

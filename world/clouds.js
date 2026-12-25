@@ -132,18 +132,30 @@ void main() {
 
 let kit = null, at = null, was = "";
 const tri = (scene) => { const m = new THREE.Mesh(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))); m.frustumCulled = false; scene.add(m); return m; };
-function begin(renderer) {
+function* making(renderer) {
   const scene = new THREE.Scene(), t = tri(scene), cam = new THREE.Camera(), u = { uZ: { value: 0 }, tT: { value: null }, uRun: { value: 0 }, uHow: { value: new THREE.Vector4() } };
   const mat = (fragmentShader) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: u, vertexShader: VERT, fragmentShader, depthTest: false, depthWrite: false });
   const plain = { depthBuffer: false, stencilBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }, round = { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping };
   const tile = new THREE.WebGL3DRenderTarget(CELLS, CELLS, CELLS, { ...plain, ...round }), thread = new THREE.WebGLRenderTarget(512, 512, { ...plain, ...round, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); tile.texture.wrapR = THREE.RepeatWrapping;
-  t.material = mat(TILE); for (let z = 0; z < CELLS; z++) { u.uZ.value = (z + 0.5) / CELLS; renderer.setRenderTarget(tile, z); renderer.render(scene, cam); } t.material.dispose();
-  t.material = mat(THREADS); renderer.setRenderTarget(thread); renderer.render(scene, cam); t.material.dispose();
+  t.material = mat(TILE); for (let z = 0; z < CELLS; z++) { u.uZ.value = (z + 0.5) / CELLS; renderer.setRenderTarget(tile, z); renderer.render(scene, cam); if (z % 4 === 3) yield; } t.material.dispose();
+  t.material = mat(THREADS); renderer.setRenderTarget(thread); renderer.render(scene, cam); t.material.dispose(); yield;
   u.tT.value = tile.texture; U.tCloN.value = thread.texture;
   t.material = mat(FINE ? MARCH(44, 26, 6) : LITE ? MARCH(18, 10, 3) : MARCH(23, 13, 3));
   const pic = () => ({ rt: new THREE.WebGLRenderTarget(N, N, { ...plain, type: THREE.HalfFloatType }), run: 0 });
   return { scene, t, cam, u, pics: [pic(), pic(), pic()], row: 0, t0: 0 };
 }
+const begin = (renderer) => { const m = making(renderer); let r; do r = m.next(); while (!r.done); return r.value; };
+/** The same made a few slices at a time, with rest() between them, for a phone that must not be handed it all at once. */
+export async function warmClouds(renderer, rest) {
+  if (kit) return;
+  for (const m = making(renderer); ; await rest()) {
+    const had = [renderer.getRenderTarget(), renderer.autoClear, renderer.toneMapping]; renderer.autoClear = false; renderer.toneMapping = THREE.NoToneMapping;
+    const r = m.next();
+    renderer.setRenderTarget(had[0]); renderer.autoClear = had[1]; renderer.toneMapping = had[2];
+    if (r.done) { kit = r.value; at = null; return; }
+  }
+}
+
 /** Once a frame, before anything reads the sky. still: a picture that holds. */
 export function drawClouds(renderer, time, still) {
   const over = NIGHT.uSkyM.value.x, run = NIGHT.run, had = [renderer.getRenderTarget(), renderer.autoClear, renderer.toneMapping]; renderer.autoClear = false; renderer.toneMapping = THREE.NoToneMapping;
