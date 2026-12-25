@@ -45,6 +45,7 @@ const BRINGS = { "Love Doesn't Leave": "aurora", "Alone": "storm", "Must We": "h
 const SHORT = { home: "Love Doesn't Leave", alone: "Alone", must: "Must We", blue: "Blue Mountain", knock: "Somebody's Knockin'" };
 // seconds: about two and a half of these and it has got there
 const PACE = { wind: 8, lake: 13, near: 15, sheets: 13, drift: 9, over: 11, run: 8, moon: 10, fire: 9, rain: 7, snow: 11, lie: 4, aurora: 11, flash: 5, fly: 5, calls: 5, sat: 14, shutter: 5 };
+const DRY_AIR = 0.02; // (less snow than this is none)
 const KEYS = Object.keys(HOME), DRY = [WEATHER.wind[0], WEATHER.wind[1]], DIR = new THREE.Vector2(...DRY).normalize();
 
 const asked = new URLSearchParams(location.search); // (lookdev: ?mood=home, alone, must, blue or knock holds one, ?sky= one of the round above; &flash=1 holds its lightning)
@@ -77,6 +78,9 @@ function sing(clock, beat) {
 export function skyNow(to) { if (ROUND.includes(to)) { at = ROUND.indexOf(to); since = 0; own = {}; haste = 1; goal = weather(); } return { name: ROUND[at], since, song, line, word }; }
 const weather = () => { const m = MOODS[song] ?? {}, keeps = {}; for (const k of ["sat", "shutter"]) if (k in m) keeps[k] = m[k]; return { ...HOME, ...SKY[ROUND[at]], ...keeps, ...own }; };
 
+/** Whether lightning may be seen: never through falling snow. */
+export const mayFlash = () => MOOD.now.snow < DRY_AIR;
+
 /** Once a frame. fixed: a still or a capture, which takes the weather as it is in the end. */
 export function setMood(t, dt, uniforms, fixed, clock = null, beat = null) {
   const now = MOOD.now, led = !fixed && !held && !heldSky && sing(clock, beat);
@@ -85,10 +89,10 @@ export function setMood(t, dt, uniforms, fixed, clock = null, beat = null) {
     // (it does not rain until the sky has shut)
     let want = goal[k];
     if (k === "rain" && want > 0) want *= Math.min(1, Math.max(0, (now.over - 0.6) / 0.3));
-    if (k === "flash" && want > 0) want = now.over > 0.75 ? want : 0;
-    if (k === "snow" && want > 0) want *= Math.max(0, 1 - 5 * now.rain); // (nor both at once)
+    if (k === "flash" && want > 0) want = now.over > 0.75 && now.snow < DRY_AIR ? want : 0; // (nor any lightning while it snows)
+    if (k === "snow" && want > 0) want *= Math.max(0, 1 - 5 * now.rain) * (now.flash > 0.02 ? 0 : 1); // (nor both at once: the storm goes first)
     if (fixed) { now[k] = mid[k] = goal[k]; continue; }
-    const q = 1 - Math.exp((-dt * 2) / (PACE[k] * haste));
+    const q = 1 - Math.exp((-dt * 2) / ((k === "snow" && goal.flash > 0 ? 4 : PACE[k]) * haste)); // (the snow makes way for a storm)
     mid[k] += (want - mid[k]) * q;
     now[k] += (mid[k] - now[k]) * q;
   }
@@ -109,5 +113,4 @@ export function setMood(t, dt, uniforms, fixed, clock = null, beat = null) {
   // the ground takes the best part of a minute to soak, and minutes to dry
   wet = fixed ? Math.max(WEATHER.wet, goal.rain > 0 ? 1 : 0) : Math.min(1, Math.max(WEATHER.wet, wet + (rain > 0.05 ? (rain * dt) / 45 : -dt / 170)));
   uniforms.uWet.value = wet;
-  WEATHER.lensWater = 0.42 * rain;
 }

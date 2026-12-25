@@ -10,7 +10,7 @@ import { scansReady } from "./surface.js";
 import * as THREE from "three";
 import { WIND, gustAt } from "./wind.js";
 import { NIGHT } from "./night.js";
-import { MOOD, setMood, followSong, skyNow } from "./moods.js";
+import { MOOD, setMood, mayFlash, followSong, skyNow } from "./moods.js";
 import { marks } from "./kit.js";
 import { createStage, captureMode, reducedMotion, seeded, hashSeed, fontsReady } from "./_shared/stage.js";
 import { WAYS, showWays, letters } from "./ways.js";
@@ -1128,6 +1128,7 @@ function render(t, dt, draws) {
   const fl = world.lightning.at(T);
   if (reducedMotion && !captureMode) fl.v = 0;
   if (MOOD.flash !== null) { fl.v = MOOD.flash; fl.dir = FLASH_AT; fl.bolt = 2; } // (lookdev: ?flash=)
+  else if (!mayFlash()) fl.v = 0;
   else if (!world.lightning.asked(T)) fl.v *= Math.max(MOOD.now.flash, WEATHER.lightning > 0 ? 1 : 0);
   NIGHT.uBolt.value = fl.bolt ?? 0;
   NIGHT.uBeam.value = NIGHT.uDirect.value + fl.v * 15;
@@ -1169,7 +1170,7 @@ function render(t, dt, draws) {
       gust: Math.max(world.player.gust, WIND.uWindG.value.z), // (the same gust that bends the trees: wind.js)
       speed: world.player.speed,
       stepPhase: world.player.stepPhase,
-      strikes: MOOD.now.flash > 0.3 || world.lightning.asked(T) || WEATHER.lightning > 0 ? world.lightning.strikes : NONE,
+      strikes: !mayFlash() ? NONE : MOOD.now.flash > 0.3 || world.lightning.asked(T) || WEATHER.lightning > 0 ? world.lightning.strikes : NONE,
       strikeTime: T % world.lightning.span,
       rain: uniforms.uRain.value,
       storm: Math.max(0, WIND.level - 0.6) / 0.4,
@@ -1460,7 +1461,7 @@ let record = null; // his songs (record.js)
 /** A word he sings has landed (words.js): what the place does at it. */
 let sungAt = 0;
 function landed(what, much) {
-  if (what === "strike") world.lightning.strike(sungAt);
+  if (what === "strike") { if (mayFlash()) world.lightning.strike(sungAt); }
   else if (what === "knock") world.sound?.callAt("knock", [0, 1.3, -2.2]);
   else WIND.ask[what] = Math.max(WIND.ask[what], much);
 }

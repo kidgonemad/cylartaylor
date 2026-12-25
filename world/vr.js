@@ -33,6 +33,7 @@
 // The runtime's rules for a headset's frame hold (references/vr.md):
 // everything that is not the headset's picture is drawn in update(), an eye
 // only draws, and nothing is made in a frame.
+import { mayFlash } from "./moods.js";
 import * as THREE from "three";
 import { addVrEntry } from "./_shared/xr.js";
 import { reducedMotion } from "./_shared/stage.js";
@@ -432,7 +433,7 @@ void main() {
         // lightning, softer than on a screen: it fills all of a headset's
         // view (and none for those who asked for reduced motion)
         world.lightning.at(T, flash);
-        const fl = reducedMotion ? 0 : flash.v * 0.6;
+        const fl = reducedMotion || !mayFlash() ? 0 : flash.v * 0.6;
         uniforms.uFlash.value = fl;
         uniforms.uFlashDir.value.copy(flash.dir);
         lights.flash.intensity = fl * 1.4;

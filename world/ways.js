@@ -68,9 +68,9 @@ export function showWays(card, still) {
 }
 
 /** A line of lettering whose letters move one after another (style.css); read out as the words it was. */
-export function letters(el, back = false) {
-  const text = el.textContent.trim(), all = [...text];
+export function letters(el, turns = false) {
+  const text = el.textContent.trim();
   el.setAttribute("aria-label", text);
-  el.classList.toggle("back", back);
-  el.innerHTML = all.map((c, i) => `<span class="lt" aria-hidden="true" style="--n:${back ? all.length - 1 - i : i};--t:${i % 2 ? 1 : -1}">${c}</span>`).join("");
+  el.classList.toggle("turns", turns);
+  el.innerHTML = [...text].map((c, i) => `<span class="lt" aria-hidden="true" style="--n:${i};--t:${i % 2 ? 1 : -1}">${c}</span>`).join("");
 }
