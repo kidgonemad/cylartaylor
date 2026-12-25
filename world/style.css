@@ -42,7 +42,7 @@ body { font-family: "Inter Variable", system-ui, sans-serif; color: var(--ink); 
 .icon .x { position: absolute; right: -9px; bottom: -7px; width: 21px; height: 21px; border-radius: 50%; background: #000 url("./art/guide/x.webp") center / 12px no-repeat; }
 .icon:hover { transform: rotate(-6deg) scale(1.06); }
 .icon:active { transform: scale(.92); }
-#sound.on .x { display: none; }
+#sound:not(.off) .x { display: none; } /* (the cross only once it has been turned off) */
 #pause .play, #pause.paused .bars { display: none; }
 #pause.paused .play { display: inline; }
 /* the song on the turntable: tap for the next */

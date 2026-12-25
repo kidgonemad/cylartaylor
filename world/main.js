@@ -1508,6 +1508,7 @@ function setupUI() {
     if (!soundBtn) return;
     const on = world.sound.started && !world.sound.muted;
     soundBtn.classList.toggle("on", on);
+    soundBtn.classList.toggle("off", world.sound.started && !on);
     soundBtn.setAttribute("aria-label", on ? "Sound off" : "Sound on");
     soundBtn.setAttribute("aria-pressed", String(on));
   };
