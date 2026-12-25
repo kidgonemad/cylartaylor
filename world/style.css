@@ -28,10 +28,44 @@ body { font-family: "Inter Variable", system-ui, sans-serif; color: var(--ink); 
 .go:hover { transform: rotate(-3deg) scale(1.05); }
 .go:active { transform: scale(.95); }
 .go:focus-visible, .icon:focus-visible { outline: 2px dashed var(--ink); outline-offset: 3px; border-radius: 50%; }
-.keys { margin: 10px 0 0; font-size: 12.5px; color: var(--dim); }
-.keys span { color: var(--ink); }
-.keys.touch { display: none; }
-@media (pointer: coarse) { .keys { display: none; } .keys.touch { display: block; } }
+/* how he is moved about (ways.js): a pad for each thumb, or the keys and the mouse, and one finger that goes round them */
+.ways { pointer-events: none; text-shadow: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px 40px; margin: 12px 12px 34px; }
+.pad { display: none; }
+.sym { display: grid; place-items: center; box-sizing: border-box; width: 42px; height: 42px; border: 3px solid #000; border-radius: 50%; background: var(--tag); color: var(--tag-ink); filter: drop-shadow(0 2px 3px #0009); }
+.sym svg { display: block; width: 28px; height: 28px; fill: currentColor; }
+.cl { display: flex; align-items: center; gap: 10px; }
+.k { box-sizing: border-box; min-width: 34px; height: 34px; padding: 1px 7px 0; border: 3px solid #000; border-radius: 8px; background: var(--tag); color: var(--tag-ink); box-shadow: 0 4px 0 #000; display: grid; place-items: center; font-size: 20px; line-height: 1; text-transform: uppercase; }
+.wasd { display: grid; grid-template-columns: repeat(3, 34px); gap: 5px 4px; }
+.wasd .k { padding: 1px 0 0; }
+.wasd .k:first-child { grid-column: 2; }
+.wasd .k:nth-child(2) { grid-column: 1; }
+.mouse { position: relative; box-sizing: border-box; width: 32px; height: 50px; margin-right: 6px; border: 3px solid #000; border-radius: 17px; background: var(--tag); }
+.mouse::after { content: ""; position: absolute; left: 11px; top: 7px; width: 4px; height: 11px; border-radius: 2px; background: #000; }
+.one { position: fixed; left: 0; top: 0; z-index: 3; width: 44px; height: 70px; background: url("./art/guide/hand.webp") 0 0 / 100% 100%; filter: drop-shadow(0 4px 5px #0009); transform-origin: 46% 4%; will-change: transform; }
+.ways .f1, .ways .f2 { animation: step 1.3s steps(1) infinite; }
+.ways .f2 { animation-delay: -.65s; }
+.ways .lid { animation: blink 3.9s infinite; transform-origin: 20px 20px; }
+@keyframes step { 0% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes blink { 0%, 92%, 100% { transform: none; } 96% { transform: scaleY(.1); } }
+@media (pointer: coarse) {
+  .ways { margin: 0; }
+  .cl { display: none; }
+  .pad { display: block; pointer-events: auto; touch-action: none; position: fixed; bottom: calc(118px + env(safe-area-inset-bottom)); width: 112px; height: 112px; }
+  .pad.l { left: max(32px, env(safe-area-inset-left)); }
+  .pad.r { right: max(32px, env(safe-area-inset-right)); }
+  .pad .ring { position: absolute; inset: 0; border-radius: 50%; border: 3px dashed #f4f2ee; opacity: .8; filter: drop-shadow(0 1px 3px #000); }
+  .pad .mv { position: absolute; left: 28px; top: 28px; }
+  .pad .sym { width: 56px; height: 56px; }
+  .pad .sym svg { width: 38px; height: 38px; }
+  .ar { position: absolute; width: 20px; height: 20px; fill: #f4f2ee; filter: drop-shadow(0 1px 2px #000); }
+  .ar.n { left: 46px; top: -27px; }
+  .ar.s { left: 46px; bottom: -27px; rotate: 180deg; }
+  .ar.w { left: -22px; top: 46px; rotate: -90deg; }
+  .ar.e { right: -22px; top: 46px; rotate: 90deg; }
+  .one { width: 52px; height: 83px; }
+}
+@media (pointer: coarse) and (max-height: 480px) { .pad { bottom: 44px; } }
+@media (prefers-reduced-motion: reduce) { .ways * { animation: none !important; } }
 /* the icons: ink on tags of his ribbon's beige, white at Christmas (guide.js); gramophone, axes and cross by "Over the Hills", used with permission */
 .tools { position: fixed; right: max(12px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); display: flex; gap: 8px; align-items: center; }
 :root { --tag: #e3cfa6; --tag-ink: #1c130b; }

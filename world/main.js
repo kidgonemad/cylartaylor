@@ -13,6 +13,7 @@ import { NIGHT } from "./night.js";
 import { MOOD, setMood, followSong, skyNow } from "./moods.js";
 import { marks } from "./kit.js";
 import { createStage, captureMode, reducedMotion, seeded, hashSeed, fontsReady } from "./_shared/stage.js";
+import { WAYS, showWays } from "./ways.js";
 import { BRIEF, BODY, WEATHER, WORLD, DAY, SOUNDSCAPE, ASKED } from "./config.js";
 import { LAMPS, BLOCKERS, PLACE, PATH, SHOTS, buildPlace } from "./scene.js";
 import { leave } from "./leave.js";
@@ -1495,8 +1496,7 @@ function setupUI() {
   ui.innerHTML = `
     <div class="card" id="card">
       <button class="go hand" id="go" type="button">${BRIEF.go}</button>
-      <p class="keys"><span>WASD</span> move · <span>mouse</span> look · <span>Shift</span> run · <span>L</span> headlamp</p>
-      <p class="keys touch">left thumb walks · right thumb looks</p>
+      ${WAYS}
     </div>
     <div class="tools">
       <button class="icon" id="desk" type="button" aria-label="His laptop" title="His laptop"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill-rule="evenodd" d="M8 8.500h24a2 2 0 0 1 2 2V26H6V10.500a2 2 0 0 1 2-2zM10 12.500v10h20v-10zM2 28h36l-1.500 3.500a2 2 0 0 1-1.800 1.200H5.300a2 2 0 0 1-1.800-1.200z"/></svg></button>
@@ -1513,6 +1513,7 @@ function setupUI() {
   const soundBtn = document.getElementById("sound");
   // a gamepad that took over before the card was there
   if (world.player.engaged) card.hidden = true;
+  if (!card.hidden) showWays(card, reducedMotion || captureMode);
   touch = createTouch({ shot: (n) => world.sound.shot(n), moved: () => world.place.relight?.(), person: () => camera.position, hiss: () => world.sound.callAt("spit", [0, 0.7, -8.7]) });
   const song = document.getElementById("song");
   record = SILENT ? null : createRecord({ onChange: (s) => { followSong(s.wanted ? s.title : null); song.textContent = s.title; song.hidden = !s.wanted; song.setAttribute("aria-label", `Playing ${s.title}. Next song`); } });
