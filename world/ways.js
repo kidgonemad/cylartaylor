@@ -7,7 +7,7 @@ const EYE = svg(`<g class="lid"><path fill-rule="evenodd" d="M1 20C8 9 14 6.500 
 // (the runner is jointed: each limb hangs straight down from its joint and is turned in style.css)
 const limb = (c, x, y, a, b, w) => `<g class="${c} a" style="transform-origin:${x}px ${y}px"><path stroke-width="${w}" d="M${x} ${y}v${a}"/><path class="b" style="transform-origin:${x}px ${y + a}px" stroke-width="${w}" d="M${x} ${y + a}v${b}"/></g>`;
 const RUN = svg(`<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" transform="translate(1.200 .6) scale(.95)"><g class="bob">${limb("leg far", 18.7, 23, 7.8, 8.2, 4.6)}${limb("arm far", 22, 13.7, 7, 6, 3.7)}<path stroke-width="4.800" d="M22.300 13.600L18.700 23"/>${limb("leg", 18.7, 23, 7.8, 8.2, 4.6)}${limb("arm", 22, 13.7, 7, 6, 3.7)}<circle cx="26.500" cy="6.500" r="4.200" fill="currentColor" stroke="none"/></g></g>`);
-const LIGHT = svg(`<g transform="rotate(-38 20 20)"><path d="M1 15.500h16v9H1z"/><path d="M18.500 15.500L25 11.500v17l-6.500-4z"/><path fill="var(--tag)" d="M8 18.700h5v2.600H8z"/><path class="ray" d="M28 18.600h9v2.800h-9z"/><path class="ray" d="M27.500 13.400l7.600-4.600 1.400 2.400-7.600 4.600z"/><path class="ray" d="M27.500 26.600l7.600 4.600 1.400-2.400-7.600-4.600z"/></g>`);
+const LIGHT = svg(`<path d="M20 9.500a9 9 0 0 1 5.500 16.200c-1.300 1-1.700 2-1.800 3.300h-7.400c-.1-1.300-.5-2.300-1.800-3.300A9 9 0 0 1 20 9.500zM16.300 31h7.400v2.600h-7.400zM17.600 35.200h4.800l-1.200 2.600h-2.400z"/><path class="ray" d="M1 17.200h6V20H1z"/><path class="ray" d="M5.200 4.800l2-2 4.300 4.300-2 2z"/><path class="ray" d="M18.600 0h2.800v6h-2.800z"/><path class="ray" d="M34.800 4.800l-2-2-4.300 4.300 2 2z"/><path class="ray" d="M33 17.200h6V20h-6z"/>`);
 const ar = (c) => `<svg class="ar ${c}" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2l9 14H1z"/></svg>`;
 const key = (t, c = "") => `<b class="k hand ${c}">${t}</b>`, tag = (d, c = "") => `<span class="sym ${c}">${d}</span>`;
 export const WAYS = `<div class="ways" role="img" aria-label="On a phone the left thumb walks and the right thumb looks. On a computer W A S D walks, the mouse looks, Shift runs and L is the headlamp.">
@@ -16,7 +16,7 @@ export const WAYS = `<div class="ways" role="img" aria-label="On a phone the lef
   <div class="cl"><span class="wasd">${key("W")}${key("A")}${key("S")}${key("D")}</span>${tag(FEET)}</div>
   <div class="cl"><i class="mouse"></i>${tag(EYE)}</div>
   <div class="cl">${key("Shift", "sh")}${tag(RUN)}</div>
-  <div class="cl">${key("L", "lk")}${tag(LIGHT, "torch")}</div>
+  <div class="cl">${key("L", "lk")}${tag(LIGHT, "bulb")}</div>
   <i class="one"></i>
 </div>`;
 
@@ -51,10 +51,10 @@ export function showWays(card, still) {
       go($(q), T, mouse ? [[0, m(0, 0)], [u + 0.04, m(0, 0)], [u + 0.08, m(-9, 0)], [u + 0.14, m(9, 0)], [u + 0.17, m(0, 0)], [1, m(0, 0)]] : [[0, m(0, 0)], [u + 0.02, m(0, 0)], [u + 0.04, m(0, 4)], [u + 0.17, m(0, 4)], [u + 0.19, m(0, 0)], [1, m(0, 0)]]);
       go(groups[i], T, i ? [[0, o(0.5)], [u - 0.03, o(0.5)], [u + 0.01, o(1)], [u + 0.2, o(1)], [Math.min(1, u + 0.24), o(0.5)], [1, o(0.5)]] : [[0, o(1)], [0.2, o(1)], [0.24, o(0.5)], [0.97, o(0.5)], [1, o(1)]]);
     });
-    // (L lights the flashlight: its rays one after another, and the tag warms)
+    // (L lights the bulb: its rays one after another, and the tag warms)
     ways.querySelectorAll(".ray").forEach((r, i) => { const a = 0.792 + i * 0.012, off = { opacity: 0, scale: 0.4 }, on = { opacity: 1, scale: 1 }; go(r, T, [[0, off], [a, off], [a + 0.01, { opacity: 1, scale: 1.25 }], [a + 0.025, on], [0.955, on], [0.965, off], [1, off]]); });
     const cold = getComputedStyle(ways).getPropertyValue("--tag").trim(), warm = { backgroundColor: "#ffd76a", boxShadow: "0 0 16px 5px #ffc84a99" }, dark = { backgroundColor: cold, boxShadow: "0 0 0 0 #ffc84a00" };
-    go($(".torch"), T, [[0, dark], [0.79, dark], [0.805, warm], [0.955, warm], [0.965, dark], [1, dark]]);
+    go($(".bulb"), T, [[0, dark], [0.79, dark], [0.805, warm], [0.955, warm], [0.965, dark], [1, dark]]);
     way.push([1, P(at(stops[0]), 4, 8, 1.06)]);
     go(one, T, way);
   }
