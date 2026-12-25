@@ -15,7 +15,7 @@ import { marks } from "./kit.js";
 import { createStage, captureMode, reducedMotion, seeded, hashSeed, fontsReady } from "./_shared/stage.js";
 import { BRIEF, BODY, WEATHER, WORLD, DAY, SOUNDSCAPE, ASKED } from "./config.js";
 import { LAMPS, BLOCKERS, PLACE, PATH, SHOTS, buildPlace } from "./scene.js";
-import { packedFor } from "./tex.js";
+import { packedFor, sharpen } from "./tex.js";
 import { createMirror, buildGround, buildSnowGround } from "./ground.js";
 import { updateBands } from "./bands.js";
 import { lightList, buildLights, lightUniforms, buildGlare, buildFlames, MAX_VOL_LIGHTS } from "./lights.js";
@@ -65,9 +65,18 @@ const ui = document.getElementById("ui");
 const loader = document.getElementById("loader");
 canvas.setAttribute("aria-label", BRIEF.canvasLabel);
 document.getElementById("loader-mark").textContent = BRIEF.loader[0];
-// (the steps of the load as they come, and the last visit's)
-const STEPS = { now: [], was: null, at: 0.04 };
-try { STEPS.was = JSON.parse(localStorage.getItem("cabin-steps")); if (!Array.isArray(STEPS.was) || STEPS.was.length < 3) STEPS.was = null; } catch {}
+// the line under the buffalo: how many of the files are in (as many as came
+// last time, or as this tier takes), then what is done with them
+const FILES = { was: { low: 139, mid: 139, high: 152 }[TIER], at: 0, in: 0 };
+try { FILES.was = Number(localStorage.getItem("cabin-files-" + TIER)) || FILES.was; } catch {}
+function bar(to, ms = 250) {
+  const line = document.getElementById("loader-line");
+  if (!line || to <= FILES.at) return;
+  FILES.at = to;
+  line.style.transition = `transform ${ms}ms ${ms > 1000 ? "cubic-bezier(.1, .7, .3, 1)" : "linear"}`;
+  line.style.transform = `scaleX(${to.toFixed(3)})`;
+}
+THREE.DefaultLoadingManager.onProgress = (_, n) => { if (loader.hidden) return; FILES.in = n; bar(0.04 + 0.78 * Math.min(1, n / FILES.was)); };
 if (captureMode || new URLSearchParams(location.search).has("shot")) loader.classList.add("plain");
 
 function fail(lost = false) {
@@ -83,7 +92,7 @@ function fail(lost = false) {
 }
 // (a phone short of memory takes the graphics away from a page: say so, with a way back in)
 if (!captureMode) canvas.addEventListener("webglcontextlost", () => {
-  note(`the graphics were taken back ${Math.round(performance.now() / 1000)} s in, ${loader.hidden ? "in the cabin" : `loading (${MARKED})`}, ${renderer?.info.memory.textures} pictures, ${renderer?.info.programs?.length} programs`);
+  note(`the graphics were taken back ${Math.round(performance.now() / 1000)} s in, ${loader.hidden ? "in the cabin" : "loading"} (${MARKED}), ${renderer?.info.memory.textures} pictures, ${renderer?.info.programs?.length} programs`);
   // (lost while the page was put away: it loads again as he comes back to it)
   if (document.hidden) document.addEventListener("visibilitychange", () => location.reload(), { once: true });
   // (one tier down, by itself; at the lowest it says so)
@@ -337,6 +346,10 @@ async function build() {
     place.solids.push(...riverSolids());
   }
   mark("place");
+  // (all that is left is the page's own work, which holds it still: the line
+  // is sent on its way first, and runs without it)
+  bar(0.98, 9000);
+  await new Promise((r) => (requestAnimationFrame(() => setTimeout(r)), setTimeout(r, 120)));
   if (LINES) return { place, lines: true };
   // (on uneven ground the ground goes in too: the scene's terrainAt, the
   // ground alone where a walker can stand on things over it, else heightAt)
@@ -618,21 +631,15 @@ function relinkShaders() {
 }
 
 function setStep(text) {
-  const el = document.getElementById("loader-step"), line = document.getElementById("loader-line"), now = performance.now();
+  const el = document.getElementById("loader-step");
   if (el) el.textContent = text;
-  // the line: how far along this is, from how long each step took last time
-  STEPS.now.push([text, Math.round(now)]);
-  const was = STEPS.was, k = was ? was.findIndex(([n]) => n === text) : -1, total = k < 0 ? 0 : was.at(-1)[1];
-  const to = k >= 0 && was[k + 1] ? was[k + 1][1] / total : 1 - (1 - STEPS.at) * 0.72, s = k >= 0 && was[k + 1] ? was[k + 1][1] - was[k][1] : 1600;
-  STEPS.at = Math.max(STEPS.at, Math.min(0.99, to));
-  if (line) { line.style.transition = `transform ${Math.min(9000, Math.max(120, s))}ms linear`; line.style.transform = `scaleX(${STEPS.at.toFixed(3)})`; }
 }
 /** The place is up: the picture melts away, and how long it all took is kept for the next visit. */
 function arrived() {
+  bar(1, 400);
   loader.hidden = true;
   world?.sound.prepare();
-  STEPS.now.push(["", Math.round(performance.now())]);
-  try { localStorage.setItem("cabin-steps", JSON.stringify(STEPS.now)); } catch {}
+  try { localStorage.setItem("cabin-files-" + TIER, FILES.in); localStorage.removeItem("cabin-steps"); } catch {}
 }
 
 let world;
@@ -1201,7 +1208,7 @@ build()
     // (a capture or a held frame shows everything from its first picture)
     if (fixedSize) await w.place.more?.();
     world = w;
-    if (DEBUG) window.__fv = { sky: skyNow, mood: MOOD, get touch() { return touch; }, world, camera, scene, drops, renderer, uniforms, get laptop() { return laptop; }, get record() { return record; } };
+    if (DEBUG) window.__fv = { stage, sky: skyNow, mood: MOOD, get touch() { return touch; }, world, camera, scene, drops, renderer, uniforms, get laptop() { return laptop; }, get record() { return record; } };
     // what the automated checks read: the walker, the place and the camera body
     window.__SKILLBAY__.study = () => ({
       sample: BRIEF.sample === true,
@@ -1314,6 +1321,7 @@ build()
     settle();
     if (LITE && PHONES) lean(1);
     if (LITE) setTimeout(settled, 15000);
+    if (!fixedSize) sharpen(renderer).then(() => { if (!stage.playing) stage.render(); });
     if (!fixedSize) Promise.resolve(w.place.more?.()).then(async () => {
       mirrorHide = lakeHide = null;
       await renderer.compileAsync(scene, camera).catch(() => {});

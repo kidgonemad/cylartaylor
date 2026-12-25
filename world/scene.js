@@ -1482,7 +1482,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   const roof = buildRoof(scene).catch((e) => console.error("roof", e));
   let rocks = null; const porch = buildPorch(scene).then((f) => { rocks = f; }).catch((e) => console.error("porch", e));
   let lies = null; const winter = later.then(() => buildWinter(scene)).then((f) => { lies = f; }).catch((e) => console.error("winter", e));
-  const fireside = (LITE ? later : Promise.resolve()).then(() => buildFireside(scene)).catch((e) => console.error("fireside", e));
+  const fireside = later.then(() => buildFireside(scene)).catch((e) => console.error("fireside", e));
   lightYard(scene);
   const strings = hangLights(scene);
   // (the low tier leaves the yard's own things until he makes for the door)

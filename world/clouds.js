@@ -13,7 +13,7 @@ import { NIGHT, MOON_DIR, passing } from "./night.js";
 import { AURORA } from "./aurora.js";
 import { WIND } from "./wind.js";
 
-const N = FINE ? 1280 : LITE ? 448 : 768, CELLS = LITE ? 48 : 96, RIM = 1.04; // the picture's side, the billows' tile, how far past the skyline it goes
+const N = FINE ? 1280 : LITE ? 448 : 640, CELLS = LITE ? 48 : FINE ? 96 : 64, RIM = 1.04; // the picture's side, the billows' tile, how far past the skyline it goes
 const MOST = N / 32; // rows of it to one frame, at the very most
 const SPEED = 0.02, BASE = 1.5, TOP = 3.0; // kilometres: how fast the clouds go, their undersides and their highest tops
 const M = new THREE.Vector3(...MOON_DIR).normalize(), W = WIND.uWindG.value, f5 = (v) => v.toFixed(5);
@@ -140,7 +140,7 @@ function begin(renderer) {
   t.material = mat(TILE); for (let z = 0; z < CELLS; z++) { u.uZ.value = (z + 0.5) / CELLS; renderer.setRenderTarget(tile, z); renderer.render(scene, cam); } t.material.dispose();
   t.material = mat(THREADS); renderer.setRenderTarget(thread); renderer.render(scene, cam); t.material.dispose();
   u.tT.value = tile.texture; U.tCloN.value = thread.texture;
-  t.material = mat(FINE ? MARCH(44, 26, 6) : LITE ? MARCH(18, 10, 3) : MARCH(28, 16, 4));
+  t.material = mat(FINE ? MARCH(44, 26, 6) : LITE ? MARCH(18, 10, 3) : MARCH(23, 13, 3));
   const pic = () => ({ rt: new THREE.WebGLRenderTarget(N, N, { ...plain, type: THREE.HalfFloatType }), run: 0 });
   return { scene, t, cam, u, pics: [pic(), pic(), pic()], row: 0, t0: 0 };
 }
