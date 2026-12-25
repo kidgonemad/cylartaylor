@@ -66,3 +66,11 @@ export function showWays(card, still) {
   const gone = new MutationObserver(() => { if (!card.hidden) return; for (const a of going) a.cancel(); sized.disconnect(); gone.disconnect(); ways.remove(); });
   gone.observe(card, { attributes: true, attributeFilter: ["hidden"] });
 }
+
+/** A line of lettering whose letters move one after another (style.css); read out as the words it was. */
+export function letters(el, back = false) {
+  const text = el.textContent.trim(), all = [...text];
+  el.setAttribute("aria-label", text);
+  el.classList.toggle("back", back);
+  el.innerHTML = all.map((c, i) => `<span class="lt" aria-hidden="true" style="--n:${back ? all.length - 1 - i : i};--t:${i % 2 ? 1 : -1}">${c}</span>`).join("");
+}

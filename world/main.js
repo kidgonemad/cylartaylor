@@ -13,7 +13,7 @@ import { NIGHT } from "./night.js";
 import { MOOD, setMood, followSong, skyNow } from "./moods.js";
 import { marks } from "./kit.js";
 import { createStage, captureMode, reducedMotion, seeded, hashSeed, fontsReady } from "./_shared/stage.js";
-import { WAYS, showWays } from "./ways.js";
+import { WAYS, showWays, letters } from "./ways.js";
 import { BRIEF, BODY, WEATHER, WORLD, DAY, SOUNDSCAPE, ASKED } from "./config.js";
 import { LAMPS, BLOCKERS, PLACE, PATH, SHOTS, buildPlace } from "./scene.js";
 import { leave } from "./leave.js";
@@ -90,7 +90,7 @@ function fail(lost = false) {
   const f = document.getElementById("fallback");
   f.hidden = false;
   f.classList.toggle("gone", lost);
-  if (OLD) f.classList.add("asleep"), wake(lost);
+  if (OLD) f.classList.add("asleep"), letters(f.querySelector(".go"), true), wake(lost);
   f.querySelector(".lost").hidden = !lost;
   f.querySelector(".why").textContent = lastNote();
   document.getElementById("powered").hidden = false; // (the way back to the desk)
@@ -1513,6 +1513,7 @@ function setupUI() {
   const soundBtn = document.getElementById("sound");
   // a gamepad that took over before the card was there
   if (world.player.engaged) card.hidden = true;
+  letters(document.getElementById("go"));
   if (!card.hidden) showWays(card, reducedMotion || captureMode);
   touch = createTouch({ shot: (n) => world.sound.shot(n), moved: () => world.place.relight?.(), person: () => camera.position, hiss: () => world.sound.callAt("spit", [0, 0.7, -8.7]) });
   const song = document.getElementById("song");
