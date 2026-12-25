@@ -130,16 +130,17 @@ async function graphics() {
   const said = new Set(), ask = (c, kind, how) => {
     c.addEventListener("webglcontextcreationerror", (e) => e.statusMessage && said.add(e.statusMessage));
     let g = null; try { g = c.getContext(kind, how); } catch (e) { said.add(e.message); }
-    said.add(`${kind} ${!g ? "none" : g.isContextLost() ? "dead" : "yes"}`);
+    said.add(`${kind}${how?.powerPreference === "high-performance" ? " strong" : ""} ${!g ? "none" : g.isContextLost() ? "dead" : "yes"}`);
     return g && !g.isContextLost() ? g : null;
   };
   let tries = 0;
   for (const wait of [0, 500, 1000, 1500, 2500, 3500]) {
     if (wait) await later(wait);
     tabs?.postMessage("mine");
-    // (a canvas that was handed dead graphics hands out the same ones for ever: each try has a new one; from the third on nothing is asked for but the graphics)
+    // (a canvas that was handed dead graphics hands out the same ones for ever: each try has a new one.
+    // An iPhone 12 Pro gave dead ones to all that did not ask for the strong kind: that is asked for first, and every other time)
     const c = tries ? canvas.cloneNode(false) : canvas;
-    const g = ask(c, "webgl2", tries++ < 2 ? { alpha: false, antialias: false, stencil: false, depth: true, powerPreference: "default" } : undefined);
+    const g = ask(c, "webgl2", { alpha: false, antialias: false, stencil: false, depth: true, powerPreference: tries++ % 2 ? "default" : "high-performance" });
     if (!g) continue;
     if (c !== canvas) canvas.replaceWith(c), (canvas = c);
     canvas.addEventListener("webglcontextlost", taken);
@@ -159,7 +160,7 @@ async function wake(lost) {
     await later(5000);
     if (document.hidden) continue;
     tabs?.postMessage("mine");
-    const g = document.createElement("canvas").getContext("webgl2");
+    const g = document.createElement("canvas").getContext("webgl2", { powerPreference: "high-performance" });
     if (!g || g.isContextLost()) continue;
     g.getExtension("WEBGL_lose_context")?.loseContext();
     await later(300);
