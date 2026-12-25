@@ -15,7 +15,7 @@ function asked() {
 // mid:  newer phones, tablets and lighter laptops. Smaller pictures, one shadow.
 // low:  older or smaller phones (an iPhone 12 Pro among them). Pictures half
 //       of mid's size, fewer pixels, thinner litter on the ground.
-// Worked out from the device; one that loses the graphics goes a tier down,
+// Worked out from the device (graphics chip, cores, memory, screen: what the browser tells); one that loses the graphics goes a tier down,
 // by itself, for a week. ?tier=low, mid or high tries one.
 const TIERS = ["low", "mid", "high"], KEPT = "cabin-tier", TRY = "cabin-try", NOTE = "cabin-note", WEEK = 6048e5;
 const hand = !!globalThis.matchMedia?.("(pointer: coarse)").matches;
@@ -27,12 +27,34 @@ const LEAN = "cabin-lean";
 export const leaner = () => store((s) => s.setItem(LEAN, String(Date.now())));
 export const lastNote = () => store((s) => s.getItem(NOTE)) ?? "none";
 
+/** The graphics chip by name, asked of a canvas of its own that is given back
+ *  at once ("" when it will not say). Never on an iPhone or iPad: they all
+ *  answer "Apple GPU", and an old one has no graphics to spare for asking. */
+let chip = "";
+function askChip() {
+  try {
+    const g = document.createElement("canvas").getContext("webgl2", { powerPreference: "high-performance" });
+    if (!g || g.isContextLost()) return "";
+    const d = g.getExtension("WEBGL_debug_renderer_info"), name = String(g.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : g.RENDERER) ?? "");
+    g.getExtension("WEBGL_lose_context")?.loseContext();
+    return name;
+  } catch { return ""; }
+}
+// older chips built into a laptop's processor, small old cards, and drawing with no chip at all
+const WEAK = /intel.*\bu?hd graphics|intel.*iris(\(r\)|\(tm\))?( plus| pro)? graphics( \d|,|\)|$)|\bgma\b|geforce (gt |mx|[4-9]\d0m)|radeon(\(tm\))? (hd|r[2-5]) |swiftshader|llvmpipe|softpipe|basic render/i;
+const PHONE_GOOD = /adreno.* (7[3-9]\d|8\d\d)|mali-g7[1-9]\d|immortalis|xclipse/i, PHONE_WEAK = /adreno.* ([3-5]\d\d|6[01]\d)|mali-(t|4|g3|g5)|powervr/i;
+/** What the tier was worked out from, for ?info=1. */
+export const device = () => `${chip || "chip not told"}, ${navigator.hardwareConcurrency ?? "?"} cores, ${navigator.deviceMemory ? navigator.deviceMemory + " GB or more" : "memory not told"}`;
+
 function byDevice() {
   const nav = globalThis.navigator ?? {}, short = Math.min(screen.width, screen.height), cores = nav.hardwareConcurrency || 4, memory = nav.deviceMemory; // (memory: Chromium only, 8 at most)
-  if (!hand) return cores <= 2 || (memory && memory <= 4) ? "mid" : "high";
+  if (!/iPhone|iPod|iPad/.test(nav.userAgent ?? "") && !(hand && /Macintosh/.test(nav.userAgent ?? ""))) chip = askChip();
+  if (!hand) return WEAK.test(chip) || cores <= 2 || (memory && memory <= 4) ? "mid" : "high";
   if (short >= 700) return memory && memory <= 3 ? "low" : "mid"; // (a tablet)
   // (an iPhone does not say which it is, only how large: these widths came with the 14 Pro and after)
   if (/iPhone|iPod/.test(nav.userAgent ?? "")) return [393, 402, 420, 430, 440].includes(short) ? "mid" : "low";
+  if (PHONE_WEAK.test(chip) || (memory && memory <= 3)) return "low";
+  if (PHONE_GOOD.test(chip)) return "mid";
   return (memory && memory <= 4) || cores <= 4 ? "low" : "mid";
 }
 let why = "device";

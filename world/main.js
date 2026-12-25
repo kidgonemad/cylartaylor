@@ -30,7 +30,7 @@ import { createRecord } from "./record.js";
 import { createLaptop, SEAT } from "./laptop.js";
 import { createPost } from "./post.js";
 import { createPlayer, walkThroughs } from "./player.js";
-import { detectQuality, drawsInSoftware, drawsOnCpu, renderScale, pixelBudget, PHONE_SCENE, linksFasterTwice, TIER, tierWhy, LITE, stepDown, leaner, note, lastNote, trying, settled } from "./quality.js";
+import { detectQuality, drawsInSoftware, drawsOnCpu, renderScale, pixelBudget, PHONE_SCENE, linksFasterTwice, TIER, tierWhy, device, LITE, stepDown, leaner, note, lastNote, trying, settled } from "./quality.js";
 import { buildHeightmap, buildFlowMap, bakeShadowMaps, bakeCanopy, SM, HM, FIELD_STEPS, withHeightShadow } from "./shadows.js";
 import { shadowCeiling, fieldCeiling, lensFill, PICTURE } from "./engine.js";
 import { attachVr } from "./vr.js";
@@ -197,7 +197,7 @@ try { sessionStorage.removeItem("cabin-again"); } catch {}
 addEventListener("error", (e) => e.message && note(e.message));
 addEventListener("unhandledrejection", (e) => note(e.reason?.message ?? e.reason));
 // ?info=1: which tier this is and what went wrong last, in a corner
-if (params.has("info")) document.body.append(Object.assign(document.createElement("pre"), { textContent: `tier ${TIER} (${tierWhy})\nscreen ${screen.width}x${screen.height} @${devicePixelRatio}\nlast trouble: ${lastNote()}`, style: "position:fixed;z-index:9;left:8px;bottom:8px;right:8px;margin:0;padding:8px;font:12px/1.4 monospace;white-space:pre-wrap;color:#fff;background:#000b" }));
+if (params.has("info")) document.body.append(Object.assign(document.createElement("pre"), { textContent: `tier ${TIER} (${tierWhy})\n${device()}\nscreen ${screen.width}x${screen.height} @${devicePixelRatio}\nlast trouble: ${lastNote()}`, style: "position:fixed;z-index:9;left:8px;bottom:8px;right:8px;margin:0;padding:8px;font:12px/1.4 monospace;white-space:pre-wrap;color:#fff;background:#000b" }));
 const gl = renderer.getContext();
 // lookdev only: ?cold=<anything> makes every shader's text new to the
 // browser, so nothing comes out of its shader cache: how a first visit runs
