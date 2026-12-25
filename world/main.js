@@ -30,7 +30,7 @@ import { createRecord } from "./record.js";
 import { createLaptop, SEAT } from "./laptop.js";
 import { createPost } from "./post.js";
 import { createPlayer, walkThroughs } from "./player.js";
-import { detectQuality, drawsInSoftware, drawsOnCpu, renderScale, pixelBudget, PHONE_SCENE, linksFasterTwice, TIER, tierWhy, device, LITE, stepDown, leaner, note, lastNote, trying, settled } from "./quality.js";
+import { detectQuality, drawsInSoftware, drawsOnCpu, renderScale, pixelBudget, PHONE_SCENE, linksFasterTwice, TIER, tierWhy, device, LITE, stepDown, leaner, note, lastNote, crashed, lastCrash, trying, settled } from "./quality.js";
 import { buildHeightmap, buildFlowMap, bakeShadowMaps, bakeCanopy, SM, HM, FIELD_STEPS, withHeightShadow } from "./shadows.js";
 import { shadowCeiling, fieldCeiling, lensFill, PICTURE } from "./engine.js";
 import { attachVr } from "./vr.js";
@@ -92,13 +92,13 @@ function fail(lost = false) {
   f.classList.toggle("gone", lost);
   if (OLD) f.classList.add("asleep"), wake(lost);
   f.querySelector(".lost").hidden = !lost;
-  f.querySelector(".why").textContent = lastNote();
+  f.querySelector(".why").textContent = lastNote() + (lastCrash() ? ` | last crash ${lastCrash()}` : "");
   document.getElementById("powered").hidden = false; // (the way back to the desk)
 }
 // (a phone short of memory takes the graphics away from a page: say so, with a way back in)
 const taken = () => {
   if (letGo) return;
-  note(`the graphics were taken back ${Math.round(performance.now() / 1000)} s in, ${loader.hidden ? "in the cabin" : "loading"} (${MARKED}), ${renderer?.info.memory.textures} pictures, ${renderer?.info.programs?.length} programs`);
+  crashed(`${Math.round(performance.now() / 1000)} s in, ${loader.hidden ? "in the cabin" : "loading"} (${MARKED}), ${renderer?.info.memory.textures} pictures, ${renderer?.info.programs?.length} programs`);
   // (lost while the page was put away: it loads again as he comes back to it)
   if (OLD) leaner();
   if (document.hidden) document.addEventListener("visibilitychange", () => location.reload(), { once: true });
@@ -126,11 +126,12 @@ if (OLD) {
   // (another tab opens the cabin: this one lets go, and loads again when he comes back to it)
   if (tabs) tabs.onmessage = () => { if (!document.hidden) return; giveBack(); if (letGo) document.addEventListener("visibilitychange", () => location.reload(), { once: true }); };
 }
+const KINDS = ["high-performance", "low-power", "default"];
 async function graphics() {
   const said = new Set(), ask = (c, kind, how) => {
     c.addEventListener("webglcontextcreationerror", (e) => e.statusMessage && said.add(e.statusMessage));
     let g = null; try { g = c.getContext(kind, how); } catch (e) { said.add(e.message); }
-    said.add(`${kind}${how?.powerPreference === "high-performance" ? " strong" : ""} ${!g ? "none" : g.isContextLost() ? "dead" : "yes"}`);
+    said.add(`${kind}${{ "high-performance": " strong", "low-power": " light" }[how?.powerPreference] ?? ""} ${!g ? "none" : g.isContextLost() ? "dead" : "yes"}`);
     return g && !g.isContextLost() ? g : null;
   };
   let tries = 0;
@@ -138,9 +139,9 @@ async function graphics() {
     if (wait) await later(wait);
     tabs?.postMessage("mine");
     // (a canvas that was handed dead graphics hands out the same ones for ever: each try has a new one.
-    // An iPhone 12 Pro gave dead ones to all that did not ask for the strong kind: that is asked for first, and every other time)
+    // iOS 18 keeps one connection to the graphics for each of the three kinds, and an old one that was lost may be handed out dead again (likely, not proven): so all three are asked for in turn)
     const c = tries ? canvas.cloneNode(false) : canvas;
-    const g = ask(c, "webgl2", { alpha: false, antialias: false, stencil: false, depth: true, powerPreference: tries++ % 2 ? "default" : "high-performance" });
+    const g = ask(c, "webgl2", { alpha: false, antialias: false, stencil: false, depth: true, powerPreference: KINDS[tries++ % 3] });
     if (!g) continue;
     if (c !== canvas) canvas.replaceWith(c), (canvas = c);
     canvas.addEventListener("webglcontextlost", taken);
@@ -156,11 +157,11 @@ async function graphics() {
 async function wake(lost) {
   // (after a loss in the cabin only once by itself, so it never goes round and round)
   if (lost) { let n = 9; try { n = Number(sessionStorage.getItem("cabin-woke")) || 0; sessionStorage.setItem("cabin-woke", n + 1); } catch {} if (n > 0) return; }
-  for (;;) {
+  for (let k = 0; ; k++) {
     await later(5000);
     if (document.hidden) continue;
     tabs?.postMessage("mine");
-    const g = document.createElement("canvas").getContext("webgl2", { powerPreference: "high-performance" });
+    const g = document.createElement("canvas").getContext("webgl2", { powerPreference: KINDS[k % 3] });
     if (!g || g.isContextLost()) continue;
     g.getExtension("WEBGL_lose_context")?.loseContext();
     await later(300);
@@ -197,8 +198,12 @@ try { sessionStorage.removeItem("cabin-again"); } catch {}
 addEventListener("error", (e) => e.message && note(e.message));
 addEventListener("unhandledrejection", (e) => note(e.reason?.message ?? e.reason));
 // ?info=1: which tier this is and what went wrong last, in a corner
-if (params.has("info")) document.body.append(Object.assign(document.createElement("pre"), { textContent: `tier ${TIER} (${tierWhy})\n${device()}\nscreen ${screen.width}x${screen.height} @${devicePixelRatio}\nlast trouble: ${lastNote()}`, style: "position:fixed;z-index:9;left:8px;bottom:8px;right:8px;margin:0;padding:8px;font:12px/1.4 monospace;white-space:pre-wrap;color:#fff;background:#000b" }));
+if (params.has("info")) document.body.append(Object.assign(document.createElement("pre"), { textContent: `tier ${TIER} (${tierWhy})\n${device()}\nscreen ${screen.width}x${screen.height} @${devicePixelRatio}\nlast trouble: ${lastNote()}\nlast crash: ${lastCrash() || "none"}`, style: "position:fixed;z-index:9;left:8px;bottom:8px;right:8px;margin:0;padding:8px;font:12px/1.4 monospace;white-space:pre-wrap;color:#fff;background:#000b" }));
 const gl = renderer.getContext();
+// "flat" values (the laptop's shapes have them) are taken from a triangle's first corner, not its last: for the last,
+// Safari on iOS 18 rewrites every such draw's indices, and others have seen that crash it
+// (https://bugs.webkit.org/show_bug.cgi?id=289601). All corners of a shape have the same values, so nothing looks different.
+{ const first = gl.getExtension("WEBGL_provoking_vertex"); first?.provokingVertexWEBGL(first.FIRST_VERTEX_CONVENTION_WEBGL); }
 // lookdev only: ?cold=<anything> makes every shader's text new to the
 // browser, so nothing comes out of its shader cache: how a first visit runs
 if (params.has("cold")) {

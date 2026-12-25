@@ -25,6 +25,10 @@ export const note = (what) => store((s) => s.setItem(NOTE, `${new Date().toISOSt
 // (an old phone that has lost the graphics once is given fewer pixels still, for a week)
 const LEAN = "cabin-lean";
 export const leaner = () => store((s) => s.setItem(LEAN, String(Date.now())));
+// (when the graphics are taken it is kept apart as well: what follows it, page after page, must not write over it)
+const CRASH = "cabin-crash";
+export const crashed = (what) => { note(`the graphics were taken back ${what}`); store((s) => s.setItem(CRASH, `${new Date().toISOString().slice(5, 16)} ${TIER}: ${what}`)); };
+export const lastCrash = () => store((s) => s.getItem(CRASH)) ?? "";
 export const lastNote = () => store((s) => s.getItem(NOTE)) ?? "none";
 
 /** The graphics chip by name, asked of a canvas of its own that is given back
