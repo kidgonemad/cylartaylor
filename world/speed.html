@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Speed</title>
+<!-- How strong this device is (power.js), three times over. Nothing links here. -->
+<body style="margin:0;padding:24px;background:#efe4c8;color:#4a3b1d;font:18px/1.5 -apple-system,sans-serif"><div>Graphics speed</div><b id="n" style="font-size:72px;line-height:1.1">...</b><div id="more"></div>
+<script type="module">
+import { power } from "./power.js";
+const got = []; for (let i = 0; i < 3; i++) { await new Promise((r) => setTimeout(r, 500)); got.push(power()); }
+document.getElementById("n").textContent = Math.max(...got) || "no graphics";
+document.getElementById("more").textContent = Math.max(...got) ? `runs: ${got.join(", ")}` : "Restart the phone and open this again.";
+</script></body></html>
