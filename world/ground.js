@@ -5,6 +5,7 @@
 // rings, and a planar mirror of the scene so lights smear down the wet
 // surface the way they do in footage. What is painted on it comes from the
 // scene (surface.markings); how wet it is from config.js (WEATHER).
+import { LITE } from "./quality.js";
 import * as THREE from "three";
 import { NOISE, RIPPLES } from "./glsl.js";
 import { WORLD, WEATHER, DAY } from "./config.js";
@@ -69,7 +70,7 @@ const LOW_MID = 0.47, LOW_GAIN = 3.5, ASPH_MID = 0.5525, ASPH_GAIN = 20;
  * Channels: r = low spots, g = film, b = oil, a = asphalt.
  */
 export function bakeGroundFields(renderer, quality) {
-  const w = quality === "low" ? 2048 : 4096;
+  const w = LITE ? 1024 : quality === "low" ? 2048 : 4096;
   const h = Math.round((w * GROUND.d) / GROUND.w);
   const target = bakeTarget(w, h, { wrap: THREE.ClampToEdgeWrapping, anisotropy: Math.min(16, renderer.capabilities.getMaxAnisotropy()) });
   return drawInto(
@@ -498,7 +499,7 @@ const NO_SNOW_MARKS = /* glsl */ `vec4 fv_snowMarks(vec2 p) { return vec4(0.0); 
 /** The marks over the whole ground at about 4 cm a texel (2 on the low tier
  *  is 9 cm), drawn by the scene's fv_snowMarks. */
 export function bakeSnowFields(renderer, quality, marks = NO_SNOW_MARKS) {
-  const w = quality === "low" ? 2048 : 4096;
+  const w = LITE ? 1024 : quality === "low" ? 2048 : 4096;
   const h = Math.round((w * GROUND.d) / GROUND.w);
   const target = bakeTarget(w, h, { wrap: THREE.ClampToEdgeWrapping, anisotropy: Math.min(16, renderer.capabilities.getMaxAnisotropy()) });
   return drawInto(

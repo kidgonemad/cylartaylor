@@ -28,7 +28,7 @@ import { createRecord } from "./record.js";
 import { createLaptop, SEAT } from "./laptop.js";
 import { createPost } from "./post.js";
 import { createPlayer, walkThroughs } from "./player.js";
-import { detectQuality, drawsInSoftware, drawsOnCpu, renderScale, pixelBudget, PHONE_SCENE, linksFasterTwice, LITE, keepLight, trying, settled } from "./quality.js";
+import { detectQuality, drawsInSoftware, drawsOnCpu, renderScale, pixelBudget, PHONE_SCENE, linksFasterTwice, TIER, tierWhy, LITE, stepDown, note, lastNote, trying, settled } from "./quality.js";
 import { buildHeightmap, buildFlowMap, bakeShadowMaps, bakeCanopy, SM, HM, FIELD_STEPS, withHeightShadow } from "./shadows.js";
 import { shadowCeiling, fieldCeiling, lensFill, PICTURE } from "./engine.js";
 import { attachVr } from "./vr.js";
@@ -71,6 +71,8 @@ try { STEPS.was = JSON.parse(localStorage.getItem("cabin-steps")); if (!Array.is
 if (captureMode || new URLSearchParams(location.search).has("shot")) loader.classList.add("plain");
 
 function fail(lost = false) {
+  // (the graphics were taken in the middle of the building: what follows from that is not the trouble, and is dealt with below)
+  if (!lost && renderer?.getContext().isContextLost()) return;
   loader.hidden = true;
   const f = document.getElementById("fallback");
   f.hidden = false;
@@ -80,10 +82,11 @@ function fail(lost = false) {
 }
 // (a phone short of memory takes the graphics away from a page: say so, with a way back in)
 if (!captureMode) canvas.addEventListener("webglcontextlost", () => {
+  note("the graphics were taken back" + (loader.hidden ? "" : " while loading"));
   // (lost while the page was put away: it loads again as he comes back to it)
   if (document.hidden) document.addEventListener("visibilitychange", () => location.reload(), { once: true });
-  // (a phone that had not been trying the lighter place yet gets that one, by itself)
-  else if (!LITE && matchMedia("(pointer: coarse)").matches && keepLight()) location.reload();
+  // (one tier down, by itself; at the lowest it says so)
+  else if (stepDown()) return;
   else setTimeout(() => fail(true), 300);
 });
 
@@ -98,11 +101,19 @@ try {
     preserveDrawingBuffer: captureMode,
   });
 } catch {
-  fail();
+  // (straight after a loss a phone may not have the graphics to give yet: twice more, a little later)
+  let n = 9; try { n = Number(sessionStorage.getItem("cabin-again")) || 0; sessionStorage.setItem("cabin-again", n + 1); } catch {}
+  note("no graphics to be had");
+  if (n < 2) setTimeout(() => location.reload(), 1800); else fail();
   throw new Error("WebGL unavailable");
 }
 packedFor(renderer);
 trying();
+try { sessionStorage.removeItem("cabin-again"); } catch {}
+addEventListener("error", (e) => e.message && note(e.message));
+addEventListener("unhandledrejection", (e) => note(e.reason?.message ?? e.reason));
+// ?info=1: which tier this is and what went wrong last, in a corner
+if (params.has("info")) document.body.append(Object.assign(document.createElement("pre"), { textContent: `tier ${TIER} (${tierWhy})\nscreen ${screen.width}x${screen.height} @${devicePixelRatio}\nlast trouble: ${lastNote()}`, style: "position:fixed;z-index:9;left:8px;bottom:8px;right:8px;margin:0;padding:8px;font:12px/1.4 monospace;white-space:pre-wrap;color:#fff;background:#000b" }));
 const gl = renderer.getContext();
 // lookdev only: ?cold=<anything> makes every shader's text new to the
 // browser, so nothing comes out of its shader cache: how a first visit runs
@@ -1298,6 +1309,7 @@ build()
     stage.markReady();
     stage.play();
     settle();
+    if (LITE && PHONES) lean(1);
     if (!fixedSize) Promise.resolve(w.place.more?.()).then(async () => {
       mirrorHide = lakeHide = null;
       await renderer.compileAsync(scene, camera).catch(() => {});
@@ -1310,6 +1322,7 @@ build()
   })
   .catch((err) => {
     console.error(err);
+    note(err?.message ?? err);
     fail();
   });
 

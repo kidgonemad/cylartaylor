@@ -9,7 +9,8 @@
 // without light, material or weather, to be drawn in lines for a second yes.
 // The walker walks toward +z; +x is on the walker's LEFT.
 import { TOUCH } from "./touch.js";
-import { LITE } from "./quality.js";
+import { LITE, SMALL } from "./quality.js";
+import { hangLights } from "./xmas.js";
 import * as THREE from "three";
 import { BODY } from "./config.js";
 import { candelaFor } from "./engine.js";
@@ -91,7 +92,7 @@ const GUITAR = { x: 3.55, z: 17.78, w: 0.4, d: 0.3, h: 0.97 }; // an acoustic, n
 const LAKE = { x0: -70, x1: 70, z0: SHORE_Z, z1: 50 };
 // Pines: tall, narrow, standing back from the walk (round: x, z, radius at the foot of the crown).
 let STANDS = []; // where the card trees stand (plantTrees): [x, z, height]
-const PHONE = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+const PHONE = SMALL;
 const TREECARDS = !new URLSearchParams(location.search).has("oldtrees");
 const PINES = [
   [-9.5, -3.5, 2.2, 17], [-12.5, 5.5, 2.6, 19], [9.5, -5.5, 2.4, 18], [12.5, 3.5, 2.8, 21],
@@ -761,7 +762,7 @@ function buildLitter(P) {
       } else twig(x, z, 0.2 + R() * 0.5, 0.006 + R() * 0.008);
     }
   // along the walk: twigs, pebbles and a few loose stones on and beside the path
-  for (let k = 0; k < (PHONE ? 600 : 1400); k++) {
+  for (let k = 0; k < (LITE ? 300 : PHONE ? 600 : 1400); k++) {
     const i = Math.floor(R() * (TRAIL.length - 1)), f = R(), side = (R() - 0.5) * 2;
     const x = TRAIL[i][0] + (TRAIL[i + 1][0] - TRAIL[i][0]) * f + side * (0.3 + R() * 4), z = TRAIL[i][1] + (TRAIL[i + 1][1] - TRAIL[i][1]) * f + (R() - 0.5) * 2;
     if (!clearOf(x, z)) continue;
@@ -894,7 +895,7 @@ function buildCover(P) {
   const clear = (x, z) => !wornAt(x, z) && z < SHORE_Z - 1.7 && Math.abs(z - RAIL.z) > 2;
   const pick = (n) => Math.floor(R() * n);
   // matted dead grass: thin blades lying nearly flat in swirls, thousands of them
-  for (let k = 0; k < (PHONE ? 3500 : 12000); k++) {
+  for (let k = 0; k < (LITE ? 1400 : PHONE ? 3500 : 12000); k++) {
     const [cx, cz] = nearWalk(), side = R() < 0.5 ? -1 : 1, d = 0.7 + Math.pow(R(), 1.8) * 7;
     const x = cx + side * d, z = cz + (R() - 0.5) * 2.5;
     if (!clear(x, z)) continue;
@@ -904,7 +905,7 @@ function buildCover(P) {
     put("thatch" + pick(4), [x - sa * w, y, z + ca * w, x + sa * w, y, z - ca * w, x + ca * len, y + 0.01 + R() * 0.03, z + sa * len]);
   }
   // rosettes: four to eight leaves round a centre, pressed to the ground
-  for (let k = 0; k < (PHONE ? 420 : 1600); k++) {
+  for (let k = 0; k < (LITE ? 220 : PHONE ? 420 : 1600); k++) {
     const [cx, cz] = nearWalk(), side = R() < 0.5 ? -1 : 1, d = 0.75 + Math.pow(R(), 2) * 6;
     const x = cx + side * d, z = cz + (R() - 0.5) * 2.5;
     if (!clear(x, z)) continue;
@@ -926,7 +927,7 @@ function buildCover(P) {
     }
   }
   // fallen leaves: a few, curled, from the aspens by the shore and the willow scrub
-  for (let k = 0; k < (PHONE ? 900 : 1800); k++) {
+  for (let k = 0; k < (LITE ? 420 : PHONE ? 900 : 1800); k++) {
     const [cx, cz] = nearWalk(), x = cx + (R() - 0.5) * 6, z = cz + (R() - 0.5) * 3;
     if (Math.abs(z - RAIL.z) < 1.6 || z > SHORE_Z - 0.1 || Math.hypot(x - FIRE_AT.x, z - FIRE_AT.z) < FIRE_AT.r + 0.1) continue;
     if (x > CABIN.x0 - 0.2 && x < CABIN.x1 + 0.2 && z > CABIN.z0 - 0.2 && z < PORCH.z1) continue;
@@ -1483,6 +1484,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
   let lies = null; const winter = later.then(() => buildWinter(scene)).then((f) => { lies = f; }).catch((e) => console.error("winter", e));
   const fireside = buildFireside(scene).catch((e) => console.error("fireside", e));
   lightYard(scene);
+  const strings = hangLights(scene);
   return {
     solids,
     heightAt: hillAt,
@@ -1498,6 +1500,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     update({ time, camera, sound, steady }) {
       setWind(time);
       setNight();
+      strings?.(time);
       insects?.update(time, camera.position, NIGHT.uSkyM.value.w, TOUCH.uPorch.value);
       // the porch bulb on its cord (its lamp goes with it: lights.js)
       if (meshes.bulb) { const [sx, sz] = swayAt(time); meshes.bulb.position.set(sx * 0.09, 0, sz * 0.09); meshes.bulb.material.uniforms.uColor.value.setRGB(...BULB).multiplyScalar(4000 * Math.max(TOUCH.uPorch.value, 0.00003)); }

@@ -59,14 +59,14 @@ body { font-family: "Inter Variable", system-ui, sans-serif; color: var(--ink); 
 .loader.plain { background: #050403; }
 .loader.plain[hidden], .loader.plain .buffalo { display: none; }
 /* the buffalo: 20 pictures of one stride, four to a row (the row steps down as the four go by; moved only by transform, so he walks on while the page is busy building the place) */
-.buffalo { width: min(270px, 62vw); aspect-ratio: 480 / 290; overflow: hidden; }
+.buffalo { width: min(150px, 36vw); aspect-ratio: 480 / 290; overflow: hidden; }
 .buffalo i, .buffalo b, .buffalo img { display: block; width: 100%; }
 .buffalo i { animation: stride-row 1.5s steps(5) infinite; }
 .buffalo b { width: 400%; animation: stride .3s steps(4) infinite; }
 @keyframes stride { to { transform: translateX(-100%); } }
 @keyframes stride-row { to { transform: translateY(-100%); } }
-.loader-text { width: min(270px, 62vw); text-align: center; display: flex; flex-direction: column; }
-.loader-line { order: -1; display: block; width: 100%; height: 4px; margin: 3px 0 0; border-radius: 4px; background: #4d402230; overflow: hidden; } /* (the ground he walks on) */
+.loader-text { width: min(150px, 36vw); text-align: center; display: flex; flex-direction: column; }
+.loader-line { order: -1; display: block; width: 100%; height: 3px; margin: 2px 0 0; border-radius: 4px; background: #4d402230; overflow: hidden; } /* (the ground he walks on) */
 .loader-line i { display: block; height: 100%; border-radius: 4px; background: #4d4022; transform: scaleX(0); transform-origin: left; }
 .loader-mark, .loader-step { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); } /* (no words: said only to a screen reader) */
 @media (prefers-reduced-motion: reduce) { .buffalo i, .buffalo b { animation: none; } }

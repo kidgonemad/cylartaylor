@@ -4,13 +4,13 @@
 // channel (a cut-out, a roughness, a height); relief its x as grey and its y
 // as the fourth channel.
 import * as THREE from "three";
-import { LITE } from "./quality.js";
+import { LITE, SMALL } from "./quality.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 
 /** A computer gets the 2K sets and the depth; a phone the small ones. */
-export const FINE = new URLSearchParams(location.search).get("quality") !== "low" && !globalThis.matchMedia?.("(pointer: coarse)").matches;
+export const FINE = !SMALL;
 
-const K = new KTX2Loader().setTranscoderPath(new URL("./vendor/three/addons/libs/basis/", import.meta.url).href).setWorkerLimit(Math.min(4, Math.max(2, (navigator.hardwareConcurrency ?? 4) - 1)));
+const K = new KTX2Loader().setTranscoderPath(new URL("./vendor/three/addons/libs/basis/", import.meta.url).href).setWorkerLimit(Math.min(LITE ? 1 : FINE ? 4 : 2, Math.max(2, (navigator.hardwareConcurrency ?? 4) - 1)));
 let ready;
 const card = new Promise((r) => (ready = r));
 /** Which card it is for: call once, as soon as there is a renderer. */

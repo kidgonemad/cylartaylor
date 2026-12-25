@@ -3,6 +3,7 @@
 // worked out once, corner by corner, when the page loads: soft shadows from
 // the furniture and the dimness of corners, so drawing it costs next to
 // nothing. The hearth's share is kept apart, so it can flicker.
+import { LITE } from "./quality.js";
 import { FINE } from "./surface.js";
 import { pack, finish } from "./pack.js";
 import { indoors, WEAVE } from "./indoors.js";
@@ -790,7 +791,7 @@ export async function buildHouse({ scene, uniforms }) {
   const L = new THREE.TextureLoader(), tex = async (f) => { const t = await L.loadAsync(new URL(f, import.meta.url).href); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
   const covers = ["lovedoesntleave", "alone", "mustwe", "bluemountain", "somebodysknockin"];
   const [tRock, ...pics] = await Promise.all([tex("./textures/photo/stone.jpg"), ...covers.map((c) => fetch(new URL(`./art/${c}.webp`, import.meta.url)).then((r) => r.blob()).then(createImageBitmap))]);
-  const cv = document.createElement("canvas"); cv.width = 3200; cv.height = 640; const ink = cv.getContext("2d"); ink.imageSmoothingQuality = "high"; ink.scale(2.5, 2.5); pics.forEach((b, i) => ink.drawImage(b, i * 256, 0, 256, 256)); // (as fine as the covers themselves)
+  const cv = document.createElement("canvas"); const fine = LITE ? 1.25 : 2.5; cv.width = 1280 * fine; cv.height = 256 * fine; const ink = cv.getContext("2d"); ink.imageSmoothingQuality = "high"; ink.scale(fine, fine); pics.forEach((b, i) => ink.drawImage(b, i * 256, 0, 256, 256)); // (as fine as the covers themselves)
   const tArt = new THREE.CanvasTexture(cv); tArt.colorSpace = THREE.SRGBColorSpace; tArt.anisotropy = 8;
   shell(); for (const [w, list] of Object.entries(WINDOWS)) for (const o of list) windowIn(w, ...o); doorIn(); hearth(); furnish(); turntable(); kitchen(); firewood(); keys(); writing(); sills();
   const [[still, fire], share] = await Promise.all([probes(), shares(), loadNear().catch((e) => console.warn(e))]);

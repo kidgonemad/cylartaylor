@@ -5,32 +5,68 @@
 // for phones and for browsers that draw WebGL on the CPU.
 import { captureMode } from "./_shared/stage.js";
 
-// A phone that ran out of room for the graphics (main.js: the picture went
-// out, or the browser put the page down while it was loading) gets a lighter
-// place for the next day: half the pictures' size, fewer pixels. ?lite=1 or 0.
-const TRY = "cabin-try", LIGHT = "cabin-lite", coarseHand = !!globalThis.matchMedia?.("(pointer: coarse)").matches;
+function asked() {
+  const q = new URLSearchParams(location.search).get("quality");
+  return q === "low" || q === "high" ? q : null;
+}
+
+// ---- the three tiers ----
+// high: computers. Every picture at its full size, the finest shadows.
+// mid:  newer phones, tablets and lighter laptops. Smaller pictures, one shadow.
+// low:  older or smaller phones (an iPhone 12 Pro among them). Pictures half
+//       of mid's size, fewer pixels, thinner litter on the ground.
+// Worked out from the device; one that loses the graphics goes a tier down,
+// by itself, for a week. ?tier=low, mid or high tries one.
+const TIERS = ["low", "mid", "high"], KEPT = "cabin-tier", TRY = "cabin-try", NOTE = "cabin-note", WEEK = 6048e5;
+const hand = !!globalThis.matchMedia?.("(pointer: coarse)").matches;
 const store = (f) => { try { return f(localStorage); } catch { return null; } };
-export const keepLight = () => store((s) => (s.setItem(LIGHT, Date.now()), true));
-export const LITE = (() => {
-  const q = new URLSearchParams(location.search).get("lite");
-  if (q !== null) return q !== "0";
-  if (!coarseHand || captureMode) return false;
-  if (store((s) => s.getItem(TRY))) keepLight(); // (last time never got there, and nobody left)
-  return Date.now() - (store((s) => Number(s.getItem(LIGHT))) || 0) < 864e5;
+/** What went wrong last, for ?info=1. */
+export const note = (what) => store((s) => s.setItem(NOTE, `${new Date().toISOString().slice(5, 19)} ${TIER}: ${String(what).slice(0, 200)}`));
+export const lastNote = () => store((s) => s.getItem(NOTE)) ?? "none";
+
+function byDevice() {
+  const nav = globalThis.navigator ?? {}, short = Math.min(screen.width, screen.height), cores = nav.hardwareConcurrency || 4, memory = nav.deviceMemory; // (memory: Chromium only, 8 at most)
+  if (!hand) return cores <= 2 || (memory && memory <= 4) ? "mid" : "high";
+  if (short >= 700) return memory && memory <= 3 ? "low" : "mid"; // (a tablet)
+  // (an iPhone does not say which it is, only how large: these widths came with the 14 Pro and after)
+  if (/iPhone|iPod/.test(nav.userAgent ?? "")) return [393, 402, 420, 430, 440].includes(short) ? "mid" : "low";
+  return (memory && memory <= 4) || cores <= 4 ? "low" : "mid";
+}
+let why = "device";
+export const TIER = (() => {
+  const q = new URLSearchParams(location.search), t = q.get("tier");
+  if (TIERS.includes(t)) return (why = "asked"), t;
+  if (q.get("lite") === "1") return (why = "asked"), "low";
+  if (asked()) return (why = "asked"), asked() === "low" ? "mid" : "high";
+  if (captureMode) return hand ? "mid" : "high";
+  const own = TIERS.indexOf(byDevice()), [kept, at] = (store((s) => s.getItem(KEPT)) ?? "").split(" ");
+  let k = TIERS.includes(kept) && Date.now() - at < WEEK ? Math.min(own, TIERS.indexOf(kept)) : own;
+  // (last time never got there, and nobody left: the phone put the page down)
+  if (hand && store((s) => s.getItem(TRY))) { store((s) => s.removeItem(TRY)); if (k > 0) { k--; store((s) => s.setItem(KEPT, `${TIERS[k]} ${Date.now()}`)); } }
+  if (k < own) why = "stepped down";
+  return TIERS[k];
 })();
+export const tierWhy = why, LITE = TIER === "low", SMALL = TIER !== "high";
+/** A tier down from here, and the page again. False when there is none. */
+export function stepDown() {
+  const k = TIERS.indexOf(TIER) - 1;
+  if (captureMode || k < 0 || !store((s) => (s.setItem(KEPT, `${TIERS[k]} ${Date.now()}`), true))) return false;
+  const u = new URL(location.href);
+  for (const p of ["tier", "lite", "quality"]) u.searchParams.delete(p);
+  settled();
+  if (u.href === location.href) location.reload(); else location.replace(u);
+  return true;
+}
 /** From here until settled() a page that vanishes has been put down by the phone. */
 export const trying = () => {
-  if (!coarseHand || captureMode) return;
+  if (!hand || captureMode) return;
   store((s) => s.setItem(TRY, "1"));
   addEventListener("pagehide", settled);
   addEventListener("visibilitychange", () => document.hidden && settled());
 };
 export const settled = () => store((s) => s.removeItem(TRY));
 
-const asked = () => {
-  const q = new URLSearchParams(location.search).get("quality");
-  return q === "low" || q === "high" ? q : null;
-};
+
 
 /** The graphics card as the browser names it ("" when it will not say). */
 export function rendererName(gl) {
@@ -77,14 +113,9 @@ export function linksFasterTwice(gl) {
 }
 
 export function detectQuality(gl) {
-  const a = asked();
-  if (a) return a;
-  if (captureMode) return "high";
+  if (asked()) return asked();
   if (drawsInSoftware(gl)) return "low";
-  const coarse = matchMedia("(pointer: coarse)").matches;
-  const small = Math.min(screen.width, screen.height) < 820;
-  const cores = navigator.hardwareConcurrency || 4;
-  return (coarse && small) || cores <= 2 ? "low" : "high";
+  return SMALL && !(captureMode && !hand) ? "low" : "high";
 }
 
 /** Render scale per tier: the share of device pixels the scene is drawn at. */
@@ -97,7 +128,7 @@ export function renderScale(quality, software) {
  *  steps up and down from there), and the picture built from it is finer, up
  *  to every pixel the screen has: at three screen pixels to a point a phone
  *  shows a small picture as a blur. */
-export const PHONE_SCENE = LITE ? 0.6e6 : 1.0e6;
+export const PHONE_SCENE = LITE ? 0.6e6 : Math.min(screen.width, screen.height) >= 700 ? 1.5e6 : 1.0e6; // (a tablet or a laptop has more screen to fill)
 
 /** The most pixels a frame is drawn at, whatever the window and screen. */
 export function pixelBudget(quality) {
