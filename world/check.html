@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Check</title>
+<!-- What the graphics of this phone say, with the cabin's parts put on one at a time. Nothing links here. -->
+<body style="margin:0;padding:16px;background:#111;color:#eee;font:16px/1.45 -apple-system,sans-serif"><b id="top">Checking, about 20 seconds...</b><div id="out" style="margin-top:8px"></div><div id="stage"></div>
+<script>
+const out = document.getElementById("out"), stage = document.getElementById("stage"), KEY = "cabin-check", wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let log = [], held = null;
+const say = (n, t, ok) => { log.push([n, t, ok]); try { localStorage.setItem(KEY, JSON.stringify(log)); } catch {} show(log); };
+const show = (l) => { out.innerHTML = ""; for (const [n, t, ok] of l) { const d = document.createElement("div"); d.textContent = `${ok === null ? "\u2022" : ok ? "\u2705" : "\u274C"} ${n}: ${t}`; out.append(d); } };
+/** One canvas of its own: given at all, alive, draws, and still alive a moment later. */
+async function ask(kind = "webgl2", how) {
+  const c = document.createElement("canvas"), g = c.getContext(kind, how);
+  if (!g) return ["none given", false];
+  if (g.isContextLost()) { await wait(1200); return [g.isContextLost() ? "dead on arrival" : "dead, then alive", false]; }
+  g.clearColor(0, 1, 0, 1); g.clear(g.COLOR_BUFFER_BIT); const p = new Uint8Array(4); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, p);
+  await wait(700); const ok = p[1] === 255 && !g.isContextLost(); held = g;
+  return [ok ? "works" : g.isContextLost() ? "died in use" : "draws nothing", ok];
+}
+const drop = () => { held?.getExtension("WEBGL_lose_context")?.loseContext(); held = null; };
+const step = async (n, before, ...a) => { try { await before?.(); const [t, ok] = await ask(...a); say(n, t, ok); drop(); await wait(250); return ok; } catch (e) { say(n, "error " + String(e.message).slice(0, 80), false); return false; } };
+const css = (f) => new Promise((r) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = f; l.onload = l.onerror = r; document.head.append(l); });
+const el = (h) => { const d = document.createElement("div"); d.innerHTML = h; stage.append(d); };
+(async () => {
+  let old = null; try { old = JSON.parse(localStorage.getItem(KEY)); } catch {}
+  if (old && !old.some((l) => l[0] === "end")) { try { localStorage.removeItem(KEY); } catch {} show(old); document.getElementById("top").textContent = "The page was thrown out after the last line. Send a screenshot."; return; }
+  let ls = "?"; try { ls = Object.keys(localStorage).filter((k) => /^cabin/.test(k) && k !== KEY).map((k) => k.slice(6)).join(" ") || "nothing"; } catch {}
+  say("phone", `${/(OS|Version)[ /][\d_.]+/g[Symbol.match](navigator.userAgent)?.join(", ") ?? "?"}, ${screen.width}x${screen.height}, saved: ${ls}`, null);
+  let all = await step("1 empty page", null);
+  all = (await step("2 as the cabin asks", null, "webgl2", { alpha: false, antialias: false, stencil: false, depth: true, powerPreference: "default" })) && all;
+  all = (await step("3 strongest", null, "webgl2", { powerPreference: "high-performance" })) && all;
+  all = (await step("4 older kind", null, "webgl")) && all;
+  all = (await step("5 cabin's style", () => css("./style.css?16"))) && all;
+  document.body.style.overflow = "auto"; document.documentElement.style.overflow = "auto";
+  all = (await step("6 buffalo", async () => { el('<div class="loader" style="position:relative;inset:auto;height:150px;width:100%"><div class="buffalo"><i><b><img src="./art/buffalo.webp?2" alt=""></b></i></div></div>'); await wait(2500); })) && all;
+  all = (await step("7 axes", async () => { el('<a class="icon"><span class="axes"><img src="./art/guide/axe-2.webp" alt=""><img src="./art/guide/axe-1.webp" alt=""></span></a>'); await wait(1500); })) && all;
+  all = (await step("8 drawing code", () => import("./vendor/three/three.module.js"))) && all;
+  // how much it will hold, only if all is well so far
+  if (all) try {
+    const g = document.createElement("canvas").getContext("webgl2"), keep = []; let mb = 0;
+    const f = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, f);
+    while (mb < 384) {
+      const t = g.createTexture(); keep.push(t); g.bindTexture(g.TEXTURE_2D, t); g.texStorage2D(g.TEXTURE_2D, 1, g.RGBA8, 2048, 2048);
+      g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t, 0); g.clearColor(1, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4));
+      await wait(90); if (g.isContextLost()) break; mb += 16; if (mb % 128 === 0) say("9 holds", mb + " MB", true);
+    }
+    if (mb < 384) say("9 gave up", `after ${mb} MB`, false);
+    for (const t of keep) g.deleteTexture(t); g.getExtension("WEBGL_lose_context")?.loseContext();
+  } catch (e) { say("9 memory", String(e.message).slice(0, 80), false); }
+  say("end", "done", null);
+  document.getElementById("top").textContent = "Done. Send a screenshot of this.";
+})();
+</script></body></html>
