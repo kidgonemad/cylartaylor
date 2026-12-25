@@ -336,7 +336,7 @@ export function createPlayer({ camera, canvas, colliders, path, shots = [], gust
         pos.set(x, 0, z);
         collide(pos);
         const heading = Math.atan2(-(x2 - x), -(z2 - z));
-        yaw = heading + smoothNoise(t * 0.25, 1) * 0.35;
+        yaw = yawS + wrap(heading + smoothNoise(t * 0.25, 1) * 0.35 - yawS); // (the short way round: due south is both +180 and -180)
         pitch = -0.04 + smoothNoise(t * 0.21, 5) * 0.08 + (u > 0.8 ? 0.04 : 0);
         // on a slope the walker looks a little up it (or down it)
         if (heightAt) pitch += Math.atan((floorAt(x2, z2) - floorAt(x, z)) / Math.max(0.3, Math.hypot(x2 - x, z2 - z))) * 0.55;

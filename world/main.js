@@ -15,6 +15,7 @@ import { marks } from "./kit.js";
 import { createStage, captureMode, reducedMotion, seeded, hashSeed, fontsReady } from "./_shared/stage.js";
 import { BRIEF, BODY, WEATHER, WORLD, DAY, SOUNDSCAPE, ASKED } from "./config.js";
 import { LAMPS, BLOCKERS, PLACE, PATH, SHOTS, buildPlace } from "./scene.js";
+import { leave } from "./leave.js";
 import { packedFor, sharpen } from "./tex.js";
 import { createMirror, buildGround, buildSnowGround } from "./ground.js";
 import { updateBands } from "./bands.js";
@@ -636,10 +637,11 @@ function setStep(text) {
 }
 /** The place is up: the picture melts away, and how long it all took is kept for the next visit. */
 function arrived() {
-  bar(1, 400);
-  loader.hidden = true;
+  bar(1, 200);
+  const clear = leave(loader, reducedMotion || captureMode || fixedSize);
   world?.sound.prepare();
   try { localStorage.setItem("cabin-files-" + TIER, FILES.in); localStorage.removeItem("cabin-steps"); } catch {}
+  return clear;
 }
 
 let world;
@@ -1314,15 +1316,16 @@ build()
     if (linksFasterTwice(gl)) relinkShaders();
     else render(stage.time, 0, onCpu ? 1 : undefined);
     mark("first frame");
-    arrived();
+    const clear = arrived();
     setupUI();
     stage.markReady();
     stage.play();
     settle();
     if (LITE && PHONES) lean(1);
     if (LITE) setTimeout(settled, 15000);
-    if (!fixedSize) sharpen(renderer).then(() => { if (!stage.playing) stage.render(); });
-    if (!fixedSize) Promise.resolve(w.place.more?.()).then(async () => {
+    // (what is still to come waits until the paper has gone: it would make it stumble)
+    if (!fixedSize) clear.then(() => sharpen(renderer)).then(() => { if (!stage.playing) stage.render(); });
+    if (!fixedSize) clear.then(() => w.place.more?.()).then(async () => {
       mirrorHide = lakeHide = null;
       await renderer.compileAsync(scene, camera).catch(() => {});
       // (what has come in casts its shadows too)
