@@ -5,6 +5,7 @@
 // lit again; so is every lamp in the house, the bulb on the porch and the fire
 // in the hearth, which also minds the weather that comes down its chimney.
 // house.js, roomlight.js, fire.js, lights.js, yard.js and yardlight.js read TOUCH.
+import { HOME } from "./quality.js";
 import * as THREE from "three";
 
 /** uMove: the leaf's turn from where it stands open; uShut: 0 the doorway open
@@ -83,7 +84,7 @@ function stand() {
 }
 // (lookdev: ?touch=shut, ajar or out, several with commas: how the place begins)
 const BEGIN = (new URLSearchParams(globalThis.location?.search).get("touch") ?? "").split(",");
-if (BEGIN.includes("shut")) angle = want = 0; else if (BEGIN.includes("ajar")) angle = want = 0.7;
+if (HOME || BEGIN.includes("shut")) angle = want = 0; else if (BEGIN.includes("ajar")) angle = want = 0.7;
 /** Every lamp: where a finger finds it, how big it is, what it is called. The hearth and the porch bulb after them. */
 export const LIGHTS = [
   { at: [0, 2.70, -5.3], r: 0.24, name: "the lantern" }, { at: [3.55, 1.5, -8.5], r: 0.24, name: "the lamp" }, { at: [-3.72, 1.3, -5.05], r: 0.17, name: "the lamp" },
@@ -123,7 +124,8 @@ export function createTouch({ at = FLAMES, shot = () => {}, moved = () => {}, pe
     get shut() { return T.uShut.value; },
     get angle() { return angle; },
     out,
-    door(open = want < 0.8) { const to = open ? OPEN : 0; if (to === want) return; want = to; said = false; waiting = 0; shot(open ? "latch" : "hinge"); if (open) shot("hinge"); },
+    door(open = want < 0.8) { if (HOME) return shot("latch"); // (nothing is built behind it)
+      const to = open ? OPEN : 0; if (to === want) return; want = to; said = false; waiting = 0; shot(open ? "latch" : "hinge"); if (open) shot("hinge"); },
     candle(i) { out[i] = out[i] ? 0 : 1; shot(out[i] ? "puff" : "match"); if (out[i]) T.uSmoke.value[i] = 0; },
     /** Lamp i (LIGHTS) off, or on again. */
     lamp(i, to = !on[i]) { if (on[i] === to) return; on[i] = to; if (i === HEARTH) { if (to) shot("match"); else { shot("puff"); hiss(1); spit = 9; } } else shot("click"); },

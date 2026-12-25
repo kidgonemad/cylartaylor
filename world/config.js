@@ -14,6 +14,7 @@ export const BRIEF = {
   title: "Cabin and Campfire, 23:10",
   lede: "Step out of Cylar's cabin on a clear summer night and walk down to his fire by the lake.",
   go: "Step outside",
+  goHome: "Look around", // (where there is only the house: quality.js HOME)
   note: "Cylar Taylor · Montana",
   loader: ["The lake cabin", "Lighting the fire"],
   canvasLabel: "A Montana lakeshore at night seen from chest height: a log cabin with lit windows, a railway, pines, and a campfire by the water with a guitar leaning on a log",

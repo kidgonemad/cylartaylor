@@ -76,6 +76,9 @@ export const TIER = (() => {
   return TIERS[k];
 })();
 export const tierWhy = why, LITE = TIER === "low", SMALL = TIER !== "high";
+/** Only the house, nothing out of doors (home.js): an old phone, or one that
+ *  could not hold more. Never a computer. ?home=1 or 0 overrides. */
+export const HOME = (() => { const h = new URLSearchParams(location.search).get("home"); return h !== null ? h !== "0" : LITE && hand && !captureMode; })();
 /** A tier down from here, and the page again. False when there is none. */
 export function stepDown() {
   const k = TIERS.indexOf(TIER) - 1;

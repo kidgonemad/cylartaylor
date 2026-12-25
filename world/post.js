@@ -219,7 +219,7 @@ function rt(w, h, opts = {}) {
  * own { glsl, g, halo, uniforms }): glsl defines float fv_density(vec3 p,
  * float t); uniforms, if any, go to the march (withSpindrift's tFlow).
  */
-export function createPost({ renderer, quality, uniforms, lightU, air, glow, medium = MEDIA.rain, movers = [] }) {
+export function createPost({ renderer, quality, uniforms, lightU, air, glow, medium = MEDIA.rain, movers = [], airless = false }) {
   const high = quality !== "low";
   const params = new URLSearchParams(location.search);
   // ---- what moves on its own ----
@@ -357,6 +357,14 @@ float fv_mover(vec3 p) {
   const dropsRT = rt(16, 16);
   const volRT = rt(16, 16);
   const volSoftRT = rt(16, 16);
+  const nothing = new THREE.Color(0, 0, 0), held = new THREE.Color();
+  /** (airless) No light in the air, and all of the picture seen through it. */
+  const emptyAir = () => {
+    const was = renderer.getClearAlpha(); renderer.getClearColor(held);
+    renderer.setClearColor(nothing, 1);
+    for (const t of [volRT, volSoftRT]) { renderer.setRenderTarget(t); renderer.clear(); }
+    renderer.setClearColor(held, was);
+  };
   const starRT = rt(16, 16);
   const streakRT = rt(16, 16);
   const lensRT = rt(16, 16);
@@ -2010,8 +2018,8 @@ ${
           vol.uniforms.uCamPos.value.copy(pos);
           vol.uniforms.uFrame.value = frame;
           fogJit.copy(jit);
-          draw(vol, volRT);
-          draw(volSoft, volSoftRT);
+          // (airless: nothing hangs in the air of a room by itself)
+          if (airless) emptyAir(); else { draw(vol, volRT); draw(volSoft, volSoftRT); }
           // bloom, metering and exposure come from the first draw as well,
           // and before the build-up: its highlight knee follows this frame's
           // exposure, so no frame leans on the one before it

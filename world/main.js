@@ -16,6 +16,7 @@ import { createStage, captureMode, reducedMotion, seeded, hashSeed, fontsReady }
 import { WAYS, showWays } from "./ways.js";
 import { BRIEF, BODY, WEATHER, WORLD, DAY, SOUNDSCAPE, ASKED } from "./config.js";
 import { LAMPS, BLOCKERS, PLACE, PATH, SHOTS, buildPlace } from "./scene.js";
+import { buildHome, HOME_PATH } from "./home.js";
 import { leave } from "./leave.js";
 import { packedFor, sharpen } from "./tex.js";
 import { createMirror, buildGround, buildSnowGround } from "./ground.js";
@@ -30,7 +31,7 @@ import { createRecord } from "./record.js";
 import { createLaptop, SEAT } from "./laptop.js";
 import { createPost } from "./post.js";
 import { createPlayer, walkThroughs } from "./player.js";
-import { detectQuality, drawsInSoftware, drawsOnCpu, renderScale, pixelBudget, PHONE_SCENE, linksFasterTwice, TIER, tierWhy, device, LITE, stepDown, leaner, note, lastNote, crashed, lastCrash, trying, settled } from "./quality.js";
+import { detectQuality, drawsInSoftware, drawsOnCpu, renderScale, pixelBudget, PHONE_SCENE, linksFasterTwice, TIER, tierWhy, device, LITE, HOME, stepDown, leaner, note, lastNote, crashed, lastCrash, trying, settled } from "./quality.js";
 import { buildHeightmap, buildFlowMap, bakeShadowMaps, bakeCanopy, SM, HM, FIELD_STEPS, withHeightShadow } from "./shadows.js";
 import { shadowCeiling, fieldCeiling, lensFill, PICTURE } from "./engine.js";
 import { attachVr } from "./vr.js";
@@ -433,7 +434,7 @@ async function build() {
   const list = lightList(LAMPS);
   const lightU = lightUniforms(list, uniforms, PLACE.pattern);
   // the place itself: its models, and what a body can't walk through
-  const place = await buildPlace({ scene, drops, renderer, uniforms, lightU, env, rand, quality, step: setStep });
+  const place = HOME ? await buildHome({ scene, uniforms, sky: PLACE.sky }) : await buildPlace({ scene, drops, renderer, uniforms, lightU, env, rand, quality, step: setStep });
   await scansReady();
   // a river that glows (config.js WORLD.river): its water, and its channel kept clear of walkers
   if (RIVER) {
@@ -448,13 +449,13 @@ async function build() {
   if (LINES) return { place, lines: true };
   // (on uneven ground the ground goes in too: the scene's terrainAt, the
   // ground alone where a walker can stand on things over it, else heightAt)
-  uniforms.tHM.value = buildHeightmap(BLOCKERS, TERRAIN ? (place.terrainAt ?? place.heightAt) : null);
+  if (!HOME) uniforms.tHM.value = buildHeightmap(BLOCKERS, TERRAIN ? (place.terrainAt ?? place.heightAt) : null);
   // (snow hands nothing back as a mirror: by day the mirror is never drawn,
   // and kept the least size there is)
-  const mirror = createMirror(renderer, SNOWY || TERRAIN ? 0.01 : quality === "low" ? 0.33 : 0.5);
+  const mirror = createMirror(renderer, SNOWY || TERRAIN || HOME ? 0.01 : quality === "low" ? 0.33 : 0.5);
   place.lake?.attach(mirror);
   const snowGround = SNOWY && !TERRAIN ? buildSnowGround({ scene, env, uniforms, renderer, quality, surface: PLACE.surface }) : null;
-  const ground = TERRAIN ? place.ground : snowGround ? snowGround.mesh : buildGround({ scene, env, mirror, uniforms, renderer, quality, surface: PLACE.surface });
+  const ground = HOME ? null : TERRAIN ? place.ground : snowGround ? snowGround.mesh : buildGround({ scene, env, mirror, uniforms, renderer, quality, surface: PLACE.surface });
   mark("ground");
   await rest();
   if (DAY) {
@@ -466,7 +467,7 @@ async function build() {
     mark("canopy");
   }
   setStep("Casting the shadows");
-  const shadowMaps = bakeShadowMaps({ renderer, blockers: BLOCKERS, list, tHM: uniforms.tHM.value, terrain: TERRAIN, sun: SUN?.dir ?? null });
+  const shadowMaps = HOME ? { ceil: [], ground: [] } : bakeShadowMaps({ renderer, blockers: BLOCKERS, list, tHM: uniforms.tHM.value, terrain: TERRAIN, sun: SUN?.dir ?? null });
   shadowMaps.ceil.forEach((t, i) => (uniforms["tCeil" + i].value = t));
   shadowMaps.ground.forEach((t, i) => (uniforms["tGnd" + i].value = t));
   mark("shadows");
@@ -480,6 +481,7 @@ async function build() {
   let moving = false;
   if (SUN) scene.traverse((o) => (moving ||= !!o.userData.moves && !!o.castShadow));
   const sun = SUN ? buildSun({ scene, quality, top: Math.max(SM.maxH, HM.maxH), moving }) : null;
+  if (HOME) for (const l of lights.lights) l.castShadow = false; // (they stand out of doors)
   const headlamp = BODY.headlamp ? buildHeadlamp(lights) : null;
   if (DEBUG === "day") {
     for (const l of lights.lights) l.visible = false;
@@ -501,7 +503,7 @@ async function build() {
   const movers = list.map((l, i) => (l.move ? i : -1)).filter((i) => i >= 0);
   const lit = list.map((l, i) => lightU.uLCol.value[i]?.clone());
   list.forEach((l, i) => lightU.uLCol.value[i]?.multiplyScalar(l.move ? 0 : l.air));
-  const air = bakeAirLight({ renderer, lightU, uniforms, quality });
+  const air = HOME ? { tE: null, tD: null } : bakeAirLight({ renderer, lightU, uniforms, quality });
   list.forEach((l, i) => lit[i] && lightU.uLCol.value[i].copy(lit[i]));
   uniforms.uMvN.value = movers.length;
   movers.forEach((i, k) => {
@@ -509,7 +511,7 @@ async function build() {
     uniforms.uMvI.value[k].set(l.color.r, l.color.g, l.color.b).multiplyScalar(l.cd * l.air);
     uniforms.uMvCone.value[k].set(Math.cos(l.angle), Math.cos(l.angle * (1 - l.penumbra)));
   });
-  buildGlare({ scene, lightU, list, tFvAir: uniforms.tFvAir, uFvProjInv: uniforms.uFvProjInv });
+  if (!HOME) buildGlare({ scene, lightU, list, tFvAir: uniforms.tFvAir, uFvProjInv: uniforms.uFvProjInv });
   // open fires: the flames over each (lights.js buildFlames; their light is the lamps')
   if (place.fires?.length) buildFlames({ scene, uniforms, fires: place.fires, radiance: PLACE.flames ?? 420 });
   mark("air");
@@ -518,7 +520,7 @@ async function build() {
   await place.mirror?.(renderer, OLD ? rest : null);
   mark("mirror");
   await rest();
-  if (OLD && !DAY) { await warmClouds(renderer, rest); mark("clouds"); }
+  if (OLD && !DAY && !HOME) { await warmClouds(renderer, rest); mark("clouds"); }
   // the weather: all of it drawn on the picture, after the lens
   let rain = null, splash = null, storm = null, snowfall = null;
   if (SNOWY) {
@@ -535,8 +537,8 @@ async function build() {
       if (params.has("cg")) rain.setGain(Number(params.get("cg")));
     }
     { const f = place.fires?.[0]; uniforms.uHot = { value: new THREE.Vector3(f?.x ?? 0, f ? f.y : -99, f?.z ?? 0) }; }
-    if (!DAY) snowfall = buildSnowfall({ scene: drops, uniforms, lightU, quality });
-    if (!DAY) storm = buildStorm({ scene: drops, uniforms, lightU, rand, quality, spouts: place.spouts ?? [] });
+    if (!DAY && !HOME) snowfall = buildSnowfall({ scene: drops, uniforms, lightU, quality });
+    if (!DAY && !HOME) storm = buildStorm({ scene: drops, uniforms, lightU, rand, quality, spouts: place.spouts ?? [] });
   }
   // (lookdev: ?air=haze or ?air=rain swaps what fills the air)
   let medium = MEDIA[params.get("air")] ?? PLACE.medium ?? (SNOWY ? MEDIA.blizzard : WEATHER.rain > 0 ? MEDIA.rain : MEDIA.haze);
@@ -544,9 +546,9 @@ async function build() {
   if (RIVER && !params.has("nomist")) medium = withRiverMist(medium);
   // a medium that tears spindrift off the tops reads what the wind blows over
   if (medium.uniforms?.tFlow) medium.uniforms.tFlow.value = buildFlowMap(BLOCKERS, PLACE.mounds ?? []);
-  const post = createPost({ renderer, quality, uniforms, lightU, air, glow, medium, movers: place.movers });
+  const post = createPost({ renderer, quality, uniforms, lightU, air, glow, medium, movers: place.movers, airless: HOME });
   mark("weather and camera");
-  const player = createPlayer({ camera, canvas, colliders: place.solids, path: PATH, shots: SHOTS, gusts: GUSTS.shake, calm: reducedMotion && !captureMode, push: place.push, onEngage: padEngaged, heightAt: place.heightAt, sights: place.sights, tremble: place.tremble });
+  const player = createPlayer({ camera, canvas, colliders: place.solids, path: HOME ? HOME_PATH : PATH, shots: SHOTS, gusts: GUSTS.shake, calm: reducedMotion && !captureMode, push: place.push, onEngage: padEngaged, heightAt: place.heightAt, sights: place.sights, tremble: place.tremble });
   if (shotParam !== null) player.setShot(shotParam);
   // lookdev only: ?shot=1&cam=x,y,z,lx,ly,lz frames any spot
   if (shotParam !== null && params.has("cam")) {
@@ -1235,7 +1237,7 @@ function render(t, dt, draws) {
   // (on wet ground it is the whole place; a phone keeps to the lake's, and so
   // does a ground of the scene's own, which looks into yardlight.js's photographs)
   const lake = uniforms.uWet.value > 0.01 && quality !== "low" && !PLACE.surface?.base ? null : world.place.lake;
-  if (!SNOWY && !TERRAIN && (!lake || lake.seenBy(camera))) {
+  if (!SNOWY && !TERRAIN && !HOME && (!lake || lake.seenBy(camera))) {
     uniforms.uTarget.value.set(world.mirror.rt.width, world.mirror.rt.height);
     uniforms.uLitGain.value = LIT_MIRROR;
     uniforms.uLitMin.value = LIT_MIN_MIRROR;
@@ -1421,7 +1423,7 @@ build()
       await inPortions(renderer, drops, camera, { rest, at });
       mark("portions");
     }
-    if (linksFasterTwice(gl)) relinkShaders();
+    if (!OLD && linksFasterTwice(gl)) relinkShaders();
     else render(stage.time, 0, onCpu ? 1 : undefined);
     mark("first frame");
     const clear = arrived();
@@ -1546,7 +1548,7 @@ function setupUI() {
   if (powered) powered.hidden = false;
   ui.innerHTML = `
     <div class="card" id="card">
-      <button class="go hand" id="go" type="button">${BRIEF.go}</button>
+      <button class="go hand" id="go" type="button">${HOME ? BRIEF.goHome : BRIEF.go}</button>
       ${WAYS}
     </div>
     <div class="tools">
