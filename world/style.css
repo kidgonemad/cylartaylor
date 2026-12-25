@@ -47,6 +47,7 @@ body { font-family: "Inter Variable", system-ui, sans-serif; color: var(--ink); 
 .ways .lid { animation: blink 3.9s infinite; transform-origin: 20px 20px; }
 @keyframes step { 0% { opacity: 1; } 50% { opacity: .35; } }
 .ray { transform-origin: 26px 20px; }
+.sym svg { overflow: visible; }
 .bob { animation: bob .33s ease-in-out infinite alternate; }
 .leg.a { animation: thigh .66s linear infinite; }
 .leg .b { animation: shank .66s linear infinite; }
@@ -54,12 +55,10 @@ body { font-family: "Inter Variable", system-ui, sans-serif; color: var(--ink); 
 .arm .b { rotate: -88deg; }
 .leg.far, .leg.far .b { animation-delay: -.33s; }
 .arm.far { animation-direction: alternate-reverse; }
-.whish { stroke-dasharray: 6 8; animation: whish .44s linear infinite; }
 @keyframes bob { from { transform: translateY(.8px); } to { transform: translateY(-1.2px); } }
 @keyframes thigh { 0%, 100% { transform: rotate(-40deg); } 18% { transform: rotate(-4deg); } 38% { transform: rotate(40deg); } 55% { transform: rotate(12deg); } 72% { transform: rotate(-44deg); } 88% { transform: rotate(-66deg); } }
 @keyframes shank { 0%, 100% { transform: rotate(14deg); } 18% { transform: rotate(18deg); } 38% { transform: rotate(16deg); } 55% { transform: rotate(92deg); } 72% { transform: rotate(98deg); } 88% { transform: rotate(48deg); } }
 @keyframes arm { from { transform: rotate(76deg); } to { transform: rotate(-42deg); } }
-@keyframes whish { to { stroke-dashoffset: 14; } }
 @keyframes blink { 0%, 92%, 100% { transform: none; } 96% { transform: scaleY(.1); } }
 @media (pointer: coarse) {
   .ways { margin: 0; }
