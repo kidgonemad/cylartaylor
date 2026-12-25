@@ -61,7 +61,7 @@ body { font-family: "Inter Variable", system-ui, sans-serif; color: var(--ink); 
 .leaving .drift { position: absolute; inset: 0; width: 100%; height: 100%; }
 .leaving .buffalo { position: relative; will-change: transform; }
 .leaving .loader-text { opacity: 0; transition: opacity .35s; }
-.arriving .tools, .arriving .corner, .arriving .song, .arriving .ui { opacity: 0; transition: none; }
+.arriving .corner, .arriving .song, .arriving .ui { opacity: 0; transition: none; }
 .ui { transition: opacity .7s; }
 .loader.plain { background: #050403; }
 .loader.plain[hidden], .loader.plain .buffalo { display: none; }
@@ -77,9 +77,23 @@ body { font-family: "Inter Variable", system-ui, sans-serif; color: var(--ink); 
 .loader-line i { display: block; height: 100%; border-radius: 4px; background: #4d4022; transform: scaleX(0); transform-origin: left; }
 .loader-mark, .loader-step { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); } /* (no words: said only to a screen reader) */
 @media (prefers-reduced-motion: reduce) { .buffalo i, .buffalo b { animation: none; } }
+/* while he walks or looks about, the marks tuck in over the edge, one after another, a rim of each left to be seen; stood still, they drop back (main.js) */
+.icon { transition: transform .2s, translate .42s cubic-bezier(.34, 1.5, .5, 1); }
+.song { transition: opacity .5s, translate .42s cubic-bezier(.34, 1.3, .5, 1); }
+.tools .icon:nth-last-child(2) { transition-delay: 0s, .06s; }
+.tools .icon:nth-last-child(3) { transition-delay: 0s, .12s; }
+.tucked .icon, .arriving .icon { translate: 0 calc(-37px - max(10px, env(safe-area-inset-top))); transition-timing-function: ease, cubic-bezier(.5, 0, .7, .4); transition-duration: .2s, .26s; }
+.arriving .icon { transition: none; }
+.tucked .song { translate: calc(26px - 100%) 0; transition-timing-function: ease, cubic-bezier(.5, 0, .7, .4); }
+.tucked .tools:focus-within .icon:focus-visible, .tucked .corner .icon:focus-visible, .tucked .song:focus-visible { translate: none; }
+/* the gramophone nods along while it plays */
+#sound.on img { animation: nod 1.1s ease-in-out infinite alternate; transform-origin: 50% 90%; }
+@keyframes nod { from { transform: rotate(-5deg); } to { transform: rotate(6deg) scale(1.05); } }
+@media (prefers-reduced-motion: reduce) { .icon, .song { transition: none !important; } #sound.on img { animation: none; } }
 /* nothing touched for a while: the page's own marks step back */
-.tools, .corner, .song { transition: opacity .5s; }
-.quiet .tools, .quiet .corner, .quiet .song { opacity: .45; transition: opacity 1.6s; }
+.tools, .corner { transition: opacity .5s; }
+.quiet .tools, .quiet .corner, .quiet .song { opacity: .45; }
+.quiet .tools, .quiet .corner { transition: opacity 1.6s; }
 .quiet .tools:focus-within, .quiet .corner:focus-within, .quiet .song:focus-visible { opacity: 1; }
 .fallback { position: fixed; inset: 0; display: grid; place-content: center; padding: 24px; background: #050403; }
 .fallback[hidden] { display: none; }

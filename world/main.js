@@ -1504,6 +1504,20 @@ function setupUI() {
   for (const e of ["pointerdown", "pointerup", "keydown", "focusin"]) addEventListener(e, stir, { passive: true });
   addEventListener("pointermove", (e) => { if (!document.pointerLockElement && e.pointerType === "mouse") stir(); }, { passive: true });
   stir();
+  // the marks tuck away while he walks or looks about, and come back a moment after he stops
+  // (a tap turns nothing and tucks nothing; a thumb held still keeps them away)
+  {
+    const P = world.player; let yaw = P.yaw, since = 0, last = 0, away = false;
+    setInterval(() => {
+      const now = performance.now(), turned = Math.abs(P.yaw - yaw) > 0.03; yaw = P.yaw;
+      const goes = P.engaged && stage.playing && !laptop?.busy && (turned || P.speed > 0.3);
+      if (goes) (since ||= now), (last = now); else if (!(away && P.active && stage.playing)) since = 0;
+      const want = away ? since > 0 || now - last < 650 : since > 0 && now - since > 220;
+      if (want !== away) document.body.classList.toggle("tucked", (away = want));
+    }, 110);
+  }
+  // and each gives a little hop as it is pressed
+  if (!reducedMotion) for (const b of document.querySelectorAll(".icon")) b.addEventListener("click", () => b.animate([{ transform: "scale(.86) rotate(-8deg)" }, { transform: "scale(1.16) rotate(7deg)", offset: 0.45 }, { transform: "scale(.97) rotate(-2deg)", offset: 0.75 }, { transform: "none" }], { duration: 420, easing: "ease-out" }));
   const syncSound = () => {
     if (!soundBtn) return;
     const on = world.sound.started && !world.sound.muted;
