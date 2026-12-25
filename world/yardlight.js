@@ -157,7 +157,7 @@ export function photographYard(renderer, scene) {
 }
 
 const STANDS = /^(walls|roof|yard|fireside|scan|porch|planks)/; // (what stands close to something else, and is asked how close: near.js)
-const BARE = /^(insect|scan car|car |wires|fireside guitar|glass|prints|bulb|flame)/; // (what no snow lies on: snow.js)
+const BARE = /^(insect|winter|scan car|car |wires|fireside guitar|glass|prints|bulb|flame)/; // (what no snow lies on: snow.js)
 /** Everything that stands in the scene now and is not lit so yet. */
 export function lightYard(scene) {
   if (!YARD.tYard.value) return;
