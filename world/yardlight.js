@@ -6,7 +6,6 @@
 // what sets them in the same place.
 // The way a probe is kept and read (probeUV, localSky, facing) is Squall's own
 // code (squall-hillside, by nicdunz), used with permission.
-import { NEON_PORCH, NEON_U } from "./xmas.js";
 import { TOUCH } from "./touch.js";
 import * as THREE from "three";
 import { HILL_GLSL } from "./hill.js";
@@ -24,13 +23,10 @@ export const YARD = {
   uYHouse: { value: new THREE.Vector3() }, // the porch bulb's colour
   uShut: TOUCH.uShut, // the front door (touch.js)
   uOutside: TOUCH.uOutside, // how much of what the porch bulb and the lit room gave is still there
-  ...NEON_U,
   tShine: { value: null }, uShineAt: { value: new THREE.Vector4(0, 0, 0, 0) }, // the place photographed all round, and from where (w: whether it is there yet)
 };
 
-const GLOW = "9.0"; // (the porch's string of neon, xmas.js, in this light's measure)
 const GLSL = /* glsl */ `
-${NEON_PORCH}
 uniform highp sampler3D tYard; uniform vec3 uYSky, uYFire, uYHouse; uniform float uShut; uniform vec2 uOutside; uniform samplerCube tShine; uniform vec4 uShineAt;
 ${HILL_GLSL.replaceAll("fvHill", "fvYHill")}
 // one of the four volumes, which lie one above the other in a single texture
@@ -81,7 +77,6 @@ vec3 fvYard(vec3 p, vec3 n, float T, vec3 eye, float rough, vec3 f0, out vec3 sh
   float fan = p.z > -2.3 ? 0.72 * (1.0 - smoothstep(0.55, 1.35, abs(p.x) / (1.0 + 0.5 * max(p.z + 2.2, 0.0)))) * (1.0 - smoothstep(6.0, 16.0, p.z)) : 0.0;
   float bulb = 0.62 * smoothstep(-2.9, -2.1, p.z) * smoothstep(7.0, 2.5, abs(p.x)) * (1.0 - smoothstep(4.0, 14.0, p.z)); // (the porch's own share of it)
   sum += uYHouse * mix(uOutside.y, uOutside.x, bulb) * f.b * f.b * f.b * 16.0 * 0.18 * (1.0 - uShut * fan) * max(0.05, 1.0 + 1.35 * dot(W, n) * (1.0 - T));
-  if (p.z > -2.4 && p.z < 5.0) sum += fvNeon(p, n) * ${GLOW};
   return sum;
 }
 `;

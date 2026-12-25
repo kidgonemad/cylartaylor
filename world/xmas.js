@@ -1,6 +1,6 @@
-// The Christmas lights: strings of small neon bulbs, along the porch's eave
-// and, indoors, on the mantel and high on the two long walls. Up in December
-// and on New Year's Day (guide.js XMAS), on every tier: each string is one
+// The Christmas lights: a string of small neon bulbs on the mantel, over the
+// fire, and nowhere else. Up in December
+// and on New Year's Day (season.js), on every tier: each string is one
 // thin wire, and all the bulbs of all of them are one draw.
 import * as THREE from "three";
 import { XMAS } from "./season.js";
@@ -8,15 +8,11 @@ import { XMAS } from "./season.js";
 const NEON = [[1, 0.03, 0.05], [0.04, 1, 0.22], [1, 0.42, 0.03], [0.05, 0.3, 1], [1, 0.06, 0.55]];
 // from, to, hooks this far apart, how far it hangs between them, a bulb every so often
 const STRINGS = [
-  { from: [-4.45, 2.5, 0.14], to: [4.45, 2.5, 0.14], hook: 0.89, sag: 0.13, step: 0.178 },
   { from: [-1.08, 1.5, -8.2], to: [1.08, 1.5, -8.2], hook: 0.54, sag: 0.08, step: 0.135 },
-  { from: [-3.85, 2.62, -8.92], to: [-1.25, 2.62, -8.92], hook: 0.65, sag: 0.1, step: 0.163 },
-  { from: [1.25, 2.62, -8.92], to: [3.85, 2.62, -8.92], hook: 0.65, sag: 0.1, step: 0.163 },
-  { from: [-3.85, 2.62, -2.62], to: [3.85, 2.62, -2.62], hook: 0.77, sag: 0.11, step: 0.171 },
 ];
 
 const uT = { value: 0 };
-/** What the shaders of the room and the yard need of them. */
+/** What the room's shaders need of them. */
 export const NEON_U = { uNeonT: uT };
 const f3 = (v) => v.toFixed(3), hung = STRINGS.map((s, i) => { const L = s.to[0] - s.from[0], n = Math.floor(L / s.step - 0.5) + 1; return { ...s, i, n, y: s.from[1] - 0.66 * s.sag - 0.022 }; });
 { let first = 0; for (const s of hung) { s.first = first; first += s.n; } }
@@ -51,7 +47,7 @@ vec3 fvNeonShine(vec3 p, vec3 r, float rough) {
   }
   return sum;
 }`;
-export const NEON_ROOM = glsl(hung.slice(1)), NEON_PORCH = glsl(hung.slice(0, 1));
+export const NEON_ROOM = glsl(hung);
 
 /** Hangs them. Returns update(time), or null out of season. */
 export function hangLights(scene) {
@@ -64,7 +60,7 @@ export function hangLights(scene) {
     const line = []; for (let m = 0; m < L; m += s.hook / 6) line.push(point(m)); line.push(point(L - 1e-4));
     const wire = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line), line.length * 2, 0.004, 3), dark);
     wire.name = "neon wire"; wire.castShadow = wire.receiveShadow = false; wire.userData.passable = true; scene.add(wire);
-    for (let m = s.step / 2; m < L; m += s.step, n++) { const p = point(m); at.push(p.x, p.y - 0.022, p.z + (s.from[2] < -2 && s.from[2] > -3 ? -0.012 : 0.012), n); tint.push(...NEON[n % NEON.length]); }
+    for (let m = s.step / 2; m < L; m += s.step, n++) { const p = point(m); at.push(p.x, p.y - 0.022, p.z + 0.012, n); tint.push(...NEON[n % NEON.length]); }
   }
   const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1);
   g.index = q.index; g.setAttribute("position", q.getAttribute("position")); g.instanceCount = n;
