@@ -22,6 +22,9 @@ const hand = !!globalThis.matchMedia?.("(pointer: coarse)").matches;
 const store = (f) => { try { return f(localStorage); } catch { return null; } };
 /** What went wrong last, for ?info=1. */
 export const note = (what) => store((s) => s.setItem(NOTE, `${new Date().toISOString().slice(5, 19)} ${TIER}: ${String(what).slice(0, 200)}`));
+// (an old phone that has lost the graphics once is given fewer pixels still, for a week)
+const LEAN = "cabin-lean";
+export const leaner = () => store((s) => s.setItem(LEAN, String(Date.now())));
 export const lastNote = () => store((s) => s.getItem(NOTE)) ?? "none";
 
 function byDevice() {
@@ -128,7 +131,7 @@ export function renderScale(quality, software) {
  *  steps up and down from there), and the picture built from it is finer, up
  *  to every pixel the screen has: at three screen pixels to a point a phone
  *  shows a small picture as a blur. */
-export const PHONE_SCENE = LITE ? 0.6e6 : Math.min(screen.width, screen.height) >= 700 ? 1.5e6 : 1.0e6; // (a tablet or a laptop has more screen to fill)
+export const PHONE_SCENE = LITE ? (Date.now() - (store((s) => s.getItem(LEAN)) || 0) < WEEK ? 0.36e6 : 0.6e6) : Math.min(screen.width, screen.height) >= 700 ? 1.5e6 : 1.0e6; // (a tablet or a laptop has more screen to fill)
 
 /** The most pixels a frame is drawn at, whatever the window and screen. */
 export function pixelBudget(quality) {

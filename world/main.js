@@ -29,7 +29,7 @@ import { createRecord } from "./record.js";
 import { createLaptop, SEAT } from "./laptop.js";
 import { createPost } from "./post.js";
 import { createPlayer, walkThroughs } from "./player.js";
-import { detectQuality, drawsInSoftware, drawsOnCpu, renderScale, pixelBudget, PHONE_SCENE, linksFasterTwice, TIER, tierWhy, LITE, stepDown, note, lastNote, trying, settled } from "./quality.js";
+import { detectQuality, drawsInSoftware, drawsOnCpu, renderScale, pixelBudget, PHONE_SCENE, linksFasterTwice, TIER, tierWhy, LITE, stepDown, leaner, note, lastNote, trying, settled } from "./quality.js";
 import { buildHeightmap, buildFlowMap, bakeShadowMaps, bakeCanopy, SM, HM, FIELD_STEPS, withHeightShadow } from "./shadows.js";
 import { shadowCeiling, fieldCeiling, lensFill, PICTURE } from "./engine.js";
 import { attachVr } from "./vr.js";
@@ -80,6 +80,8 @@ function bar(to, ms = 250) {
 THREE.DefaultLoadingManager.onProgress = (_, n) => { if (loader.hidden) return; FILES.in = n; bar(0.04 + 0.78 * Math.min(1, n / FILES.was)); };
 if (captureMode || new URLSearchParams(location.search).has("shot")) loader.classList.add("plain");
 
+const OLD = LITE && !captureMode; // (the phones that are short of graphics)
+let letGo = false; // (given back on purpose)
 function fail(lost = false) {
   // (the graphics were taken in the middle of the building: what follows from that is not the trouble, and is dealt with below)
   if (!lost && renderer?.getContext().isContextLost()) return;
@@ -87,24 +89,76 @@ function fail(lost = false) {
   const f = document.getElementById("fallback");
   f.hidden = false;
   f.classList.toggle("gone", lost);
+  if (OLD) f.classList.add("asleep"), wake(lost);
   f.querySelector(".lost").hidden = !lost;
   f.querySelector(".why").textContent = lastNote();
   document.getElementById("powered").hidden = false; // (the way back to the desk)
 }
 // (a phone short of memory takes the graphics away from a page: say so, with a way back in)
 if (!captureMode) canvas.addEventListener("webglcontextlost", () => {
+  if (letGo) return;
   note(`the graphics were taken back ${Math.round(performance.now() / 1000)} s in, ${loader.hidden ? "in the cabin" : "loading"} (${MARKED}), ${renderer?.info.memory.textures} pictures, ${renderer?.info.programs?.length} programs`);
   // (lost while the page was put away: it loads again as he comes back to it)
+  if (OLD) leaner();
   if (document.hidden) document.addEventListener("visibilitychange", () => location.reload(), { once: true });
   // (one tier down, by itself; at the lowest it says so)
   else if (stepDown()) return;
   else setTimeout(() => fail(true), 300);
 });
 
-let renderer;
+// ---- an old phone (the low tier) has little graphics to give, and at times none ----
+// It is asked again and again behind the walking buffalo, not twice and out;
+// a page that is left, and every other tab of this one, gives back what it
+// holds; and if there is still nothing, he sees the cabin and a way in.
+const later = (ms) => new Promise((r) => setTimeout(r, ms));
+const tabs = OLD && "BroadcastChannel" in globalThis ? new BroadcastChannel("cabin") : null;
+function giveBack() {
+  if (!renderer || letGo) return;
+  letGo = true;
+  renderer.setAnimationLoop(null);
+  renderer.getContext().getExtension("WEBGL_lose_context")?.loseContext();
+}
+if (OLD) {
+  addEventListener("pagehide", giveBack);
+  addEventListener("pageshow", (e) => e.persisted && letGo && location.reload());
+  // (another tab opens the cabin: this one lets go, and loads again when he comes back to it)
+  if (tabs) tabs.onmessage = () => { if (!document.hidden) return; giveBack(); if (letGo) document.addEventListener("visibilitychange", () => location.reload(), { once: true }); };
+}
+async function graphics() {
+  let said = "";
+  canvas.addEventListener("webglcontextcreationerror", (e) => (said = e.statusMessage || said));
+  for (const wait of [0, 500, 1000, 1500, 2500, 3500]) {
+    if (wait) await later(wait);
+    tabs?.postMessage("mine");
+    const g = canvas.getContext("webgl2", { alpha: false, antialias: false, stencil: false, depth: true, powerPreference: "default" });
+    if (g && !g.isContextLost()) return g;
+  }
+  refused = ` (${said || "it gave no reason"})`;
+  return null;
+}
+/** The page that shows when there is nothing to be had: tries by itself, and goes in as soon as it can. */
+async function wake(lost) {
+  // (after a loss in the cabin only once by itself, so it never goes round and round)
+  if (lost) { let n = 9; try { n = Number(sessionStorage.getItem("cabin-woke")) || 0; sessionStorage.setItem("cabin-woke", n + 1); } catch {} if (n > 0) return; }
+  for (;;) {
+    await later(5000);
+    if (document.hidden) continue;
+    tabs?.postMessage("mine");
+    const g = document.createElement("canvas").getContext("webgl2");
+    if (!g || g.isContextLost()) continue;
+    g.getExtension("WEBGL_lose_context")?.loseContext();
+    await later(300);
+    return location.reload();
+  }
+}
+
+let renderer, refused = "";
 try {
+  const given = OLD ? await graphics() : undefined;
+  if (given === null) throw new Error("refused");
   renderer = new THREE.WebGLRenderer({
     canvas,
+    context: given,
     antialias: false, // the scene target multisamples instead
     alpha: false,
     stencil: false,
@@ -114,8 +168,11 @@ try {
 } catch {
   // (straight after a loss a phone may not have the graphics to give yet: twice more, a little later)
   let n = 9; try { n = Number(sessionStorage.getItem("cabin-again")) || 0; sessionStorage.setItem("cabin-again", n + 1); } catch {}
-  note("no graphics to be had");
-  if (n < 2) setTimeout(() => location.reload(), 1800); else fail();
+  // (what went wrong before it is kept: that is the cause as often as not)
+  const before = lastNote();
+  note(`no graphics to be had${refused}${before === "none" || /no graphics/.test(before) ? "" : `; before that ${before}`}`);
+  if (n < (OLD ? 1 : 2)) setTimeout(() => location.reload(), 1800);
+  else { if (OLD) try { sessionStorage.removeItem("cabin-again"); } catch {} fail(); }
   throw new Error("WebGL unavailable");
 }
 packedFor(renderer);

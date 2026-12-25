@@ -97,6 +97,13 @@ body { font-family: "Inter Variable", system-ui, sans-serif; color: var(--ink); 
 .quiet .tools:focus-within, .quiet .corner:focus-within, .quiet .song:focus-visible { opacity: 1; }
 .fallback { position: fixed; inset: 0; display: grid; place-content: center; padding: 24px; background: #050403; }
 .fallback[hidden] { display: none; }
+/* on an old phone: the cabin itself, and a way in */
+.sleep { display: none; }
+.asleep { background: #050403 url("./art/arrive-tall.webp") center 40% / cover; place-content: end center; padding-bottom: max(40px, env(safe-area-inset-bottom)); text-align: center; text-shadow: 0 1px 8px #000, 0 0 2px #000; }
+.asleep .sleep { display: block; }
+.fallback.asleep .sleep p:not(.lost) { display: block; color: #f4f2ee; margin: 0 0 6px; }
+.fallback.asleep > p:not(.why) { display: none; }
+.asleep .why { margin: 14px 0 0; }
 .fallback p { max-width: 460px; line-height: 1.5; color: var(--dim); }
 .fallback.gone p:not(.lost), .fallback .lost[hidden] { display: none; }
 .again { border: 0; padding: 4px 2px; background: none; color: var(--ink); font: inherit; text-decoration: underline; cursor: pointer; }
