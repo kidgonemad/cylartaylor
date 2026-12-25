@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Check</title>
 <!-- What the graphics of this phone say, with the cabin's parts put on one at a time. Nothing links here. -->
-<body style="margin:0;padding:16px;background:#111;color:#eee;font:16px/1.45 -apple-system,sans-serif"><b id="top">Checking, about 20 seconds...</b><div id="out" style="margin-top:8px"></div><div id="stage"></div>
+<body style="margin:0;padding:16px;background:#111;color:#eee;font:16px/1.45 -apple-system,sans-serif"><b id="top">Checking, up to 2 minutes. Keep this open...</b><div id="out" style="margin-top:8px"></div><div id="stage"></div>
 <script>
 const out = document.getElementById("out"), stage = document.getElementById("stage"), KEY = "cabin-check", wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let log = [], held = null;
@@ -34,6 +34,23 @@ const el = (h) => { const d = document.createElement("div"); d.innerHTML = h; st
   all = (await step("6 buffalo", async () => { el('<div class="loader" style="position:relative;inset:auto;height:150px;width:100%"><div class="buffalo"><i><b><img src="./art/buffalo.webp?2" alt=""></b></i></div></div>'); await wait(2500); })) && all;
   all = (await step("7 axes", async () => { el('<a class="icon"><span class="axes"><img src="./art/guide/axe-2.webp" alt=""><img src="./art/guide/axe-1.webp" alt=""></span></a>'); await wait(1500); })) && all;
   all = (await step("8 drawing code", () => import("./vendor/three/three.module.js"))) && all;
+  // the cabin itself, in a frame: does it get in, and what is left for this page beside it
+  try {
+    const f = document.createElement("iframe"); f.src = "./?tier=low"; f.style.cssText = "display:block;width:100%;height:300px;border:0;margin-top:8px"; stage.prepend(f);
+    let got = null, t0 = Date.now();
+    while (!got && Date.now() - t0 < 75000) {
+      await wait(400); const d = f.contentDocument, fb = d?.getElementById("fallback"), lo = d?.getElementById("loader"); if (!fb || !lo) continue;
+      const line = d.getElementById("loader-line")?.style.transform;
+      if (!fb.hidden) got = ["FAILED: " + (d.querySelector(".why")?.textContent || "no word").slice(6), false];
+      else if (lo.hidden) got = [`opens, ${Math.round((Date.now() - t0) / 1000)} s`, true];
+      else document.getElementById("top").textContent = `Loading the cabin itself: ${Math.round((Date.now() - t0) / 1000)} s ${line ?? ""}`;
+    }
+    if (got?.[1]) { await wait(5000); if (!f.contentDocument.getElementById("fallback").hidden) got = ["opened, then lost: " + f.contentDocument.querySelector(".why").textContent.slice(6), false]; }
+    say("9 the cabin", ...(got ?? ["not in after 75 s", false])); all = !!got?.[1] && all;
+    await step("10 this page beside it", null);
+    f.remove(); await wait(1500);
+    await step("11 after it", null);
+  } catch (e) { say("9 the cabin", "error " + String(e.message).slice(0, 80), false); all = false; }
   // how much it will hold, only if all is well so far
   if (all) try {
     const g = document.createElement("canvas").getContext("webgl2"), keep = []; let mb = 0;
@@ -41,11 +58,11 @@ const el = (h) => { const d = document.createElement("div"); d.innerHTML = h; st
     while (mb < 384) {
       const t = g.createTexture(); keep.push(t); g.bindTexture(g.TEXTURE_2D, t); g.texStorage2D(g.TEXTURE_2D, 1, g.RGBA8, 2048, 2048);
       g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t, 0); g.clearColor(1, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4));
-      await wait(90); if (g.isContextLost()) break; mb += 16; if (mb % 128 === 0) say("9 holds", mb + " MB", true);
+      await wait(90); if (g.isContextLost()) break; mb += 16; if (mb % 128 === 0) say("12 holds", mb + " MB", true);
     }
-    if (mb < 384) say("9 gave up", `after ${mb} MB`, false);
+    if (mb < 384) say("12 gave up", `after ${mb} MB`, false);
     for (const t of keep) g.deleteTexture(t); g.getExtension("WEBGL_lose_context")?.loseContext();
-  } catch (e) { say("9 memory", String(e.message).slice(0, 80), false); }
+  } catch (e) { say("12 memory", String(e.message).slice(0, 80), false); }
   say("end", "done", null);
   document.getElementById("top").textContent = "Done. Send a screenshot of this.";
 })();
