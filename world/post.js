@@ -714,30 +714,25 @@ float wayAt(float y, float w, vec2 h) { return w * 0.22 * (0.62 * sin(y * 9.0 + 
 vec4 fv_lensWater(vec2 uv, float t) {
   gBest = vec4(0.0); if (uWetLens < 0.004) return gBest;
   float big = uAspect > 1.0 ? 0.74 : 1.0; // (a wide picture is a big one: its drops keep their size on it)
-  vec2 p = vec2(uv.x * uAspect, uv.y) * big; float dry = 0.0, much = min(1.0, uWetLens * 2.4);
-  for (int k = 0; k < 2; k++) {
-    // runners: each has a lane; they hang, let go, catch again, and leave a wet way of small beads behind them
-    float fk = float(k), W = k == 0 ? 0.094 : 0.063, lane = floor(p.x / W + fk * 0.37), x0 = (lane + 0.5 - fk * 0.37) * W;
-    vec2 h = fv_hash22(vec2(lane + 3.0, 7.0 + fk * 13.0)); float c = t * mix(0.065, 0.13, h.x) + h.y * 9.0, gen = floor(c), f = c - gen;
-    vec2 g = fv_hash22(vec2(lane * 1.7 + fk * 5.0, gen)), e = fv_hash22(vec2(gen * 3.1, lane + 11.0)); if (g.x > much * 0.8) continue;
-    float s = min(1.0, f * 1.2), go = s + 0.052 * (sin(12.566 * s + g.y * 6.283) - sin(g.y * 6.283)) + 0.011 * (sin(31.416 * s + e.x * 6.283) - sin(e.x * 6.283));
-    float y0 = mix(0.5, 1.08, g.y), y = y0 - go * (y0 + 0.12), r = mix(0.0088, 0.0150, e.y) * (k == 0 ? 1.0 : 0.74), gone = 1.0 - smoothstep(0.84, 1.0, f);
+  vec2 p = vec2(uv.x * uAspect, uv.y) * big; float much = min(1.0, uWetLens * 2.4);
+  for (int k = 0; k < 3; k++) {
+    // every drop runs: each has a lane; it lands, lets go, is slowed and goes on, and the small beads it leaves behind soon dry
+    float fk = float(k), W = k == 0 ? 0.094 : k == 1 ? 0.063 : 0.041, lane = floor(p.x / W + fk * 0.37), x0 = (lane + 0.5 - fk * 0.37) * W;
+    vec2 h = fv_hash22(vec2(lane + 3.0, 7.0 + fk * 13.0)); float c = t * mix(0.17, 0.34, h.x) + h.y * 9.0, gen = floor(c), f = c - gen;
+    vec2 g = fv_hash22(vec2(lane * 1.7 + fk * 5.0, gen)), e = fv_hash22(vec2(gen * 3.1, lane + 11.0)); float on = smoothstep(0.0, 0.07, much * 0.72 - g.x); if (on <= 0.0) continue;
+    float s0 = max(0.0, f - 0.07) * 1.22, s = min(1.0, s0 * (0.6 + 0.4 * s0)), go = s + 0.050 * (sin(12.566 * s + g.y * 6.283) - sin(g.y * 6.283)) + 0.006 * (sin(31.416 * s + e.x * 6.283) - sin(e.x * 6.283));
+    float y0 = mix(0.45, 1.08, g.y), y = y0 - go * (y0 + 0.12), r = mix(0.0110, 0.0205, e.y * e.y) * (k == 0 ? 1.0 : k == 1 ? 0.74 : 0.42) * on, gone = 1.0 - smoothstep(0.84, 1.0, f);
     float up = p.y - y, side = p.x - x0 - wayAt(p.y, W, e);
     if (up > 0.0 && p.y < y0) {
       float age = up / (y0 - y + 0.05), q = 0.0165, j = floor(p.y / q); vec2 b = fv_hash22(vec2(j, lane * 3.7 + gen + fk * 19.0));
-      dry = max(dry, smoothstep(r * 1.25, r * 0.7, abs(side)) * (1.0 - 0.8 * age) * gone);
-      float yb = (j + 0.5 + (b.y - 0.5) * 0.3) * q;
-      if (yb > y + r * 1.2 && b.x > 0.28) bead(vec2(p.x - x0 - wayAt(yb, W, e) - (b.y - 0.5) * r * 0.7, p.y - yb), q * (0.15 + 0.26 * b.x) * (1.0 - 0.55 * age) * sqrt(gone), 1.0);
+      // (a thin film, narrowing as it dries)
+      float left = max(0.0, 1.0 - 1.35 * age), film = smoothstep(r * 0.62 * left + 1e-4, 0.0, abs(side)) * left * 0.5 * gone * on;
+      if (film > gBest.z) gBest = vec4(-side * 3.0, 0.0, film, 0.0);
+      float yb = (j + 0.5 + (b.y - 0.5) * 0.7) * q;
+      if (yb > y + r * 1.2 && b.x > 0.66) bead(vec2(p.x - x0 - wayAt(yb, W, e) - (b.y - 0.5) * r * 1.1, p.y - yb), q * (0.7 * b.x - 0.36) * max(0.0, 1.0 - 1.5 * age) * sqrt(gone) * on, 1.0);
     }
     vec2 d = vec2(p.x - x0 - wayAt(y, W, e), up); float tall = clamp(d.y / r, 0.0, 1.7); d.x *= 1.0 + 0.42 * tall; if (d.y > 0.0) d.y *= 0.60; else d.y *= 1.08;
-    bead(d, r * smoothstep(0.0, 0.03, f), 1.0);
-  }
-  for (int k = 0; k < 2; k++) {
-    // and those that only sit there: they land with a small jump, and dry off
-    float q = k == 0 ? 0.060 : 0.028; vec2 cell = floor(p / q), h = fv_hash22(cell + float(k) * 31.0); float c = t * (0.045 + 0.06 * h.x) + h.y * 7.0, gen = floor(c), f = c - gen;
-    vec2 g = fv_hash22(cell * 1.37 + gen * 7.1), e = fv_hash22(cell + gen * 3.3 + 57.0); if (g.x > much * (k == 0 ? 0.42 : 0.44)) continue;
-    float r = q * (0.07 + 0.17 * e.x * e.x) * (1.0 + 0.45 * exp(-f * 60.0)) * (1.0 - smoothstep(0.7, 1.0, f)) * smoothstep(0.0, 0.004, f);
-    vec2 d = p - (cell + 0.3 + 0.4 * vec2(e.y, g.y)) * q; d.y *= d.y > 0.0 ? 0.82 : 1.0; d.x *= 1.0 + 0.2 * (h.x - 0.5); bead(d, r, 1.0 - dry);
+    bead(d, r * smoothstep(0.0, 0.02, f) * (1.0 + 0.35 * exp(-f * 40.0)), 1.0);
   }
   gBest.xy = gBest.xy * gBest.z / vec2(uAspect, 1.0) / big;
   return gBest;

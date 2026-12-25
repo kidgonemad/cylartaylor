@@ -113,4 +113,5 @@ export function setMood(t, dt, uniforms, fixed, clock = null, beat = null) {
   // the ground takes the best part of a minute to soak, and minutes to dry
   wet = fixed ? Math.max(WEATHER.wet, goal.rain > 0 ? 1 : 0) : Math.min(1, Math.max(WEATHER.wet, wet + (rain > 0.05 ? (rain * dt) / 45 : -dt / 170)));
   uniforms.uWet.value = wet;
+  WEATHER.lensWater = 0.42 * rain; // (drops that run down the glass: post.js)
 }
