@@ -9,6 +9,7 @@
 // without light, material or weather, to be drawn in lines for a second yes.
 // The walker walks toward +z; +x is on the walker's LEFT.
 import { TOUCH } from "./touch.js";
+import { LITE } from "./quality.js";
 import * as THREE from "three";
 import { BODY } from "./config.js";
 import { candelaFor } from "./engine.js";
@@ -1211,7 +1212,7 @@ export async function buildPlace({ scene, uniforms, env, rand }) {
     C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace(k, "vec2 fvEdge = min( shadowCoord.xy, 1.0 - shadowCoord.xy ); return mix( 1.0, shadow, shadowIntensity * smoothstep( 0.0, 0.09, min( fvEdge.x, fvEdge.y ) ) );"); }
   smoothShadows();
   moon.castShadow = true; moon.shadow.autoUpdate = false; moon.shadow.needsUpdate = true;
-  moon.shadow.mapSize.setScalar(FINE ? 4096 : 3072); moon.shadow.bias = FINE ? -0.0002 : -0.0006; moon.shadow.normalBias = FINE ? 0.02 : 0.04; moon.shadow.radius = FINE ? 2.5 : 1.5; // (the moon is half a degree wide, and the air is not clear)
+  moon.shadow.mapSize.setScalar(FINE ? 4096 : LITE ? 1024 : 2048); moon.shadow.bias = FINE ? -0.0002 : -0.0006; moon.shadow.normalBias = FINE ? 0.02 : 0.04; moon.shadow.radius = FINE ? 2.5 : 1.5; // (the moon is half a degree wide, and the air is not clear)
   Object.assign(moon.shadow.camera, { left: -20, right: 20, top: 22, bottom: -14, near: 10, far: 130 }); moon.shadow.camera.updateProjectionMatrix();
   // a dry, clear night: no damp air round the lamps (lookdev.md, the soft glow)
   if (!new URLSearchParams(location.search).has("glow")) uniforms.uGlow.value.x = 0;

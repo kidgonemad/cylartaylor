@@ -28,7 +28,7 @@ import { createRecord } from "./record.js";
 import { createLaptop, SEAT } from "./laptop.js";
 import { createPost } from "./post.js";
 import { createPlayer, walkThroughs } from "./player.js";
-import { detectQuality, drawsInSoftware, drawsOnCpu, renderScale, pixelBudget, PHONE_SCENE, linksFasterTwice } from "./quality.js";
+import { detectQuality, drawsInSoftware, drawsOnCpu, renderScale, pixelBudget, PHONE_SCENE, linksFasterTwice, LITE, keepLight, trying, settled } from "./quality.js";
 import { buildHeightmap, buildFlowMap, bakeShadowMaps, bakeCanopy, SM, HM, FIELD_STEPS, withHeightShadow } from "./shadows.js";
 import { shadowCeiling, fieldCeiling, lensFill, PICTURE } from "./engine.js";
 import { attachVr } from "./vr.js";
@@ -82,6 +82,8 @@ function fail(lost = false) {
 if (!captureMode) canvas.addEventListener("webglcontextlost", () => {
   // (lost while the page was put away: it loads again as he comes back to it)
   if (document.hidden) document.addEventListener("visibilitychange", () => location.reload(), { once: true });
+  // (a phone that had not been trying the lighter place yet gets that one, by itself)
+  else if (!LITE && matchMedia("(pointer: coarse)").matches && keepLight()) location.reload();
   else setTimeout(() => fail(true), 300);
 });
 
@@ -100,6 +102,7 @@ try {
   throw new Error("WebGL unavailable");
 }
 packedFor(renderer);
+trying();
 const gl = renderer.getContext();
 // lookdev only: ?cold=<anything> makes every shader's text new to the
 // browser, so nothing comes out of its shader cache: how a first visit runs
@@ -1302,6 +1305,7 @@ build()
       scene.traverse((o) => o.isLight && o.castShadow && (o.shadow.needsUpdate = true));
       renderer.shadowMap.needsUpdate = true;
       if (!stage.playing) stage.render();
+      setTimeout(settled, 8000); // (it is all here, and holds)
     }, () => {}); // (without them there is still a place)
   })
   .catch((err) => {
@@ -1411,7 +1415,7 @@ function setupUI() {
     </div>
     <div class="tools">
       <button class="icon" id="desk" type="button" aria-label="His laptop" title="His laptop"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill-rule="evenodd" d="M8 8.500h24a2 2 0 0 1 2 2V26H6V10.500a2 2 0 0 1 2-2zM10 12.500v10h20v-10zM2 28h36l-1.500 3.500a2 2 0 0 1-1.800 1.200H5.300a2 2 0 0 1-1.800-1.200z"/></svg></button>
-      ${SILENT ? "" : `<button class="icon" id="sound" type="button" aria-pressed="false" aria-label="Sound on" title="Sound"><img src="./art/guide/gramophone.webp" alt="" /><span class="x"></span></button>`}
+      ${SILENT ? "" : `<button class="icon" id="sound" type="button" aria-pressed="false" aria-label="Sound on" title="Sound"><img src="./art/guide/gramophone.webp" alt="" width="29" height="29" /><span class="x"></span></button>`}
       <button class="icon" id="pause" type="button" aria-pressed="false" aria-label="Pause" title="Pause"><svg viewBox="0 0 40 40" aria-hidden="true"><path class="bars" d="M10 8h7.500v24H10zM22.500 8H30v24h-7.500z"/><path class="play" d="M12 6.500L34 20 12 33.500z"/></svg></button>
     </div>
     <button class="song hand" id="song" type="button" title="Next song" hidden></button>

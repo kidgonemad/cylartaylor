@@ -5,6 +5,28 @@
 // for phones and for browsers that draw WebGL on the CPU.
 import { captureMode } from "./_shared/stage.js";
 
+// A phone that ran out of room for the graphics (main.js: the picture went
+// out, or the browser put the page down while it was loading) gets a lighter
+// place for the next day: half the pictures' size, fewer pixels. ?lite=1 or 0.
+const TRY = "cabin-try", LIGHT = "cabin-lite", coarseHand = !!globalThis.matchMedia?.("(pointer: coarse)").matches;
+const store = (f) => { try { return f(localStorage); } catch { return null; } };
+export const keepLight = () => store((s) => (s.setItem(LIGHT, Date.now()), true));
+export const LITE = (() => {
+  const q = new URLSearchParams(location.search).get("lite");
+  if (q !== null) return q !== "0";
+  if (!coarseHand || captureMode) return false;
+  if (store((s) => s.getItem(TRY))) keepLight(); // (last time never got there, and nobody left)
+  return Date.now() - (store((s) => Number(s.getItem(LIGHT))) || 0) < 864e5;
+})();
+/** From here until settled() a page that vanishes has been put down by the phone. */
+export const trying = () => {
+  if (!coarseHand || captureMode) return;
+  store((s) => s.setItem(TRY, "1"));
+  addEventListener("pagehide", settled);
+  addEventListener("visibilitychange", () => document.hidden && settled());
+};
+export const settled = () => store((s) => s.removeItem(TRY));
+
 const asked = () => {
   const q = new URLSearchParams(location.search).get("quality");
   return q === "low" || q === "high" ? q : null;
@@ -75,7 +97,7 @@ export function renderScale(quality, software) {
  *  steps up and down from there), and the picture built from it is finer, up
  *  to every pixel the screen has: at three screen pixels to a point a phone
  *  shows a small picture as a blur. */
-export const PHONE_SCENE = 1.0e6;
+export const PHONE_SCENE = LITE ? 0.6e6 : 1.0e6;
 
 /** The most pixels a frame is drawn at, whatever the window and screen. */
 export function pixelBudget(quality) {
