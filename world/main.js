@@ -1418,7 +1418,6 @@ function setupUI() {
     <p id="hint" class="hand" aria-hidden="true"></p>
     <button class="lap-back hand" type="button">Step back</button>
     <div class="lap-blink"></div>
-    <p class="note">${BRIEF.note}</p>
   `;
   const card = document.getElementById("card");
   const pause = document.getElementById("pause");
