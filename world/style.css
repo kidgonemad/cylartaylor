@@ -157,7 +157,7 @@ body { font-family: "Inter Variable", system-ui, sans-serif; color: var(--ink); 
 .asleep .sleep { display: grid; justify-items: center; gap: 14px; }
 .fallback.asleep .sleep p:not(.lost) { display: block; color: #f4f2ee; margin: 0; max-width: 12.5em; font: 27px/1.16 "single-sleeve", "Arial Narrow", sans-serif; letter-spacing: 1px; text-wrap: balance; }
 .fallback.asleep > p:not(.why) { display: none; }
-.asleep .why { margin: 14px 0 0; }
+.fallback.asleep .why { margin: 14px auto 0; font-size: 13px !important; opacity: .9 !important; color: #f4f2ee; }
 .fallback p { max-width: 460px; line-height: 1.5; color: var(--dim); }
 .fallback.gone p:not(.lost), .fallback .lost[hidden] { display: none; }
 .again { border: 0; padding: 4px 2px; background: none; color: var(--ink); font: inherit; text-decoration: underline; cursor: pointer; }

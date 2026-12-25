@@ -62,7 +62,7 @@ for (const pair of (params.get("weather") ?? "").split(",")) {
   const [k, v] = pair.split(":");
   if (typeof WEATHER[k] === "number" && v !== undefined && Number.isFinite(Number(v))) WEATHER[k] = Number(v);
 }
-const canvas = document.getElementById("scene");
+let canvas = document.getElementById("scene"); // (an old phone may be given another: graphics())
 const ui = document.getElementById("ui");
 const loader = document.getElementById("loader");
 canvas.setAttribute("aria-label", BRIEF.canvasLabel);
@@ -96,7 +96,7 @@ function fail(lost = false) {
   document.getElementById("powered").hidden = false; // (the way back to the desk)
 }
 // (a phone short of memory takes the graphics away from a page: say so, with a way back in)
-if (!captureMode) canvas.addEventListener("webglcontextlost", () => {
+const taken = () => {
   if (letGo) return;
   note(`the graphics were taken back ${Math.round(performance.now() / 1000)} s in, ${loader.hidden ? "in the cabin" : "loading"} (${MARKED}), ${renderer?.info.memory.textures} pictures, ${renderer?.info.programs?.length} programs`);
   // (lost while the page was put away: it loads again as he comes back to it)
@@ -105,7 +105,8 @@ if (!captureMode) canvas.addEventListener("webglcontextlost", () => {
   // (one tier down, by itself; at the lowest it says so)
   else if (stepDown()) return;
   else setTimeout(() => fail(true), 300);
-});
+};
+if (!captureMode && !OLD) canvas.addEventListener("webglcontextlost", taken);
 
 // ---- an old phone (the low tier) has little graphics to give, and at times none ----
 // It is asked again and again behind the walking buffalo, not twice and out;
@@ -126,15 +127,28 @@ if (OLD) {
   if (tabs) tabs.onmessage = () => { if (!document.hidden) return; giveBack(); if (letGo) document.addEventListener("visibilitychange", () => location.reload(), { once: true }); };
 }
 async function graphics() {
-  let said = "";
-  canvas.addEventListener("webglcontextcreationerror", (e) => (said = e.statusMessage || said));
+  const said = new Set(), ask = (c, kind, how) => {
+    c.addEventListener("webglcontextcreationerror", (e) => e.statusMessage && said.add(e.statusMessage));
+    let g = null; try { g = c.getContext(kind, how); } catch (e) { said.add(e.message); }
+    said.add(`${kind} ${!g ? "none" : g.isContextLost() ? "dead" : "yes"}`);
+    return g && !g.isContextLost() ? g : null;
+  };
+  let tries = 0;
   for (const wait of [0, 500, 1000, 1500, 2500, 3500]) {
     if (wait) await later(wait);
     tabs?.postMessage("mine");
-    const g = canvas.getContext("webgl2", { alpha: false, antialias: false, stencil: false, depth: true, powerPreference: "default" });
-    if (g && !g.isContextLost()) return g;
+    // (a canvas that was handed dead graphics hands out the same ones for ever: each try has a new one; from the third on nothing is asked for but the graphics)
+    const c = tries ? canvas.cloneNode(false) : canvas;
+    const g = ask(c, "webgl2", tries++ < 2 ? { alpha: false, antialias: false, stencil: false, depth: true, powerPreference: "default" } : undefined);
+    if (!g) continue;
+    if (c !== canvas) canvas.replaceWith(c), (canvas = c);
+    canvas.addEventListener("webglcontextlost", taken);
+    return g;
   }
-  refused = ` (${said || "it gave no reason"})`;
+  // (nothing: whether the older kind is to be had tells a phone that is short from one that has them turned off)
+  if (!globalThis.WebGL2RenderingContext) said.add("turned off in this browser");
+  else ask(document.createElement("canvas"), "webgl")?.getExtension("WEBGL_lose_context")?.loseContext();
+  refused = ` (${[...said].join(", ")}; ${/OS (\d+_\d+)/.exec(navigator.userAgent)?.[0] ?? "?"}, ${tries} tries)`;
   return null;
 }
 /** The page that shows when there is nothing to be had: tries by itself, and goes in as soon as it can. */
