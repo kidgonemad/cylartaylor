@@ -1410,9 +1410,9 @@ function setupUI() {
       <p class="keys touch">left thumb walks · right thumb looks</p>
     </div>
     <div class="tools">
-      <button class="icon" id="desk" type="button" aria-label="His laptop" title="His laptop"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M9.2 9.4c7.2-.7 14.4-.6 21.7-.2c.5 5.3.4 10.5-.1 15.7c-7.2.5-14.4.4-21.5-.1c-.5-5.1-.5-10.3-.1-15.400z"/><path d="M4.6 31c10.3-.8 20.6-.7 30.9-.1M9.300 25c-1.7 1.900-3.3 3.900-4.7 6M30.9 24.900c1.7 2 3.2 4 4.6 6"/></svg></button>
-      ${SILENT ? "" : `<button class="icon" id="sound" type="button" aria-pressed="false" aria-label="Sound on" title="Sound"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5.6 15.7c2.5-.2 5-.1 7.4 0c3.3-2.9 6.3-5.4 9.6-8c.4 8.6.3 17.1.1 25.6c-3.3-2.5-6.5-5.1-9.8-7.8c-2.5.1-5 .2-7.4 0c-.2-3.3-.1-6.5.1-9.8z"/><g class="waves"><path d="M27 15.2c1.8 3.1 1.9 6.4.1 9.8"/><path d="M31.2 11.4c3.6 5.6 3.6 11.4.2 17.3"/></g><g class="x"><path d="M27.3 15.6c2.9 2.9 5.4 5.8 8.2 8.9"/><path d="M35.4 15.3c-2.8 3.1-5.5 6.1-8.4 9.1"/></g></svg></button>`}
-      <button class="icon" id="pause" type="button" aria-pressed="false" aria-label="Pause" title="Pause"><svg viewBox="0 0 40 40" aria-hidden="true"><g class="bars"><path d="M14.1 9.6c-.3 7-.1 14 .2 20.9"/><path d="M25.6 9.3c.3 7.1.1 14.2-.3 21.2"/></g><path class="play" d="M13.2 9.4c-.4 7.2.2 14.3-.3 21.4c6.3-3.2 12.3-6.6 18.4-10.5c-5.9-3.7-11.8-7.4-18.1-10.9z"/></svg></button>
+      <button class="icon" id="desk" type="button" aria-label="His laptop" title="His laptop"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill-rule="evenodd" d="M8 8.500h24a2 2 0 0 1 2 2V26H6V10.500a2 2 0 0 1 2-2zM10 12.500v10h20v-10zM2 28h36l-1.500 3.500a2 2 0 0 1-1.800 1.200H5.300a2 2 0 0 1-1.800-1.200z"/></svg></button>
+      ${SILENT ? "" : `<button class="icon" id="sound" type="button" aria-pressed="false" aria-label="Sound on" title="Sound"><img src="./art/guide/gramophone.webp" alt="" /><span class="x"></span></button>`}
+      <button class="icon" id="pause" type="button" aria-pressed="false" aria-label="Pause" title="Pause"><svg viewBox="0 0 40 40" aria-hidden="true"><path class="bars" d="M10 8h7.500v24H10zM22.500 8H30v24h-7.500z"/><path class="play" d="M12 6.500L34 20 12 33.500z"/></svg></button>
     </div>
     <button class="song hand" id="song" type="button" title="Next song" hidden></button>
     <p id="hint" class="hand" aria-hidden="true"></p>

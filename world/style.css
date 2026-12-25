@@ -32,16 +32,17 @@ body { font-family: "Inter Variable", system-ui, sans-serif; color: var(--ink); 
 .keys span { color: var(--ink); }
 .keys.touch { display: none; }
 @media (pointer: coarse) { .keys { display: none; } .keys.touch { display: block; } }
-/* the icons: ink on tags of his ribbon's beige (white at Christmas, guide.js) */
+/* the icons: ink on tags of his ribbon's beige, white at Christmas (guide.js); gramophone, axes and cross by "Over the Hills", used with permission */
 .tools { position: fixed; right: max(12px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); display: flex; gap: 8px; align-items: center; }
 :root { --tag: #e3cfa6; --tag-ink: #1c130b; }
 .icon { display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 3px solid #000; border-radius: 50%; background: var(--tag); color: var(--tag-ink); cursor: pointer; transition: transform .2s; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5)); }
 .icon[hidden] { display: none; }
-.icon svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 3.9; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.icon { position: relative; }
+.icon svg, .icon img { display: block; width: 29px; height: 29px; object-fit: contain; fill: currentColor; }
+.icon .x { position: absolute; right: -9px; bottom: -7px; width: 21px; height: 21px; border-radius: 50%; background: #000 url("./art/guide/x.webp") center / 12px no-repeat; }
 .icon:hover { transform: rotate(-6deg) scale(1.06); }
 .icon:active { transform: scale(.92); }
-#sound .waves, #sound.on .x { display: none; }
-#sound.on .waves { display: inline; }
+#sound.on .x { display: none; }
 #pause .play, #pause.paused .bars { display: none; }
 #pause.paused .play { display: inline; }
 /* the song on the turntable: tap for the next */
