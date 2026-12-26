@@ -41,7 +41,7 @@ body { font-family: "Inter Variable", system-ui, sans-serif; color: var(--ink); 
 .wasd .k:nth-child(2) { grid-column: 1; }
 .mouse { position: relative; box-sizing: border-box; width: 32px; height: 50px; margin-right: 6px; border: 3px solid #000; border-radius: 17px; background: var(--tag); }
 .mouse::after { content: ""; position: absolute; left: 11px; top: 7px; width: 4px; height: 11px; border-radius: 2px; background: #000; }
-.one { position: fixed; left: 0; top: 0; z-index: 3; width: 44px; height: 70px; background: url("./art/guide/hand.webp") 0 0 / 100% 100%; filter: drop-shadow(0 4px 5px #0009); transform-origin: 46% 4%; will-change: transform; }
+.one { position: fixed; left: 0; top: 0; z-index: 3; width: 44px; height: 70px; background: url("./art/guide/hand.webp?2") 0 0 / 100% 100%; filter: drop-shadow(0 4px 5px #0009); transform-origin: 46% 4%; will-change: transform; }
 .ways .f1, .ways .f2 { animation: step 1.3s steps(1) infinite; }
 .ways .f2 { animation-delay: -.65s; }
 .ways .lid { animation: blink 3.9s infinite; transform-origin: 20px 20px; }
@@ -108,38 +108,41 @@ body { font-family: "Inter Variable", system-ui, sans-serif; color: var(--ink); 
 .corner { position: fixed; left: max(12px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); z-index: 5; }
 .corner[hidden] { display: none; }
 /* arriving: a picture of the place itself, which melts into the live one */
-.loader { position: fixed; inset: 0; z-index: 4; overflow: hidden; background: #efe3c8; color: #4d4022; transition: opacity 1.2s ease-in-out, visibility 0s 1.2s; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.loader { position: fixed; inset: 0; z-index: 4; overflow: hidden; background: #8f7d4c; color: #4d4022; transition: opacity 1.2s ease-in-out, visibility 0s 1.2s; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .loader[hidden] { opacity: 0; visibility: hidden; pointer-events: none; }
-/* leaving (leave.js): the buffalo walks out at the right, the paper drifts apart behind him, and then the page's marks come up */
+/* leaving (leave.js): the postcard drifts apart, and then the page's marks come up */
 .loader.leaving { opacity: 1; visibility: visible; background: none; transition: none; }
 .leaving .drift { position: absolute; inset: 0; width: 100%; height: 100%; }
-.leaving .buffalo { position: relative; will-change: transform; }
+.leaving .far, .leaving .postcard { visibility: hidden; }
 .leaving .loader-text { opacity: 0; transition: opacity .35s; }
 .arriving .corner, .arriving .song, .arriving .ui { opacity: 0; transition: none; }
 .ui { transition: opacity .7s; }
 .loader.plain { background: #050403; }
-.loader.plain[hidden], .loader.plain .buffalo { display: none; }
-/* the buffalo: 30 pictures of one stride, five to a row (the row steps down as the five go by; moved only by transform, so he walks on while the page is busy building the place) */
-.buffalo { width: min(150px, 36vw); aspect-ratio: 420 / 254; overflow: hidden; }
-.buffalo i, .buffalo b, .buffalo img { display: block; width: 100%; }
-.buffalo i { animation: stride-row 1.5s steps(6) infinite; }
-.buffalo b { width: 500%; animation: stride .25s steps(5) infinite; }
-@keyframes stride { to { transform: translateX(-100%); } }
-@keyframes stride-row { to { transform: translateY(-100%); } }
-.loader-text { width: min(150px, 36vw); text-align: center; display: flex; flex-direction: column; }
-.loader-line { order: -1; display: block; width: 100%; height: 3px; margin: 2px 0 0; border-radius: 4px; background: #4d402230; overflow: hidden; } /* (the ground he walks on) */
-.loader-line i { display: block; height: 100%; border-radius: 4px; background: #4d4022; transform: scaleX(0); transform-origin: left; }
+.loader.plain[hidden], .loader.plain .far, .loader.plain .postcard { display: none; }
+/* the postcard, upright or lying: it covers the screen, but never so large that a letter is cut; what is left over shows its own colours */
+.far, .far img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.postcard { --w: min(max(100vw, 56.25vh), 105vw); --w: min(max(100vw, 56.25dvh), 105vw); position: absolute; left: 50%; top: 50%; width: var(--w); aspect-ratio: 756 / 1344; transform: translate(-50%, -50%); }
+.postcard img { display: block; width: 100%; height: 100%; }
+/* the green: a slab that rises behind the letters' own shapes, its picture held still (both moved only by transform, so it goes on rising while the page is busy) */
+.green { position: absolute; left: 7.011%; top: 35.342%; width: 88.095%; height: 26.711%; overflow: hidden; -webkit-mask: url("./art/card-tall-green.webp") 0 0 / 100% 100% no-repeat; mask: url("./art/card-tall-green.webp") 0 0 / 100% 100% no-repeat; }
+#loader-fill { height: 100%; overflow: hidden; transform: translateY(100%); box-shadow: 0 -3px 0 #f4ffd2; }
+#loader-fill picture { display: block; height: 100%; transform: translateY(-100%); }
+@media (max-aspect-ratio: 53/100) { .postcard > picture img { -webkit-mask: linear-gradient(#0000, #000 12%, #000 88%, #0000); mask: linear-gradient(#0000, #000 12%, #000 88%, #0000); } }
+@media (min-aspect-ratio: 4/3) {
+  .postcard { --w: min(max(100vw, 178.6vh), 200vh); --w: min(max(100vw, 178.6dvh), 200dvh); aspect-ratio: 1314 / 736; }
+  .green { left: 18.645%; top: 20.380%; width: 66.134%; height: 63.451%; -webkit-mask-image: url("./art/card-wide-green.webp"); mask-image: url("./art/card-wide-green.webp"); }
+}
+@media (min-aspect-ratio: 2/1) { .postcard > picture img { -webkit-mask: linear-gradient(90deg, #0000, #000 10%, #000 90%, #0000); mask: linear-gradient(90deg, #0000, #000 10%, #000 90%, #0000); } }
 .loader-mark, .loader-step { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); } /* (no words: said only to a screen reader) */
-@media (prefers-reduced-motion: reduce) { .buffalo i, .buffalo b { animation: none; } }
-/* while he walks or looks about, the marks tuck in over the edge, one after another, a rim of each left to be seen; stood still, they drop back (main.js) */
-.icon { transition: transform .2s, translate .42s cubic-bezier(.34, 1.5, .5, 1); }
-.song { transition: opacity .5s, translate .42s cubic-bezier(.34, 1.3, .5, 1); }
-.tools .icon:nth-last-child(2) { transition-delay: 0s, .06s; }
-.tools .icon:nth-last-child(3) { transition-delay: 0s, .12s; }
-.tucked .icon, .arriving .icon { translate: 0 calc(-37px - max(10px, env(safe-area-inset-top))); transition-timing-function: ease, cubic-bezier(.5, 0, .7, .4); transition-duration: .2s, .26s; }
+/* while he walks or looks about, the marks duck out of the picture: a small dip, then up and away over the edge, one after another, nothing left behind; stood still, they drop back in and bounce (main.js) */
+.icon { transition: transform .2s, translate .5s cubic-bezier(.3, 1.6, .5, 1), scale .5s cubic-bezier(.3, 1.6, .5, 1); }
+.song { transition: opacity .5s, translate .5s cubic-bezier(.34, 1.3, .5, 1); }
+.tools .icon:nth-last-child(2) { transition-delay: 0s, .07s, .07s; }
+.tools .icon:nth-last-child(3) { transition-delay: 0s, .14s, .14s; }
+.tucked .icon, .arriving .icon { translate: 0 calc(-64px - max(10px, env(safe-area-inset-top))); scale: .8 1.15; transition-timing-function: ease, cubic-bezier(.6, -.45, .8, .5), cubic-bezier(.6, -.45, .8, .5); transition-duration: .2s, .34s, .34s; }
 .arriving .icon { transition: none; }
-.tucked .song { translate: calc(26px - 100%) 0; transition-timing-function: ease, cubic-bezier(.5, 0, .7, .4); }
-.tucked .tools:focus-within .icon:focus-visible, .tucked .corner .icon:focus-visible, .tucked .song:focus-visible { translate: none; }
+.tucked .song { translate: -105% 0; transition-timing-function: ease, cubic-bezier(.6, -.2, .8, .5); }
+.tucked .tools:focus-within .icon:focus-visible, .tucked .corner .icon:focus-visible, .tucked .song:focus-visible { translate: none; scale: none; }
 /* the gramophone nods along while it plays */
 #sound.on img { animation: nod 1.1s ease-in-out infinite alternate; transform-origin: 50% 90%; }
 @keyframes nod { from { transform: rotate(-5deg); } to { transform: rotate(6deg) scale(1.05); } }

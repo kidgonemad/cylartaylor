@@ -70,16 +70,19 @@ const ui = document.getElementById("ui");
 const loader = document.getElementById("loader");
 canvas.setAttribute("aria-label", BRIEF.canvasLabel);
 document.getElementById("loader-mark").textContent = BRIEF.loader[0];
-// the line under the buffalo: how many of the files are in (as many as came
+// the green in the letters of his name: how many of the files are in (as many as came
 // last time, or as this tier takes), then what is done with them
 const FILES = { was: { low: 139, mid: 139, high: 152 }[TIER], at: 0, in: 0 };
 try { FILES.was = Number(localStorage.getItem("cabin-files-" + TIER)) || FILES.was; } catch {}
 function bar(to, ms = 250) {
-  const line = document.getElementById("loader-line");
-  if (!line || to <= FILES.at) return;
+  const fill = document.getElementById("loader-fill");
+  if (!fill || to <= FILES.at) return;
   FILES.at = to;
-  line.style.transition = `transform ${ms}ms ${ms > 1000 ? "cubic-bezier(.1, .7, .3, 1)" : "linear"}`;
-  line.style.transform = `scaleX(${to.toFixed(3)})`;
+  // (the slab up by so much, its picture down by as much: it stands still)
+  for (const [e, way] of [[fill, 1], [fill.firstElementChild, -1]]) {
+    e.style.transition = `transform ${ms}ms ${ms > 1000 ? "cubic-bezier(.1, .7, .3, 1)" : "linear"}`;
+    e.style.transform = `translateY(${(way * 100 * (1 - to)).toFixed(2)}%)`;
+  }
 }
 THREE.DefaultLoadingManager.onProgress = (_, n) => { if (loader.hidden) return; FILES.in = n; bar(0.04 + 0.78 * Math.min(1, n / FILES.was)); };
 if (captureMode || new URLSearchParams(location.search).has("shot")) loader.classList.add("plain");
@@ -112,7 +115,7 @@ const taken = () => {
 if (!captureMode && !OLD) canvas.addEventListener("webglcontextlost", taken);
 
 // ---- an old phone (the low tier) has little graphics to give, and at times none ----
-// It is asked again and again behind the walking buffalo, not twice and out;
+// It is asked again and again behind the postcard, not twice and out;
 // a page that is left, and every other tab of this one, gives back what it
 // holds; and if there is still nothing, he sees the cabin and a way in.
 const later = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -34,7 +34,7 @@ const CSS = `
 .guide-face { position: absolute; ${XMAS ? "left: -25.4px; top: -47.1px; width: 157.5px; height: 172.8px" : "left: 3px; top: -46px; width: 140px; height: 170.6px"}; background: ${url(XMAS ? "santa.webp" : "cap.webp")} 0 0 / 400% 500% no-repeat; }
 .finger { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .35s; }
 .finger.on { opacity: 1; }
-.finger i { position: absolute; left: -24px; top: 34px; width: 48px; height: 76px; background: ${url("hand.webp")} 0 0 / 100% 100%; filter: drop-shadow(0 3px 4px #0008); animation: finger 1s ease-in-out infinite; }
+.finger i { position: absolute; left: -24px; top: 34px; width: 48px; height: 76px; background: ${url("hand.webp?2")} 0 0 / 100% 100%; filter: drop-shadow(0 3px 4px #0008); animation: finger 1s ease-in-out infinite; }
 .finger.poke i { animation: finger-poke .42s ease-in-out; }
 @keyframes finger { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-26px); } }
 @keyframes finger-poke { 45% { transform: translateY(-36px) scale(.92); } }
@@ -50,7 +50,7 @@ export function createGuide({ camera, player, lit = () => true, play = () => {} 
   box.innerHTML = `<div class="guide-in"><div class="guide-mask"><p class="guide-say" role="status"></p></div><div class="guide-who"><div class="guide-face"></div></div></div>`;
   document.body.append(box, hand);
   const inner = box.firstChild, text = box.querySelector(".guide-say"), face = box.querySelector(".guide-face"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const fit = () => { box.style.transform = `scale(${Math.min(1.1, innerWidth / 410, innerHeight / 420)})`; }; addEventListener("resize", fit); fit();
+  const fit = () => { box.style.transform = `scale(${0.78 * Math.min(1.1, innerWidth / 410, innerHeight / 420)})`; }; addEventListener("resize", fit); fit();
 
   // ---- the head and the ribbon, by the sixtieths of a second: 0 away, 20 the ribbon starts, 90 all out
   const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t < 0.5 ? 2 ** (20 * t - 10) / 2 : (2 - 2 ** (10 - 20 * t)) / 2);
@@ -65,7 +65,7 @@ export function createGuide({ camera, player, lit = () => true, play = () => {} 
   put();
   // (his pictures come once the walk has begun: nothing of the first load waits for them)
   let asking = false;
-  const fetchAll = () => { asking = true; Promise.all([XMAS ? "santa.webp" : "cap.webp", XMAS ? "ribbon-white.webp" : "ribbon.webp", "hand.webp"].map((f) => { const i = new Image(); i.src = new URL(`./art/guide/${f}`, import.meta.url).href; return i.decode(); }).concat(document.fonts.load('22px "single-sleeve"'))).then(() => { ready = true; say(HELLO); }, () => {}); };
+  const fetchAll = () => { asking = true; Promise.all([XMAS ? "santa.webp" : "cap.webp", XMAS ? "ribbon-white.webp" : "ribbon.webp", "hand.webp?2"].map((f) => { const i = new Image(); i.src = new URL(`./art/guide/${f}`, import.meta.url).href; return i.decode(); }).concat(document.fonts.load('22px "single-sleeve"'))).then(() => { ready = true; say(HELLO); }, () => {}); };
 
   let away = false;
   const tick = (dt, busy) => {
