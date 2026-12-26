@@ -108,7 +108,7 @@ body { font-family: "Inter Variable", system-ui, sans-serif; color: var(--ink); 
 .corner { position: fixed; left: max(12px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); z-index: 5; }
 .corner[hidden] { display: none; }
 /* arriving: a picture of the place itself, which melts into the live one */
-.loader { position: fixed; inset: 0; z-index: 4; overflow: hidden; background: #8f7d4c; color: #4d4022; transition: opacity 1.2s ease-in-out, visibility 0s 1.2s; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.loader { position: fixed; inset: 0; z-index: 4; overflow: hidden; background: #7a7450; color: #4d4022; transition: opacity 1.2s ease-in-out, visibility 0s 1.2s; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .loader[hidden] { opacity: 0; visibility: hidden; pointer-events: none; }
 /* leaving (leave.js): the postcard drifts apart, and then the page's marks come up */
 .loader.leaving { opacity: 1; visibility: visible; background: none; transition: none; }
@@ -124,13 +124,13 @@ body { font-family: "Inter Variable", system-ui, sans-serif; color: var(--ink); 
 .postcard { --w: min(max(100vw, 56.25vh), 105vw); --w: min(max(100vw, 56.25dvh), 105vw); position: absolute; left: 50%; top: 50%; width: var(--w); aspect-ratio: 756 / 1344; transform: translate(-50%, -50%); }
 .postcard img { display: block; width: 100%; height: 100%; }
 /* the green: a slab that rises behind the letters' own shapes, its picture held still (both moved only by transform, so it goes on rising while the page is busy) */
-.green { position: absolute; left: 7.011%; top: 35.342%; width: 88.095%; height: 26.711%; overflow: hidden; -webkit-mask: url("./art/card-tall-green.webp") 0 0 / 100% 100% no-repeat; mask: url("./art/card-tall-green.webp") 0 0 / 100% 100% no-repeat; }
+.green { position: absolute; left: 7.011%; top: 35.342%; width: 88.095%; height: 26.711%; overflow: hidden; -webkit-mask: url("./art/card-tall-green.webp?2") 0 0 / 100% 100% no-repeat; mask: url("./art/card-tall-green.webp?2") 0 0 / 100% 100% no-repeat; }
 #loader-fill { height: 100%; overflow: hidden; transform: translateY(100%); box-shadow: 0 -3px 0 #f4ffd2; }
 #loader-fill picture { display: block; height: 100%; transform: translateY(-100%); }
 @media (max-aspect-ratio: 53/100) { .postcard > picture img { -webkit-mask: linear-gradient(#0000, #000 12%, #000 88%, #0000); mask: linear-gradient(#0000, #000 12%, #000 88%, #0000); } }
 @media (min-aspect-ratio: 4/3) {
   .postcard { --w: min(max(100vw, 178.6vh), 200vh); --w: min(max(100vw, 178.6dvh), 200dvh); aspect-ratio: 1314 / 736; }
-  .green { left: 18.645%; top: 20.380%; width: 66.134%; height: 63.451%; -webkit-mask-image: url("./art/card-wide-green.webp"); mask-image: url("./art/card-wide-green.webp"); }
+  .green { left: 18.645%; top: 20.380%; width: 66.134%; height: 63.451%; -webkit-mask-image: url("./art/card-wide-green.webp?2"); mask-image: url("./art/card-wide-green.webp?2"); }
 }
 @media (min-aspect-ratio: 2/1) { .postcard > picture img { -webkit-mask: linear-gradient(90deg, #0000, #000 10%, #000 90%, #0000); mask: linear-gradient(90deg, #0000, #000 10%, #000 90%, #0000); } }
 .loader-mark, .loader-step { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); } /* (no words: said only to a screen reader) */
