@@ -1,5 +1,7 @@
-// His songs, on the record player by the hearth. They start with the first tap
-// or key (a browser allows no sound before one), come from where the player
+// His songs, on the record player by the hearth. They start by
+// themselves where the browser allows it; where it wants a tap first (every
+// phone does) the record turns with the needle down, and the first tap, on the
+// loading screen too, brings the sound at once. They come from where the player
 // stands, and from outside are heard through the walls. Tapping one of the
 // framed covers plays that song; tapping the player plays the next. One record
 // lies flat on the mat. Between songs the arm lifts and goes back to its rest,
@@ -66,15 +68,24 @@ export function changer(clock = () => performance.now()) {
   };
 }
 
-export function createRecord({ onChange = () => {} } = {}) {
+const later = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** onSound: a song is really heard. */
+export function createRecord({ onChange = () => {}, onSound = () => {} } = {}) {
   const audio = new Audio();
   audio.preload = "none";
-  let i = 0, ctx = null, gain = null, dull = null, side = null, ears = null, muted = false, wanted = false, held = false, fit = null;
+  let i = 0, ctx = null, gain = null, dull = null, side = null, ears = null, muted = false, wanted = false, held = false, waiting = false, fit = null;
   const deck = changer();
   const src = (k) => new URL(TRACKS[k].file, new URL("../desk2/", import.meta.url)).href;
-  const state = () => ({ title: TRACKS[i].title, playing: !audio.paused || (wanted && !held && deck.busy), wanted, index: i, time: audio.currentTime || 0, length: audio.duration || PEAKS[TRACKS[i].title][0] });
+  const state = () => ({ title: TRACKS[i].title, playing: !audio.paused || (wanted && !held && deck.busy), wanted: wanted && !waiting, index: i, time: audio.currentTime || 0, length: audio.duration || PEAKS[TRACKS[i].title][0] });
   const put = (k) => { i = (k + TRACKS.length) % TRACKS.length; audio.src = src(i); onChange(state()); };
-  const go = () => audio.play().catch((e) => { if (e?.name === "AbortError") return; wanted = false; onChange(state()); });
+  // (waiting: all is ready and only a tap is missing)
+  const wait = (on) => { if (waiting !== on) { waiting = on; onChange(state()); } };
+  const go = () => audio.play().then(() => {
+    // (the song allowed, but not what it is heard through: the same)
+    if (ctx.state === "running") { wait(false); onSound(); return; }
+    return later(400).then(() => { if (ctx.state === "running") { wait(false); onSound(); } else if (!held && wanted) { audio.pause(); wait(true); } });
+  }).catch((e) => { if (e?.name === "AbortError") return; if (e?.name === "NotAllowedError") return wait(true); wanted = false; onChange(state()); });
   // the needle finding the groove: a soft knock, and a second of dust under it
   const needle = () => {
     if (!ctx || held) return;
@@ -84,7 +95,7 @@ export function createRecord({ onChange = () => {} } = {}) {
     const s = ctx.createBufferSource(); s.buffer = b; s.connect(dull); s.start();
   };
   // the player runs by the clock, whether or not a frame is drawn
-  const turning = () => wanted && !held && (deck.busy || !audio.paused), wave = new Float32Array(1024);
+  const turning = () => wanted && !held && (deck.busy || waiting || !audio.paused), wave = new Float32Array(1024);
   const loud = (e) => { e.getFloatTimeDomainData(wave); let s = 0; for (const x of wave) s += x * x; return 10 * Math.log10(s / wave.length + 1e-6) + 15; }; // (0 on the meter: the loud parts of his songs)
   const run = () => { deck.step(audio.duration > 0 ? audio.currentTime / audio.duration : 0, turning(), ears && !audio.paused ? ears.map(loud) : null); if (!deck.busy && fit) { clearInterval(fit); fit = null; } };
   const change = (k) => {
@@ -114,11 +125,19 @@ export function createRecord({ onChange = () => {} } = {}) {
     state,
     /** Where he is in the song, for what goes along with his words (words.js); the same object every time. */
     clock() { clock.title = TRACKS[i].title; clock.time = audio.currentTime || 0; clock.on = wanted && !held && !deck.busy && !audio.paused; return clock; },
-    start() { wire(); ctx.resume(); if (wanted) return; wanted = true; change(i); },
-    play(k) { wire(); ctx.resume(); wanted = true; held = false; change(k); },
+    /** tapped: false when the page begins by itself, and may not be allowed to be heard. */
+    start(tapped = true) {
+      wire(); ctx.resume();
+      if (!wanted) { wanted = true; waiting = !tapped; return change(i); }
+      if (held || !waiting) return;
+      if (deck.busy) { wait(false); audio.play().catch(() => {}); audio.pause(); } else if (audio.paused) go(); // (it has only been waiting for this tap)
+    },
+    /** A tap before there is anything to hear (the loading screen): kept, so that the song may start by itself. */
+    allow() { wire(); ctx.resume(); if (!wanted) { audio.play().catch(() => {}); audio.pause(); } },
+    play(k) { wire(); ctx.resume(); wanted = true; held = waiting = false; change(k); },
     next() { this.play(i + 1); },
     /** Stop where it is, or go on (the laptop's button). */
-    toggle() { if (!wanted) return this.play(i); this.hold(!held); onChange(state()); },
+    toggle() { if (!wanted) return this.play(i); if (waiting && !held) return this.start(); this.hold(!held); onChange(state()); },
     /** To a place in the song, 0..1. */
     seek(u) { if (!wanted) this.play(i); if (audio.duration > 0) audio.currentTime = u * audio.duration; },
     /** The page's own pause, and its return. */

@@ -1512,7 +1512,11 @@ function padEngaged() {
   kickCalm();
 }
 
-let record = null; // his songs (record.js)
+// his songs (record.js), made at once: a tap on the loading screen already counts
+let songShown = null;
+const record = SILENT || captureMode ? null : createRecord({ onChange: (s) => songShown?.(s), onSound: () => { if (world && !world.sound.started) { world.sound.start(); heard?.(); } } });
+let heard = null; // (the sound button, told)
+if (record) loader.addEventListener("pointerup", () => { if (!loader.hidden) record.allow(); });
 /** A word he sings has landed (words.js): what the place does at it. */
 let sungAt = 0;
 function landed(what, much) {
@@ -1572,16 +1576,19 @@ function setupUI() {
   if (!card.hidden) showWays(card, reducedMotion || captureMode);
   touch = createTouch({ shot: (n) => world.sound.shot(n), moved: () => world.place.relight?.(), person: () => camera.position, hiss: () => world.sound.callAt("spit", [0, 0.7, -8.7]) });
   const song = document.getElementById("song");
-  record = SILENT ? null : createRecord({ onChange: (s) => { followSong(s.wanted ? s.title : null); song.textContent = s.title; song.hidden = !s.wanted; song.setAttribute("aria-label", `Playing ${s.title}. Next song`); } });
+  songShown = (s) => { followSong(s.wanted ? s.title : null); song.textContent = s.title; song.hidden = !s.wanted; song.setAttribute("aria-label", `Playing ${s.title}. Next song`); };
+  if (record) songShown(record.state());
   song.addEventListener("click", () => record.next());
   guide = createGuide({ camera, player: world.player, lit: () => touch.lit[5], play() { if (world.sound.muted) { world.sound.setMuted(false); record?.setMuted(false); } record?.next(); } });
   // the first tap or key anywhere starts the sound; later ones may land on a cover
   const wake = (e) => {
     if (e.target?.closest?.("#sound, #pause, a")) return;
     removeEventListener("click", wake, true); removeEventListener("pointerup", wake, true); removeEventListener("keydown", wake, true);
-    if (world.sound.started) return;
+    if (world.sound.started) return world.sound.start(), record?.start(); // (it began by itself: all of it is let through now)
     world.sound.start(); record?.start(); syncSound();
   };
+  // by itself, where that is allowed
+  record?.start(false); heard = () => syncSound();
   addEventListener("click", wake, true); addEventListener("pointerup", wake, true); addEventListener("keydown", wake, true);
   // the laptop: a tap leans in to it, and the button up here goes there from anywhere
   hintEl = document.getElementById("hint");
